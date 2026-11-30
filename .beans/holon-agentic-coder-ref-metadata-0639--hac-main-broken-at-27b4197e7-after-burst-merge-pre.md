@@ -52,6 +52,12 @@ updated_at: 2026-11-28T00:01:43Z
 - Unblocks `holon-agentic-coder/main` CI (`Test - Unit` and `Test - Stress`) for all subsequent flows.
 - Cost: small (`~20` lines across `preflight_cooldown.py` / `preflight.py` and `test_plan_scope_guard.py`).
 
+### Update 2026-11-30T23:15:01Z (session-start audit)
+
+Still open: holon-agentic-coder origin/main 27b4197e7 is red on Test - Unit and Test - Stress. No flow can fix it until
+the antigravity-agent quota resets (about 2026-12-03T10:53Z) or the maintainer approves a claude-agent run. Every flow
+cut from this head inherits the red baseline, so run this bean first once a runner is available. See also bean 0640.
+
 ## Acceptance Criteria
 
 - [ ] `apps/sandbox-executor/src/sandbox_executor/preflight_cooldown.py` and `preflight.py` have zero bidirectional

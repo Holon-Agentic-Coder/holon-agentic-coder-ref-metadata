@@ -1,0 +1,38 @@
+---
+# holon-agentic-coder-ref-metadata-0640
+title: "Quota-exhausted runner gates flow launches and parks flows with a resume time"
+status: todo
+type: task
+priority: normal
+created_at: 2026-11-30T23:14:42Z
+updated_at: 2026-11-30T23:14:42Z
+---
+
+## Notes
+
+Evidence: CF-0083 and the 2026-11-30T23:13Z `holon doctor` show antigravity-agent QUOTA_EXHAUSTED (resets in 59h39m,
+about 2026-12-03T10:53Z). All 7 in-flight flows (0535, 0619, 0608 x2, 0588, 0632, 0519) stopped with state
+`status: failed`, `next_action: diagnose the flow failure`, `pr_number: null` and no reset time, so nothing resumes them
+and each needs a manual diagnosis. The only guard is a prose rule in the coordinator ledger, which is not an automatic
+check.
+
+### Proposed Change
+
+1. `holon flow` and the slot keeper run the doctor quota probe before a launch and refuse to start when the runner is
+   QUOTA_EXHAUSTED with a reset beyond a threshold, reporting the reset time.
+2. A flow stopped by a quota error records `status: parked_quota` and `resume_after` (the reset time plus one minute) in
+   its state file, not `failed`; the slot keeper resumes it from its checkpoint at that time.
+3. A parked_quota flow does not hold a slot and is not counted as a failure in readiness checks.
+
+### Expected Gain & Cost
+
+- Removes the manual diagnose step for 7 flows per quota event and the wasted launches behind CF-0083.
+- Cost: small, in the wrapper state writer and the slot keeper.
+
+## Acceptance Criteria
+
+- [ ] A launch against a QUOTA_EXHAUSTED runner exits non-zero before Stage 1 and prints the reset time.
+- [ ] A quota-stopped flow writes parked_quota with resume_after; a test covers the state and the slot-keeper resume.
+- [ ] An invariant entry with its automatic check is added to .agents/invariants.yml.
+
+## Resolution

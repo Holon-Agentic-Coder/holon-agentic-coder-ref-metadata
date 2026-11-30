@@ -5,6 +5,27 @@ first.
 
 ## Entries
 
+### 2026-11-30T23:15:01Z — Session-Start Audit (supersedes the 2026-11-28T00:03:59Z entry's incomplete timing)
+
+- **Trigger:** session start. No new PRs merged since the previous entry: `holon-agentic-coder` `origin/main` is still
+  `27b4197e77` (last merged #456), `holon-coherence` is still `bcad21c86e` (last merged #94). Open PRs: HAC #457 and
+  #458 (halted in Stage 4), Coherence #95 and #96.
+- **Supersede note:** the 2026-11-28T00:03:59Z entry stayed partial (CF-0083, quota stop). Its per-step timing table and
+  churn summary are the only timing evidence for the 31 merged PRs; no new flow ran since, so nothing further can be
+  measured. The steps listed there as not measured stay not measured (beans 0412, 0629). The architecture report
+  [docs/ecosystem-audit-report-2026-11.md](../docs/ecosystem-audit-report-2026-11.md) needs no re-score (no source
+  change).
+- **New evidence:** the 7 in-flight flows (0535, 0619, 0608 x2, 0588, 0632, 0519) all stopped at `stage_reached: plan`
+  with `status: failed` and no reset time after the antigravity-agent quota ran out (resets about 2026-12-03T10:53Z);
+  claude-agent claude-fable-5-2 pre-flight is OK. HAC main stays red (0639). Coordinator ledger: CF-0083 (brief) and
+  CF-0084 (readiness-check) are single occurrences, no repeat of an earlier category beyond the intent-scope and
+  overlap-scheduling repeats already flagged.
+- **Beans created:** **`0640`** (quota gate and parked_quota state, repeat-proofs CF-0083), **`0641`** (audit log entry
+  written once, last).
+- **Beans extended:** **`0639`** (blocked on runner quota; run first when a runner is available).
+- **Ranked:** 1. `0639` (red main), 2. `0640`, 3. `0641`.
+- **Examined and in order:** Coherence main CI green; no new docstrings or comments landed since the last audit.
+
 ### 2026-11-28T00:03:59Z — Fifth-Merge Audit
 
 - **Trigger:** fifth merge (`31` newly merged PRs since `2026-11-27T15:55:01Z`, bringing `holon-agentic-coder`
