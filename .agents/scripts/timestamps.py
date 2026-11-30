@@ -67,19 +67,29 @@ def blame_times(repo, rel_path, rev=None):
     ]
 
 
+def merged_commits(repo):
+    out = subprocess.run(["git", "rev-list", "origin/main"], cwd=repo, capture_output=True, text=True)
+    return set(out.stdout.split()) if out.returncode == 0 else set()
+
+
 def commit_times(repo):
     out = subprocess.run(
-        ["git", "log", "--name-only", "--format=@%ct"], cwd=repo, capture_output=True, text=True
+        ["git", "log", "--name-only", "--format=@%H %ct"], cwd=repo, capture_output=True, text=True
     ).stdout
-    latest, first = {}, {}
+    merged = merged_commits(repo)
+    latest, first, introduced_merged = {}, {}, set()
     current = None
     for line in out.splitlines():
         if line.startswith("@"):
-            current = datetime.fromtimestamp(int(line[1:]), UTC)
+            sha, stamp = line[1:].split()
+            current, current_merged = datetime.fromtimestamp(int(stamp), UTC), sha in merged
         elif line.strip():
             latest.setdefault(line, current)
             first[line] = current
-    return latest, first
+            introduced_merged.discard(line)
+            if current_merged:
+                introduced_merged.add(line)
+    return latest, first, introduced_merged
 
 
 def utc_now():

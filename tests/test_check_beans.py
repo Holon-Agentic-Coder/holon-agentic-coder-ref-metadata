@@ -158,3 +158,58 @@ def test_stamp_rules_directly():
     assert stamps.stamp_problems("x", "2026-11-26 22:00:00", EVIDENCE_NOW)
     assert stamps.stamp_problems("x", "2026-11-26T22:00:00.000Z", EVIDENCE_NOW)
     assert stamps.stamp_problems("x", "2026-11-26T22:00Z", EVIDENCE_NOW)
+
+
+def _git(repo, *args, when=None):
+    env = {"GIT_COMMITTER_DATE": when, "GIT_AUTHOR_DATE": when} if when else {}
+    import os
+    import subprocess
+
+    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, env={**os.environ, **env})
+
+
+def _squash_repo(tmp_path, branch_commit_on_main):
+    (tmp_path / ".beans").mkdir()
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _git(tmp_path, "config", "user.email", "a@b.c")
+    _git(tmp_path, "config", "user.name", "t")
+    (tmp_path / ".beans" / "x.md").write_text("a\n")
+    _git(tmp_path, "add", ".beans/x.md")
+    _git(tmp_path, "commit", "-qm", "squash", when="2026-11-28T10:03:32Z")
+    if not branch_commit_on_main:
+        _git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD~0")
+        _git(tmp_path, "checkout", "-q", "-b", "work")
+        (tmp_path / ".beans" / "y.md").write_text("b\n")
+        _git(tmp_path, "add", ".beans/y.md")
+        _git(tmp_path, "commit", "-qm", "branch", when="2026-11-28T11:00:00Z")
+    else:
+        _git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+
+def test_beans_introduced_by_commits_already_on_origin_main_skip_the_24h_rule(tmp_path):
+    _squash_repo(tmp_path, branch_commit_on_main=True)
+    _, first, introduced_merged = stamps.commit_times(tmp_path)
+    assert ".beans/x.md" in introduced_merged
+    times = beans.line_times_for(
+        tmp_path, ".beans/x.md", {".beans/x.md": first[".beans/x.md"]}, first, set(), False, introduced_merged
+    )
+    assert times["introduced"] is None
+
+
+def test_beans_introduced_on_the_unmerged_branch_keep_the_24h_rule(tmp_path):
+    _squash_repo(tmp_path, branch_commit_on_main=False)
+    _, first, introduced_merged = stamps.commit_times(tmp_path)
+    assert ".beans/x.md" in introduced_merged
+    assert ".beans/y.md" not in introduced_merged
+    assert first[".beans/y.md"] == datetime(2026, 11, 28, 11, 0, 0, tzinfo=UTC)
+
+
+def test_without_origin_main_every_bean_keeps_the_24h_rule(tmp_path):
+    (tmp_path / ".beans").mkdir()
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _git(tmp_path, "config", "user.email", "a@b.c")
+    _git(tmp_path, "config", "user.name", "t")
+    (tmp_path / ".beans" / "x.md").write_text("a\n")
+    _git(tmp_path, "add", ".beans/x.md")
+    _git(tmp_path, "commit", "-qm", "c")
+    assert stamps.commit_times(tmp_path)[2] == set()

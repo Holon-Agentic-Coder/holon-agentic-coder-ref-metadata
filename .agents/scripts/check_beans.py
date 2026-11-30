@@ -43,11 +43,12 @@ def bean_files(beans_dir):
     return sorted(p for p in beans_dir.glob("*.md") if p.name.startswith(PREFIX))
 
 
-def line_times_for(repo, rel, latest, first, dirty, shallow):
+def line_times_for(repo, rel, latest, first, dirty, shallow, introduced_merged=frozenset()):
     if shallow:
         return None
     if rel in dirty or rel not in latest or latest[rel] >= timestamps.STRICT_FROM:
-        return {"times": timestamps.blame_times(repo, rel), "introduced": first.get(rel)}
+        introduced = None if rel in introduced_merged else first.get(rel)
+        return {"times": timestamps.blame_times(repo, rel), "introduced": introduced}
     return None
 
 
@@ -124,7 +125,7 @@ KNOWN_GAPS = {456, 457, 553, 554, 555}
 def load(repo=REPO):
     beans_dir = repo / ".beans"
     shallow = timestamps.is_shallow(repo)
-    latest, first = timestamps.commit_times(repo)
+    latest, first, introduced_merged = timestamps.commit_times(repo)
     dirty = {
         line[3:].strip()
         for line in subprocess.run(
@@ -134,7 +135,9 @@ def load(repo=REPO):
     entries = []
     for path in bean_files(beans_dir):
         rel = f".beans/{path.name}"
-        entries.append((path, path.read_text(), line_times_for(repo, rel, latest, first, dirty, shallow)))
+        entries.append(
+            (path, path.read_text(), line_times_for(repo, rel, latest, first, dirty, shallow, introduced_merged))
+        )
     return entries
 
 
