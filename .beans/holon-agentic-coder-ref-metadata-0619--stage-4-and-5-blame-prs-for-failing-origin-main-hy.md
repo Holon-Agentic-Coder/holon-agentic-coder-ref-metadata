@@ -9,7 +9,7 @@ tags:
   - ci
   - holon-agentic-coder
 created_at: 2026-11-27T07:49:17Z
-updated_at: 2026-11-27T16:18:16Z
+updated_at: 2026-11-30T23:15:26Z
 ---
 
 ## Notes
@@ -63,3 +63,8 @@ updated_at: 2026-11-27T16:18:16Z
   `uv run pytest`, `uv run task lint` passes, and self-explaining code invariant holds.
 
 ## Resolution
+
+## Flow status
+
+- parked 2026-11-30T23:15:26Z: flow `stage4-main-baseline-guard` stopped on antigravity-agent quota (RESOURCE_EXHAUSTED,
+  resets ~2026-12-03T10:53Z); resume from checkpoint. No PR open.

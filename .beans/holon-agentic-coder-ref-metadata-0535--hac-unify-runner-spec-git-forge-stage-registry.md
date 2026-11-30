@@ -9,7 +9,7 @@ tags:
   - extensibility
   - architecture
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-11-27T23:48:13Z
+updated_at: 2026-11-30T23:15:26Z
 ---
 
 ## Problem
@@ -81,3 +81,8 @@ modules.
   and checkpoint
   `apps/holon-agentic-coder/flow-hac-runnerspec-single-source/.holon/flow/checkpoint-hac-runnerspec-single-source.json`
   preserved for immediate resume once PR #428 merges.
+
+## Flow status
+
+- parked 2026-11-30T23:15:26Z: flow `hac-runnerspec-single-source` stopped on antigravity-agent quota
+  (RESOURCE_EXHAUSTED, resets ~2026-12-03T10:53Z); resume from checkpoint. No PR open.

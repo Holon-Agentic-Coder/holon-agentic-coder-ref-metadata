@@ -8,7 +8,7 @@ tags:
   - self-explaining-code
   - holon-flow
 created_at: 2026-11-27T04:43:38Z
-updated_at: 2026-11-27T23:48:13Z
+updated_at: 2026-11-30T23:15:26Z
 ---
 
 ## Evidence (audit 2026-11-27T04:43Z, PRs #396, #393, #392, #390, #389, #385, #384, #382, #383, #380)
@@ -71,3 +71,9 @@ updated_at: 2026-11-27T23:48:13Z
   local unpushed commits to `1a8ce158`, sync `origin/main`, and resume Stage 4.
 
 ## Resolution
+
+## Flow status
+
+- parked 2026-11-30T23:15:26Z: flow `hac-restore-why-cli-entrypoint and hac-restore-why-launcher-batch` stopped on
+  antigravity-agent quota (RESOURCE_EXHAUSTED, resets ~2026-12-03T10:53Z); resume from checkpoint. Open PR: PRs #457 and
+  #458 (open, Stage 4 halted).

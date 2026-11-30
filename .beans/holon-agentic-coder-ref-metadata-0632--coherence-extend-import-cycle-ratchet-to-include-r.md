@@ -10,7 +10,7 @@ tags:
   - ci
   - hygiene
 created_at: 2026-11-27T12:11:44Z
-updated_at: 2026-11-27T23:55:39Z
+updated_at: 2026-11-30T23:15:27Z
 ---
 
 ## Notes
@@ -59,3 +59,8 @@ updated_at: 2026-11-27T23:55:39Z
   `holon-coherence@bcad21c86e` after `PR #87` merged and released `tests/test_import_cycle_ratchet.py`.
 
 ## Resolution
+
+## Flow status
+
+- parked 2026-11-30T23:15:27Z: flow `coherence-root-import-cycle` stopped on antigravity-agent quota
+  (RESOURCE_EXHAUSTED, resets ~2026-12-03T10:53Z); resume from checkpoint. Open PR: PR #95 (open).

@@ -9,7 +9,7 @@ tags:
   - checkpoint
   - holon-agentic-coder
 created_at: 2026-11-26T13:10:00Z
-updated_at: 2026-11-27T16:31:30Z
+updated_at: 2026-11-30T23:15:27Z
 ---
 
 ## Problem
@@ -104,3 +104,8 @@ refuse while a runner holds the worktree.
   `apps/sandbox-executor/src/sandbox_executor/flow/lazy_exports.py`; resume from checkpoint
   `apps/holon-agentic-coder/flow-admission-remote-in-flight/.holon/flow/checkpoint-admission-remote-in-flight.json` when
   `flow-hac-stage-registry-git-forge` finishes/merges or releases `lazy_exports.py`.
+
+## Flow status
+
+- parked 2026-11-30T23:15:27Z: flow `admission-remote-in-flight` stopped on antigravity-agent quota (RESOURCE_EXHAUSTED,
+  resets ~2026-12-03T10:53Z); resume from checkpoint. No PR open.

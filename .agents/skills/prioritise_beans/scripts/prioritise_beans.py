@@ -30,21 +30,14 @@ from typing import Any
 # built from the previous checkpoint date is used instead.
 EXECUTIVE_SUMMARY_NARRATIVE: list[str] = [
     (
-        "The harness drives every `holon-agentic-coder` change through the 5-stage Holon flow and the "
-        "`pr-review-loop`, and the maintainer merges each pull request into `main`. On 2026-11-24 the "
-        "bean set was re-audited: `holon-agentic-coder` `main` moved to PR #270 (`0387`, merge commit "
-        "`bfbd9f4`), after PR #269 (`0226`, merge commit `407ad39`) earlier the same morning. Beans "
-        "`0387` and `0389` completed today, and Bean `0406` (harness, uncommitted on "
-        "`docs/harness-20261123`) is complete. Beans `0415` to `0421` were logged since the last run (`0415` and `0421` closed after the maintainer raised Docker memory to 32 GB); "
-        "`0419` is the CI timing gate failure that withdrew PR #270's consensus. Maintainer priority for "
-        "today: cutting pipeline time first, with `0403` and `0405` in flight; `0407` (P0) stops "
-        "re-running the full review when nothing reviewable changed; `0255` (P0) makes the resolver start "
-        "on the first pipeline failure and fix every failure of the run."
+        "Checkpoint 2026-11-30. The harness drives every `holon-agentic-coder` and `holon-coherence` change through the 5-stage Holon flow and the `pr-review-loop`, and the maintainer merges each pull request into `main`. On 2026-11-27 between 23:38Z and 23:45Z, 23 `holon-agentic-coder` pull requests (#428 to #456) and Coherence pull requests #86 to #94 merged in one burst; `holon-agentic-coder` `main` (`27b4197e7`) is now red on `Test - Unit` and `Test - Stress` (4 failures, bean `0639`), so `0639` is the first ticket. Seven flows were in flight when the antigravity-agent quota ran out: `holon doctor` at 2026-11-30T23:13Z reports `QUOTA_EXHAUSTED` for antigravity-agent, resetting in 59 h 39 min (about 2026-12-03T10:53Z), while the claude-agent `claude-fable-5-2` pre-flight is OK. All seven stopped as `failed` with their checkpoints kept; they are parked on their beans (`0535`, `0619`, `0608` with two pull requests, `0588`, `0632`, `0519`) and resume from checkpoint first, ahead of any new bean."
     ),
     (
         "Concurrent flows on overlapping files forced repeated syncs and re-reviews earlier on (141 "
         "review-loop passes, about 10M+ tokens), so flows that touch the same files still run one after "
-        "another; only flows with disjoint touch sets run together."
+        "another; only flows with disjoint touch sets run together. `0407` (stop re-running the full review "
+        "when nothing reviewable changed) and `0376` (in-flow conflict resolver) have now completed, so the "
+        "review-loop lane is free for `0255` and `0409`."
     ),
 ]
 
@@ -421,53 +414,75 @@ EXECUTIVE_SUMMARY_UPDATE: list[str] = [
         "child 3, waiting on the 600 s macOS CI timing ceiling decision). Backfilled Bean `0381` across both "
         "`holon-coherence` and `holon-agentic-coder`. Newly logged beans `0389` and `0390` added to triage."
     ),
+    (
+        "**2026-11-30:** the burst of 23 `holon-agentic-coder` pull requests (#428 to #456) and Coherence pull requests #86 to #94 "
+        "merged between 2026-11-27 23:38Z and 23:45Z. Beans `0601`, `0607`, `0610`, `0612`, `0616`, `0627`, `0631`, `0635` and `0638` "
+        "carry a bulk update stamp of the same window, and `0639` was logged for the red `main` it left. The seven flows of `hac-runnerspec-single-source`, "
+        "`stage4-main-baseline-guard`, `hac-restore-why-cli-entrypoint`, `hac-restore-why-launcher-batch`, `coherence-bookkeeping-gate`, "
+        "`coherence-root-import-cycle` and `admission-remote-in-flight` stopped as `failed` on the antigravity-agent quota; each bean has a dated "
+        "parked note. No bean was closed without evidence: the burst PRs partly solve `0530`, `0531`, `0533`, `0535` and `0534`, which stay active."
+    ),
 ]
 
-MILESTONES_HEADING = "## Key Milestones Completed (Beans 0080 – 0406, plus 0360, 0374)"
+MILESTONES_HEADING = "## Key Milestones Completed (Beans 0080 – 0638, plus 0360, 0374)"
 
 # Hand-authored replacement for the generated "Recommended Next Execution
 # Sequence" section, used whenever active beans exist. Inline data: keep it in
 # step with the matrix at every checkpoint.
 NEXT_EXECUTION_SEQUENCE: list[str] = [
     (
-        "**Checkpoint (2026-11-24):** pipeline time is the first priority: `0403` and `0405` are in "
-        "flight to cut it, and nothing that changes the review loop starts until they land. Run one flow "
-        "at a time within a lane; lanes run together only when their touch sets are disjoint."
+        "**Checkpoint (2026-11-30):** antigravity-agent quota is exhausted until about 2026-12-03T10:53Z, so the seven "
+        "stopped flows cannot resume on their default runner. Resume them from checkpoint first (`finish more than you "
+        "start`), and run them on the claude-agent ladder; the choice of runner for a resume is the maintainer's call "
+        "while antigravity is exhausted, and nothing switches runner on its own. Run one flow at a time within a lane; "
+        "lanes run together only when their touch sets are disjoint."
     ),
     "",
     ("**Ordered sequence (one line of reasoning each):**"),
     (
-        "1. **0403 and 0405** (in flight, P1): cut pipeline time first, because every flow waits on CI "
-        "and the bookkeeping-only skip and test trim shorten all of them."
+        "1. **0639** (P0, todo): `holon-agentic-coder` `main` is red after the burst merge (4 unit failures, root import cycle "
+        "and plan-scope assumptions). Every later flow syncs onto `main`, so it is fixed first."
     ),
     (
-        "2. **0404 with 0419** (P1, fix together): the timing gates fail green jobs on slow runners, "
-        "which forces re-runs and withdrawn consensus, so they cost pipeline time directly."
+        "2. **0619** (P1, resume `stage4-main-baseline-guard`): stops Stage 4 and 5 blaming pull requests for a red "
+        "`origin/main`. It goes before any further flow lands on the red `main` from item 1, or the reviews will be "
+        "withdrawn for the same reason as the 2026-11-27 evidence."
     ),
     (
-        "3. **0371** (P0, needs the maintainer's bot token or GitHub App first): ledger conflicts drive "
-        "most churn, and it touches only ledgers, so it can run in its own lane beside the review-loop "
-        "work."
+        "3. **0608** (P1, resume PRs #457 and #458, both Stage 4 halted and `UNSTABLE`): restores reason comments as "
+        "`# why:` lines. Run #457 then #458 unless their touch sets are shown to be disjoint."
     ),
     (
-        "4. **0376** (P0, in progress): it is already running and owns the in-flow conflict resolver, so "
-        "it finishes before any other review-loop change."
+        "4. **0588** (P2, resume Coherence PR #96): the bookkeeping-only CI gate and KB index removal. It is the first "
+        "Coherence lane flow, so it runs before 0632."
     ),
     (
-        "5. **0407** (P0): stop re-running the full ensemble when nothing reviewable changed; it changes "
-        "the review loop, so it runs alone after 0376 lands and not together with 0255."
+        "5. **0632** (P2, resume Coherence PR #95): extends the import-cycle ratchet to root-level modules. It "
+        "touches the same Coherence CI surface as 0588, so it follows it."
     ),
     (
-        "6. **0255** (P0): the resolver starts on the first pipeline failure and fixes every failure of "
-        "the run; it goes after 0407 so the skip rule is in place before the resolver changes the loop."
+        "6. **0535** (P2, resume `hac-runnerspec-single-source`): RunnerSpec single source and the GitForge Protocol. Its "
+        "prerequisite PR #428 has merged; re-sync the checkpoint onto `main` (with 0639 fixed) before resuming."
     ),
     (
-        "7. **0409** (P1): a rejected finding or a no-change resolver pass should not start another full "
-        "review; it builds on 0407 and 0255, so it follows them."
+        "7. **0519** (P1, resume `admission-remote-in-flight`): its checkpoint waits on `lazy_exports.py`, which "
+        "the stage-registry flow of 0535 releases. Resume only after 0535 lands."
     ),
     (
-        "8. **0197 and 0216** (in progress, P2): held behind the pipeline-time flows, so they start only "
-        "after 0403, 0404, 0405 and 0419 land and the faster pipeline is live."
+        "8. **0625** (P1, todo): a Stage 3 or 4 quota exit halts idle for 2 hours instead of stepping down the model "
+        "ladder. This incident is that failure, so the fix goes next, on the same lane as the resumes."
+    ),
+    (
+        "9. **0617** (P1, in progress): Stage 5 calibrate must fail closed unless execute succeeded and a review consensus "
+        "is posted. It guards the calibration numbers the other flows rely on."
+    ),
+    (
+        "10. **0403, 0404 and 0405** (P1, in progress): pipeline time, the lane the maintainer asked for first. Start them "
+        "after the resumes; 0405 has a partial PR (#200, 2026-11-14) and keeps its scope."
+    ),
+    (
+        "Then **0255** (P0, todo: the resolver starts on the first pipeline failure, now unblocked by 0407) and **0409** "
+        "(P1, todo: builds on 0407 and 0255), in that order, one flow at a time."
     ),
 ]
 
@@ -476,6 +491,83 @@ NEXT_EXECUTION_SEQUENCE: list[str] = [
 # judgement rather than a truncated first paragraph. Insertion order is the
 # matrix row order (priority blocks, hand-curated within each block).
 OVERRIDES: dict[str, dict[str, str]] = {
+    "0639": {
+        "priority": "**P0**",
+        "impact": "High",
+        "sizing": "S",
+        "domain": "Flow / CI / Architecture",
+        "notes": "Fix first: origin/main (27b4197e7) red on Test - Unit and Test - Stress after the 2026-11-27 burst (root import cycle from #432 plus #456, and test_plan_scope_guard assumptions). Blocks every flow that syncs onto main.",
+    },
+    "0619": {
+        "priority": "**P1**",
+        "impact": "High",
+        "sizing": "M",
+        "domain": "Flow / Stages 4-5",
+        "notes": "Parked on quota: resume stage4-main-baseline-guard from checkpoint on the claude ladder. Stops Stage 4 and 5 from blaming PRs for a red origin/main. Goes before any flow lands on the red main from 0639.",
+    },
+    "0608": {
+        "priority": "**P1**",
+        "impact": "High",
+        "sizing": "M",
+        "domain": "Self-explaining code / Flow",
+        "notes": "Parked on quota: resume PR #457 (hac-restore-why-cli-entrypoint) and PR #458 (hac-restore-why-launcher-batch), both Stage 4 halted and UNSTABLE. Restores reason comments deleted by 0153 slices as # why: lines.",
+    },
+    "0588": {
+        "priority": "**P2**",
+        "impact": "Medium",
+        "sizing": "M",
+        "domain": "Coherence / CI",
+        "notes": "Parked on quota: resume Coherence PR #96 (coherence-bookkeeping-gate) from checkpoint. Ports the bookkeeping-only CI gate, the self-explaining check and the KB index removal to holon-coherence.",
+    },
+    "0632": {
+        "priority": "**P2**",
+        "impact": "Medium",
+        "sizing": "S",
+        "domain": "Coherence / Architecture",
+        "notes": "Parked on quota: resume Coherence PR #95 (coherence-root-import-cycle) from checkpoint. Extends the import-cycle ratchet to root-level modules; runs after 0588.",
+    },
+    "0535": {
+        "priority": "**P2**",
+        "impact": "High",
+        "sizing": "L",
+        "domain": "Architecture / Runners / Git",
+        "notes": "Parked on quota: resume hac-runnerspec-single-source from checkpoint after re-syncing onto main. Its prerequisite PR #428 has merged. Burst PRs #431 and #437 touched the same stage registry, so re-verify before resuming.",
+    },
+    "0519": {
+        "priority": "**P1**",
+        "impact": "High",
+        "sizing": "M",
+        "domain": "Flow / Checkpoints",
+        "notes": "Parked on quota: resume admission-remote-in-flight after 0535 lands; its checkpoint waits on lazy_exports.py, which the stage-registry flow releases.",
+    },
+    "0617": {
+        "priority": "**P1**",
+        "impact": "High",
+        "sizing": "M",
+        "domain": "Flow / Stage 5",
+        "notes": "Stage 5 calibrate must fail closed unless execute succeeded and a review consensus is posted. Starts after the resumes; guards the calibration numbers.",
+    },
+    "0403": {
+        "priority": "**P1**",
+        "impact": "High",
+        "sizing": "M",
+        "domain": "CI / Pipeline time",
+        "notes": "In progress: no full CI run for commits that only touch bookkeeping files. Pipeline time first, with 0404 and 0405.",
+    },
+    "0404": {
+        "priority": "**P1**",
+        "impact": "High",
+        "sizing": "S",
+        "domain": "CI / Timing gates",
+        "notes": "In progress: the 600 s timing ceiling on the macOS unit job fails pull requests on runner variance. Fix with 0403 and 0405.",
+    },
+    "0405": {
+        "priority": "**P1**",
+        "impact": "High",
+        "sizing": "M",
+        "domain": "Tests / CI",
+        "notes": "In progress: clean up unnecessary unit tests. Partial PR #200 (2026-11-14) only; scope unchanged. Run with 0403 and 0404.",
+    },
     "0407": {
         "priority": "**P0**",
         "impact": "High",
@@ -594,27 +686,6 @@ OVERRIDES: dict[str, dict[str, str]] = {
         "sizing": "M",
         "domain": "Build / DevEx",
         "notes": "CI waits react within seconds of a check finishing instead of polling every two minutes.",
-    },
-    "0403": {
-        "priority": "**P1**",
-        "impact": "High",
-        "sizing": "L",
-        "domain": "Build / DevEx",
-        "notes": "In progress. No full CI run for commits that only touch bookkeeping files.",
-    },
-    "0404": {
-        "priority": "**P1**",
-        "impact": "High",
-        "sizing": "M",
-        "domain": "Build / DevEx",
-        "notes": "The 600 s timing ceiling on the macOS unit job fails pull requests on runner variance; fix the ceiling or shrink the suite (0405).",
-    },
-    "0405": {
-        "priority": "**P1**",
-        "impact": "Medium",
-        "sizing": "M",
-        "domain": "Build / DevEx",
-        "notes": "In progress. Remove unnecessary unit tests: ubuntu about 4 min, workspace survival about 7 min, macOS over 8 min.",
     },
     "0408": {
         "priority": "**P1**",
@@ -2389,6 +2460,16 @@ def generate_triage_document(
                 "current bean-progress output; the script itself was unchanged."
             ),
             "",
+            ("78. **Burst merge, flow recovery and quota halt (Beans 0368, 0528 – 0638, 2026-11-27 and 2026-11-30):**"),
+            (
+                "    - HAC PRs #428 to #456 and Coherence PRs #86 to #94 merged in one burst (2026-11-27 23:38Z to 23:45Z); `main` of `holon-agentic-coder` is red (`0639`)."
+            ),
+            (
+                "    - Completed since the 2026-11-24 checkpoint: `0368`, `0528`, `0544`, `0599`, `0601`, `0602`, `0606`, `0607`, `0610`, `0611`, `0612`, `0614`, `0615`, `0616`, `0618`, `0621`, `0622`, `0623`, `0627`, `0631`, `0635`, `0638`."
+            ),
+            (
+                "    - Quota halt on 2026-11-30: antigravity-agent `QUOTA_EXHAUSTED` until about 2026-12-03T10:53Z stopped seven flows as `failed` with checkpoints kept; they are parked on `0535`, `0619`, `0608`, `0588`, `0632` and `0519`."
+            ),
             "---",
             "",
             "## Active Beans Triage and Prioritisation Matrix",

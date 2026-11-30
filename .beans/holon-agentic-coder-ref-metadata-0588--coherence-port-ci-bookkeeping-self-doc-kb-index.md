@@ -10,7 +10,7 @@ tags:
   - hygiene
   - invariants
 created_at: 2026-11-27T00:33:33Z
-updated_at: 2026-11-28T00:03:59Z
+updated_at: 2026-11-30T23:15:27Z
 ---
 
 ## Problem
@@ -73,3 +73,8 @@ updated_at: 2026-11-28T00:03:59Z
   CI-tested heads (`66.7%`, `160/240` check-runs)** still ran full CI on `chore(review)` and `chore(calibration)`
   commits (taking up to `15.55 min` on `COH #88`'s `chore(calibration)`). `PR #86` (`6976c7b`) has now merged,
   unblocking `coherence-bookkeeping-gate` for resume/re-cut.
+
+## Flow status
+
+- parked 2026-11-30T23:15:26Z: flow `coherence-bookkeeping-gate` stopped on antigravity-agent quota (RESOURCE_EXHAUSTED,
+  resets ~2026-12-03T10:53Z); resume from checkpoint. Open PR: PR #96 (open).
