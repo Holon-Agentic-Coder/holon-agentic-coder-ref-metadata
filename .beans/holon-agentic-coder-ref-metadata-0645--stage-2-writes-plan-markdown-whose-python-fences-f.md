@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0645
 title: "Stage 2 writes plan markdown whose python fences fail ruff format, halting the Stage 4 resolver pre-push lint"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - holon-coherence
   - flow
 created_at: 2026-11-30T23:53:36Z
-updated_at: 2026-12-01T02:25:38Z
+updated_at: 2026-12-01T02:45:50Z
 ---
 
 ## Notes
@@ -52,3 +52,19 @@ updated_at: 2026-12-01T02:25:38Z
 - Regression tests run under `uv run pytest`.
 
 ## Resolution
+
+Delivered via [PR #461](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/461) and merged into `main`
+(`2ce240a`):
+
+- **Key Architectural Deliverables**: `plan_artifact_format.py` formats the python fences of Stage 2 plan markdown and
+  the Stage 5 calibration report with ruff before they are committed; the planner and calibration commit paths call it;
+  the review loop's resolver pre-push gate no longer halts on formatting failures limited to the flow's own `plans/`
+  artifacts.
+- **Verification & Tests**: `test_plan_artifact_format.py`, `test_planner_plan_fence_format.py` (committed fence passes
+  `ruff format --check`), `test_review_loop_plan_artifacts.py`, `tests/flow/review/test_resolver_touch_set.py`
+  (formatting failure on flow `plans/` artifacts is not a halt), and `test_calibration_commit.py`. Merge-time CI on
+  `2ce240a`: Test - Unit and Test - Stress succeeded. Head `34361de6` was APPROVED with calibration success and no
+  outstanding gates (`pr_readiness.py --record`).
+- **Holon Flow Traversal**: Intent, plan, execute, review loop and calibration completed
+  (`I-1796086180-plan-fence-ruff-format`). The `executions/` Prettier formatting is covered by a follow-up bean, not
+  this one.
