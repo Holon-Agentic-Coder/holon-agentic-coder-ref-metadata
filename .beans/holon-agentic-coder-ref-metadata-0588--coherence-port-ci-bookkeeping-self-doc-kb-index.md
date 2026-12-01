@@ -10,7 +10,7 @@ tags:
   - hygiene
   - invariants
 created_at: 2026-11-27T00:33:33Z
-updated_at: 2026-11-30T23:15:27Z
+updated_at: 2026-12-01T04:27:47Z
 ---
 
 ## Problem
@@ -78,3 +78,13 @@ updated_at: 2026-11-30T23:15:27Z
 
 - parked 2026-11-30T23:15:26Z: flow `coherence-bookkeeping-gate` stopped on antigravity-agent quota (RESOURCE_EXHAUSTED,
   resets ~2026-12-03T10:53Z); resume from checkpoint. Open PR: PR #96 (open).
+- **Progress (`coherence-bookkeeping-gate`):** merged as
+  [PR #96](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/96) (merge commit `9ecf5db916`, head `bb1b6204`,
+  review `APPROVED` on `792b3868`, calibration
+  `plans/I-1795823812-coherence-bookkeeping-gate/P-1795823834-ANA-G4N_calibration.md`, 10/10 PR checks `SUCCESS`, main
+  CI green on `9ecf5db`). Delivers `scripts/ci_bookkeeping_gate.py` + `scripts/ci_bookkeeping_api.py`, the
+  `.github/actions/bookkeeping-gate` composite action wired into the unit, integration, hygiene, make and docker-build
+  workflows, and `tests/test_ci_bookkeeping_gate.py`. Self-explaining enforcement already exists as the AST-based
+  `tests/test_repo_self_doc.py`. Bean stays `in-progress`: `module-budget-change` maintainer-actor verification is still
+  absent from `scripts/check_module_budgets.py` and the workflows on `2809ad9`. Flow worktree and all
+  `coherence-bookkeeping-gate` branches (both intents) deleted.

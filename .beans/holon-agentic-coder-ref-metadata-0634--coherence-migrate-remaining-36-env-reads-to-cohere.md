@@ -10,7 +10,7 @@ tags:
   - resilience
   - refactor
 created_at: 2026-11-27T12:12:09Z
-updated_at: 2026-12-01T02:26:43Z
+updated_at: 2026-12-01T04:27:47Z
 ---
 
 ## Notes
@@ -84,5 +84,15 @@ updated_at: 2026-12-01T02:26:43Z
   `plans/I-1796081182-coherence-env-settings-core/P-1796081208-CLA-CF5.2_calibration.md`, merge-time CI green on the PR
   head). Progress note only: the bean stays `in-progress` because the wire-log disk rotation slice is being re-cut and
   the remaining direct env reads are not yet migrated.
+- **Slice 4 (`2026-12-01`, `coherence-wire-log-rotation`):** Merged as
+  [PR #101](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/101) (merge commit `2809ad9079`, head
+  `7b3cef3e`, review `APPROVED` on `1e74856b`, calibration
+  `plans/I-1796092430-coherence-wire-log-rotation/P-1796094306-CLA-CF5.2_calibration.md`, 10/10 PR checks `SUCCESS`,
+  main CI green on `2809ad9`). Adds `proxy/wire_log_store.py` (turn files capped at `MAX_TURN_FILES = 500`,
+  `transactions.jsonl` rotated past 5 MiB) and `wire_log_files.py`, tested in `tests/proxy/test_wire_log_store.py` and
+  `tests/test_wire_log_files.py`: the wire-log disk-retention item is delivered. Superseded PR #99
+  (`coherence-wire-log-retention`) branches deleted. Bean stays `in-progress`: direct env reads remain on `2809ad9` at
+  `commands/start.py:371` (`os.environ.get(HOST_LOCAL_ENV_VAR)`) and `commands/agents.py:223`
+  (`os.environ.get("HOLON_PROXY_PORT")` for the invalid-port warning), so the env-migration item is not fully delivered.
 
 ## Resolution
