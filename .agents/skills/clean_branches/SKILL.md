@@ -147,7 +147,17 @@ fi
 
 ### Step 3: Audit & Clean Up Worktrees
 
-For each repository that has temporary feature or fix worktrees (e.g. `feat-*`, `fix-*`, `I-*`):
+For each repository that has temporary feature or fix worktrees (e.g. `feat-*`, `fix-*`, `flow-*`, `I-*`):
+
+0. **Live-Runner & Parked-Checkpoint Guard (mandatory before any removal)**:
+   - Check `<repo_bare_dir>/holon-flow-run-<slug>.lock` with a non-blocking shared `flock`
+     (`fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)`) and check `ps -A -o args=` for the worktree path or slug
+     (`flow-<slug>`, `run_holon_flow.py`, `holon flow`). If a live runner holds the lock or appears in `ps`, **do not
+     delete** the worktree — even if its PR is `MERGED`.
+   - Check `<worktree_dir>/.holon/flow/checkpoint-*.json`. If any checkpoint exists and is not completed
+     (`current_stage != "completed"`, `"calibrate"` not in `completed_stages`, or `admission.status == "blocked"` /
+     `admission.state == "blocked"`), and its PR is not `MERGED`/`CLOSED`, **do not delete** the worktree — even if
+     `git log origin/main..HEAD` is empty on `flow-<slug>`.
 
 1. **Check Working Tree Status**: Ensure there are no uncommitted or untracked changes that need preservation:
 
@@ -243,11 +253,13 @@ For each repository that has temporary feature or fix worktrees (e.g. `feat-*`, 
    ```
 
    Proceed only when **all** of these hold:
-   1. The path is absent from the registry and has no `.git` gitfile and no `.git` directory of its own.
-   2. `git -C "$d" status` fails with _"this operation must be run in a work tree"_, so Git was not tracking any
+   1. No live `holon-flow-run-*.lock` `flock` in `<repo>/.git/` or live `ps` process references the directory or its
+      slug, and no uncompleted/blocked `.holon/flow/checkpoint-*.json` exists inside it.
+   2. The path is absent from the registry and has no `.git` gitfile and no `.git` directory of its own.
+   3. `git -C "$d" status` fails with _"this operation must be run in a work tree"_, so Git was not tracking any
       uncommitted or untracked change inside it.
-   3. The matching branch shows `MERGED`, `CLOSED`, or no PR at all on GitHub — never an open PR with live work.
-   4. You have **listed the residual contents** and confirmed they are regenerable IDE, build, or cache artefacts —
+   4. The matching branch shows `MERGED`, `CLOSED`, or no PR at all on GitHub — never an open PR with live work.
+   5. You have **listed the residual contents** and confirmed they are regenerable IDE, build, or cache artefacts —
       typically `.idea/`, `*.iml`, `.vscode/`, `__pycache__/`, `.venv/`, `dist/` — with no unique source, notes, or
       data. These artefacts are usually the entire reason `git worktree remove` left the directory behind. If anything
       looks authored, stop and report it instead of deleting.
@@ -381,12 +393,49 @@ git -C <repo_worktree> branch -vv
    git -C <repo_worktree> branch -vv | grep ': gone]' | awk '{print $1}' | xargs -r git -C <repo_worktree> branch -D
    ```
 
-2. **Clean Local Holon Flow Hierarchy Branches (`I-.../**`)**: Flow runs check out or create local
-   plan/execution/calibration branches (e.g. `.../calibrated` or `.../_`). Once the remote branches have been pruned and
-   the PR is merged, delete these local branches:
+2. **Clean Local Holon Flow Hierarchy Branches (`I-.../**`)**: Never run a blanket
+   `branch --list 'I-*' | xargs -r ... branch -D` — that destroys parked and live flow branches. Group local `I-*`
+   branches by root intent prefix (`I-<timestamp>-<slug>`), spare any prefix whose slug has a live
+   `holon-flow-run-<slug>.lock` / `ps` runner or an active/parked `.holon/flow/checkpoint-*.json`, and delete only
+   prefixes whose PR is verified `MERGED` or `CLOSED`:
 
    ```bash
-   git -C <repo_worktree> branch --list 'I-*' | xargs -r git -C <repo_worktree> branch -D
+   for intent_prefix in $(git -C <repo_worktree> for-each-ref --format='%(refname:short)' 'refs/heads/I-*' \
+     | sed -E 's/^(I-[0-9]+-[^\/]+).*/\1/' | sort -u); do
+     slug="${intent_prefix#I-*-}"
+     # Spare any prefix with a live runner or an uncompleted/parked worktree checkpoint
+     if uv run python -c '
+   import fcntl, glob, json, os, sys
+   from pathlib import Path
+   bare, slug, prefix = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+   for lp in bare.glob(f"holon-flow-run-*{slug}*.lock"):
+       fd = os.open(lp, os.O_RDONLY)
+       try:
+           fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+           fcntl.flock(fd, fcntl.LOCK_UN)
+       except OSError:
+           sys.exit(0)
+       finally:
+           os.close(fd)
+   for cp in glob.glob(f"{bare.parent}/flow-*/.holon/flow/checkpoint-*.json"):
+       data = json.loads(Path(cp).read_text())
+       done = data.get("current_stage") == "completed" or "calibrate" in (data.get("completed_stages") or [])
+       adm = data.get("admission") or (data.get("context") or {}).get("admission") or {}
+       blocked = adm.get("status") == "blocked" or adm.get("state") == "blocked"
+       if (not done or blocked) and (slug in cp or prefix in Path(cp).read_text()):
+           sys.exit(0)
+   sys.exit(1)
+   ' "<repo_bare_dir>" "$slug" "$intent_prefix" \
+       || ps -A -o args= | grep -v grep | grep -E "run_holon_flow\.py|holon flow" | grep -q "$slug"; then
+       continue
+     fi
+     pr_state=$(gh pr list --repo <owner>/<repo> --state all --search "$intent_prefix in:head" \
+       --json state --jq '[.[] | select(.state == "MERGED" or .state == "CLOSED")][0].state // empty')
+     if [ "$pr_state" = "MERGED" ] || [ "$pr_state" = "CLOSED" ]; then
+       git -C <repo_worktree> for-each-ref --format='%(refname:short)' "refs/heads/$intent_prefix/*" "refs/heads/$intent_prefix" \
+         | xargs -r -n1 git -C <repo_worktree> branch -D
+     fi
+   done
    ```
 
 3. **Clean Local Feature, Harness & Documentation Branches**: Delete local topic branches (e.g., `docs/0058-...`,

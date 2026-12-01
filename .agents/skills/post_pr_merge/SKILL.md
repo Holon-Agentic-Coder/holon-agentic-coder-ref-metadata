@@ -137,9 +137,16 @@ Locate the bean corresponding to the merged work under `.beans/`.
 
 ### Step 4: Clean Up PR Worktree & Branches
 
+Before removing any worktree, run the live-runner and checkpoint guard: verify
+`apps/<repo>/.git/holon-flow-run-<slug>.lock` is not held (`fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)` succeeds),
+`ps -A -o args=` shows no process naming the worktree path or `<slug>`, and (for any worktree whose PR is not
+`MERGED`/`CLOSED`) `.holon/flow/checkpoint-*.json` is not an active/parked checkpoint. Never remove a worktree held by a
+live runner, even after its PR merges.
+
 Remove the temporary worktree created for the flow/PR:
 
 ```bash
+# 0. Guard: confirm no live flock on apps/<repo>/.git/holon-flow-run-<slug>.lock and no live ps runner
 # 1. Remove the flow's worktree (`flow-<slug>`) or the PR worktree, and any leftover `build-images-<sha>` worktree
 git -C apps/<repo> worktree remove apps/<repo>/flow-<slug>
 git -C apps/<repo> worktree remove apps/<repo>/pr<N>-<slug>  # only if one was created
@@ -156,18 +163,20 @@ _Note: Never touch or remove `apps/<repo>/main`._
 
 #### 4a. The merged flow's branches and earlier attempts
 
-The squash merge leaves the flow's own branches behind; delete them, locally and on origin:
+The squash merge leaves the flow's own branches behind; delete them locally and on origin, scoped strictly to the merged
+intent's `I-<ts>-<slug>/` prefix (never a blanket `branch --list 'I-*'` that could hit live or parked intents):
 
 ```bash
 # Every branch of the merged intent: I-<ts>-<slug>/_, its P-.../_ and E-.../_ children and /calibrated
-git -C apps/<repo> for-each-ref --format='%(refname:short)' "refs/heads/I-*-<slug>/" | xargs -n1 git -C apps/<repo> branch -D
-git -C apps/<repo> for-each-ref --format='%(refname:lstrip=3)' "refs/remotes/origin/I-*-<slug>/" | xargs -n1 git -C apps/<repo> push origin --delete
+# Verify PR #<N> is MERGED/CLOSED and no live lock or parked checkpoint exists for <I-ts-slug>
+git -C apps/<repo> for-each-ref --format='%(refname:short)' "refs/heads/<I-ts-slug>/" | xargs -r -n1 git -C apps/<repo> branch -D
+git -C apps/<repo> for-each-ref --format='%(refname:lstrip=3)' "refs/remotes/origin/<I-ts-slug>/" | xargs -r -n1 git -C apps/<repo> push origin --delete
 ```
 
 Earlier attempts of the same bean (the same slug without its `-vN` suffix, e.g. `flow-layered-env-config` beside the
-merged `flow-layered-env-config-v2`) are superseded by the merge: remove their worktrees (`worktree remove --force` when
-the only leftovers are that attempt's own intent/plan/execution commits or ledger edits) and delete their `I-*-<slug>/`
-branches the same way.
+merged `flow-layered-env-config-v2`) are superseded by the merge: after confirming no live `holon-flow-run-<slug>.lock`
+`flock` or `ps` process holds them, remove their worktrees (`worktree remove --force` when the only leftovers are that
+attempt's own intent/plan/execution commits or ledger edits) and delete their `I-*-<slug>/` branches the same way.
 
 #### 4b. Delete stale plans (maintainer, 2026-11-23)
 
@@ -175,8 +184,11 @@ After every merge, any stale plan is deleted as well, whichever bean it belongs 
 plan** when all of these hold:
 
 - its branch is an intent or plan branch (`I-.../_` or `I-.../P-.../_`): no execution branch was ever cut from it;
-- it has no open pull request and no live process (`ps` shows no `holon flow` / `run_holon_flow.py` / role container
-  naming its slug);
+- it has no open pull request, no held `apps/<repo>/.git/holon-flow-run-<slug>.lock` (`fcntl.flock(LOCK_SH | LOCK_NB)`),
+  and no live process (`ps` shows no `holon flow` / `run_holon_flow.py` / role container naming its worktree or slug);
+- its `.holon/flow/checkpoint-*.json` is not a parked flow waiting to resume (`admission.status != "blocked"` /
+  `admission.state != "blocked"`), and it is not a freshly initialized `flow-<slug>` worktree at `origin/main` with an
+  active checkpoint;
 - `origin/main` has moved since it was cut (`git merge-base --is-ancestor origin/main HEAD` fails), so the plan was made
   against code that no longer exists.
 
@@ -190,8 +202,10 @@ bean's `todo/intent-*.json`; it is reused for the restart.
 Stale worktrees are cleaned up as well, not only stale plans. A flow worktree is **stale** when all of these hold:
 
 - it has no open pull request;
-- no live process uses it (`ps` shows no `holon flow`, `run_holon_flow.py`, role container or usage-limit waiter naming
-  its slug);
+- no live `apps/<repo>/.git/holon-flow-run-<slug>.lock` `flock` is held and no live process uses it (`ps` shows no
+  `holon flow`, `run_holon_flow.py`, role container or usage-limit waiter naming its worktree or slug);
+- its `.holon/flow/checkpoint-*.json` is not an active/parked `admission.status == "blocked"` checkpoint queued to
+  resume;
 - `origin/main` has moved since it was cut;
 - nothing has touched it for at least two hours (newest of its last commit and its `.holon/flow/checkpoint-*.json`
   mtime), so a flow that is merely between stages is never caught.

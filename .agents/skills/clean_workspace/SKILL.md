@@ -201,6 +201,16 @@ git --git-dir="$repo/.git" worktree list
 
 For every feature or task worktree (excluding `main`):
 
+0. **Live-Runner & Parked-Checkpoint Guard**:
+   - Verify no live runner holds `<repo>/.git/holon-flow-run-<slug>.lock` (`fcntl.flock(LOCK_SH | LOCK_NB)`) and no
+     `ps -A -o args=` process names the worktree path or slug (`flow-<slug>`, `run_holon_flow.py`, `holon flow`). Never
+     delete a live runner's worktree even if its PR is `MERGED`.
+   - Check `<worktree_path>/.holon/flow/checkpoint-*.json`. If a checkpoint exists and is not completed
+     (`current_stage != "completed"`, `"calibrate"` not in `completed_stages`, or `admission.status == "blocked"` /
+     `admission.state == "blocked"`), and its PR is not `MERGED`/`CLOSED`, **never delete** the worktree — even if
+     `git log origin/main..HEAD` is empty on `flow-<slug>`.
+   - Prefer `uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --git-only`, which enforces both
+     guards automatically.
 1. **Safety Check**: Verify clean status:
    ```bash
    git -C "$worktree_path" status -sb
@@ -235,11 +245,14 @@ Phase 3 removes only worktrees whose branch is merged. Unmerged leftovers are cl
 ([Step 4b and 4c](../post_pr_merge/SKILL.md#4b-delete-stale-plans-maintainer-2026-11-23)):
 
 - **Stale plan**: a flow worktree on an intent or plan branch (`I-.../_` or `I-.../P-.../_`, no execution branch cut),
-  with no open pull request, no live process, and a base that `origin/main` has moved past.
+  with no open pull request, no live `holon-flow-run-<slug>.lock` `flock` or `ps` process, no parked
+  `.holon/flow/checkpoint-*.json` (`admission.status == "blocked"` / `admission.state == "blocked"`) waiting to resume,
+  and a base that `origin/main` has moved past.
 - **Stale worktree**: any other flow worktree (superseded earlier attempt, interrupted execution branch of a paused
-  bean, detached leftover) with no open pull request, no live process (`holon flow`, `run_holon_flow.py`, role container
-  or usage-limit waiter naming its slug), a base that `origin/main` has moved past, and nothing touching it for at least
-  two hours (newest of its last commit and its `.holon/flow/checkpoint-*.json` mtime).
+  bean, detached leftover) with no open pull request, no live `holon-flow-run-<slug>.lock` `flock` and no live process
+  (`holon flow`, `run_holon_flow.py`, role container or usage-limit waiter naming its slug), no parked
+  `admission.status == "blocked"` checkpoint waiting to resume, a base that `origin/main` has moved past, and nothing
+  touching it for at least two hours (newest of its last commit and its `.holon/flow/checkpoint-*.json` mtime).
 
 For each one:
 
@@ -270,8 +283,10 @@ for repo_dir in apps/holon-agentic-coder apps/holon-coherence; do
   orphans=$(comm -23 /tmp/on_disk.txt /tmp/registered.txt)
   for d in $orphans; do
     echo "Found orphan candidate: $d"
-    # Pre-check: must be detached and contain no .git
-    if [ ! -e "$d/.git" ] && git -C "$d" status 2>&1 | grep -q "must be run in a work tree"; then
+    # Pre-check: must have no live holon-flow-run-*.lock / ps runner, no active/parked checkpoint, no .git, and be detached
+    if [ -n "$(find "$d/.holon/flow" -maxdepth 1 -name 'checkpoint-*.json' 2>/dev/null)" ]; then
+      echo "⚠️ WARNING: Directory $d contains flow checkpoints; verify completion before touching. Preserving."
+    elif [ ! -e "$d/.git" ] && git -C "$d" status 2>&1 | grep -q "must be run in a work tree"; then
       echo "Verified detached orphan directory. Residual contents:"
       ls -la "$d"
       rm -rf "$d"
@@ -293,9 +308,47 @@ In each repository's primary worktree:
    ```bash
    git -C <repo_main_worktree> branch -vv | grep ': gone]' | awk '{print $1}' | xargs -r git -C <repo_main_worktree> branch -D
    ```
-2. **Delete Local Flow Hierarchy Branches**:
+2. **Delete Local Flow Hierarchy Branches (`I-.../**`)**: Never run a blanket
+   `branch --list 'I-*' | xargs -r ... branch -D` — that destroys parked and live flow branches. Group local `I-*`
+   branches by root intent prefix (`I-<timestamp>-<slug>`), spare any prefix whose slug has a live
+   `holon-flow-run-<slug>.lock` / `ps` runner or an active/parked `.holon/flow/checkpoint-*.json`, and delete only
+   prefixes whose PR is verified `MERGED` or `CLOSED`:
    ```bash
-   git -C <repo_main_worktree> branch --list 'I-*' | xargs -r git -C <repo_main_worktree> branch -D
+   for intent_prefix in $(git -C <repo_main_worktree> for-each-ref --format='%(refname:short)' 'refs/heads/I-*' \
+     | sed -E 's/^(I-[0-9]+-[^\/]+).*/\1/' | sort -u); do
+     slug="${intent_prefix#I-*-}"
+     if uv run python -c '
+   import fcntl, glob, json, os, sys
+   from pathlib import Path
+   bare, slug, prefix = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+   for lp in bare.glob(f"holon-flow-run-*{slug}*.lock"):
+       fd = os.open(lp, os.O_RDONLY)
+       try:
+           fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+           fcntl.flock(fd, fcntl.LOCK_UN)
+       except OSError:
+           sys.exit(0)
+       finally:
+           os.close(fd)
+   for cp in glob.glob(f"{bare.parent}/flow-*/.holon/flow/checkpoint-*.json"):
+       data = json.loads(Path(cp).read_text())
+       done = data.get("current_stage") == "completed" or "calibrate" in (data.get("completed_stages") or [])
+       adm = data.get("admission") or (data.get("context") or {}).get("admission") or {}
+       blocked = adm.get("status") == "blocked" or adm.get("state") == "blocked"
+       if (not done or blocked) and (slug in cp or prefix in Path(cp).read_text()):
+           sys.exit(0)
+   sys.exit(1)
+   ' "<repo_bare_dir>" "$slug" "$intent_prefix" \
+       || ps -A -o args= | grep -v grep | grep -E "run_holon_flow\.py|holon flow" | grep -q "$slug"; then
+       continue
+     fi
+     pr_state=$(gh pr list --repo <owner>/<repo> --state all --search "$intent_prefix in:head" \
+       --json state --jq '[.[] | select(.state == "MERGED" or .state == "CLOSED")][0].state // empty')
+     if [ "$pr_state" = "MERGED" ] || [ "$pr_state" = "CLOSED" ]; then
+       git -C <repo_main_worktree> for-each-ref --format='%(refname:short)' "refs/heads/$intent_prefix/*" "refs/heads/$intent_prefix" \
+         | xargs -r -n1 git -C <repo_main_worktree> branch -D
+     fi
+   done
    ```
 3. **Delete Merged Feature Branches**:
    ```bash
@@ -347,17 +400,22 @@ python3 .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-onl
 
 ### Phase 8: Clean Transient Scratch Files in `todo/`
 
-Clean completed one-off scratch files while strictly preserving tracking documents:
+Clean completed one-off scratch files while strictly preserving tracking documents and any `todo/intent-*.json` whose
+slug matches an active/parked worktree checkpoint or live runner. Prefer the automated guard:
+
+```bash
+uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --todo-only
+```
+
+Or if inspecting manually, never delete `todo/intent-*.json` when a matching
+`apps/*/flow-<slug>/.holon/flow/checkpoint-*.json` or live `holon-flow-run-<slug>.lock` / `ps` runner exists:
 
 ```bash
 if [ -d "todo" ]; then
-  # 1. Identify and delete completed intent JSON files
-  find todo -mindepth 1 -maxdepth 1 -name "intent-*.json" -type f -exec rm -v {} +
+  # 1. Delete only ephemeral debug logs or scrap files (e.g. *.tmp, *.log) and verified-completed intent JSONs
+  uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --todo-only
 
-  # 2. Identify ephemeral debug logs or scrap files (e.g. *.tmp, *.log)
-  find todo -mindepth 1 -maxdepth 1 \( -name "*.tmp" -o -name "*.log" \) -type f -exec rm -v {} +
-
-  # 3. VERIFY PRESERVATION of persistent files
+  # 2. VERIFY PRESERVATION of persistent files
   [ -f "todo/.gitkeep" ] || touch "todo/.gitkeep"
   echo "Active files remaining in todo/:"
   ls -la todo/

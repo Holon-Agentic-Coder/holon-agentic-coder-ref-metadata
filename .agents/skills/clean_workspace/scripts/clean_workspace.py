@@ -6,6 +6,11 @@ orphaned directories, .subagent review files, and transient files in todo/.
 """
 
 import argparse
+import contextlib
+import errno
+import fcntl
+import json
+import os
 import re
 import shutil
 import subprocess
@@ -19,6 +24,9 @@ REPO_MAP: dict[str, str] = {
     "holon-agentic-coder-ref-metadata": "Holon-Agentic-Coder/holon-agentic-coder-ref-metadata",
 }
 DEFAULT_ARCHIVE_RETENTION_DAYS = 30
+RUN_LOCK_PREFIX = "holon-flow-run-"
+_SLUG_INVALID_RE = re.compile(r"[^A-Za-z0-9_-]+")
+_PATH_NAME_CHARS = r"\w.+@~\-"
 
 
 def format_rel(path: Path, root: Path | None) -> str:
@@ -198,6 +206,196 @@ def clean_remotes(repo_worktree: Path, gh_repo: str, dry_run: bool) -> list[str]
     return deleted
 
 
+def _sanitize_slug(slug: str) -> str:
+    return _SLUG_INVALID_RE.sub("-", slug.strip()).strip("-") or "task"
+
+
+def _truncate_slug(slug: str, limit: int = 32) -> str:
+    if len(slug) <= limit:
+        return slug
+    head = slug[: limit + 1]
+    cut = head[:limit] if "-" not in head[1:] else head[: head.rindex("-")]
+    return cut[:limit].rstrip("-") or slug[:limit]
+
+
+def _list_process_commands() -> list[str]:
+    code, stdout, _ = run_cmd(["ps", "-A", "-o", "args="])
+    if code != 0 or not stdout:
+        return []
+    return [line.strip() for line in stdout.splitlines() if line.strip()]
+
+
+def _names_worktree_in_command(command: str, wt_path: Path) -> bool:
+    if "clean_workspace.py" in command:
+        return False
+    candidates = {str(wt_path).rstrip("/"), os.path.abspath(wt_path).rstrip("/"), str(wt_path.resolve()).rstrip("/")}
+    return any(
+        re.search(rf"(?<![{_PATH_NAME_CHARS}/]){re.escape(path)}(?![{_PATH_NAME_CHARS}])", command)
+        for path in candidates
+        if path
+    )
+
+
+def _names_slug_in_flow_command(command: str, slug: str) -> bool:
+    if not slug or "clean_workspace.py" in command:
+        return False
+    flow_markers = ("run_holon_flow.py", "holon flow", "holon-flow", "watch_limits.py", "sandbox_executor")
+    if not any(marker in command for marker in flow_markers):
+        return False
+    for token in (slug, f"flow-{slug}", f"intent-{slug}", f"checkpoint-{slug}"):
+        if re.search(rf"(?<![A-Za-z0-9_-]){re.escape(token)}(?![A-Za-z0-9_-])", command):
+            return True
+    return False
+
+
+def _is_run_lock_held(lock_path: Path) -> bool:
+    if not lock_path.is_file():
+        return False
+    try:
+        fd = os.open(lock_path, os.O_RDONLY)
+    except OSError:
+        return False
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except OSError as exc:
+        if exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES):
+            return True
+        return True
+    else:
+        with contextlib.suppress(OSError):
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        return False
+    finally:
+        os.close(fd)
+
+
+def _read_checkpoint_json(cp_path: Path) -> dict | None:
+    try:
+        data = json.loads(cp_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _checkpoint_admission_blocked(data: dict) -> bool:
+    ctx = data.get("context")
+    candidates = (data.get("admission"), ctx.get("admission") if isinstance(ctx, dict) else None)
+    return any(
+        isinstance(adm, dict) and (adm.get("status") == "blocked" or adm.get("state") == "blocked")
+        for adm in candidates
+    )
+
+
+def _checkpoint_is_completed(data: dict) -> bool:
+    if _checkpoint_admission_blocked(data):
+        return False
+    if data.get("current_stage") == "completed" or data.get("status") == "completed":
+        return True
+    completed_stages = data.get("completed_stages")
+    return isinstance(completed_stages, list) and "calibrate" in completed_stages
+
+
+def _has_active_or_parked_checkpoint(wt_path: Path, pr_state: str | None = None) -> bool:
+    flow_dir = wt_path / ".holon" / "flow"
+    if not flow_dir.is_dir():
+        return False
+    checkpoints = sorted(flow_dir.glob("checkpoint-*.json"))
+    if not checkpoints:
+        return False
+    for cp in checkpoints:
+        data = _read_checkpoint_json(cp)
+        if data is None:
+            return True
+        if _checkpoint_admission_blocked(data):
+            return True
+        if not _checkpoint_is_completed(data) and pr_state not in ("MERGED", "CLOSED"):
+            return True
+    return False
+
+
+def _expand_slugs(raw: set[str]) -> set[str]:
+    expanded: set[str] = set()
+    for slug in raw:
+        if slug:
+            expanded.add(slug)
+            expanded.add(_sanitize_slug(slug))
+            expanded.add(_truncate_slug(slug))
+            expanded.add(_sanitize_slug(_truncate_slug(slug)))
+    return expanded
+
+
+def _worktree_slugs(wt_path: Path, branch_name: str | None = None) -> set[str]:
+    raw: set[str] = set()
+    if wt_path.name.startswith("flow-"):
+        raw.add(wt_path.name.removeprefix("flow-"))
+    else:
+        raw.add(wt_path.name)
+    flow_dir = wt_path / ".holon" / "flow"
+    if flow_dir.is_dir():
+        for cp in sorted(flow_dir.glob("checkpoint-*.json")):
+            raw.add(cp.stem.removeprefix("checkpoint-"))
+            data = _read_checkpoint_json(cp)
+            if data and isinstance(data.get("intent_slug"), str) and data["intent_slug"].strip():
+                raw.add(data["intent_slug"].strip())
+    if branch_name:
+        if branch_name.startswith("flow-"):
+            raw.add(branch_name.removeprefix("flow-"))
+        else:
+            match = re.match(r"^I-[0-9]+-([^/]+)", branch_name)
+            if match:
+                raw.add(match.group(1))
+    return _expand_slugs(raw)
+
+
+def _has_held_run_lock(bare_dir: Path, wt_path: Path, slugs: set[str]) -> bool:
+    if not bare_dir.is_dir():
+        return False
+    checked: set[Path] = set()
+    for slug in slugs:
+        lock_path = bare_dir / f"{RUN_LOCK_PREFIX}{slug}.lock"
+        checked.add(lock_path)
+        if _is_run_lock_held(lock_path):
+            return True
+    abs_wt = os.path.abspath(wt_path)
+    resolved_wt = str(wt_path.resolve())
+    for lock_path in sorted(bare_dir.glob(f"{RUN_LOCK_PREFIX}*.lock")):
+        if lock_path in checked or not _is_run_lock_held(lock_path):
+            continue
+        try:
+            data = json.loads(lock_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        lock_wt = data.get("worktree")
+        lock_slug = data.get("slug")
+        if isinstance(lock_wt, str) and (
+            os.path.abspath(lock_wt) in (abs_wt, resolved_wt) or str(Path(lock_wt).resolve()) == resolved_wt
+        ):
+            return True
+        if isinstance(lock_slug, str) and (lock_slug in slugs or _sanitize_slug(lock_slug) in slugs):
+            return True
+    return False
+
+
+def _is_live_runner(
+    bare_dir: Path,
+    wt_path: Path,
+    slugs: set[str] | None = None,
+    commands: list[str] | None = None,
+) -> bool:
+    candidate_slugs = slugs if slugs is not None else _worktree_slugs(wt_path)
+    if _has_held_run_lock(bare_dir, wt_path, candidate_slugs):
+        return True
+    process_commands = _list_process_commands() if commands is None else commands
+    for command in process_commands:
+        if _names_worktree_in_command(command, wt_path):
+            return True
+        if any(_names_slug_in_flow_command(command, slug) for slug in candidate_slugs):
+            return True
+    return False
+
+
 def clean_worktrees(
     bare_dir: Path,
     main_worktree: Path,
@@ -213,7 +411,7 @@ def clean_worktrees(
     if code != 0 or not stdout:
         return removed_worktrees, deleted_branches
 
-    # Parse porcelain output
+    process_commands = _list_process_commands()
     worktree_blocks = stdout.strip().split("\n\n")
     for block in worktree_blocks:
         lines = block.splitlines()
@@ -228,25 +426,30 @@ def clean_worktrees(
         if not wt_path or not branch_ref:
             continue
 
-        # Skip main worktree and bare repo itself
         if wt_path in (main_worktree, bare_dir):
             continue
 
         branch_name = branch_ref.replace("refs/heads/", "")
         rel_wt = format_rel(wt_path, root)
+        slugs = _worktree_slugs(wt_path, branch_name)
 
-        # Check if worktree is clean
+        if _is_live_runner(bare_dir, wt_path, slugs, commands=process_commands):
+            print(f"⚠️  Skipping live flow worktree: {rel_wt}")
+            continue
+
         if not is_git_clean(wt_path):
             print(f"⚠️  Skipping dirty worktree with uncommitted changes: {rel_wt}")
             continue
 
-        # Check if branch is merged or closed
-        is_safe = False
         pr_state = get_pr_status(gh_repo, branch_name)
+        if _has_active_or_parked_checkpoint(wt_path, pr_state=pr_state):
+            print(f"⚠️  Skipping worktree with active/parked checkpoint: {rel_wt}")
+            continue
+
+        is_safe = False
         if pr_state in ("MERGED", "CLOSED"):
             is_safe = True
         else:
-            # Check commit ancestry
             a_code, a_out, _ = run_cmd(["git", "log", "origin/main..HEAD", "--oneline"], cwd=wt_path)
             if a_code == 0 and not a_out.strip():
                 is_safe = True
@@ -256,16 +459,13 @@ def clean_worktrees(
                 removed_worktrees.append(f"[dry-run] {rel_wt}")
                 deleted_branches.append(f"[dry-run] {branch_name}")
             else:
-                # Remove worktree with --force to handle untracked/ignored files like .venv
                 r_code, _, _ = run_cmd(["git", "worktree", "remove", "--force", str(wt_path)], cwd=main_worktree)
-                # Delete lingering directory if any
                 if wt_path.exists():
                     shutil.rmtree(wt_path, ignore_errors=True)
 
                 if r_code == 0 or not wt_path.exists():
                     removed_worktrees.append(rel_wt)
 
-                # Delete branch
                 b_code, _, _ = run_cmd(["git", "branch", "-D", branch_name], cwd=main_worktree)
                 if b_code == 0:
                     deleted_branches.append(branch_name)
@@ -282,7 +482,6 @@ def clean_orphaned_dirs(bare_dir: Path, apps_dir: Path, dry_run: bool, root: Pat
     if not apps_dir.exists():
         return purged
 
-    # Get registered paths
     code, stdout, _ = run_cmd(["git", "--git-dir", str(bare_dir), "worktree", "list", "--porcelain"])
     registered: set[Path] = set()
     if code == 0 and stdout:
@@ -290,12 +489,18 @@ def clean_orphaned_dirs(bare_dir: Path, apps_dir: Path, dry_run: bool, root: Pat
             if line.startswith("worktree "):
                 registered.add(Path(line.replace("worktree ", "").strip()))
 
-    # Find directories on disk
+    process_commands = _list_process_commands()
     for item in apps_dir.iterdir():
         if not item.is_dir() or item.name == ".git" or item.name == "main" or item in registered:
             continue
 
-        # Pre-check orphan safety
+        slugs = _worktree_slugs(item)
+        if _is_live_runner(bare_dir, item, slugs, commands=process_commands):
+            continue
+
+        if _has_active_or_parked_checkpoint(item):
+            continue
+
         git_probe = item / ".git"
         if git_probe.exists():
             continue
@@ -454,6 +659,67 @@ def prune_archived_subagent_bundles(
     return pruned
 
 
+def _protected_todo_slugs_and_commands(root: Path) -> tuple[set[str], list[str]]:
+    commands = _list_process_commands()
+    raw_slugs: set[str] = set()
+    if _has_active_or_parked_checkpoint(root):
+        raw_slugs.update(_worktree_slugs(root))
+    apps_root = root / "apps"
+    if apps_root.is_dir():
+        for repo_dir in sorted(apps_root.iterdir()):
+            if not repo_dir.is_dir():
+                continue
+            bare_dir = repo_dir / ".git"
+            if bare_dir.is_dir():
+                for lock_path in sorted(bare_dir.glob(f"{RUN_LOCK_PREFIX}*.lock")):
+                    if not _is_run_lock_held(lock_path):
+                        continue
+                    raw_slugs.add(lock_path.stem.removeprefix(RUN_LOCK_PREFIX))
+                    data = _read_checkpoint_json(lock_path)
+                    if data and isinstance(data.get("slug"), str) and data["slug"].strip():
+                        raw_slugs.add(data["slug"].strip())
+            for wt_dir in sorted(repo_dir.iterdir()):
+                if not wt_dir.is_dir() or wt_dir.name in (".git", "main"):
+                    continue
+                slugs = _worktree_slugs(wt_dir)
+                if _has_active_or_parked_checkpoint(wt_dir) or _is_live_runner(
+                    bare_dir, wt_dir, slugs, commands=commands
+                ):
+                    raw_slugs.update(slugs)
+    return _expand_slugs(raw_slugs), commands
+
+
+def _intent_candidate_slugs(intent_path: Path) -> set[str]:
+    raw: set[str] = set()
+    stem = intent_path.stem
+    after_intent = stem.removeprefix("intent-")
+    if after_intent:
+        raw.add(after_intent)
+        if after_intent.startswith("modified-"):
+            raw.add(after_intent.removeprefix("modified-"))
+        without_bean = re.sub(r"^\d+-", "", after_intent)
+        if without_bean:
+            raw.add(without_bean)
+    data = _read_checkpoint_json(intent_path)
+    if data and isinstance(data.get("slug"), str) and data["slug"].strip():
+        raw.add(data["slug"].strip())
+    return _expand_slugs(raw)
+
+
+def _is_protected_intent_file(intent_path: Path, protected_slugs: set[str], commands: list[str]) -> bool:
+    candidates = _intent_candidate_slugs(intent_path)
+    if candidates & protected_slugs:
+        return True
+    for command in commands:
+        if "clean_workspace.py" in command:
+            continue
+        if intent_path.name in command:
+            return True
+        if any(_names_slug_in_flow_command(command, slug) for slug in candidates):
+            return True
+    return False
+
+
 def clean_todo_files(root: Path, dry_run: bool) -> tuple[list[str], list[str]]:
     """Clean transient scratch files in todo/ while preserving persistent documents."""
     todo_dir = root / "todo"
@@ -463,12 +729,20 @@ def clean_todo_files(root: Path, dry_run: bool) -> tuple[list[str], list[str]]:
     if not todo_dir.exists() or not todo_dir.is_dir():
         return purged, preserved
 
+    protected_slugs, commands = _protected_todo_slugs_and_commands(root)
     for item in todo_dir.iterdir():
         if item.name == ".gitkeep" or item.name.startswith("bean-triage-"):
             preserved.append(item.name)
             continue
 
-        # Delete transient patterns
+        if (
+            item.is_file()
+            and item.name.startswith("intent-")
+            and _is_protected_intent_file(item, protected_slugs, commands)
+        ):
+            preserved.append(item.name)
+            continue
+
         if item.is_file() and (item.name.startswith("intent-") or item.suffix in (".tmp", ".log", ".bak")):
             if dry_run:
                 purged.append(f"[dry-run] {item.name}")
@@ -477,7 +751,6 @@ def clean_todo_files(root: Path, dry_run: bool) -> tuple[list[str], list[str]]:
                     item.unlink()
                     purged.append(item.name)
                 except OSError:
-                    # Ignore filesystem errors if transient scratch file cannot be unlinked
                     pass
         else:
             preserved.append(item.name)

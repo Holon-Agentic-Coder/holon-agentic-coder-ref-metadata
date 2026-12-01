@@ -1,5 +1,8 @@
 """Unit test suite for clean_workspace utility script."""
 
+import fcntl
+import json
+import os
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -362,6 +365,301 @@ class TestWorktreeAndDirCleaning:
         assert "apps/orphan_wt" in purged[0]
         assert not orphan_dir.exists()
         assert registered_wt.exists()
+
+    @patch("clean_workspace.run_cmd")
+    @patch("clean_workspace.is_git_clean")
+    @patch("clean_workspace.get_pr_status")
+    def test_clean_worktrees_spares_parked_checkpoint_at_origin_main(
+        self, mock_pr_status, mock_clean, mock_run, tmp_path
+    ):
+        bare_dir = tmp_path / ".git"
+        bare_dir.mkdir()
+        main_wt = tmp_path / "main"
+        main_wt.mkdir()
+        slug = "module-budget-default-350"
+        flow_wt = tmp_path / f"flow-{slug}"
+        cp_dir = flow_wt / ".holon" / "flow"
+        cp_dir.mkdir(parents=True)
+        (cp_dir / f"checkpoint-{slug}.json").write_text(
+            json.dumps(
+                {
+                    "intent_slug": slug,
+                    "current_stage": "plan",
+                    "completed_stages": ["intent"],
+                    "admission": {"status": "blocked"},
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        porcelain = (
+            f"worktree {main_wt}\nHEAD 111111\nbranch refs/heads/main\n\n"
+            f"worktree {flow_wt}\nHEAD 111111\nbranch refs/heads/flow-{slug}\n\n"
+        )
+        mock_clean.return_value = True
+        mock_pr_status.return_value = None
+        removed_calls: list[list[str]] = []
+
+        def fake_run_cmd(cmd, cwd=None, check=False):
+            if "worktree" in cmd and "list" in cmd:
+                return (0, porcelain, "")
+            if "log" in cmd and "origin/main..HEAD" in cmd:
+                return (0, "", "")
+            if "worktree" in cmd and "remove" in cmd:
+                removed_calls.append(cmd)
+                return (0, "", "")
+            return (0, "", "")
+
+        mock_run.side_effect = fake_run_cmd
+
+        rm_wt, del_br = clean_workspace.clean_worktrees(bare_dir, main_wt, "org/repo", dry_run=False, root=tmp_path)
+
+        assert rm_wt == []
+        assert del_br == []
+        assert removed_calls == []
+        assert flow_wt.exists()
+        assert (cp_dir / f"checkpoint-{slug}.json").exists()
+
+    @patch("clean_workspace.run_cmd")
+    @patch("clean_workspace.is_git_clean")
+    @patch("clean_workspace.get_pr_status")
+    def test_clean_worktrees_spares_live_flock_even_when_pr_merged(
+        self, mock_pr_status, mock_clean, mock_run, tmp_path
+    ):
+        bare_dir = tmp_path / ".git"
+        bare_dir.mkdir()
+        main_wt = tmp_path / "main"
+        main_wt.mkdir()
+        slug = "agent-runner-spec-per-agent"
+        flow_wt = tmp_path / f"flow-{slug}"
+        flow_wt.mkdir()
+        lock_path = bare_dir / f"holon-flow-run-{slug}.lock"
+
+        porcelain = (
+            f"worktree {main_wt}\nHEAD 111111\nbranch refs/heads/main\n\n"
+            f"worktree {flow_wt}\nHEAD 222222\nbranch refs/heads/I-1795665991-{slug}/P-1/E-2/_\n\n"
+        )
+        mock_clean.return_value = True
+        mock_pr_status.return_value = "MERGED"
+        removed_calls: list[list[str]] = []
+
+        def fake_run_cmd(cmd, cwd=None, check=False):
+            if "worktree" in cmd and "list" in cmd:
+                return (0, porcelain, "")
+            if "worktree" in cmd and "remove" in cmd:
+                removed_calls.append(cmd)
+                return (0, "", "")
+            return (0, "", "")
+
+        mock_run.side_effect = fake_run_cmd
+
+        fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o644)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            rm_wt, del_br = clean_workspace.clean_worktrees(bare_dir, main_wt, "org/repo", dry_run=False, root=tmp_path)
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
+
+        assert rm_wt == []
+        assert del_br == []
+        assert removed_calls == []
+        assert flow_wt.exists()
+
+    @patch("clean_workspace.run_cmd")
+    @patch("clean_workspace.is_git_clean")
+    @patch("clean_workspace.get_pr_status")
+    def test_clean_worktrees_spares_live_ps_runner_even_when_pr_merged(
+        self, mock_pr_status, mock_clean, mock_run, tmp_path
+    ):
+        bare_dir = tmp_path / ".git"
+        bare_dir.mkdir()
+        main_wt = tmp_path / "main"
+        main_wt.mkdir()
+        slug = "live-ps-flow"
+        flow_wt = tmp_path / f"flow-{slug}"
+        flow_wt.mkdir()
+
+        porcelain = (
+            f"worktree {main_wt}\nHEAD 111111\nbranch refs/heads/main\n\n"
+            f"worktree {flow_wt}\nHEAD 222222\nbranch refs/heads/I-1795665991-{slug}/P-1/E-2/_\n\n"
+        )
+        mock_clean.return_value = True
+        mock_pr_status.return_value = "MERGED"
+
+        def fake_run_cmd(cmd, cwd=None, check=False):
+            if cmd[:1] == ["ps"]:
+                chk = f"{flow_wt}/.holon/flow/checkpoint-{slug}.json"
+                return (
+                    0,
+                    f"uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py --checkpoint {chk}",
+                    "",
+                )
+            if "worktree" in cmd and "list" in cmd:
+                return (0, porcelain, "")
+            return (0, "", "")
+
+        mock_run.side_effect = fake_run_cmd
+
+        rm_wt, del_br = clean_workspace.clean_worktrees(bare_dir, main_wt, "org/repo", dry_run=False, root=tmp_path)
+
+        assert rm_wt == []
+        assert del_br == []
+        assert flow_wt.exists()
+
+    @patch("clean_workspace.run_cmd")
+    def test_clean_orphaned_dirs_spares_parked_checkpoint_and_live_lock(self, mock_run, tmp_path):
+        apps_dir = tmp_path / "apps" / "holon-agentic-coder"
+        bare_dir = apps_dir / ".git"
+        bare_dir.mkdir(parents=True)
+
+        parked_dir = apps_dir / "flow-parked-orphan"
+        cp_dir = parked_dir / ".holon" / "flow"
+        cp_dir.mkdir(parents=True)
+        (cp_dir / "checkpoint-parked-orphan.json").write_text(
+            json.dumps({"current_stage": "plan", "completed_stages": ["intent"]}),
+            encoding="utf-8",
+        )
+
+        locked_dir = apps_dir / "flow-locked-orphan"
+        locked_dir.mkdir()
+        lock_path = bare_dir / "holon-flow-run-locked-orphan.lock"
+
+        stale_dir = apps_dir / "stale-orphan"
+        stale_dir.mkdir()
+
+        def fake_run_cmd(cmd, cwd=None, check=False):
+            if "worktree" in cmd and "list" in cmd:
+                return (0, "", "")
+            if "status" in cmd:
+                return (128, "", "fatal: this operation must be run in a work tree")
+            return (0, "", "")
+
+        mock_run.side_effect = fake_run_cmd
+
+        fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o644)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            purged = clean_workspace.clean_orphaned_dirs(bare_dir, apps_dir, dry_run=False, root=tmp_path)
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
+
+        assert purged == ["apps/holon-agentic-coder/stale-orphan"]
+        assert parked_dir.exists()
+        assert locked_dir.exists()
+        assert not stale_dir.exists()
+
+    @patch("clean_workspace._list_process_commands", return_value=[])
+    def test_clean_todo_files_spares_intents_for_active_or_parked_checkpoints(self, _mock_ps, tmp_path):
+        todo_dir = tmp_path / "todo"
+        todo_dir.mkdir()
+
+        parked_slug = "module-budget-default-350"
+        parked_cp_dir = tmp_path / "apps" / "holon-agentic-coder" / f"flow-{parked_slug}" / ".holon" / "flow"
+        parked_cp_dir.mkdir(parents=True)
+        (parked_cp_dir / f"checkpoint-{parked_slug}.json").write_text(
+            json.dumps(
+                {
+                    "intent_slug": parked_slug,
+                    "current_stage": "plan",
+                    "completed_stages": ["intent"],
+                    "admission": {"status": "blocked"},
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        done_slug = "finished-flow"
+        done_cp_dir = tmp_path / "apps" / "holon-agentic-coder" / f"flow-{done_slug}" / ".holon" / "flow"
+        done_cp_dir.mkdir(parents=True)
+        (done_cp_dir / f"checkpoint-{done_slug}.json").write_text(
+            json.dumps(
+                {
+                    "intent_slug": done_slug,
+                    "current_stage": "completed",
+                    "completed_stages": ["intent", "plan", "execute", "review", "calibrate"],
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        parked_intent = todo_dir / f"intent-0489-{parked_slug}.json"
+        parked_intent.write_text(json.dumps({"slug": parked_slug, "goal": "parked"}), encoding="utf-8")
+
+        done_intent = todo_dir / f"intent-0500-{done_slug}.json"
+        done_intent.write_text(json.dumps({"slug": done_slug, "goal": "done"}), encoding="utf-8")
+
+        purged, preserved = clean_workspace.clean_todo_files(tmp_path, dry_run=False)
+
+        assert parked_intent.exists()
+        assert parked_intent.name in preserved
+        assert not done_intent.exists()
+        assert done_intent.name in purged
+
+    @patch("clean_workspace.run_cmd")
+    @patch("clean_workspace.is_git_clean")
+    @patch("clean_workspace.get_pr_status")
+    def test_clean_worktrees_removes_completed_checkpoint_when_pr_merged_and_unlocked(
+        self, mock_pr_status, mock_clean, mock_run, tmp_path
+    ):
+        bare_dir = tmp_path / ".git"
+        bare_dir.mkdir()
+        main_wt = tmp_path / "main"
+        main_wt.mkdir()
+        slug = "completed-flow"
+        flow_wt = tmp_path / f"flow-{slug}"
+        cp_dir = flow_wt / ".holon" / "flow"
+        cp_dir.mkdir(parents=True)
+        (cp_dir / f"checkpoint-{slug}.json").write_text(
+            json.dumps(
+                {
+                    "intent_slug": slug,
+                    "current_stage": "completed",
+                    "completed_stages": ["intent", "plan", "execute", "review", "calibrate"],
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        blocked_slug = "blocked-context-state"
+        blocked_wt = tmp_path / f"flow-{blocked_slug}"
+        blocked_cp_dir = blocked_wt / ".holon" / "flow"
+        blocked_cp_dir.mkdir(parents=True)
+        (blocked_cp_dir / f"checkpoint-{blocked_slug}.json").write_text(
+            json.dumps(
+                {
+                    "intent_slug": blocked_slug,
+                    "current_stage": "plan",
+                    "completed_stages": ["intent"],
+                    "context": {"admission": {"state": "blocked"}},
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        porcelain = (
+            f"worktree {main_wt}\nHEAD 111111\nbranch refs/heads/main\n\n"
+            f"worktree {flow_wt}\nHEAD 222222\nbranch refs/heads/I-1795665991-{slug}/P-1/E-2/_\n\n"
+            f"worktree {blocked_wt}\nHEAD 111111\nbranch refs/heads/flow-{blocked_slug}\n\n"
+        )
+        mock_clean.return_value = True
+        mock_pr_status.side_effect = lambda _repo, br: "MERGED" if slug in br else None
+
+        def fake_run_cmd(cmd, cwd=None, check=False):
+            if "worktree" in cmd and "list" in cmd:
+                return (0, porcelain, "")
+            if "log" in cmd and "origin/main..HEAD" in cmd:
+                return (0, "", "")
+            return (0, "", "")
+
+        mock_run.side_effect = fake_run_cmd
+
+        rm_wt, del_br = clean_workspace.clean_worktrees(bare_dir, main_wt, "org/repo", dry_run=False, root=tmp_path)
+
+        assert rm_wt == [f"flow-{slug}"]
+        assert del_br == [f"I-1795665991-{slug}/P-1/E-2/_"]
+        assert blocked_wt.exists()
 
 
 class TestCliMain:
