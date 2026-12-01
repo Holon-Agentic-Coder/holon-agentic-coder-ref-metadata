@@ -13,7 +13,7 @@ tags:
   - concurrency
   - holon-agentic-coder
 created_at: 2026-11-09T12:17:00Z
-updated_at: 2026-11-24T11:12:00Z
+updated_at: 2026-12-01T04:34:45Z
 ---
 
 ## Problem
@@ -75,6 +75,28 @@ resolver fixes into a single commit**:
    - Verify that when `Test - Hygiene` fails on poll 1 (`pending=2, failed=1`) and `Test - Unit` fails on poll 3
      (`pending=0, failed=2`), resolver #1 is launched immediately at poll 1 without waiting for poll 3, resolver #2 is
      launched at poll 3, all pipelines are awaited, and both fixes are committed together in a single commit.
+
+## Acceptance Criteria
+
+1. The first failed check of a pipeline run starts the fixing work at once: the review loop does not wait for the
+   remaining checks of that run before the resolver begins.
+2. Before the resolver's fix is pushed, the flow waits until the pipeline run it is fixing has no pending check or the
+   CI wait budget is spent, so the push does not cancel that run.
+3. Every failed check of the fixed run that the resolver pass did not see is handed to the next resolver pass with its
+   check name, run and failed steps, without waiting for the new head's pipeline to report it again.
+4. The failure list of each fixed head (check name, run id, conclusion, failed steps) is carried in the checkpointed
+   review state, so a resumed flow and the next iteration read it from there and do not depend on the run still being
+   retrievable.
+5. Each recorded failure also carries its failing test ids and the tail of its log.
+6. A timing-gate, runner or cancelled failure is not handed to the resolver as a defect; it is rerun.
+7. `fail-fast` stays off on the test matrices, so a failed leg does not cancel its siblings.
+8. The resolver runs the tests in its own worktree before the push, so it confirms each fix without the pipeline.
+9. Reviewer findings that arrive while the resolver is working join the same push.
+10. Per-issue resolvers run in parallel in isolated worktrees, and all their fixes are verified together and committed
+    and pushed as one commit per iteration that answers every failure of the run.
+11. Hermetic tests cover a run where `Test - Hygiene` fails on poll 1 (`pending=2, failed=1`) and `Test - Unit` fails on
+    poll 3 (`pending=0, failed=2`): the resolver starts at poll 1, the push waits for poll 3, and both failures reach a
+    resolver pass without another pipeline run; `uv run pytest` passes.
 
 ## Notes
 
