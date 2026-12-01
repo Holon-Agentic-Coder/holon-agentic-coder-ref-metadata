@@ -8,7 +8,7 @@ tags:
   - self-explaining-code
   - holon-flow
 created_at: 2026-11-27T04:43:38Z
-updated_at: 2026-12-01T07:01:26Z
+updated_at: 2026-12-01T12:51:45Z
 ---
 
 ## Evidence (audit 2026-11-27T04:43Z, PRs #396, #393, #392, #390, #389, #385, #384, #382, #383, #380)
@@ -118,3 +118,6 @@ updated_at: 2026-12-01T07:01:26Z
 
 - 2026-12-01T07:01:17Z: no flow in flight; PR #466 merged. Next: restore slices for the 9 remaining source modules, the
   fixture false positive and the template-prevention slice (see Notes).
+- **Intent-check companions (`hac-restore-why-src-batch2`):** `holon intent-check` reported 0 missing companions and 97
+  advisory proposed companions (test importers, `__init__.py`, historical co-changes); all excluded because edits are
+  comment-only `# why:` additions with zero AST/behaviour changes and adding them would overlap sibling lanes.
