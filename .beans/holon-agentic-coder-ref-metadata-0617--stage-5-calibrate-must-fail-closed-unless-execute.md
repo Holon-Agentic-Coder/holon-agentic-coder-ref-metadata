@@ -9,7 +9,7 @@ tags:
   - stage-5
   - holon-agentic-coder
 created_at: 2026-11-27T07:49:17Z
-updated_at: 2026-12-01T02:46:01Z
+updated_at: 2026-12-01T03:50:32Z
 ---
 
 ## Notes
@@ -69,5 +69,8 @@ updated_at: 2026-12-01T02:46:01Z
   (`flow_guard.py`, `flow/pipeline.py`, `tests/flow/test_stage5_fail_closed.py`) is on `main`; merge-time CI and Stage 5
   calibration gates were green. Bean stays `in-progress`: the acceptance item removing the "no Stage 4 approval
   recorded" pass-through (asserted by `test_merged_head_ci_gate.py`, held by bean 0619) remains open until 0619 merges.
+- bean 0619 merged (PR #462, `d70cb875`, `2026-12-01T03:50:32Z`): the remaining acceptance item (removing the
+  `"no Stage 4 approval recorded"` pass-through asserted in `test_merged_head_ci_gate.py`) is now unblocked and can be
+  picked up from current `main`.
 
 ## Resolution
