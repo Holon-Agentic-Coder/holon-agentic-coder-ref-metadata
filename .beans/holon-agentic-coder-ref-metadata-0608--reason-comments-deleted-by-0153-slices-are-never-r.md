@@ -8,7 +8,7 @@ tags:
   - self-explaining-code
   - holon-flow
 created_at: 2026-11-27T04:43:38Z
-updated_at: 2026-11-30T23:15:26Z
+updated_at: 2026-12-01T01:04:18Z
 ---
 
 ## Evidence (audit 2026-11-27T04:43Z, PRs #396, #393, #392, #390, #389, #385, #384, #382, #383, #380)
@@ -69,6 +69,14 @@ updated_at: 2026-11-30T23:15:26Z
   `test_self_doc_modules.py` outside scope (`82b32b211` / `a0fde65c2` unpushed local commits). Worktree
   `apps/holon-agentic-coder/flow-hac-restore-why-cli-entrypoint` and checkpoint preserved: once `PR #455` merges, reset
   local unpushed commits to `1a8ce158`, sync `origin/main`, and resume Stage 4.
+
+- **Slice 4 progress (2026-12-01)**: [PR #458](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/458)
+  (`ec6fa977`, `hac-restore-why-launcher-batch`) merged into `main`: restores `# why:` comments across the governed
+  launcher modules (`apps/sandbox-executor/src/sandbox_executor/launcher/`) and adds
+  `scripts/measure_deleted_why_comments.py` (`14` unmatched removed reasons). Readiness (`pr_readiness.py --record`):
+  head `68e87ce1`, Consensus `APPROVED` (`3d1ac1b6`), Stage 5 calibration `calibrate=success`,
+  `gates: consensus=ok, calibration=ok, pipeline=ok`; merge-time CI `SUCCESS`. Bean stays `in-progress` for Slice 5 (PR
+  #457) and the `0153` template-prevention AC.
 
 ## Resolution
 
