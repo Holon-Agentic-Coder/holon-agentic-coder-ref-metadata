@@ -10,7 +10,7 @@ tags:
   - clean-code
   - hygiene
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-01T02:08:56Z
+updated_at: 2026-12-01T06:58:01Z
 ---
 
 ## Problem
@@ -83,3 +83,12 @@ package root, and misleading names mask metric/parity semantics.
   Checkpoint kept at
   `apps/holon-coherence/flow-coherence-mypy-src-gate/.holon/flow/checkpoint-coherence-mypy-src-gate.json`; resume from
   checkpoint only after the maintainer re-scopes the four modules or the override.
+
+- Progress (`2026-12-01`): [PR #102](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/102)
+  (`coherence-mypy-src-gate`, intent `I-1796099274`, merge commit `c1bee7f0`, head `77c86182`, review `APPROVED` on
+  `73d9c732`, Stage 5 calibration `plans/I-1796099274-coherence-mypy-src-gate/P-1796099296-CLA-CO5.5_calibration.md`,
+  `10/10` CI `SUCCESS`) merged into `main`: pinned `mypy==2.4.1`, minimal `[tool.mypy]` with no overrides, and
+  `mypy src` appended to the `lint` task run by the hygiene job; the 16 `src/` errors fixed in 9 modules. Supersedes the
+  parked `I-1796084001` attempt (PR #100 closed; its branches deleted). Bean remains `in-progress`: `mypy` over
+  `tests/`, removal of `_compat.py` per-request `sys.modules` probing and legacy re-export shims/`payload_cleaner.py`
+  wrappers, `ringer_orchestrator.py`/`openbrain_memory.py` still at package root, and unified CLI arg parsing.
