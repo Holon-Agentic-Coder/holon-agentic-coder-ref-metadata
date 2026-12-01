@@ -10,7 +10,7 @@ tags:
   - clean-code
   - hygiene
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-11-27T23:50:58Z
+updated_at: 2026-12-01T02:08:56Z
 ---
 
 ## Problem
@@ -75,3 +75,11 @@ package root, and misleading names mask metric/parity semantics.
   merged into `main`, deleting the 9 redundant per-module `*_self_doc.py` test files while keeping
   `tests/test_repo_self_doc.py` and updating `tests/test_scripts_self_doc.py`. Bean remains `in-progress` for CI
   `mypy`/`pyright`, `_compat.py` / legacy shim retirement, `ringer_orchestrator.py` cleanup, and CLI arg parsing.
+
+- Progress (`2026-12-01`, flow `coherence-mypy-src-gate`, intent `I-1796084001`): parked at Stage 4 (review) after
+  iteration 5. Reviewers approved 3/3 (`APPROVED`, 0 open findings) but consensus stayed blocked on R1-F1..R3-F1, a
+  second `[[tool.mypy.overrides]]` that the resolver could not apply without touching `mitm_addon.py`,
+  `proxy/routing.py`, `proxy/steps/_compat.py` and `proxy/wire_log.py` (outside the touch set; assumption A1 was false).
+  Checkpoint kept at
+  `apps/holon-coherence/flow-coherence-mypy-src-gate/.holon/flow/checkpoint-coherence-mypy-src-gate.json`; resume from
+  checkpoint only after the maintainer re-scopes the four modules or the override.
