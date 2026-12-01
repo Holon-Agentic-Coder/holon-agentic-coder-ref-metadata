@@ -8,7 +8,7 @@ tags:
   - self-explaining-code
   - holon-flow
 created_at: 2026-11-27T04:43:38Z
-updated_at: 2026-12-01T03:57:04Z
+updated_at: 2026-12-01T07:01:26Z
 ---
 
 ## Evidence (audit 2026-11-27T04:43Z, PRs #396, #393, #392, #390, #389, #385, #384, #382, #383, #380)
@@ -98,9 +98,23 @@ updated_at: 2026-12-01T03:57:04Z
     not a reason: `tests/test_self_doc_src_g.py:29` (#428), a `# why: reason` fixture string in a file since deleted.
   - **AC 3**, not started: no intent template or PR-body rule yet reports reasons kept and deleted.
 
+- **Slice 6 progress (2026-12-01T07:01:17Z, `hac-restore-why-llm-git-flow`)**:
+  [PR #466](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/466) (`7bcdb3d3`) merged into `main`:
+  restores all 22 lost reasons as `# why:` comments, 14 in `local_llm.py` (#295) and 8 in `git_flow.py` (#294), within
+  their frozen line budgets (main now holds 14 and 8 `# why:` lines). Readiness (`pr_readiness.py --record`): head
+  `d860088a` (gates: consensus=ok, calibration=ok, pipeline=ok); Stage 5 `calibrate=success`
+  (`plans/I-1796098064-hac-restore-why-llm-git-flow/P-1796099210-CLA-CO5.5_calibration.md`); PR CI 16/16 `SUCCESS`. Flow
+  worktree and `I-1796098064-*` branches removed. Remaining:
+  - **AC 2**, 16 entries in 9 source modules: `launcher/containers.py` 4 (#280), `agent_defaults.py` 3 (#303),
+    `budgets.py` 3 (#289), `flow/github/adapter.py` 1 (#307), `flow/github/pr.py` 1 (#306), `flow/git_refs.py` 1 (#305),
+    `config_env_keys.py` 1 (#292), `git.py` 1 (#288), `launcher/antigravity_mounts.py` 1 (#280).
+  - **AC 2, false positive**: `tests/test_self_doc_src_g.py:29` (#428), a `# why: reason` fixture string in a file since
+    deleted, still to be marked as not a reason.
+  - **AC 3**, not started: the 0153 intent template and PR-body rule reporting reasons kept and deleted.
+
 ## Resolution
 
 ## Flow status
 
-- 2026-12-01T03:57:04Z: no flow in flight; PRs #457 and #458 merged. Next: restore slices for the 11 remaining source
-  modules and the template-prevention slice (see Notes).
+- 2026-12-01T07:01:17Z: no flow in flight; PR #466 merged. Next: restore slices for the 9 remaining source modules, the
+  fixture false positive and the template-prevention slice (see Notes).

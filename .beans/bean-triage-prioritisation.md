@@ -1,6 +1,6 @@
 # Holon Ecosystem Bean Triage and Prioritisation Matrix
 
-**Last Updated:** 2026-12-01 07:00:53 UTC
+**Last Updated:** 2026-12-01 07:01:30 UTC
 
 ## Executive Summary
 
@@ -21,7 +21,7 @@ reviewable changed) and `0376` (in-flow conflict resolver) have now completed, s
 - **Total Tracked Beans**: 650 (excluding template)
 - **Completed**: 450 (69.2%)
 - **Scrapped / Superseded**: 17 (2.6%)
-- **Active**: 183 (28.2%), of which 35 are in progress, 146 are todo and 2 are draft
+- **Active**: 183 (28.2%), of which 36 are in progress, 145 are todo and 2 are draft
 
 Dates below are UTC, as in `gh`, the bean timestamps and the milestones.
 
@@ -1110,7 +1110,7 @@ bean has a dated parked note. No bean was closed without evidence: the burst PRs
 | **P1**   | todo        | Medium |             M             | 0629   | Record per-stage and per-turn token usage and wall timings in checkpoints                                                                                     | CLI / Telemetry                  |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             L             | 0628   | Pre-launch overlap guard scans all parked flow Touch Sets on disk                                                                                             | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             L             | 0626   | new_bean.py omits Acceptance Criteria section causing run_holon_flow pre-flight exit 2                                                                        | Architecture / Quality           |                                                                                                                                                                                                                                                       |
-| **P1**   | todo        |  High  |             L             | 0625   | Stage 3 and 4 quota exit-3 halts idle 2h instead of stepping down model ladder                                                                                | Architecture / Quality           |                                                                                                                                                                                                                                                       |
+| **P1**   | in-progress |  High  |             M             | 0625   | Stage 3 and 4 quota exit-3 halts idle 2h instead of stepping down model ladder                                                                                | Flow / Architecture              |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             M             | 0624   | Stage 4 touch_set_violation strands unpushed commits and lacks bounded re-plan recovery                                                                       | Flow / Architecture              |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             L             | 0620   | Coherence: drain 27 pending ledger fragments and configure HOLON_LEDGER_BOT_TOKEN                                                                             | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             L             | 0613   | Review loop prints zero non-defect churn and hides Reviewer 2 and 3 verdicts in flow logs                                                                     | Architecture / Quality           |                                                                                                                                                                                                                                                       |

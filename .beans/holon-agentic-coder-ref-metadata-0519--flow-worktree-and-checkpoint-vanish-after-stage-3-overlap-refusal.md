@@ -9,7 +9,7 @@ tags:
   - checkpoint
   - holon-agentic-coder
 created_at: 2026-11-26T13:10:00Z
-updated_at: 2026-11-30T23:15:27Z
+updated_at: 2026-12-01T07:01:26Z
 ---
 
 ## Problem
@@ -105,7 +105,21 @@ refuse while a runner holds the worktree.
   `apps/holon-agentic-coder/flow-admission-remote-in-flight/.holon/flow/checkpoint-admission-remote-in-flight.json` when
   `flow-hac-stage-registry-git-forge` finishes/merges or releases `lazy_exports.py`.
 
+- **Admission slice merged (2026-12-01T07:01:17Z)**:
+  [PR #467](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/467) (`37a4be30`,
+  `admission-remote-in-flight`) merged into `main`: `git fetch --prune origin` before every Stage 3 admission check
+  (fail closed on fetch failure); a flow counts as in flight only when its `I-*` branch exists on origin and its PR is
+  open or a live runner holds its worktree (new `flow/in_flight_liveness.py`); every overlap refusal logs the blocker's
+  ref, local/remote origin and PR number/state; `docs/touch_set.md` updated; tests in
+  `tests/flow/test_admission_remote_in_flight.py`. Readiness (`pr_readiness.py --record`): head `409b59fe` (gates:
+  consensus=ok, calibration=ok, pipeline=ok); Stage 5 `calibrate=success`
+  (`plans/I-1796097440-admission-remote-in-flight/P-1796097465-CLA-CF5.2_calibration.md`); PR CI 16/16 `SUCCESS`. All 5
+  stages completed; flow worktree and all `I-1796097440-*` and earlier `I-1795796714-*` branches removed.
+- **Not delivered (bean stays open)**: Acceptance item 1 (identify what removed the refused flow's worktree, checkpoint
+  and branches) and item 2 (a test or wrapper guard refusing to delete a parked flow's worktree or checkpoint) are still
+  open; #467 delivers only the "Fix (admission)" section.
+
 ## Flow status
 
-- parked 2026-11-30T23:15:27Z: flow `admission-remote-in-flight` stopped on antigravity-agent quota (RESOURCE_EXHAUSTED,
-  resets ~2026-12-03T10:53Z); resume from checkpoint. No PR open.
+- 2026-12-01T07:01:17Z: no flow in flight; PR #467 merged. Next: the worktree-removal diagnosis and the parked-worktree
+  deletion guard.

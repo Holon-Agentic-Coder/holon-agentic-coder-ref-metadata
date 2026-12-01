@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0625
 title: "Stage 3 and 4 quota exit-3 halts idle 2h instead of stepping down model ladder"
-status: todo
+status: in-progress
 type: feature
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - model-tiers
   - holon-agentic-coder
 created_at: 2026-11-27T10:55:04Z
-updated_at: 2026-11-27T15:55:01Z
+updated_at: 2026-12-01T07:01:26Z
 ---
 
 ## Notes
@@ -61,5 +61,23 @@ updated_at: 2026-11-27T15:55:01Z
 - [ ] Each fallback step records the exhausted model + reset hint and the replacement model in checkpoint/ledger logs.
 - [ ] When all ladder tiers are exhausted, the flow halts cleanly at the checkpoint without corrupting branch state.
 - [ ] Hermetic tests verify ladder step-down and full-ladder exhaustion; `uv run pytest` passes.
+
+## Progress
+
+- **Slice 1 (2026-12-01T07:01:17Z, `quota-stop-park-record`)**:
+  [PR #465](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/465) (`696a1bdc`) merged into `main`: new
+  `sandbox_executor/quota_park.py` renders and reads back the quota stop cause; `executor/outcome.py` appends
+  `(quota (resets <time>))` to quota-classified Stage 3 failure summaries; failed Stage 3 (`stages/execute.py`) and
+  Stage 4 (`stages/review.py`) results carry a `quota_park` payload (`status: parked_quota`, stage, exhausted
+  agent/model, `reset_at`, `resume_after` = reset + 60 s) saved in the checkpoint, with a `parked_quota` log line;
+  documented in `docs/budgets.md`; tests in `test_quota_park.py`, `test_executor_outcome.py`, `test_execute_steps.py`,
+  `test_review.py`. Readiness (`pr_readiness.py --record`): head `de5125b9` (gates: consensus=ok, calibration=ok,
+  pipeline=ok); Stage 5 `calibrate=success`
+  (`plans/I-1796097816-quota-stop-park-record/P-1796097840-CLA-CF5.2_calibration.md`); PR CI 16/16 `SUCCESS`. All 5
+  stages completed.
+- **Not delivered (bean stays open)**: AC 1 (automatic in-engine step-down to the next ladder model on a Stage 3/4 quota
+  exit), AC 3 (halt only once the whole ladder is exhausted) and the resolver-turn quota stop. AC 2 is partly met: the
+  exhausted model and reset hint are recorded, the replacement model is not (no step-down yet). AC 4 covers the record
+  only, not step-down or ladder exhaustion.
 
 ## Resolution
