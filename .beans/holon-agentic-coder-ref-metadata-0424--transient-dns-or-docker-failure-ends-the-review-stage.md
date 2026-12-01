@@ -10,7 +10,7 @@ tags:
   - reliability
   - holon-agentic-coder
 created_at: 2026-11-24T12:58:00Z
-updated_at: 2026-12-01T03:45:52Z
+updated_at: 2026-12-01T04:01:38Z
 ---
 
 ## Problem
@@ -64,6 +64,24 @@ Both wrappers relaunched within 50 seconds, so the network was back at once. The
 - Proposed change: retry transient container exits (`125` / `unexpected EOF`) with backoff before halting, for the
   resolver as well as the reviewer ensemble, and preserve partial resolver work (commit or save it as a patch recorded
   in the checkpoint) so a resume does not lose or trip over it.
+
+## Evidence, 2026-12-01T04:01:37Z (fifth-merge audit: Docker engine restarts end every live stage)
+
+- The exit `125` on PR #462 was not a single-container fault. The Docker Desktop engine restarted twice and every stage
+  container in flight died with `error waiting for container: unexpected EOF` in the same second:
+  - 03:04:26Z, four flows: `stage4-main-baseline-guard` (resolver, iteration 2), `coherence-bookkeeping-gate` (reviewer
+    ensemble, iteration 8), `coherence-wire-log-rotation` (planner, 30.4 min into a 35 min budget) and
+    `stage5-evaluator-plan-ev-sync` (planner, 15.5 min). `com.docker.virtualization` logs "starting with pid 36240" at
+    03:04:29Z; what stopped the engine is not in the logs read.
+  - 03:38:29Z, three flows: `coherence-wire-log-rotation` (executor, 4.8 min), `stage5-evaluator-plan-ev-sync`
+    (executor, 20.9 min) and `coherence-bookkeeping-gate` (reviewers, iteration 10). `com.docker.backend` logs
+    `POST /update/apply` at 03:38:19Z (Docker Desktop 4.100.1 to 4.101.0) and "shutting down engines" at 03:38:23Z.
+- Cost: seven stage runs ended; 71.6 min of planner and executor work was discarded (30.4 + 15.5 + 4.8 + 20.9) plus two
+  reviewer passes and one resolver pass. The hand resumes were fast (0.4 to 0.8 min after the halt, 4.7 min for #462),
+  so the loss is the redone stage, not the idle time.
+- For the retry in this bean: an engine restart takes longer than "3 tries over up to 2 minutes" may allow; the retry
+  should wait for `docker info` to succeed before it counts a try, and it applies to the planner and executor containers
+  as well as the reviewers and the resolver. Auto-resume after the halt is bean `0630`.
 
 ## Acceptance Criteria
 

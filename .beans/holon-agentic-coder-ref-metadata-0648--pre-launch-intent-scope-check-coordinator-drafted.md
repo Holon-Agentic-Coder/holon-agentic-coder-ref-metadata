@@ -8,7 +8,7 @@ tags:
   - flow
   - harness
 created_at: 2026-12-01T02:25:18Z
-updated_at: 2026-12-01T02:25:18Z
+updated_at: 2026-12-01T04:01:38Z
 ---
 
 ## Notes
@@ -27,6 +27,16 @@ Before a coordinator-drafted intent is launched, a script derives the candidate 
 gate command (mypy, ruff, budget check) on the base and list the failing files, and grep the repository for readers and
 writers of every named artifact. The intent is refused or auto-widened when the derived set is not a subset of the
 declared scope. Each assumption in the intent carries the command that tests it, run before launch.
+
+### Audit evidence, 2026-12-01T04:01:37Z (fifth-merge audit: drafting cost after the stricter scope rules)
+
+- Intent files grew with the scope rules: `intent-0639` 7.3 KB (17 scope paths, 6 criteria, 4 assumptions) and
+  `intent-0617` 6.4 KB (4 paths, 2 criteria) against `intent-0519` 17.4 KB (19 paths, 10 criteria, 10 assumptions) and
+  `intent-0643` 24.3 KB (26 paths, 11 criteria, 12 assumptions, a 4,344-character goal). The whole text is copied into
+  the target's append-only `intents.jsonl`.
+- The scope check in this bean should also report size: an intent with more than about 12 scope paths or 8 criteria is a
+  candidate to split into slices before launch, since Stage 2 took 12 to 29 min on these intents (median 18.3 min over
+  four successful planner runs today) and Stage 4 reviews every criterion on every iteration.
 
 ## Acceptance Criteria
 

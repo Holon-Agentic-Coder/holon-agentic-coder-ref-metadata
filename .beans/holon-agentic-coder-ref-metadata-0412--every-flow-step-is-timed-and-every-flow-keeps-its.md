@@ -11,7 +11,7 @@ tags:
   - timing
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-11-28T00:03:58Z
+updated_at: 2026-12-01T04:01:38Z
 ---
 
 ## Why
@@ -232,3 +232,17 @@ Instrumentation gaps from section 4 of `todo/flow-time-audit-2026-11-26.md`:
   admission wait (`27/31`), Stage 4 inner reviewer/resolver/CI splits (`27/31`), and the `~838.5 min` unexplained
   `18:06Z–20:51Z` idle gap across `HAC #442` (`145.6m`), `#443` (`173.5m`), `#444` (`169.9m`), `#448` (`171.3m`), `#449`
   (`178.3m`) (only `#448`/`#449` had logs showing `18:06Z -> 20:51Z` stop/resume).
+
+## Audit evidence, 2026-12-01T04:01:37Z (fifth-merge audit)
+
+- Of the 11 flows that ran on 2026-12-01 (claude-agent, claude-fable-5-2), five kept a log (`0588`, `0617`, `0619`,
+  `0634` rotation, `0643`, all in the session scratchpad, which a reboot clears) and six kept none (`0527` PR #97,
+  `0634` PR #98, `0639` PR #459, `0535` PR #460, `0608` PR #457, `0645` PR #461); their stage times could only be
+  estimated from commit times.
+- Still not written as their own log lines: the resolver turn per iteration (only `iteration N review: ok (x min)` is
+  logged; the resolver time must be derived from the next "Resolver pushed new head" line, 5.3 min in the one case
+  read), each push, the conflict probe and `sync: merge target` step, the CI wait inside Stage 4, the pre-flight, and
+  the time between a halt and its resume.
+- The log path is chosen by each subagent (`0588-resume3-<stamp>.log`, `flow-0643-resume1.log`, `0634-launch.log`), so
+  one flow's history is spread over three or four files with different naming; a fixed `todo/flow-<slug>.log` that
+  resumes append to would make the table mechanical.

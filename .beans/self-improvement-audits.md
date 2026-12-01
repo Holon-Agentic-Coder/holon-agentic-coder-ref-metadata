@@ -5,6 +5,90 @@ first.
 
 ## Entries
 
+### 2026-12-01T04:03:06Z — Fifth-Merge Audit
+
+- **Trigger:** fifth merge. Merged since the last entry: `holon-agentic-coder` #463, #462, #457, #460 (`4f46380e5`);
+  `holon-coherence` #98 (`5e24c3b`). The next count of five starts here.
+- **Evidence weighed:** 14 flow logs of 2026-12-01 in the session scratchpad (5 flows), 15 `.subagent` state files,
+  commit and merge times of the six PRs from `gh`, Docker Desktop host logs, `docker images`, the post-merge install and
+  bake logs, `CF-0085`..`CF-0090`, beans `0640`–`0651`.
+- **Coordinator ledger repeats flagged (high):** resume-checkpoint (`CF-0061` → `CF-0086`, a recorded rule broken again)
+  and readiness-check (`CF-0084` → `CF-0085` → `CF-0088`): bean `0655`. Intent-scope (`CF-0089`, `CF-0090`) stays with
+  `0648`.
+- **Architecture report:** [docs/ecosystem-audit-report-2026-12.md](../docs/ecosystem-audit-report-2026-12.md),
+  re-measured at `4f46380e5` / `5e24c3b`: `holon-agentic-coder` 7.7 / 10 (+0.1), `holon-coherence` 8.3 / 10 (+0.1). HAC
+  `main` is green again (#459), `RunnerSpec` is single-source (#460), `# why:` 608→645; `run_review_loop` stays at CC
+  215 and 950L; pending ledger fragments grew to 393 (HAC) and 114 (Coherence); import cycles were not re-measured by
+  tool.
+- **Beans created:** **`0652`** (image source commit and merged-not-deployed reporting), **`0653`** (single-flight,
+  input-filtered post-merge rebuild), **`0654`** (flow state files and next recommendations from live state), **`0655`**
+  (mechanical resume preflight).
+- **Beans extended:** **`0424`** (Docker engine restarts end every live stage), **`0412`** (unlogged flows and unlogged
+  steps), **`0648`** (intent size after the stricter scope rules).
+
+#### 1. Step timing (claude-agent, claude-fable-5-2, flows logged on 2026-12-01)
+
+| Step                                          | Count | Median (min) | Longest (min) | Class                         |
+| :-------------------------------------------- | ----: | -----------: | ------------: | :---------------------------- |
+| Stage 1 intent turn                           |     4 |          0.3 |           0.4 | working                       |
+| Stage 2 planner turn (success)                |     4 |         18.3 |          28.6 | working                       |
+| Stage 2 planner turn ended by engine restart  |     2 |         23.0 |          30.4 | discarded                     |
+| Stage 3 admission and overlap check           |     1 |          0.2 |           0.2 | working                       |
+| Stage 3 executor turn (success)               |     4 |          9.3 |          38.1 | working                       |
+| Stage 3 executor turn ended by engine restart |     2 |         12.9 |          20.9 | discarded                     |
+| Stage 4 reviewer pass per iteration           |    14 |         20.8 |          37.5 | working (270.1 min in total)  |
+| Stage 4 resolver turn                         |     1 |          5.3 |           5.3 | working (derived, not logged) |
+| Stage 4 CI registration wait                  |     1 |         0.03 |          0.03 | waiting on CI                 |
+| Stage 5 calibrate stage                       |     2 |          5.4 |           5.6 | 2.7 working, 1.9 CI wait      |
+| Halt to resume                                |     9 |          0.8 |          14.9 | idle                          |
+| Approved head to merge                        |     6 |         41.0 |         153.0 | waiting on a human            |
+
+**Not measured** (no log line): pre-flight, each push, the conflict probe and `sync: merge target` step, the CI wait
+inside Stage 4, each reviewer on its own, the ledger commit, promotion and publishing; six of the eleven flows (PRs #97,
+#98, #457, #459, #460, #461) kept no log at all. Logged under `0412` (extended) and `0629`.
+
+| PR (bean)         | Review iterations | Churn iterations                      | Heads today (bookkeeping or sync) | Approved head to merge (min) |
+| :---------------- | ----------------: | :------------------------------------ | :-------------------------------- | ---------------------------: |
+| HAC #463 (`0617`) |                 2 | 0                                     | 10 (5)                            |                            3 |
+| HAC #462 (`0619`) |                 3 | 1 (resolver lost to engine restart)   | 17 (10)                           |                            5 |
+| HAC #461 (`0645`) |                 2 | 0                                     | 14 (6)                            |                           13 |
+| HAC #460 (`0535`) |                 2 | 0                                     | 14 (7)                            |                          152 |
+| HAC #457 (`0608`) |       5 (3 today) | not measured (no log)                 | 10 (9)                            |                          153 |
+| COH #98 (`0634`)  |                 4 | 3 (zero resolver progress, `CF-0087`) | 12 (8)                            |                           69 |
+| COH #96 (`0588`)  |          11, open | 10 (no consensus, 157 min logged)     | not counted                       |                            — |
+
+- **Churn:** 45 of the 77 heads pushed today on the six merged PRs (58%) were bookkeeping or `main` syncs (`0403`,
+  `0588`). Two Docker engine restarts (03:04:26Z, cause not in the logs read; 03:38:23Z, a Docker Desktop update applied
+  from the GUI, 4.100.1 to 4.101.0) ended seven stage runs at once and discarded 71.6 min of planner and executor work
+  plus two reviewer passes and a resolver pass.
+- **Deployment gap:** `holon/agent-claude` was built 2026-11-27T23:47Z; the container half of #459–#463 is not running
+  in any flow while the host half is (editable install). Risk: a fix is believed active, its bean closed, and the defect
+  recurs at about 20 min per Stage 4 iteration; mixed host and container versions of one engine. `post-pr-merge` should
+  fail loudly and track "merged, not deployed" (`0652`).
+
+#### 2. Ranked suggestions
+
+1. **`0652`** (high, harness and engine): stamp images with their source commit; report and block on a host/image
+   mismatch; `post-pr-merge` tracks "merged, not deployed". Unblock `0646` first.
+2. **`0655`** (high, harness): resume preflight script (plan-tip ancestry, ruff and Prettier on flow artifacts against
+   the touch set). Would have saved about 180 min of Stage 4 in `CF-0085`, `CF-0087`, `CF-0088` and two re-cuts.
+3. **`0424`** (high, engine, extended): wait for the Docker engine and retry planner, executor, reviewer and resolver
+   containers; 71.6 min discarded today. Pairs with `0630` and `0651`.
+4. **`0654`** (high, harness): state files and next recommendations from live PR and checkpoint state; four of fifteen
+   state files are wrong now.
+5. **`0650`** (high, engine, existing): executions Prettier; PR #96 is at 11 iterations.
+6. **`0648`** (high, harness, extended): scope check also reports intent size; split intents over about 12 paths.
+7. **`0653`** (normal, harness): one image rebuild per merge batch, only when an image input changed.
+8. **`0412`** (normal, engine and wrapper, extended): one fixed log per flow and a line per step.
+
+#### 3. Examined and found in order
+
+- Halt-to-resume time is short (median 0.8 min): the coordinator resumed all seven restarted stages within a minute.
+- #463 and #461 went from approved head to merge in 3 and 13 min with two review iterations each; scoped re-review
+  worked (`iteration 2: scoped (delta 14 lines)`, 8.9 min against 19.2 min for the full pass).
+- Stage 5 relied on Stage 4 CI and waited 1.9 min on the final head; no triple push was seen (`0638` holds).
+- No new docstrings, bare catches or silent passes on either `main`; the broad-catch count is unchanged at 140.
+
 ### 2026-12-01T02:25:38Z — Fifth-Merge Audit
 
 - **Trigger:** fifth merge. Merged since the last entry: `holon-agentic-coder` #458 (`ec6fa9773`), #459, #461;
