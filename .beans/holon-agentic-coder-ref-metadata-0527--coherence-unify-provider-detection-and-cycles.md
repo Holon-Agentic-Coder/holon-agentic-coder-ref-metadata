@@ -10,7 +10,7 @@ tags:
   - extensibility
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-01T01:00:57Z
+updated_at: 2026-12-01T12:50:55Z
 ---
 
 ## Problem
@@ -102,3 +102,11 @@ multiple modules, while circular imports connect `parsers/` ↔ `providers/` and
   still baselines `payload_cleaner <-> providers` (2/4) and `reduction_passes <-> payload_cleaner` (1/1), so the
   zero-cycle acceptance item is not enforced by an automated test yet; `hybrid_cache <-> proxy` (1/1) remains open. Bean
   stays `in-progress`.
+- **Intent-check companions (`coherence-hybrid-cache-cycle`):** `holon intent-check` reported 0 missing companions and
+  13 proposed companions excluded: `src/holon_coherence/proxy/__init__.py` and `src/holon_coherence/mitm_addon.py`
+  (excluded: `proxy/scrubbing.py` stays a backwards-compatible re-export shim), `src/holon_coherence/__init__.py`
+  (excluded: `HybridCacheStore` public API unchanged), `tests/test_mitm_addon.py` (excluded: 999 lines >= 900, covered
+  by `tests/test_scrubbing.py (new)`), and 9 historical co-change files (`docs/running_mitm_sidecar_guide.md`,
+  `docs/token_reduction_measurement_plan.md`, `ca_generator.py`, `cli.py`, `commands/endpoints.py`,
+  `commands/metrics.py`, `commands/start.py`, `payload_cleaner.py`, `tests/test_cli.py`) unrelated to scrubbing
+  extraction.
