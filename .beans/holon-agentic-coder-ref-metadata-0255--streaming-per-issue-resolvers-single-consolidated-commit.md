@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0255
 title: "Streaming per-issue resolvers during Stage 4 CI & review with single consolidated commit"
-status: todo
+status: in-progress
 type: feature
 priority: critical
 tags:
@@ -13,7 +13,7 @@ tags:
   - concurrency
   - holon-agentic-coder
 created_at: 2026-11-09T12:17:00Z
-updated_at: 2026-12-01T07:00:41Z
+updated_at: 2026-12-01T12:56:07Z
 ---
 
 ## Problem
@@ -164,3 +164,8 @@ All 5 flow stages completed.
 Remaining: failing test ids and log tails per failure (AC 5), reviewer findings joining the same push (AC 9), parallel
 per-issue resolvers with one consolidated commit (AC 10), the poll-1/poll-3 hermetic scenario (AC 11), and confirmation
 of AC 1, 7 and 8. Bean stays open.
+
+- **Intent-check companions (`fixed-run-logs-and-noise-rerun`):** `holon intent-check` reported 0 missing companions, 1
+  warning (`docs/git_flow.md` shared hub), and 48 advisory proposed companions; all 48 excluded because
+  `CiInspectionInputs.log_lookup` defaults to `None`, `ci_policy.summarise_ci_checks` keeps `NEUTRAL` passing, and
+  `run_review_loop` signature is unchanged, avoiding overlap with sibling lanes.
