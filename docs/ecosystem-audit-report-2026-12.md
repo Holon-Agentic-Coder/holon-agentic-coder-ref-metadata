@@ -17,6 +17,13 @@ ratchet tests.
 
 ## 0. Refresh 2026-12-01T07:36:03Z (session start)
 
+> **2026-12-01T12:48:01Z session-start check:** `0` target commits landed since `07:36:03Z` (`holon-agentic-coder`
+> remains at `1ecfcee68`, `holon-coherence` at `3ef4677`), so all `src/` metrics and aspect scores below (`7.8 / 10`
+> HAC, `8.4 / 10` Coherence) are unchanged. Operational/runtime inspection added remediation bean **`0659`** (high:
+> `preflight_cooldown.py` provider-only key locks out `claude-opus-5-5` after a `claude-fable-5-2` model spend limit)
+> and confirmed root-cause details on `0647` (`runners/antigravity.py` hardcoded `gemini-3.8-flash*` vs `agy models`),
+> `0658`, and `0416`.
+
 Re-measured with the same AST and tokenizer script at `holon-agentic-coder@1ecfcee68` (+5 PRs `#465–#469`) and
 `holon-coherence@3ef4677` (+4 PRs `#96`, `#101–#103`).
 

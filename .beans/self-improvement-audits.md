@@ -5,6 +5,56 @@ first.
 
 ## Entries
 
+### 2026-12-01T12:48:01Z — Session-Start Audit
+
+- **Trigger:** session start. Merged since the `2026-12-01T07:36:03Z` entry: `0` target PRs (`holon-agentic-coder`
+  `1ecfcee68`, last merged `#468`; `holon-coherence` `3ef4677`, last merged `#103`). `0` open PRs in either repository
+  at audit start.
+- **Evidence weighed:** detached `origin/main` worktrees (`holon-agentic-coder@1ecfcee68`, `holon-coherence@3ef4677`),
+  harness commits `0fc7814` and `6933612`, `.agents/ledger/coordinator-failures.jsonl` (`CF-0091`..`CF-0093`), live
+  `~/.holon/preflight-cooldown/claude.json`, `holon models --json`, `holon doctor`, `agy models`, `gh 2.106.0`,
+  `slot_keeper.py`, `run_holon_flow.py`, `watch_limits.py`, and beans `0416`, `0625`, `0647`, `0648`, `0655`, `0656`,
+  `0657`, `0658`.
+- **Coordinator ledger repeats flagged (high):** no new `CF-*` rows since `CF-0093`, but the repeat-preventing beans
+  flagged at `07:36:03Z` — plan formatting (`CF-0087` -> `CF-0092`, **`0656`**), intent-scope (`CF-0089`, `CF-0090` ->
+  `CF-0093`, **`0648`**), and resume preflight (`CF-0061` -> `CF-0086`, `CF-0084` -> `CF-0085` -> `CF-0088`, **`0655`**)
+  — are still `todo` (`0650` started in-progress during this session).
+- **Architecture report:** [docs/ecosystem-audit-report-2026-12.md](../docs/ecosystem-audit-report-2026-12.md) updated
+  at `2026-12-01T12:48:01Z`: `0` commits moved on either `main`, so scores remain `holon-agentic-coder` `7.8 / 10` and
+  `holon-coherence` `8.4 / 10`; remediation notes add **`0659`** and confirmed diagnostics for `0647`, `0658`, `0416`.
+- **Step timing:** `0` target-repo flows completed or logged between `07:36:03Z` and `12:48:01Z`, so there is no new
+  per-step timing table; unmeasured steps remain tracked in `0412` and `0629`.
+- **Beans created:** **`0659`** (high: `preflight_cooldown.py` provider-only key causes `claude-fable-5-2` monthly spend
+  limit to lock out `claude-opus-5-5` for 300 s).
+- **Beans extended:** **`0647`** (root cause confirmed in `runners/antigravity.py` + live `agy models`), **`0658`**
+  (verified `gh 2.106.0` emits `event listen` hint on `stderr` with no `GH_*` toggle), **`0416`** (`watch_limits.py`
+  `LIMIT_RE` omits `monthly spend limit` / `spend limit`).
+
+#### 1. Ranked suggestions
+
+1. **`0659`** (high, new): scope `preflight_cooldown.py` markers to `(provider, model)` on model-specific spend limits
+   so probing or stepping down from `claude-fable-5-2` (`"Switch to another model to continue"`) no longer locks out
+   healthy `claude-opus-5-5` / `sonnet` / `haiku` for 300 s.
+2. **`0656`** & **`0650`** (high, existing; `0650` now in-progress): eliminate Stage 2/3 Prettier churn (`CF-0087`,
+   `CF-0092`, 5 of 9 PRs at `07:36Z` plus 11 hygiene failures on Coherence `#96`).
+3. **`0648`** & **`0655`** (high, existing): automate pre-launch exact-key/reader scope checks (`CF-0093`) and
+   checkpoint-resume preflight (`CF-0085`/`CF-0086`/`CF-0088`).
+4. **`0625`** (high, existing): classify Stage 2 planner and Stage 4 resolver quota exits as `parked_quota` and step
+   down the model ladder in-engine (`CF-0092`/spend-limit halts).
+5. **`0647`** (normal, extended): align `runners/antigravity.py` (`gemini-3.8-flash*` hardcoded) with `agy models`
+   (`gemini-4-neon`, `gemini-4-carbon`, `gemini-4-hydrogen`; no `gemini-4-argon` or `gemini-3.8-flash`) and harness
+   defaults (`slot_keeper.py`, `run_holon_flow.py`, `AGENTS.md`).
+6. **`0416`** (high, extended): fix `watch_limits.py` keychain lookup and add `spend limit` to `LIMIT_RE`.
+7. **`0658`** & **`0657`** (normal, `0658` extended): prevent `2>&1` `stderr` capture of `gh 2.106.0` `event listen`
+   hints in PR scripts/skills, and reconcile `.agents/self-improvement-audit.md` vs `.agents/subagents.md` on detached
+   worktree measurement.
+
+#### 2. Examined and found in order
+
+- Both `holon-agentic-coder` (`1ecfcee68`) and `holon-coherence` (`3ef4677`) `main` branches are clean with green CI.
+- Harness suite passes (`460 passed in 15.94s`), `check_beans.py`, `check_failure_ledger.py`, and
+  `check_main_worktrees.py` all exit `0`.
+
 ### 2026-12-01T07:36:03Z — Session-Start Audit
 
 - **Trigger:** session start. Merged since the 04:03:06Z entry: `holon-agentic-coder` #465, #466, #467, #469, #468

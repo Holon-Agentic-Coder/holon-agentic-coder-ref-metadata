@@ -8,7 +8,7 @@ tags:
   - harness
   - holon-agentic-coder
 created_at: 2026-12-01T00:31:21Z
-updated_at: 2026-12-01T00:31:21Z
+updated_at: 2026-12-01T12:47:36Z
 ---
 
 ## Notes
@@ -30,5 +30,21 @@ Proposed fix:
 
 - Make holon accept the ladder models, or fix the harness defaults to a model holon accepts.
 - Add a check that the default model in `slot_keeper.py` is accepted by `holon models --json`.
+
+### Update (2026-12-01 session-start audit): root cause confirmed in `runners/antigravity.py` and `agy models`
+
+- `apps/sandbox-executor/src/sandbox_executor/runners/antigravity.py:111-119` statically hardcodes
+  `default_model="gemini-3.8-flash-medium"` and
+  `model_capabilities=("gemini-3.8-flash", "gemini-3.8-flash-medium", "gemini-3.8-flash-high")`; nothing queries
+  `agy models`.
+- `cli/doctor.py:59` passes `validate=True` to `resolve_model(...)`, rejecting `gemini-4-neon`, while
+  `cli/preflight.py:25` and `cli/commands/_flow_resume.py:111` leave `validate=False` (default), which explains why
+  earlier `holon flow` runs passed `gemini-4-neon` through to `agy` unvalidated while `holon doctor` and `holon models`
+  reject it.
+- Live `agy models` on `2026-12-01T12:44Z` outputs `gemini-4-neon-{low,medium,high,xhigh}`,
+  `gemini-4-carbon-{low,medium,high}`, `gemini-4-hydrogen-{low,medium,high}`, orchestrator models, and claude models.
+  Neither `gemini-4-argon` nor `gemini-3.8-flash` appears in `agy models` (`gemini-4-carbon` is the middle tier).
+  Reconcile `runners/antigravity.py` (or dynamic discovery) together with `AGENTS.md`, `.agents/holon-flow.md`,
+  `slot_keeper.py`, and `run_holon_flow.py` (`FALLBACK_LADDER_ANTIGRAVITY`).
 
 ## Resolution
