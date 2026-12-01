@@ -10,7 +10,7 @@ tags:
   - reliability
   - holon-agentic-coder
 created_at: 2026-11-24T12:58:00Z
-updated_at: 2026-11-27T12:31:09Z
+updated_at: 2026-12-01T03:45:52Z
 ---
 
 ## Problem
@@ -55,6 +55,16 @@ Both wrappers relaunched within 50 seconds, so the network was back at once. The
   Stage 4 exited `failed` immediately without retrying the transient `gh` proxy reset, discarding `3/3` approval work
   and precipitating `CF-0044`. Ensure `flow/review/posting.py` uses the in-place retry wrapper.
 
+## Evidence, 2026-12-01T03:45:52Z (bean 0619 flow, PR #462)
+
+- Stage 4 review halted at iteration 2 because the **resolver** container exited `125` (`unexpected EOF`). Docker was
+  healthy immediately afterwards, so the failure was transient. The loop did not retry the container start, and the
+  resolver's partial edits were left uncommitted in the worktree (saved by hand to
+  `/private/tmp/claude-501/-Users-thomashan-git-holon-agentic-coder-ref-metadata/ad94deee-79fe-4dc3-ae1e-0efa4ff315ae/scratchpad/partial-resolver-iter2-1796094551936.patch`).
+- Proposed change: retry transient container exits (`125` / `unexpected EOF`) with backoff before halting, for the
+  resolver as well as the reviewer ensemble, and preserve partial resolver work (commit or save it as a patch recorded
+  in the checkpoint) so a resume does not lose or trip over it.
+
 ## Acceptance Criteria
 
 - `is_transient_infra_failure` classifies `docker run` exit `125`, DNS resolution failures, and connection
@@ -71,6 +81,9 @@ Both wrappers relaunched within 50 seconds, so the network was back at once. The
   errors.
 - Slice 2 (deferred): reviewer ensemble container dispatch retries exit `125` in place, persists each reviewer's result
   as soon as it finishes, and retries transient ledger push DNS errors.
+- Slice 2 also covers the resolver (evidence 2026-12-01): a resolver container exit `125` or `unexpected EOF` is retried
+  in place with backoff without consuming a review iteration, and when retries are exhausted the halt preserves the
+  resolver's partial edits (committed or saved as a patch named in the checkpoint) instead of leaving them uncommitted.
 
 ## Progress
 
