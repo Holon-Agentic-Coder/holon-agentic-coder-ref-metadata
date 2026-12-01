@@ -8,7 +8,7 @@ tags:
   - self-explaining-code
   - holon-flow
 created_at: 2026-11-27T04:43:38Z
-updated_at: 2026-12-01T01:04:18Z
+updated_at: 2026-12-01T03:57:04Z
 ---
 
 ## Evidence (audit 2026-11-27T04:43Z, PRs #396, #393, #392, #390, #389, #385, #384, #382, #383, #380)
@@ -78,10 +78,29 @@ updated_at: 2026-12-01T01:04:18Z
   `gates: consensus=ok, calibration=ok, pipeline=ok`; merge-time CI `SUCCESS`. Bean stays `in-progress` for Slice 5 (PR
   #457) and the `0153` template-prevention AC.
 
+- **Slice 5 progress (2026-12-01T03:57:04Z)**:
+  [PR #457](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/457) (`a6570aca`,
+  `hac-restore-why-cli-entrypoint`) merged into `main`: restores 9 `# why:` comments across 8 CLI/entrypoint/config
+  modules; the 10th entry (`entrypoint/taken_ids.py:34`, PR #286) is accounted for as obsolete (its `taken_plan_ids`
+  code was removed in PR #341). Readiness (`pr_readiness.py --record`): head `8b551a7c`, Consensus `APPROVED`
+  (`de8acf1c`), Stage 5 calibration `calibrate=success`
+  (`plans/I-1795819225-hac-restore-why-cli-entrypoint/P-1795819248-ANA-G4N_calibration.md`),
+  `gates: consensus=ok, calibration=ok, pipeline=ok`; merge-time CI `16/16 SUCCESS`. Flow worktree and `I-1795819225-*`
+  branches removed.
+- **Acceptance check (2026-12-01T03:57:04Z, `scripts/measure_deleted_why_comments.py --ref a6570aca`, read-only scratch
+  worktree)**: 59 slices scanned, 101 unmatched entries (the script reads historical diffs, so the count does not fall
+  as reasons are restored). 61 sit in files handled by PRs #454, #455, #458 and #457. Bean stays `in-progress`;
+  remaining:
+  - **AC 2**, 38 entries in 11 source modules no restore slice has touched (0 `# why:` lines at `a6570aca`):
+    `local_llm.py` 14 (#295), `git_flow.py` 8 (#294), `launcher/containers.py` 4 (#280), `agent_defaults.py` 3 (#303),
+    `budgets.py` 3 (#289), `flow/github/adapter.py` 1 (#307), `flow/github/pr.py` 1 (#306), `flow/git_refs.py` 1 (#305),
+    `config_env_keys.py` 1 (#292), `git.py` 1 (#288), `launcher/antigravity_mounts.py` 1 (#280). Plus 1 entry to mark as
+    not a reason: `tests/test_self_doc_src_g.py:29` (#428), a `# why: reason` fixture string in a file since deleted.
+  - **AC 3**, not started: no intent template or PR-body rule yet reports reasons kept and deleted.
+
 ## Resolution
 
 ## Flow status
 
-- parked 2026-11-30T23:15:26Z: flow `hac-restore-why-cli-entrypoint and hac-restore-why-launcher-batch` stopped on
-  antigravity-agent quota (RESOURCE_EXHAUSTED, resets ~2026-12-03T10:53Z); resume from checkpoint. Open PR: PRs #457 and
-  #458 (open, Stage 4 halted).
+- 2026-12-01T03:57:04Z: no flow in flight; PRs #457 and #458 merged. Next: restore slices for the 11 remaining source
+  modules and the template-prevention slice (see Notes).
