@@ -10,7 +10,7 @@ tags:
   - model-tiers
   - holon-agentic-coder
 created_at: 2026-11-27T10:55:04Z
-updated_at: 2026-12-01T07:36:03Z
+updated_at: 2026-12-01T12:58:26Z
 ---
 
 ## Notes
@@ -93,5 +93,10 @@ updated_at: 2026-12-01T07:36:03Z
 - Gap to cover next: classify the planner and resolver turns with the same quota classifier (preflight `_PATTERNS`
   already matches "spend limit") and write the `quota_park` record for Stage 2 and the resolver, not only Stage 3
   executor summaries and Stage 4 reviewer verdicts.
+- **Intent-check companions (`quota-intra-ladder-step-down`):** `holon intent-check` reported 0 missing companions, 1
+  warning (`docs/budgets.md` hub), and 66 advisory proposed companions (untouched imported modules/tests or
+  sibling-held/forbidden files such as `flow/review/loop.py`, `entrypoint/review_loop.py`,
+  `tests/flow/test_pipeline.py`, `tests/test_planner.py`, `tests/test_review_loop.py`, and
+  `tests/test_calibrate_sync.py`); all excluded to keep scope disjoint from `0617`, `0650`, and `0255`.
 
 ## Resolution
