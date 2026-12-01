@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0639
 title: "HAC main broken at 27b4197e7 after burst merge: preflight cycle and test_plan_scope_guard assumptions"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - ci
   - architecture
 created_at: 2026-11-28T00:01:43Z
-updated_at: 2026-11-28T00:01:43Z
+updated_at: 2026-12-01T00:18:21Z
 ---
 
 ## Notes
@@ -67,3 +67,18 @@ cut from this head inherits the red baseline, so run this bean first once a runn
 - [ ] `Test - Unit` and `Test - Stress` pass on `holon-agentic-coder/main` (`uv run pytest`).
 
 ## Resolution
+
+Delivered via [PR #459](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/459) and merged into `main`
+(`148b0c90c`):
+
+- **Key Architectural Deliverables**: broke the `preflight` <-> `preflight_cooldown` import cycle (shared cooldown
+  result types moved out of `preflight`); added valid non-empty `assumptions` to the `test_plan_scope_guard.py` fixtures
+  so Stage 1 passes and the Stage 2 scope guard is exercised. No ratchet baseline bump.
+- **Verification & Tests**: `pr_readiness.py` at merge: review APPROVED, Stage 5 calibration present, no outstanding
+  gates. CI on merge commit `148b0c90c`: `Test - Unit`, `Test - Stress`, `Test - Integration`, `Test - Hygiene`,
+  `Run Make`, `Docker Build`, `Push on main` all success.
+- **Holon Flow Traversal**: Stage 1 intent, Stage 2 plan (CLA-CF5.2), Stage 3 execution (E-1796081698-CLA-CF5.2), Stage
+  4 review APPROVED, Stage 5 calibrate=success.
+- **Post-merge follow-up (not in this bean)**: `install_holon.py` failed at the agent-pi image build
+  (`npm install @earendil-works/pi-coding-agent` inside the container: `UNABLE_TO_VERIFY_LEAF_SIGNATURE`), so the
+  rebuilt images and reinstalled `holon` CLI are not yet refreshed. Logged as a separate bean.
