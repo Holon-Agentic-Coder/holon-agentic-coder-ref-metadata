@@ -9,7 +9,7 @@ tags:
   - stage-5
   - holon-agentic-coder
 created_at: 2026-11-27T07:49:17Z
-updated_at: 2026-11-27T16:42:33Z
+updated_at: 2026-12-01T02:46:01Z
 ---
 
 ## Notes
@@ -64,5 +64,10 @@ updated_at: 2026-11-27T16:42:33Z
   deadlock where `P-1795795893` blocked `Bean 0590` (`stage1-requires-assumptions`, `P-1795797356`) on
   `test_dispatch.py` and `test_pipeline.py`. Remains `in-progress` and will re-cut fresh from `main` once `0590` and
   `0535` clear.
+
+- **PR #463 merged (`2026-12-01T02:45:59Z`, merge commit `769b4d15`):** the Stage 5 resume fail-closed guard
+  (`flow_guard.py`, `flow/pipeline.py`, `tests/flow/test_stage5_fail_closed.py`) is on `main`; merge-time CI and Stage 5
+  calibration gates were green. Bean stays `in-progress`: the acceptance item removing the "no Stage 4 approval
+  recorded" pass-through (asserted by `test_merged_head_ci_gate.py`, held by bean 0619) remains open until 0619 merges.
 
 ## Resolution
