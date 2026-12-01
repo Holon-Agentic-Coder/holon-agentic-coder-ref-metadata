@@ -13,7 +13,7 @@ tags:
   - concurrency
   - holon-agentic-coder
 created_at: 2026-11-09T12:17:00Z
-updated_at: 2026-12-01T04:34:45Z
+updated_at: 2026-12-01T07:00:41Z
 ---
 
 ## Problem
@@ -147,3 +147,20 @@ Consequences to design for (agent's notes):
 Measured motivation (self-improvement audit, 2026-11-24): the review stage carried 9.2 hours of idle time in three days;
 33 pipeline heads failed and each cost at least one more full run of about 8 minutes; the median pull request took 6
 pipeline runs.
+
+## Progress (PR #469)
+
+Partial slice delivered via [PR #469](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/469), merged into
+`main` (`3e9960ad`); readiness at merge: head `2d628e5a`, consensus ok, Stage 5 calibration ok, every PR check passed.
+All 5 flow stages completed.
+
+- Pre-push settle (`flow/review/fixed_run_failures.py`): the resolver's push waits for the fixed run's pending checks
+  under the CI wait budget, so the push no longer cancels the run (AC 2).
+- Per-head failure record in `review_state['fixed_runs']` (check name, run id, conclusion, failed steps,
+  classification), carried in the checkpoint (AC 4, without test ids or log tails).
+- Unseen defect failures of the fixed run are handed to the next pass as one `FIND-CI-<iter>-RUN` row; timing-gate,
+  runner and cancelled failures are recorded but never handed (AC 3, AC 6 in part: no rerun yet).
+
+Remaining: failing test ids and log tails per failure (AC 5), reviewer findings joining the same push (AC 9), parallel
+per-issue resolvers with one consolidated commit (AC 10), the poll-1/poll-3 hermetic scenario (AC 11), and confirmation
+of AC 1, 7 and 8. Bean stays open.

@@ -1,6 +1,6 @@
 # Holon Ecosystem Bean Triage and Prioritisation Matrix
 
-**Last Updated:** 2026-12-01 06:58:02 UTC
+**Last Updated:** 2026-12-01 07:00:53 UTC
 
 ## Executive Summary
 
@@ -19,9 +19,9 @@ reviewable changed) and `0376` (in-flow conflict resolver) have now completed, s
 `0255` and `0409`.
 
 - **Total Tracked Beans**: 650 (excluding template)
-- **Completed**: 449 (69.1%)
+- **Completed**: 450 (69.2%)
 - **Scrapped / Superseded**: 17 (2.6%)
-- **Active**: 184 (28.3%), of which 36 are in progress, 146 are todo and 2 are draft
+- **Active**: 183 (28.2%), of which 35 are in progress, 146 are todo and 2 are draft
 
 Dates below are UTC, as in `gh`, the bean timestamps and the milestones.
 
@@ -1105,7 +1105,6 @@ bean has a dated parked note. No bean was closed without evidence: the burst PRs
 | **P1**   | todo        |  High  |             M             | 0640   | Quota-exhausted runner gates flow launches and parks flows with a resume time                                                                                 | Ledger / Observability           |                                                                                                                                                                                                                                                       |
 | **P1**   | in-progress | Medium |             M             | 0637   | Coherence: reject missing or stale module_budgets overrides and prune dashboard and aggregation                                                               | CLI / Telemetry                  |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             L             | 0636   | HAC: drain 303 pending ledger fragments and configure HOLON_LEDGER_BOT_TOKEN                                                                                  | Architecture / Quality           |                                                                                                                                                                                                                                                       |
-| **P1**   | in-progress | Medium |             M             | 0634   | Coherence: migrate remaining 36 env reads to CoherenceSettings and bound wire-log disk                                                                        | CLI / Telemetry                  |                                                                                                                                                                                                                                                       |
 | **P1**   | in-progress | Medium |             M             | 0633   | Squash merges add Co-authored-by agent trailers and Coherence lacks hook setup                                                                                | Build / DevEx                    |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        | Medium |             M             | 0630   | Holon flow self-recovers and auto-resumes broken stages instead of halting                                                                                    | General                          |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        | Medium |             M             | 0629   | Record per-stage and per-turn token usage and wall timings in checkpoints                                                                                     | CLI / Telemetry                  |                                                                                                                                                                                                                                                       |
