@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0650
 title: "Stage 3 writes executions/E-*.md that fails Prettier, halting Stage 4 on CI hygiene"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - holon-coherence
   - flow
 created_at: 2026-12-01T02:25:43Z
-updated_at: 2026-12-01T02:25:43Z
+updated_at: 2026-12-01T12:43:28Z
 ---
 
 ## Notes
