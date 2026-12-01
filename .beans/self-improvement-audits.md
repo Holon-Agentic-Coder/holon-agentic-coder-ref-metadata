@@ -5,6 +5,26 @@ first.
 
 ## Entries
 
+### 2026-12-01T02:25:38Z — Fifth-Merge Audit
+
+- **Trigger:** fifth merge. Merged since the last entry: `holon-agentic-coder` #458 (`ec6fa9773`), #459, #461;
+  `holon-coherence` #95, #97 (`b1baf07`).
+- **Evidence weighed:** runner switch to claude-agent/claude-fable-5-2 after the antigravity quota ran out; Stage 4
+  zero-progress loops on flow-generated artifacts outside the touch set (PR #96, #98; CF-0085, CF-0087, CF-0088); intent
+  scope misses (CF-0089, PR #99); stale-plan resume refusal (CF-0086, 0631 completed); 0642 squash false positive
+  (completed); FortiGate TLS (0646); gemini-4-neon (0647); GitHub self-approval 422 (PR #457).
+- **Coordinator ledger repeats flagged:** intent-scope (0610, 0627, CF-0089, #99) is a third repeat, so high priority;
+  readiness-check (CF-0084, 0085, 0088) repeats the pattern of not running the target's own gates on flow artifacts.
+- **Timing:** no new per-step timing was measurable; the earlier not-measured steps stay with beans 0412 and 0629.
+- **Architecture report:** [docs/ecosystem-audit-report-2026-11.md](../docs/ecosystem-audit-report-2026-11.md) carries a
+  2026-12-01 delta note; no re-score, the merged PRs are small (measurement script, one Coherence provider change).
+- **Beans created:** **`0648`** (pre-launch intent scope check), **`0649`** (consensus status independent of GitHub
+  self-approval).
+- **Beans extended:** **`0645`** (generalised to executions and calibration artifacts, early zero-progress halt).
+- **Ranked:** 1. `0645` (blocks every coherence flow), 2. `0648`, 3. `0649`.
+- **Examined and in order:** 0642 and 0631 fixed; 0640, 0646, 0647 already logged; no new docstrings or comments seen in
+  the merged diffs.
+
 ### 2026-11-30T23:15:01Z — Session-Start Audit (supersedes the 2026-11-28T00:03:59Z entry's incomplete timing)
 
 - **Trigger:** session start. No new PRs merged since the previous entry: `holon-agentic-coder` `origin/main` is still

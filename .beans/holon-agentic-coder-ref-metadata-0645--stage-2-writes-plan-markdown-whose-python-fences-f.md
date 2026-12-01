@@ -9,7 +9,7 @@ tags:
   - holon-coherence
   - flow
 created_at: 2026-11-30T23:53:36Z
-updated_at: 2026-12-01T00:45:54Z
+updated_at: 2026-12-01T02:25:38Z
 ---
 
 ## Notes
@@ -32,7 +32,18 @@ updated_at: 2026-12-01T00:45:54Z
 2. And/or the resolver pre-push gate treats the flow's own `plans/` artifacts as formattable bookkeeping, so it never
    halts on the flow's own plan file.
 
+### Update (2026-12-01 audit): same class beyond plans
+
+- CF-0087 (coherence PR #98, 3 Stage 4 iterations, about 75 min with zero resolver progress): the plan fence again.
+- CF-0088 (PR #96 after the plan fix): Prettier fails on the Stage 3 executor's own `executions/E-*.md` metrics table,
+  outside the touch set, so the CI hygiene finding gets no resolver outcome for 4 iterations.
+- Generalise the fix: every Stage 2, 3 and 5 artifact (plans, executions, calibration) is formatted with Prettier and
+  ruff before it is committed, and Stage 4 treats the flow's own bookkeeping artifacts as in scope for formatting fixes.
+  Detect zero resolver progress for 2 consecutive iterations and halt with the failing path, not after 4.
+
 ## Acceptance Criteria
+
+- An executions file with a misaligned table is committed Prettier-clean (test).
 
 - A plan containing an over-long python fence is committed formatted (test asserts the committed fence passes
   `ruff format --check`).
