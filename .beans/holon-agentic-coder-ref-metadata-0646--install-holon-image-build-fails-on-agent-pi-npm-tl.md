@@ -34,3 +34,28 @@ updated_at: 2026-12-01T00:18:24Z
 - [ ] `holon --version` reports the post-merge version after the install.
 
 ## Resolution
+
+### Diagnosis (2026-12-01T00:27:49Z)
+
+- Root cause (confirmed): a FortiGate firewall on the LAN (default route 192.168.189.1) re-signs TLS for
+  registry.npmjs.org only, with its own CA (issuer O=Fortinet, CN=FG200FT923912043). github.com, pypi.org,
+  registry-1.docker.io and example.com present their real public chains.
+- The host fails the same way (`curl https://registry.npmjs.org/` gives curl error 60 on this host, three tries over 15
+  s), so the interception is not transient and not a holon-coherence proxy. No HTTPS_PROXY or NODE_EXTRA_CA_CERTS
+  reaches the build. Docker Desktop's own proxy (http.docker.internal:3128) is unrelated.
+- A plain `docker run node:22-slim npm view @anthropic-ai/claude-code version` fails with
+  UNABLE_TO_VERIFY_LEAF_SIGNATURE and reproduces without Bake. Any container npm install, with the Dockerfile unchanged,
+  hits it.
+- The "stale holon" suspicion is wrong. `holon models` marks antigravity models "Detected (session directory)"
+  (agent_defaults.py), so it reflects the local antigravity session. The string gemini-4 does not appear in HAC source
+  (only in ledgers), so gemini-4-neon was never going to be listed by the install.
+
+### Resolution
+
+- Harness/environment issue (network policy), no harness code defect. Reran `install_holon.py --skip-images`: holon
+  v0.1.0 and holon-coherence v0.1.0 reinstalled editable from the main worktrees at 148b0c90c, executables resolved,
+  images present. holon/base and holon/orchestrator were rebuilt earlier; agent-pi, agent-claude, agent-opencode,
+  agent-codex stay on the 3-day-old images until npm is reachable.
+- Remaining to unblock image rebuilds (needs the maintainer or network owner): have the Fortinet npmjs.org inspection
+  exemption lifted, or supply the Fortinet root CA to the build. The Proposed Change above stays the target-repo
+  follow-up (CA build secret and in-container preflight).
