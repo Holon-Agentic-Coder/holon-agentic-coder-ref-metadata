@@ -10,7 +10,7 @@ tags:
   - reliability
   - holon-agentic-coder
 created_at: 2026-11-24T12:58:00Z
-updated_at: 2026-12-01T04:01:38Z
+updated_at: 2026-12-01T04:12:24Z
 ---
 
 ## Problem
@@ -82,6 +82,21 @@ Both wrappers relaunched within 50 seconds, so the network was back at once. The
 - For the retry in this bean: an engine restart takes longer than "3 tries over up to 2 minutes" may allow; the retry
   should wait for `docker info` to succeed before it counts a try, and it applies to the planner and executor containers
   as well as the reviewers and the resolver. Auto-resume after the halt is bean `0630`.
+
+## Evidence, 2026-12-01T04:12:24Z (who touched Docker Desktop at the two engine restarts)
+
+- Read: the bean `0588` flow subagent transcript, the Docker Desktop host logs (`com.docker.backend`, `electron`,
+  `install.log`, `Docker.log`) and every tool call of the session between 02:50Z and 03:40Z.
+- 03:04Z restart: the backend log stops at 03:04:23Z with no shutdown line, Electron logs `before-quit` and
+  `app.exit(104)` at 03:04:26Z, a new backend starts at 03:04:27Z and the engine runs again at 03:04:43Z. The `0588`
+  subagent only probed afterwards (`docker info` 03:04:31Z, `docker version` 03:04:46Z) and relaunched its flow at
+  03:04:49Z. No agent tool call quits or restarts Docker in that window. Cause still unconfirmed.
+- 03:38Z restart: the GUI sent `POST /update/apply` at 03:38:19Z, the installer sent `/app/quit` at 03:38:23Z and
+  relaunched the app at 03:38:29Z. The `0588` subagent ran `open -a Docker` once at 03:38:47Z, after the relaunch: it
+  followed the restart and did not cause it.
+- So the subagent restarted Docker zero times and launched it once; neither engine restart is its doing. The launch was
+  still outside its brief: `CF-0091` and the new preamble bullet in `.agents/subagents.md` forbid restarting, quitting,
+  updating or pruning Docker from any subagent.
 
 ## Acceptance Criteria
 
