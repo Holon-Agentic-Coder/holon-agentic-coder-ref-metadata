@@ -1,6 +1,6 @@
 # Holon Ecosystem Bean Triage and Prioritisation Matrix
 
-**Last Updated:** 2026-12-01 07:01:30 UTC
+**Last Updated:** 2026-12-01 07:12:42 UTC
 
 ## Executive Summary
 
@@ -19,9 +19,9 @@ reviewable changed) and `0376` (in-flow conflict resolver) have now completed, s
 `0255` and `0409`.
 
 - **Total Tracked Beans**: 650 (excluding template)
-- **Completed**: 450 (69.2%)
+- **Completed**: 452 (69.5%)
 - **Scrapped / Superseded**: 17 (2.6%)
-- **Active**: 183 (28.2%), of which 36 are in progress, 145 are todo and 2 are draft
+- **Active**: 181 (27.8%), of which 37 are in progress, 142 are todo and 2 are draft
 
 Dates below are UTC, as in `gh`, the bean timestamps and the milestones.
 
@@ -1098,9 +1098,7 @@ bean has a dated parked note. No bean was closed without evidence: the burst PRs
 | **P1**   | todo        | Medium |             M             | 0649   | PR review consensus degrades to COMMENTED when the bot account is also the PR author (GitHub self-approval 422)                                               | General                          |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             L             | 0648   | Pre-launch intent scope check: coordinator-drafted intents list every file a gate or reader change must touch                                                 | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             M             | 0647   | Default antigravity model gemini-4-neon is rejected by the installed holon CLI                                                                                | Flow / Architecture              |                                                                                                                                                                                                                                                       |
-| **P1**   | todo        | Medium |             M             | 0646   | install_holon image build fails on agent-pi npm TLS certificate (UNABLE_TO_VERIFY_LEAF_SIGNATURE) after PR #459 merge                                         | Build / DevEx                    |                                                                                                                                                                                                                                                       |
-| **P1**   | todo        |  High  |             M             | 0644   | Stage 2 writes two different predicted EV values to plans.jsonl and the plan markdown; calibration silently uses the ledger row                               | Ledger / Observability           |                                                                                                                                                                                                                                                       |
-| **P1**   | todo        |  High  |             M             | 0643   | Stage 5 calibration report names the calling agent and model instead of the one that ran calibration after a checkpoint resume                                | Ledger / Observability           |                                                                                                                                                                                                                                                       |
+| **P1**   | in-progress | Medium |             M             | 0646   | install_holon image build fails on agent-pi npm TLS certificate (UNABLE_TO_VERIFY_LEAF_SIGNATURE) after PR #459 merge                                         | Build / DevEx                    |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             L             | 0641   | Audit log entry is written once, last, with its timing table or an explicit supersede marker                                                                  | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             M             | 0640   | Quota-exhausted runner gates flow launches and parks flows with a resume time                                                                                 | Ledger / Observability           |                                                                                                                                                                                                                                                       |
 | **P1**   | in-progress | Medium |             M             | 0637   | Coherence: reject missing or stale module_budgets overrides and prune dashboard and aggregation                                                               | CLI / Telemetry                  |                                                                                                                                                                                                                                                       |

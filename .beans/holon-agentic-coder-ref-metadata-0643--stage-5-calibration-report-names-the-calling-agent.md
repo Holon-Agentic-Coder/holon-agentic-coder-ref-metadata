@@ -3,14 +3,14 @@
 title:
   "Stage 5 calibration report names the calling agent and model instead of the one that ran calibration after a
   checkpoint resume"
-status: todo
+status: completed
 type: bug
 priority: normal
 tags:
   - holon-agentic-coder
   - calibration
 created_at: 2026-11-30T23:36:48Z
-updated_at: 2026-12-01T02:43:35Z
+updated_at: 2026-12-01T07:12:41Z
 ---
 
 ## Notes
@@ -42,3 +42,19 @@ updated_at: 2026-12-01T02:43:35Z
 - No report names an evaluating agent that did not run the calibration step.
 
 ## Resolution
+
+Delivered via [PR #468](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/468), merged into `main`
+(`1ecfcee68`) on 2026-12-01T07:11:31Z by the maintainer; one intent (I-1796100493-stage5-evaluator-plan-ev-sync, plan
+P-1796100517-CLA-CO5.5) covered beans 0643 and 0644.
+
+- **Readiness record** (`pr_readiness.py --record`): head `23d73381`, consensus=ok, calibration=ok (calibrate=success),
+  pipeline=ok; all 16 PR checks SUCCESS. Main CI on the merge commit: Test - Unit and Test - Stress success.
+- **Holon Flow Traversal**: all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed.
+- **Deliverables**: Stage 5 passes the flow context agent/model (the resumed runner) as
+  `evaluating_agent`/`evaluating_model` through `run_calibrate` -> `generate_calibration`; the report header labels the
+  evaluator and adds a separate "Plan Agent" line; ACT-CAL rows gain `calibration_agent`, `calibration_model`,
+  `plan_agent`, `plan_model`.
+- **Tests**: `test_calibration_evaluating_agent.py` covers a resumed Stage 5 with a different runner/model asserting
+  both labels; standalone `holon calibrate` keeps the execution-row attribution.
+- **Acceptance**: all three criteria delivered. Proposed-change item 3 (log the resume once) was not an acceptance
+  criterion and is not part of this PR.
