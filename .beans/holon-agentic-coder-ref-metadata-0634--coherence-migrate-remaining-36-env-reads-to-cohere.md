@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0634
 title: "Coherence: migrate remaining 36 env reads to CoherenceSettings and bound wire-log disk"
-status: in-progress
+status: completed
 type: task
 priority: normal
 tags:
@@ -10,7 +10,7 @@ tags:
   - resilience
   - refactor
 created_at: 2026-11-27T12:12:09Z
-updated_at: 2026-12-01T04:27:47Z
+updated_at: 2026-12-01T07:00:50Z
 ---
 
 ## Notes
@@ -49,10 +49,10 @@ updated_at: 2026-12-01T04:27:47Z
 
 ## Acceptance Criteria
 
-- [ ] All runtime `os.getenv` / import-time env freezes across the 11 remaining `src/holon_coherence/` modules route
+- [x] All runtime `os.getenv` / import-time env freezes across the 11 remaining `src/holon_coherence/` modules route
       through `CoherenceSettings.from_env()` with unit tests in `tests/test_settings.py`.
-- [ ] Wire-log disk output in `proxy/wire_log.py` enforces bounded size/file retention with unit tests.
-- [ ] `uv run pytest` and `uv run task lint` pass with zero docstrings or comments and untouched `module_budgets.json`.
+- [x] Wire-log disk output in `proxy/wire_log.py` enforces bounded size/file retention with unit tests.
+- [x] `uv run pytest` and `uv run task lint` pass with zero docstrings or comments and untouched `module_budgets.json`.
 
 ## Flow
 
@@ -95,4 +95,27 @@ updated_at: 2026-12-01T04:27:47Z
   `commands/start.py:371` (`os.environ.get(HOST_LOCAL_ENV_VAR)`) and `commands/agents.py:223`
   (`os.environ.get("HOLON_PROXY_PORT")` for the invalid-port warning), so the env-migration item is not fully delivered.
 
+- **Slice 5 (`2026-12-01`, `coherence-last-env-reads`):** Merged as
+  [PR #103](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/103) (merge commit `3ef4677`, head `d5026369`,
+  review `APPROVED` on `1236d2ac`, calibration
+  `plans/I-1796099883-coherence-last-env-reads/P-1796099945-CLA-CO5.5_calibration.md`, 10/10 PR checks `SUCCESS`, main
+  CI 6/6 green on `3ef4677`). Routes the last reads in `commands/start.py`, `commands/agents.py` and `host_local.py`
+  through `settings.py`, tested in `tests/test_settings.py`, `tests/commands/test_agents.py`,
+  `tests/commands/test_start_host_local.py` and `tests/test_host_local.py`.
+
 ## Resolution
+
+Delivered across [PR #91](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/91),
+[#94](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/94),
+[#98](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/98),
+[#101](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/101) and
+[#103](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/103), final merge `3ef4677`:
+
+- **Key Architectural Deliverables**: every runtime env read outside `settings.py` now goes through
+  `CoherenceSettings.from_env()`. On `3ef4677` the only `os.environ` uses left in `src/` are subprocess env copies
+  (`commands/agents.py:199`, `commands/runner.py:165`, `commands/ab_test.py:95`) and one write
+  (`container/lifecycle.py:489`), not config reads. Wire-log disk retention is bounded (`proxy/wire_log_store.py`, PR
+  #101).
+- **Verification & Tests**: PR and main CI green (unit, integration, hygiene, make, docker-build). No slice touched
+  `module_budgets.json`.
+- **Holon Flow Traversal**: all 5 stages completed for each slice, with calibration files recorded above.
