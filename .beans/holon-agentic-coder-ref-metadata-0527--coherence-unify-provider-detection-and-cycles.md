@@ -10,7 +10,7 @@ tags:
   - extensibility
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-11-27T23:50:58Z
+updated_at: 2026-12-01T01:00:57Z
 ---
 
 ## Problem
@@ -95,3 +95,10 @@ multiple modules, while circular imports connect `parsers/` ↔ `providers/` and
   `commands/docker_ops.py <-> commands/endpoints.py` circular import. Bean remains `in-progress` for remaining
   `payload_cleaner` <-> `providers/` `TYPE_CHECKING` back-edges, `hybrid_cache` <-> `proxy` cycle, and `in_container`
   consolidation.
+- **Progress (2026-12-01):** [PR #97](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/97)
+  (`coherence-cleaner-protocol`, merge commit `b1baf074`, head `d4eee22d`, review `APPROVED`, calibration `ok`) merged
+  into `main`, adding the structural `ContextCleaner` Protocol in `providers/base.py` so `providers/` and
+  `reduction_passes.py` no longer import `payload_cleaner`. Remaining before close: `tests/test_import_cycle_ratchet.py`
+  still baselines `payload_cleaner <-> providers` (2/4) and `reduction_passes <-> payload_cleaner` (1/1), so the
+  zero-cycle acceptance item is not enforced by an automated test yet; `hybrid_cache <-> proxy` (1/1) remains open. Bean
+  stays `in-progress`.
