@@ -10,7 +10,7 @@ tags:
   - holon-agentic-coder
   - calibration
 created_at: 2026-11-30T23:36:48Z
-updated_at: 2026-11-30T23:36:48Z
+updated_at: 2026-12-01T02:43:35Z
 ---
 
 ## Notes
@@ -34,7 +34,7 @@ updated_at: 2026-11-30T23:36:48Z
    `plan_model` vs `calibration_agent` / `calibration_model`).
 3. A resume with a changed `--agent` or `--model` is logged once at resume time so the two values can be traced.
 
-### Acceptance Criteria
+## Acceptance Criteria
 
 - A resumed run that changes runner or model produces a calibration report whose evaluating agent equals the runner and
   model that executed Stage 5; the plan's original agent is shown separately.

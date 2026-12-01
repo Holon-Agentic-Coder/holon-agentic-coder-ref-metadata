@@ -10,7 +10,7 @@ tags:
   - holon-agentic-coder
   - calibration
 created_at: 2026-11-30T23:36:48Z
-updated_at: 2026-11-30T23:36:48Z
+updated_at: 2026-12-01T02:43:35Z
 ---
 
 ## Notes
@@ -30,7 +30,7 @@ updated_at: 2026-11-30T23:36:48Z
 3. Stage 5 reads the predicted EV from both sources and fails closed on a mismatch instead of silently choosing the
    ledger row.
 
-### Acceptance Criteria
+## Acceptance Criteria
 
 - A Stage 2 run writes the same predicted EV to the plans ledger row and the plan markdown (test asserts equality).
 - Stage 5 with a ledger/markdown EV mismatch stops with a failure naming both values; it writes no calibration report.
