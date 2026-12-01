@@ -10,7 +10,7 @@ tags:
   - resilience
   - refactor
 created_at: 2026-11-27T12:12:09Z
-updated_at: 2026-11-27T23:50:58Z
+updated_at: 2026-12-01T02:26:43Z
 ---
 
 ## Notes
@@ -77,5 +77,12 @@ updated_at: 2026-11-27T23:50:58Z
   `plans/I-1795801603-coherence-commands-settings/P-1795801625-ANA-G4N_calibration.md`, predicted EV `-0.67`, actual EV
   `0.28`, delta `+0.95`, 10/10 CI checks `SUCCESS`). Bean remains `in-progress` for remaining `commands/ca.py`,
   `commands/metrics.py`, `host_local.py`, `container/lifecycle.py`, and wire-log disk retention.
+
+- **Slice 3 (`2026-12-01`, `coherence-env-settings-core`):** Merged as
+  [PR #98](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/98) (merge commit `5e24c3bf5b`, head `ddb13994`,
+  review `APPROVED` on `c7c90c30`, calibration
+  `plans/I-1796081182-coherence-env-settings-core/P-1796081208-CLA-CF5.2_calibration.md`, merge-time CI green on the PR
+  head). Progress note only: the bean stays `in-progress` because the wire-log disk rotation slice is being re-cut and
+  the remaining direct env reads are not yet migrated.
 
 ## Resolution
