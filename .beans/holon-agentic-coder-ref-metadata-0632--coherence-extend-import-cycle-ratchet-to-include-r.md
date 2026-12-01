@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0632
 title: "Coherence: extend import-cycle ratchet to include root-level modules"
-status: in-progress
+status: completed
 type: task
 priority: normal
 tags:
@@ -10,7 +10,7 @@ tags:
   - ci
   - hygiene
 created_at: 2026-11-27T12:11:44Z
-updated_at: 2026-11-30T23:15:27Z
+updated_at: 2026-12-01T01:01:52Z
 ---
 
 ## Notes
@@ -59,6 +59,21 @@ updated_at: 2026-11-30T23:15:27Z
   `holon-coherence@bcad21c86e` after `PR #87` merged and released `tests/test_import_cycle_ratchet.py`.
 
 ## Resolution
+
+Delivered via [PR #95](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/95) and merged into `main`
+(`44a4fed`), squash-merged 2026-12-01T00:58:53Z:
+
+- **Key Architectural Deliverables**: `tests/test_import_cycle_ratchet.py` now treats root-level
+  `src/holon_coherence/*.py` modules (excluding `__init__.py`) as top-level graph nodes alongside subpackages, with
+  relative and absolute import resolution to top-level nodes. All observed cyclic edges are locked in
+  `BASELINE_CYCLE_EDGES` at their baseline counts, so shrinking passes and any new or expanded cycle fails. Synthetic
+  AST tests cover a new root<->subpackage cycle (fails), a root<->root cycle (fails) and a shrinking edge (passes).
+- **Verification & Tests**: PR head CI green (unit and integration on ubuntu and macOS, hygiene, ledger invariants,
+  no-harness-references, docker-build, commit-trailers). Merge-commit `main` CI green (Test - Unit, Test - Integration,
+  Test - Hygiene, Docker Build, Promote Pending Ledger). `holon-config/hygiene/module_budgets.json` untouched. The new
+  test code has no docstrings or comments.
+- **Holon Flow Traversal**: All 5 stages completed (Intent -> Plan -> Execute -> Review Loop, approved -> Calibration
+  `calibrate=success`, `P-1795823850-ANA-G4N_calibration.md`).
 
 ## Flow status
 
