@@ -2,11 +2,11 @@
 # holon-agentic-coder-ref-metadata-0646
 title:
   "install_holon image build fails on agent-pi npm TLS certificate (UNABLE_TO_VERIFY_LEAF_SIGNATURE) after PR #459 merge"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-01T00:18:24Z
-updated_at: 2026-12-01T00:18:24Z
+updated_at: 2026-12-01T07:11:26Z
 ---
 
 ## Notes
@@ -59,3 +59,13 @@ updated_at: 2026-12-01T00:18:24Z
 - Remaining to unblock image rebuilds (needs the maintainer or network owner): have the Fortinet npmjs.org inspection
   exemption lifted, or supply the Fortinet root CA to the build. The Proposed Change above stays the target-repo
   follow-up (CA build secret and in-container preflight).
+
+### Update (2026-12-01T07:11:18Z)
+
+- At 2026-12-01T07:04Z `curl https://registry.npmjs.org/` returned 200 with `ssl_verify_result` 0; the npmjs.org TLS
+  interception stopped without any repo change (presumably on the network side; unconfirmed).
+- `install-holon` rebuilt all images (agent-claude, agent-codex, agent-opencode, agent-pi, agent-antigravity, base,
+  orchestrator) at about 07:00Z from HAC `main` `3e9960ad` (post-merge of HAC PR #469 and PRs #465-#467).
+- Not closed: acceptance item 1 requires `install_holon.py` to complete on a host with a TLS-intercepting root CA, which
+  only the proposed CA-bundle build change delivers; today's rebuild ran on a host without interception, so it does not
+  meet that item. The bean stays `in-progress` for that change (or for a maintainer decision to drop item 1).

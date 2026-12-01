@@ -11,7 +11,7 @@ tags:
   - harness
   - flow
 created_at: 2026-12-01T04:01:11Z
-updated_at: 2026-12-01T04:01:11Z
+updated_at: 2026-12-01T07:11:26Z
 ---
 
 ## Notes
@@ -60,5 +60,11 @@ updated_at: 2026-12-01T04:01:11Z
 - [ ] `install_holon.py` exits non-zero and lists the stale images when any default-group image fails to build.
 - [ ] `post-pr-merge` reports "merged, not deployed" and leaves the bean open (or marked pending deployment) when the
       merged fix is not in the runner image.
+
+## Notes (2026-12-01T07:11:18Z)
+
+- All holon images (agent-claude, agent-codex, agent-opencode, agent-pi, agent-antigravity, base, orchestrator) were
+  rebuilt at about 2026-12-01T07:00Z from HAC `main` `3e9960ad`, after the npmjs.org TLS interception (bean `0646`)
+  stopped, so today's container-side engine fixes are now live in the stage images. Scope and status unchanged.
 
 ## Resolution
