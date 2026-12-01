@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0535
 title: "Make RunnerSpec single-source runner registration and add GitForge Protocol + stage registry"
-status: in-progress
+status: completed
 type: task
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - extensibility
   - architecture
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-11-30T23:15:26Z
+updated_at: 2026-12-01T03:52:33Z
 ---
 
 ## Problem
@@ -82,7 +82,23 @@ modules.
   `apps/holon-agentic-coder/flow-hac-runnerspec-single-source/.holon/flow/checkpoint-hac-runnerspec-single-source.json`
   preserved for immediate resume once PR #428 merges.
 
-## Flow status
+## Resolution
 
-- parked 2026-11-30T23:15:26Z: flow `hac-runnerspec-single-source` stopped on antigravity-agent quota
-  (RESOURCE_EXHAUSTED, resets ~2026-12-03T10:53Z); resume from checkpoint. No PR open.
+Slice 2 delivered via [PR #460](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/460) and merged into
+`main` (`4f46380e5`); Slice 1 was delivered via
+[PR #431](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/431) (`755f49bbd8`). Both acceptance criteria
+are met:
+
+- **Key Architectural Deliverables**: `RunnerSpec` (`runners/spec.py`) and the runner definitions
+  (`runners/{antigravity,claude,codex,opencode,pi}.py`) now carry each runner's mounts, defaults and model-discovery
+  metadata; `agent_defaults.py`, `launcher/mounts.py`, `launcher/antigravity_mounts.py` and `launcher/pi_mounts.py`
+  derive from `RUNNER_SPECS` / `runner_spec_for()` with no per-runner tables (AC #1). `GitForge` `Protocol` and the
+  pipeline stage registry landed in Slice 1 (AC #2).
+- **Verification & Tests**: `tests/test_runner_specs.py`, `tests/test_agent_defaults.py`,
+  `tests/test_antigravity_mounts.py`, `tests/test_pi_mounts.py`.
+- **Readiness (`pr_readiness.py --record`)**: Head `43b9d772`, Consensus `APPROVED` (`b83f1d07`), Stage 5 calibration
+  `calibrate=success` (`plans/I-1795823716-hac-runnerspec-single-source/P-1795823742-ANA-G4N_calibration.md`), `16/16`
+  CI `SUCCESS`, `gates: consensus=ok, calibration=ok, pipeline=ok`.
+- **Holon Flow Traversal**: all 5 stages completed (plan `P-1795823742-ANA-G4N`, execution `E-1796084131-CLA-CF5.2`).
+- **Not covered**: item 1 of the proposed change also names generated role-dispatcher runner metadata
+  (`entrypoint/role_dispatcher.sh`); no acceptance criterion requires it and neither slice changed it.
