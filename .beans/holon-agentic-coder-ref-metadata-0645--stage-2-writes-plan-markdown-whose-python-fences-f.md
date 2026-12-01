@@ -9,7 +9,7 @@ tags:
   - holon-coherence
   - flow
 created_at: 2026-11-30T23:53:36Z
-updated_at: 2026-11-30T23:53:36Z
+updated_at: 2026-12-01T00:45:54Z
 ---
 
 ## Notes
@@ -32,7 +32,7 @@ updated_at: 2026-11-30T23:53:36Z
 2. And/or the resolver pre-push gate treats the flow's own `plans/` artifacts as formattable bookkeeping, so it never
    halts on the flow's own plan file.
 
-### Acceptance Criteria
+## Acceptance Criteria
 
 - A plan containing an over-long python fence is committed formatted (test asserts the committed fence passes
   `ruff format --check`).
