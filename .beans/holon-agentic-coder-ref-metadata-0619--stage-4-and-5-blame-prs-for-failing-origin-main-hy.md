@@ -9,7 +9,7 @@ tags:
   - ci
   - holon-agentic-coder
 created_at: 2026-11-27T07:49:17Z
-updated_at: 2026-11-30T23:15:26Z
+updated_at: 2026-12-01T00:24:00Z
 ---
 
 ## Notes
@@ -50,6 +50,10 @@ updated_at: 2026-11-30T23:15:26Z
 - parked 2026-11-27 (`stage4-main-baseline-guard`): halted in Stage 3 after 2 re-plans on omitted
   `flow/lazy_exports_review.py` (`CF-0067`); expanded intent scope upfront to all 11 modules and queued behind Bean
   `0607` (`lazy_exports_review.py`) and Bean `0535` (`flow/review/loop.py`).
+- parked 2026-12-01 (`stage4-main-baseline-guard`, resumed 2026-12-01T00:24:00Z): resume from checkpoint refused at
+  Stage 3 admission by the executor, which found the plan tip (`P-1795823749-ANA-G4N`, cut from `47fab56d1`) stale
+  against origin/main (`148b0c90c`) and not a descendant. Worktree, branches and checkpoint kept; re-cut from
+  origin/main needed (CF-0061).
 
 ## Acceptance Criteria
 
