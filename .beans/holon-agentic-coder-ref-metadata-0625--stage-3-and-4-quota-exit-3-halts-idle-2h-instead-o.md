@@ -10,7 +10,7 @@ tags:
   - model-tiers
   - holon-agentic-coder
 created_at: 2026-11-27T10:55:04Z
-updated_at: 2026-12-01T07:01:26Z
+updated_at: 2026-12-01T07:36:03Z
 ---
 
 ## Notes
@@ -79,5 +79,19 @@ updated_at: 2026-12-01T07:01:26Z
   exit), AC 3 (halt only once the whole ladder is exhausted) and the resolver-turn quota stop. AC 2 is partly met: the
   exhausted model and reset hint are recorded, the replacement model is not (no step-down yet). AC 4 covers the record
   only, not step-down or ladder exhaustion.
+
+### Update (2026-12-01T07:36:03Z audit): quota stops still misreported outside the slice 1 paths
+
+- About 04:13Z the claude-fable-5-2 monthly spend limit was hit by three flows at once. Stage 2
+  (`hac-restore-why-llm-git-flow`) reported "Plan generation produced an empty or invalid plan file (508 bytes ...)
+  (planner agent exited with code 1)"; Stage 3 (`admission-remote-in-flight` at 04:14:53Z, `quota-stop-park-record` at
+  04:16:32Z) reported "Execution produced no changes ... Plan execution failed with exit code 1"; the Stage 4 resolver
+  (`stage5-evaluator-plan-ev-sync`, 04:14:22Z) showed the raw "You've hit your monthly spend limit" text. None named
+  quota as the cause.
+- Halt to resume took 13.6, 15.7 and about 13 min while the coordinator diagnosed by hand and relaunched on
+  claude-opus-5-5 (about 42 min idle in all).
+- Gap to cover next: classify the planner and resolver turns with the same quota classifier (preflight `_PATTERNS`
+  already matches "spend limit") and write the `quota_park` record for Stage 2 and the resolver, not only Stage 3
+  executor summaries and Stage 4 reviewer verdicts.
 
 ## Resolution

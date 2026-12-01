@@ -15,6 +15,32 @@ ratchet tests.
 
 ---
 
+## 0. Refresh 2026-12-01T07:36:03Z (session start)
+
+Re-measured with the same AST and tokenizer script at `holon-agentic-coder@1ecfcee68` (+5 PRs `#465–#469`) and
+`holon-coherence@3ef4677` (+4 PRs `#96`, `#101–#103`).
+
+| Metric (`src/`)                     | `holon-agentic-coder`                        | `holon-coherence`             |
+| ----------------------------------- | -------------------------------------------- | ----------------------------- |
+| Source files / LOC                  | 395 / 55,559 (was 391 / 55,125)              | 70 / 11,274 (was 68 / 11,243) |
+| Functions / return-typed            | 3,282 / 99.5%                                | 614 / 98.7%                   |
+| Files > 200L / > 350L / > 400L      | 64 / 19 / 16 (was 64 / 20 / 16)              | 16 / 10 / 7 (unchanged)       |
+| Largest module / max CC             | `flow/review/loop.py` 950L / 215 (unchanged) | `evaluation.py` 642L / 24     |
+| Bare / broad `except`               | 0 / 140 (unchanged)                          | 0 / 26 (unchanged)            |
+| Docstrings / `# why:` / other prose | 94 / 676 / 80 (`# why:` was 645)             | 0 / 0 / 0                     |
+| Pending ledger fragments (files)    | 413 (was 393)                                | 131 (was 114)                 |
+
+| Aspect                        | HAC            | Coherence      | What moved                                                                                                                                    |
+| ----------------------------- | -------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 4 Clean code                  | 7.5            | 8.1 (+0.1)     | Coherence `#103` removed the last direct env reads.                                                                                           |
+| 5 Self-doc code               | 8.7 (+0.1)     | 8.5            | HAC `#466` restored 22 reason comments (`# why:` 645→676).                                                                                    |
+| 7 Testability                 | 8.1            | 8.6 (+0.2)     | Coherence `#102` adds a pinned mypy gate over `src`; `#96` a fail-closed bookkeeping CI gate.                                                 |
+| 8 Error handling & resilience | 8.6 (+0.1)     | 8.3            | HAC `#465` quota stop record, `#469` resolver push waits for the whole CI run.                                                                |
+| 10 Observability & provenance | 8.1 (+0.1)     | 7.9 (+0.1)     | HAC `#468` names the evaluating agent in ACT-CAL rows; Coherence `#101` bounds wire logs.                                                     |
+| **Overall**                   | **7.8 (+0.1)** | **8.4 (+0.1)** | Other aspects unchanged. Open gaps: `run_review_loop` (`0192`), fragments (`0636`, `0620`), flow artifacts failing Prettier (`0650`, `0656`). |
+
+---
+
 ## 1. Scorecard
 
 | Metric (`src/`)                        |                                                               `holon-agentic-coder` |                             `holon-coherence` |

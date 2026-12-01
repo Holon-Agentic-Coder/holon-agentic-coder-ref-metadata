@@ -5,6 +5,60 @@ first.
 
 ## Entries
 
+### 2026-12-01T07:36:03Z — Session-Start Audit
+
+- **Trigger:** session start. Merged since the 04:03:06Z entry: `holon-agentic-coder` #465, #466, #467, #469, #468
+  (`1ecfcee68`); `holon-coherence` #96, #101, #102, #103 (`3ef4677`). No open PRs in either repository.
+- **Evidence weighed:** 14 flow logs (`todo/` and a session scratchpad), commit times of the nine PRs, GitHub run lists
+  (63 CI heads), `CF-0091`..`CF-0093`, beans `0625`, `0645`, `0650`.
+- **Coordinator ledger repeats flagged (high):** plan formatting (`CF-0087` → `CF-0092`): new bean `0656`; intent-scope
+  (`CF-0089`, `CF-0090` → `CF-0093`): `0648` extended. `CF-0091` (Docker) is answered by the preamble rule added in
+  `6929e7c`.
+- **Architecture report:** [docs/ecosystem-audit-report-2026-12.md](../docs/ecosystem-audit-report-2026-12.md) section
+  0, re-measured at `1ecfcee68` / `3ef4677`: `holon-agentic-coder` 7.8 / 10 (+0.1), `holon-coherence` 8.4 / 10 (+0.1).
+- **Beans created:** **`0656`** (Stage 2 plan Prettier). **Beans extended:** `0625`, `0425`, `0403`, `0648`, `0412`.
+
+#### 1. Step timing (flows of 2026-12-01, 02:30Z–05:35Z)
+
+| Step                                     | Count | Median (min) | Longest (min) | Class                                 |
+| :--------------------------------------- | ----: | -----------: | ------------: | :------------------------------------ |
+| Stage 1 intent turn                      |     7 |          0.3 |           0.8 | working                               |
+| Stage 2 planner turn, fable              |     4 |         14.4 |          28.7 | working                               |
+| Stage 2 planner turn, opus (commit time) |     5 |          3.6 |           5.3 | working                               |
+| Stage 3 executor turn (success)          |     8 |         12.0 |          20.0 | working                               |
+| Stage 4 full reviewer pass, fable        |     3 |         19.2 |          24.5 | working                               |
+| Stage 4 full reviewer pass, opus         |     5 |          6.0 |           7.0 | working (2 derived from commit times) |
+| Stage 4 scoped reviewer pass             |     5 |          8.1 |          11.7 | working                               |
+| Stage 5 calibrate stage                  |     5 |          4.9 |           5.4 | about 2.9 working, 0.8–2.5 CI wait    |
+| Halt to resume, Docker drop (EOF, 125)   |     6 |         0.65 |           0.8 | idle                                  |
+| Halt to resume, spend limit              |     3 |         13.6 |          15.7 | idle (cause misreported, `0625`)      |
+| Approved head to merge                   |     9 |        105.0 |         124.0 | waiting on a human                    |
+
+**Not measured:** pre-flight, each push, conflict probe, each reviewer alone, the ledger commit; no log for HAC #468,
+#469 or Coherence #102 (`0412`).
+
+- **Churn:** 46 of 63 CI heads (73%) were bookkeeping or syncs; Coherence #96 had 11 hygiene failures, all on
+  bookkeeping heads (`0650`). Review iterations to consensus: 1–2 on every PR except #96 (12; iterations 8 and 10 lost
+  to Docker drops). Five of nine PRs needed a hand-pushed Prettier commit on their own plan (`0656`).
+
+#### 2. Ranked suggestions
+
+1. **`0656`** (high, new): Stage 2 formats its plan with Prettier; removes the manual brief step and a repeat failure.
+2. **`0650`** (high, existing): same for Stage 3 execution reports; cost 11 hygiene failures on #96.
+3. **`0625`** (high, extended): classify planner and resolver quota exits; three flows idled about 42 min at 04:13Z.
+4. **`0648`** (high, extended): exact-key assertion grep in the pre-launch scope check (`CF-0093`).
+5. **`0425`** (medium, extended, maintainer decision): Opus 5.5 plans and reviews 3–4 times faster than Fable 5.2 with
+   no extra iterations.
+6. **`0403`** (medium, extended): 73% of CI heads are bookkeeping.
+7. **`0412`** (normal, extended): three flows kept no log.
+
+#### 3. Examined and found in order
+
+- After the switch to claude-opus-5-5, five flows went intent to calibrated in 20–30 min with 1–2 review iterations;
+  scoped re-review worked on every second iteration.
+- Stage 5 relied on Stage 4 CI and waited at most 2.5 min; cancel-in-progress cut superseded HAC runs.
+- No new bare catches, broad catches or docstrings on either `main`.
+
 ### 2026-12-01T04:03:06Z — Fifth-Merge Audit
 
 - **Trigger:** fifth merge. Merged since the last entry: `holon-agentic-coder` #463, #462, #457, #460 (`4f46380e5`);

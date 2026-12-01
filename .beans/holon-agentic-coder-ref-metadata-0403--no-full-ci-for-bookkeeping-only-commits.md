@@ -10,7 +10,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-24T08:30:00Z
-updated_at: 2026-11-27T01:36:00Z
+updated_at: 2026-12-01T07:36:04Z
 ---
 
 ## Problem
@@ -93,3 +93,12 @@ churn. Each head also runs six other workflows.
 
 - The in-job gate is the chosen mechanism (not workflow path filters). Validated by the progress note of 2026-11-24.
 - The remaining gap is delivered by Bean 0443 and not by new scope here. Validated by reading 0443 before closing.
+
+### Update (2026-12-01T07:36:03Z audit)
+
+- The nine PRs merged since the 04:03Z audit (HAC #465–#469, Coherence #96, #101–#103) ran CI on 63 heads; 46 (73%) were
+  bookkeeping or `main` syncs (review ledger rows, calibration, plan Prettier, sync merges). Coherence #96 alone: 22
+  heads, 18 bookkeeping, 11 `Test - Hygiene` failures, all on bookkeeping heads (the execution report Prettier failure,
+  bean 0650).
+- Cancel-in-progress worked on HAC (#467: 9, #468: 18, #469: 11 runs cancelled), so the waste is runner time, not wall
+  time.

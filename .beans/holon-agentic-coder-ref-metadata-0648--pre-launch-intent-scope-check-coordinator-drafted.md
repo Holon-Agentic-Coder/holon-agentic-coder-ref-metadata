@@ -8,7 +8,7 @@ tags:
   - flow
   - harness
 created_at: 2026-12-01T02:25:18Z
-updated_at: 2026-12-01T04:01:38Z
+updated_at: 2026-12-01T07:36:04Z
 ---
 
 ## Notes
@@ -43,5 +43,13 @@ declared scope. Each assumption in the intent carries the command that tests it,
 - A test intent whose gate fails on a file outside scope is refused with the file list.
 - A test intent naming a ledger file is refused unless every reader of it in the repository is in scope.
 - Tests run under `uv run pytest`.
+
+### Update (2026-12-01T07:36:03Z audit): intent-scope repeats again (high)
+
+- CF-0093 (bean 0643, PR #468): a test asserting the exact ACT-CAL key list (`test_calibration_commit.py`) was outside
+  the scope of an intent that adds four keys; Stage 4 halted twice (about 30 min) plus planner and executor runs lost to
+  Docker drops. intent-check did not flag it. Same category as CF-0089 and CF-0090.
+- Add to the pre-launch check: when an intent adds, removes or renames keys of a ledger row or any exact-output
+  contract, grep the target tests for exact-match assertions on it and require those files in scope.
 
 ## Resolution

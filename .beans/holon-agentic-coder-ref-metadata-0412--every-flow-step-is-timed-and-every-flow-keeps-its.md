@@ -11,7 +11,7 @@ tags:
   - timing
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-12-01T04:01:38Z
+updated_at: 2026-12-01T07:36:04Z
 ---
 
 ## Why
@@ -246,3 +246,8 @@ Instrumentation gaps from section 4 of `todo/flow-time-audit-2026-11-26.md`:
 - The log path is chosen by each subagent (`0588-resume3-<stamp>.log`, `flow-0643-resume1.log`, `0634-launch.log`), so
   one flow's history is spread over three or four files with different naming; a fixed `todo/flow-<slug>.log` that
   resumes append to would make the table mechanical.
+
+### Update (2026-12-01T07:36:03Z audit)
+
+- No `todo/flow-<slug>.log` exists for HAC #468 and #469 or Coherence #102; their timings in this audit come from commit
+  times. Resume logs of the 02:30Z–04:00Z flows live only in a session scratchpad, which a reboot clears.
