@@ -36,10 +36,14 @@ cleanliness audit across `holon-agentic-coder` and `holon-coherence` (maintainer
   comprehensive audit reports and measurement artifacts in `todo/` (e.g., `todo/flow-time-audit-*.md`,
   `todo/test-suite-audit-*.md`, `todo/self-improvement-audit-*/`), calibration reports, CI run times and failures, the
   beans opened and closed, and the bugs logged along the way.
-- **Source-code quality, architecture & cleanliness (read-only against `apps/*/main`):** live AST/structural metrics
-  (source/test LOC, return-typing percentage, module budgets and orphaned overrides, cyclomatic complexity hotspots,
-  package import cycles, bare/broad `except` counts, docstrings and `# why:` comment counts, security/secret hygiene,
-  and test-suite health) evaluated against `docs/ecosystem-audit-report-YYYY-MM.md`.
+- **Ecosystem & source-code quality, architecture, efficacy & efficiency (`ecosystem-audit` skill):** run the standalone
+  [`ecosystem-audit`](./skills/ecosystem_audit/SKILL.md) skill
+  (`uv run python .agents/skills/ecosystem_audit/scripts/ecosystem_audit.py`) against **throwaway detached worktrees at
+  `origin/main`** (never inside `apps/*/main`). It dynamically evaluates all 12 aspects (static architecture & code
+  quality, modularity & budgets, complexity, clean/self-doc Python, extensibility, test determinism, resilience,
+  security/blast radius & guardrail integrity, observability & knowledge retention, self-improvement efficacy &
+  non-regression, and agent-loop efficiency & inference economics), targeting **`9.5+ / 10` per aspect (advisory only;
+  latch baselines first)** and explicitly reporting uninstrumented signals as `NOT_MEASURED`.
 
 It looks for improvements of at least these kinds:
 
@@ -90,10 +94,11 @@ improvements, comprehensive timing around all the steps are to be done").
 
 ## What it produces
 
-- **Comprehensive architecture & source-code quality report**, `docs/ecosystem-audit-report-YYYY-MM.md` (refreshed
-  against current `apps/holon-agentic-coder/main` and `apps/holon-coherence/main`, consulting `todo/` audit reports):
-  per-aspect scores out of 10 with deltas from the prior snapshot, overall score, done-well vs could-be-better
-  commentary, and updated remediation matrix linking each actionable gap to an open or newly created bean.
+- **Comprehensive architecture, code-quality, efficacy & efficiency report**, `docs/ecosystem-audit-report-YYYY-MM.md`
+  (refreshed via `ecosystem-audit` from throwaway detached worktrees at `origin/main`, consulting `todo/` audit
+  reports): 12-aspect scorecard targeting `9.5+ / 10` (advisory, with latched baseline deltas), done-well vs
+  could-be-better commentary, explicit `NOT_MEASURED` instrumentation gaps, and updated remediation matrix linking each
+  actionable gap to an open or newly created bean.
 - **One bean per suggestion**, with the evidence (pull request, log line, timing, or AST/code-quality measurement), the
   proposed change, the expected gain and the cost. Before writing a bean it searches `.beans/` and adds to an existing
   open bean instead of duplicating it.
