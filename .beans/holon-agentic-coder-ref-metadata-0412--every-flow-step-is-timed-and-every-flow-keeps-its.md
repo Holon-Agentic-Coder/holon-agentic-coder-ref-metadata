@@ -11,7 +11,7 @@ tags:
   - timing
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-12-01T07:36:04Z
+updated_at: 2026-12-02T23:01:41Z
 ---
 
 ## Why
@@ -251,3 +251,20 @@ Instrumentation gaps from section 4 of `todo/flow-time-audit-2026-11-26.md`:
 
 - No `todo/flow-<slug>.log` exists for HAC #468 and #469 or Coherence #102; their timings in this audit come from commit
   times. Resume logs of the 02:30Z–04:00Z flows live only in a session scratchpad, which a reboot clears.
+
+### Update (2026-12-02 fifth-merge audit, `7/7` flows `#104`, `#105`, `#470`–`#474`)
+
+- All `7/7` flows preserved `todo/flow-*.log` on disk (a clear improvement over `4/31` on `2026-11-28`), **however** six
+  inner steps remain `not measured` in the logs/checkpoints:
+  1. Wrapper pre-flight lines (`run_holon_flow.py` banner, worktree setup, and cooldown abort/fallback retries before
+     `Pipeline run initiated`, e.g. `#471`'s `0659` abort before `12:50:17Z`) carry no UTC timestamps.
+  2. Individual reviewer latencies inside each Stage 4 ensemble (`13` ensemble runs) are unlogged; only ensemble
+     completion is recorded.
+  3. Resolver inner split (container boot vs LLM turn vs `uv run task lint` vs `uv run task test` vs commit/push across
+     `5` resolver passes) is unlogged.
+  4. Container-side `ci_wait` vs reviewer LLM time inside Stage 4 passes (`3.28–36.27 min` per pass; `#470` i2
+     `36.27 m`, `#474` i1 `32.00 m`, `#105` i2 `30.08 m`, `#472` i1 `25.98 m`, `#473` i3 `17.63 m` include hidden
+     `ci_wait`).
+  5. Wrapper post-verify polling lines (`Verifying Pull Request & Calibration Integrity`) at the tail of
+     `todo/flow-*.log` carry no UTC timestamps.
+  6. Per-stage and per-turn token usage remains unrecorded (`0629`).

@@ -10,7 +10,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-24T08:30:00Z
-updated_at: 2026-12-01T07:36:04Z
+updated_at: 2026-12-02T23:01:41Z
 ---
 
 ## Problem
@@ -102,3 +102,24 @@ churn. Each head also runs six other workflows.
   bean 0650).
 - Cancel-in-progress worked on HAC (#467: 9, #468: 18, #469: 11 runs cancelled), so the waste is runner time, not wall
   time.
+
+### Update (2026-12-02 fifth-merge audit: hosted `macos-latest` starvation + `ubuntu-latest` gate job)
+
+- **Evidence (`#104`, `#105`, `#470`–`#474`, plus `main` run `46750522745`):**
+  - During the `2026-12-01`–`2026-12-02` hosted `macos-latest` capacity shortage, `macos-latest` jobs queued for
+    `10 min` to `33.1 h` (`COH #105` `3ebc9de8` `Run Make`: `33.1 h` queued; `HAC #470` `ff4ea3b7` `Run Make`: `31.7 h`;
+    `HAC #473` `3ca90661` `unit shard 1`: `31.7 h`; `HAC main` `46750522745` `unit shard 2`: `25.1 h`; `HAC #471`
+    `da0243d9` `unit shard 1` still `queued` `>30 h`) and suffered `macos-latest` cancellations across `#105` (`3`),
+    `#470` (`7`, incl. concurrency), `#471` (`8` + `1` queued), `#473` (`13`), `#472` (`3`), `#474` (`3`).
+  - Because `bookkeeping-gate` (and `macos-relevance-gate`) run as **in-job steps inside `macos-latest` matrix legs**
+    (`test-unit.yml`, `make.yml`), every bookkeeping-only push (`20/30 = 66.7%` of CI-tested heads across the 7 flows)
+    still **requests and queues for a `macos-latest` runner just to check out the repo and skip** (e.g., `HAC #473`
+    `3ca90661` `Run Make` waited `10.1 min` in the `macos-latest` queue just to skip `Run make help` and `Run make`).
+- **Proposed change (architectural upgrade):**
+  - Move `bookkeeping-gate` (and `macos-relevance-gate`) out of the matrix legs into a single fast `ubuntu-latest`
+    `gate` job (`needs: gate`, `if: needs.gate.outputs.skip != 'true'`) across `test-unit.yml`, `make.yml`,
+    `test-integration.yml`, `test-stress.yml`, `docker-build.yml`, and `test-hygiene.yml` in both `holon-agentic-coder`
+    and `holon-coherence`, and teach `ci_bookkeeping_chain.py` / `ci_policy.py` to treat job-level `SKIPPED` as
+    gate-skipped rather than unverified/failed.
+  - **Expected gain:** Bookkeeping-only pushes never request, queue for, or cancel on a `macos-latest` runner; removes
+    `7.3–30.0 min` (`med 30.0 min`) Stage 5 wait stalls and `10 min–33 h` macOS queue stalls on bookkeeping heads.

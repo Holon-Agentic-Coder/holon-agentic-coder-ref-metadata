@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-23T12:40:00Z
-updated_at: 2026-11-28T00:03:58Z
+updated_at: 2026-12-02T23:01:41Z
 ---
 
 ## Problem
@@ -313,3 +313,8 @@ not the flow engine. The other recommendations for the whole flow are listed in 
   `median 5.87 min`, `max 16.73 min`). Even on `HAC #456`, where `ci_bookkeeping_gate` skipped all test jobs on
   `94835ba84`, Stage 5 still waited `14 s` registration + `148 s` (`162 s` / `2.7 min` total) for GitHub to spin up and
   skip 16 workflow jobs.
+- **Audit evidence (`2026-12-02`, `7` flows `#104`, `#105`, `#470`–`#474`):** Stage 5 calibration work itself took
+  `0.27–0.40 min` (`med 0.38 min`), yet Stage 5 `final_head_ci` wait took **`7.30–30.03 min` (`med 30.00 min`,
+  `157.0 min` total)** and Stage 5 total took **`8.25–31.12 min` (`med 30.95 min`)**, hitting the `1800 s` wait budget
+  on `#105`, `#471`, `#472`, and `#474` because the `24–38 s` Stage 4->5 double push invalidated `bookkeeping-gate`
+  (Bean `0443`) and `macos-latest` runners were starved (Bean `0403`).

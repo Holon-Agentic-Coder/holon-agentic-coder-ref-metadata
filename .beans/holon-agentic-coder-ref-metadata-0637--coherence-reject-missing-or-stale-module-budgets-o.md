@@ -9,7 +9,7 @@ tags:
   - hygiene
   - module-budgets
 created_at: 2026-11-27T15:53:29Z
-updated_at: 2026-11-28T00:03:58Z
+updated_at: 2026-12-02T23:01:41Z
 ---
 
 ## Notes
@@ -66,5 +66,9 @@ updated_at: 2026-11-28T00:03:58Z
   stale override**. `uv run python scripts/check_module_budgets.py --fail-on-stale-overrides` currently exits `1` on
   `main` (`docker_ops.py` `174/221`, `metrics/aggregation.py` `150/222`, `proxy/dashboard.py` `9/383`). Include
   `commands/docker_ops.py` in Slice 2's prune list.
+- **Audit update (`2026-12-03`, `holon-coherence@3a23cfa`):** `--fail-on-stale-overrides` still fails on the same `3`
+  stale overrides (`commands/docker_ops.py` `172/221`, `metrics/aggregation.py` `150/222`, `proxy/dashboard.py`
+  `9/383`), plus `12` shrinkable overrides (`providers/anthropic.py` `621/673`, `providers/openai.py` `395/442`,
+  `proxy/addon.py` `267/316`, etc.).
 
 ## Resolution

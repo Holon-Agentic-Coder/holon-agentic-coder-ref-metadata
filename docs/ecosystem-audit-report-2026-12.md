@@ -1,21 +1,62 @@
 # Holon Ecosystem Architecture & Source-Code Audit (2026-12)
 
-**Refreshed:** 2026-12-01 (`holon-agentic-coder@4f46380e5`, +7 PRs `#457–#463`; `holon-coherence@5e24c3b`, +3 PRs
-`#95, #97, #98`)  
+**Refreshed:** 2026-12-02T23:01:41Z (`holon-agentic-coder@c176d4a3a`, +5 PRs `#470–#474` since `1ecfcee68`;
+`holon-coherence@3a23cfa`, +1 PR `#105` since `3ef4677`)  
 **Previous snapshot:** [ecosystem-audit-report-2026-11.md](ecosystem-audit-report-2026-11.md) (2026-11-28,
 `holon-agentic-coder@27b4197e77`, `holon-coherence@bcad21c86e`)  
-**Remediation beans added or extended by this refresh:** `0652`–`0655` (new), `0424`, `0412`, `0648` (extended)
+**Remediation beans added or extended by this refresh:** `0660`, `0661` (new), `0403`, `0443`, `0383`, `0412`, `0659`,
+`0585`, `0637` (extended)
 
-**Method note:** the metrics below were re-measured read-only against the two `main` worktrees with one AST and
-tokenizer script (`ast` walk for functions, return annotations, handlers and docstrings; `tokenize` for comments). The
-broad-catch counter matches `except Exception` and `except BaseException` and reads `140` at both `27b4197e77` and
-`4f46380e5`; the 2026-11 report's `131` came from a narrower counter, so the figure is unchanged, not a regression.
-Import cycles were not re-measured by tool in this refresh; the cycle statements rest on the merged PRs and their
-ratchet tests.
+**Method note:** all metrics below were re-measured read-only against throwaway detached `origin/main` worktrees
+(`/tmp/audit-20261203-holon-agentic-coder@c176d4a3a` and `/tmp/audit-20261203-holon-coherence@3a23cfa`, pruned after
+measurement) using one AST and tokenizer script (`ast` walk for functions, return annotations, handlers, cyclomatic
+complexity, and docstrings; `tokenize` for `# why:` vs prose comments), plus each repo's
+`scripts/check_module_budgets.py` and `tests/test_import_cycle_ratchet.py` AST edge collector.
 
 ---
 
-## 0. Refresh 2026-12-01T07:36:03Z (session start)
+## 0. Refresh 2026-12-02T23:01:41Z (fifth-merge audit)
+
+| Metric (`src/` & repo)                 | `holon-agentic-coder` (`c176d4a3a`)                  | `holon-coherence` (`3a23cfa`)                   |
+| -------------------------------------- | ---------------------------------------------------- | ----------------------------------------------- |
+| Source files / LOC (`src/`)            | 397 / 56,187 (was 395 / 55,559 at `1ecfcee68`)       | 70 / 11,274 (unchanged from `3ef4677`)          |
+| Test files / LOC / `test_*`            | 451 / 119,057 / 5,556 (was 437 / 115,822 / 5,369)    | 75 / 23,426 / 1,229 (was 70 / 21,953 / 1,137)   |
+| Functions / return-typed (`src/`)      | 3,345 / 99.6% (was 3,282 / 99.5%)                    | 614 / 98.7% (unchanged)                         |
+| Files > 200L / > 350L / > 400L         | 67 / 19 / 16 (was 64 / 19 / 16)                      | 16 / 10 / 7 (unchanged)                         |
+| Largest module / max CC                | `flow/review/loop.py` 950L / CC 222 (was 950L / 215) | `ab_testing/evaluation.py` 642L / CC 24         |
+| Module budget overrides                | 1 missing (`calibration.py`), 2 stale, 16 shrinkable | 3 stale (`docker_ops.py` 172/221 etc.), 12 shr. |
+| Bare / broad `except` / silent `pass`  | 0 / 141 / 2 (broad was 140)                          | 0 / 26 / 0 (unchanged)                          |
+| Docstrings / `# why:` / other prose    | 92 / 700 / 84 (was 94 / 676 / 80)                    | 0 / 0 / 0 (unchanged)                           |
+| Live import-cycle directed edges (AST) | 29 (32 in `BASELINE_CYCLE_EDGE_COUNTS`; 3 stale)     | 2 (`hybrid_cache <-> proxy`; #104 open for 0)   |
+| Pending ledger fragments (files/rows)  | 423 / 5,624 (was 413 files)                          | 129 / 1,372 (was 131 files)                     |
+
+|  #  | Aspect                                     | `holon-agentic-coder` | `holon-coherence` | What moved since `1ecfcee68` / `3ef4677`                                                                                                                                     |
+| :-: | ------------------------------------------ | :-------------------: | :---------------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  1  | Clean Architecture & Layer Boundaries      |       6.9 / 10        |     8.3 / 10      | HAC: 29 live cyclic edges (`3` stale baseline entries). Coherence: 2 live cyclic edges (`hybrid_cache <-> proxy`); PR `#104` open for 0.                                     |
+|  2  | Modularity, Cohesion & File Sizing         |       7.4 / 10        |     8.0 / 10      | Unchanged (`loop.py` 950/950L, `0585`; Coherence `3` stale overrides `0637`).                                                                                                |
+|  3  | Complexity & Control Flow                  |       6.0 / 10        |     8.0 / 10      | `run_review_loop` 950L / CC 222 (`0192`); `planner.py:main` CC 51; `_run_review_stage_body` CC 49.                                                                           |
+|  4  | Clean Code & Idiomatic Python              |       7.5 / 10        |     8.1 / 10      | HAC return typing 99.6%; Coherence 98.7%.                                                                                                                                    |
+|  5  | Intention-Revealing & Self-Doc Code        |    8.8 / 10 (+0.1)    |     8.5 / 10      | HAC `#470` restored 15 reason comments (`# why:` 676->700); `#473` trimmed 2 docstrings (`94->92`). Coherence stays 0/0/0.                                                   |
+|  6  | Extensibility & Plug-in Seams              |       7.3 / 10        |     8.1 / 10      | Unchanged.                                                                                                                                                                   |
+|  7  | Testability & Verification Quality         |    8.2 / 10 (+0.1)    |     8.6 / 10      | HAC `test_*` grew to 5,556; `#471` fixed `executions/E-*.md` Prettier hygiene gate; `Test - Stress` flaked once on `ff77b3bf`, green on `c176d4a3a`.                         |
+|  8  | Error Handling, Resilience & Failure Modes |    8.8 / 10 (+0.2)    |     8.3 / 10      | HAC `#472` (Stage 5 fail-closed), `#473` (`CANCELLED`/`STALE` + noise rerun + log tails), `#474` (Stages 2–4 model step-down). `0660`, `0661`, `0659` remain.                |
+|  9  | Security, Isolation & Secret Hygiene       |       8.4 / 10        |  8.8 / 10 (+0.1)  | Coherence `#105` enforces admin `User` actor + intent `module_budget_change` check on `module_budgets.json` bypasses.                                                        |
+| 10  | Observability, Provenance & Config         |       8.1 / 10        |     7.9 / 10      | HAC `#473` captures `failing_test_ids` & `log_tail`; offset by `423` pending fragments (`0636`), `129` Coherence (`0620`), unlogged steps (`0412`).                          |
+|     | **Overall**                                |     **7.8 / 10**      |   **8.4 / 10**    | HAC gains in self-doc, verification & quota resilience (held at 7.8 by `loop.py` CC 222, `0403`/`0660`/`0661`, `0636`); Coherence steady at 8.4 (`#104` ready for 0 cycles). |
+
+- **Operational & CI findings (2026-12-01–2026-12-02):**
+  - Hosted `macos-latest` runner starvation queued macOS legs `10 min–33.1 h` across `#105`, `#470`–`#474`, and `main`
+    run `46750522745` (`25.1 h` on `shard 2`), while in-job `bookkeeping-gate` still requested `macos-latest` runners on
+    bookkeeping commits (`0403` extended to move `bookkeeping-gate` to an `ubuntu-latest` gate job) and Stage 4->5
+    `24–38 s` double pushes cancelled `chore(review)` and forced full macOS unit runs on `chore(calibration)` across
+    `7/7` flows (`0443` / `0383`).
+  - `--skip-post` reviewer container CI wait + `verdict.py:69` halted `#470` for `92.4 min` (`0660`), and Stage 4
+    fixed-head settle wait blocked `#471`/`#473` resolver pushes `21.4–29.55 min` on queued `macos-latest` legs
+    (`0661`).
+
+---
+
+## 0b. Prior Refresh 2026-12-01T07:36:03Z (session start)
 
 > **2026-12-01T12:48:01Z session-start check:** `0` target commits landed since `07:36:03Z` (`holon-agentic-coder`
 > remains at `1ecfcee68`, `holon-coherence` at `3ef4677`), so all `src/` metrics and aspect scores below (`7.8 / 10`

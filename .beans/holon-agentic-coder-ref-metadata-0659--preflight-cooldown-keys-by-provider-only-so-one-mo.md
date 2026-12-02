@@ -9,7 +9,7 @@ tags:
   - flow
   - quotas
 created_at: 2026-12-01T12:47:30Z
-updated_at: 2026-12-01T12:47:30Z
+updated_at: 2026-12-02T23:01:41Z
 ---
 
 ## Notes
@@ -31,6 +31,13 @@ updated_at: 2026-12-01T12:47:30Z
   2. Any `holon doctor` or flow probe on `claude-fable-5-2` locks out all `claude-agent` models on the host for 300 s.
 - Related: Bean `0612` added `preflight_cooldown.py` for _org-level_ spend limits (`org's monthly spend limit`), where
   provider-wide cooldown is intended; `0625` covers Stage 3/4 ladder step-down and Stage 2/resolver quota recording.
+- **Confirmed again (`2026-12-01`–`2026-12-02` fifth-merge audit):**
+  `todo/flow-exec-notes-format-before-commit.log:14-65` (`HAC #471`) hit this exact lockout
+  (`Provider cooldown active for 'claude' (248s remaining; resets at 2026-12-01T12:48:59Z)` from the `claude-fable-5-2`
+  probe), falsely exhausting `claude-opus-5-5` -> `claude-sonnet-4-6` -> `claude-haiku-4-5` before relaunching at
+  `12:50:17Z`. Although `PR #474` (`0625`, `c176d4a3`) added `record_model_cooldown` and `read_active_model_cooldown`,
+  `preflight_cooldown.py:329` (`sync_cooldown_for_result`) still calls provider-wide `record_cooldown(...)` on every
+  `QUOTA_EXHAUSTED` pre-flight result, so this bug remains live on `main`.
 
 ### Proposed Change
 

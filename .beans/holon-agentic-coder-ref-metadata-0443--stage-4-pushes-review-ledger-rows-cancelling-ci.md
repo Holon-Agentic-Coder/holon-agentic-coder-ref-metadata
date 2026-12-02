@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-25T03:08:00Z
-updated_at: 2026-11-25T06:05:00Z
+updated_at: 2026-12-02T23:01:41Z
 ---
 
 ## Problem
@@ -133,3 +133,18 @@ via the Holon flow.
 - Combined with `0450`, cancelling the resolver CI head forced Stage 4 to fall back to `local_tests` on `9` review
   iterations (`#310` iters `2–7`, `#311` iters `2–3`, `#312` iter `2`), while `Docker Build` still ran to `success` on
   all `26/26` cancelled SHAs (`39.93 runner-min`, Bean `0475`).
+
+## Audit evidence, 2026-12-02 (fifth-merge audit, `#104`, `#105`, `#470`–`#474`)
+
+- On **all `7/7` flows** (`#104`, `#105`, `#470`–`#474`), Stage 4 pushed `chore(review): record review ledger rows` at
+  stage exit and Stage 5 pushed `chore(calibration)` **`24–38 s` later** (`#104`: `27 s`; `#105`: `24 s`; `#470`:
+  `29 s`; `#471`: `27 s`; `#472`: `38 s`; `#473`: `30 s`; `#474`: `32 s`).
+- On all 5 HAC PRs (`#470`–`#474`), `cancel-in-progress` immediately cancelled `chore(review)` (`32–36 s`, `23`
+  cancelled checks across the 5 PRs), which caused `ci_bookkeeping_chain.py` (`RULE_PREVIOUS_RUN_NOT_SUCCESSFUL`) to
+  reject the parent run and force `chore(calibration)` to run **full `macos-latest` unit tests (`155–348 s` per leg)**
+  on all 5 PRs instead of skipping (and on COH `#104`/`#105` `RULE_PREVIOUS_RUN_NOT_FINISHED` forced full CI on
+  `chore(calibration)` too).
+- Result: Stage 5 calibration work took **`0.27–0.40 min` (`med 0.38 min`)**, yet Stage 5 `final_head_ci` wait took
+  **`7.30–30.03 min` (`med 30.00 min`, `157.0 min` total)** across the 7 flows, timing out at `1800 s` on `#105`,
+  `#471`, `#472`, and `#474`. Batching the final Stage 4 ledger commit with Stage 5 (also Bean `0383`) or walking past
+  cancelled bookkeeping parents eliminates all `7` redundant Stage 5 full runs.
