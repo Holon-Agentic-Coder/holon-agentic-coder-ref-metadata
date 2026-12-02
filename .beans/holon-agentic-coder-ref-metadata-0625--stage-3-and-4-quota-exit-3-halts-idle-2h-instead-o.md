@@ -10,7 +10,7 @@ tags:
   - model-tiers
   - holon-agentic-coder
 created_at: 2026-11-27T10:55:04Z
-updated_at: 2026-12-01T12:58:26Z
+updated_at: 2026-12-02T22:52:33Z
 ---
 
 ## Notes
@@ -98,5 +98,19 @@ updated_at: 2026-12-01T12:58:26Z
   sibling-held/forbidden files such as `flow/review/loop.py`, `entrypoint/review_loop.py`,
   `tests/flow/test_pipeline.py`, `tests/test_planner.py`, `tests/test_review_loop.py`, and
   `tests/test_calibrate_sync.py`); all excluded to keep scope disjoint from `0617`, `0650`, and `0255`.
+- **Slice 2 (`quota-intra-ladder-step-down`)**:
+  [PR #474](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/474) (`c176d4a3`) merged into `main`:
+  - **Readiness (`pr_readiness.py --record`)**: head `7d95d135` (MERGED), Consensus `APPROVED` (`ce400bc6`), Stage 5
+    calibration `calibrate=success`
+    (`plans/I-1796130017-quota-intra-ladder-step-down/P-1796130057-CLA-CO5.5_calibration.md`),
+    `gates: consensus=ok, calibration=ok, pipeline=ok` (`16/16` CI checks `SUCCESS`).
+  - **Key Deliverables**: `RunnerSpec.quota_fallback_ladder` and `model_tiers` ladder helpers, model-scoped cooldown
+    markers in `preflight_cooldown.py`, `PLAN_STAGE`/`park_plan`/`review_quota_stop` in `quota_park.py`,
+    `quota_step_down.py` (`step_down_for_quota`, `execution_step_down`), Stage 2 planner quota classification
+    (`entrypoint/planner.py`) and step-down (`flow/stages/plan.py`), Stage 3 step-down (`flow/stages/execute.py`), Stage
+    4 review-loop step-down (`flow/stages/review.py`), `docs/budgets.md`, and hermetic tests (`uv run task lint` passed;
+    `uv run task test` 11263 passed, 8 skipped).
+- **Remaining (bean stays `in-progress`)**: Stage 4 resolver-turn quota classification and `quota_park`/step-down wiring
+  in `entrypoint/review_loop.py`.
 
 ## Resolution

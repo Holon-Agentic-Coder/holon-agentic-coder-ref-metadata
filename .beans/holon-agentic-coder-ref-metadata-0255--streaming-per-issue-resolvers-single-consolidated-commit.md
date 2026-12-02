@@ -13,7 +13,7 @@ tags:
   - concurrency
   - holon-agentic-coder
 created_at: 2026-11-09T12:17:00Z
-updated_at: 2026-12-01T12:56:07Z
+updated_at: 2026-12-02T22:52:33Z
 ---
 
 ## Problem
@@ -169,3 +169,27 @@ of AC 1, 7 and 8. Bean stays open.
   warning (`docs/git_flow.md` shared hub), and 48 advisory proposed companions; all 48 excluded because
   `CiInspectionInputs.log_lookup` defaults to `None`, `ci_policy.summarise_ci_checks` keeps `NEUTRAL` passing, and
   `run_review_loop` signature is unchanged, avoiding overlap with sibling lanes.
+
+## Progress (PR #473)
+
+Delivered via [PR #473](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/473), merged into `main`
+(`ff77b3bf`).
+
+- **Readiness (`pr_readiness.py --record`)**: head `3ca90661` (MERGED), Consensus `APPROVED` (`a8b7146a`), Stage 5
+  calibration `calibrate=success`
+  (`plans/I-1796129923-fixed-run-logs-and-noise-rerun/P-1796129958-CLA-CO5.5_calibration.md`),
+  `gates: consensus=ok, calibration=ok, pipeline=ok` (`16/16` CI checks `SUCCESS`).
+- **Key Deliverables**:
+  - **AC 5 (failing test IDs & log tails)**: `flow/github/stage5_test_failure.py` helpers wired via
+    `flow/review/fixed_run_failures.py` (`gh_failed_log_lookup`, redacted 25-line / 1500-char `log_tail` and
+    `failing_test_ids` surfaced in `FIND-CI-<iter>-RUN`), `flow/review/ci_inspection.py`
+    (`CiInspectionInputs.log_lookup`), and `flow/lazy_exports_review.py`.
+  - **AC 6 (timing/runner/cancelled reruns)**: `CANCELLED` and `STALE` checks treated as failed in
+    `flow/github/ci_policy.py`; per-run noise reruns across mixed classes and beside defects in
+    `flow/review/ci_noise_rerun.py` tracked in `review_state['ci_routing']['noise_rerun']` and excluded from
+    `FIND-CI-<iter>` in `flow/review/loop.py`; documented in `docs/git_flow.md`.
+- **Verification**: `uv run task lint` passed; `uv run task test` 11231 passed, 8 skipped.
+
+Bean stays `in-progress`. Remaining: AC 9 (reviewer findings joining the same push), AC 10 (parallel per-issue resolvers
+in isolated worktrees with one consolidated commit), and AC 11 (poll-1/poll-3 hermetic scenario), plus confirmation of
+AC 1, 7 and 8.

@@ -8,7 +8,7 @@ tags:
   - self-explaining-code
   - holon-flow
 created_at: 2026-11-27T04:43:38Z
-updated_at: 2026-12-01T12:51:45Z
+updated_at: 2026-12-02T22:52:33Z
 ---
 
 ## Evidence (audit 2026-11-27T04:43Z, PRs #396, #393, #392, #390, #389, #385, #384, #382, #383, #380)
@@ -112,12 +112,26 @@ updated_at: 2026-12-01T12:51:45Z
     deleted, still to be marked as not a reason.
   - **AC 3**, not started: the 0153 intent template and PR-body rule reporting reasons kept and deleted.
 
+- **Slice 7 (`hac-restore-why-src-batch2`):**
+  [PR #470](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/470) (`c333bf41`) merged into `main`:
+  restores 15 `# why:` comments across 8 source modules (`launcher/containers.py` 4, `agent_defaults.py` 3, `budgets.py`
+  3, `launcher/antigravity_mounts.py` 1, `flow/github/adapter.py` 1, `flow/github/pr.py` 1, `config_env_keys.py` 1,
+  `git.py` 1), AST-identical to `origin/main` (`uv run task lint` passed; `uv run task test` 11204 passed, 8 skipped).
+  - **Readiness (`pr_readiness.py --record`)**: head `ff4ea3b7` (MERGED), Consensus `APPROVED` (`a3659753`), Stage 5
+    calibration `calibrate=success`
+    (`plans/I-1796129577-hac-restore-why-src-batch2/P-1796129600-CLA-CO5.5_calibration.md`),
+    `gates: consensus=ok, calibration=ok, pipeline=ok` (`16/16` CI checks `SUCCESS`).
+  - Bean stays `in-progress`. Remaining:
+    - **AC 2**: `flow/git_refs.py` (1 entry, #305), plus false positive / deleted file `tests/test_self_doc_src_g.py:29`
+      (#428) to mark as not a reason.
+    - **AC 3**: the `0153` intent template and PR-body rule reporting reasons kept and deleted.
+
 ## Resolution
 
 ## Flow status
 
-- 2026-12-01T07:01:17Z: no flow in flight; PR #466 merged. Next: restore slices for the 9 remaining source modules, the
-  fixture false positive and the template-prevention slice (see Notes).
+- PR #470 merged (`c333bf41`); `flow-hac-restore-why-src-batch2` worktree and `I-1796129577-*` branches removed.
+  Remaining: `flow/git_refs.py`, `tests/test_self_doc_src_g.py` false positive, and AC 3 template prevention.
 - **Intent-check companions (`hac-restore-why-src-batch2`):** `holon intent-check` reported 0 missing companions and 97
   advisory proposed companions (test importers, `__init__.py`, historical co-changes); all excluded because edits are
   comment-only `# why:` additions with zero AST/behaviour changes and adding them would overlap sibling lanes.

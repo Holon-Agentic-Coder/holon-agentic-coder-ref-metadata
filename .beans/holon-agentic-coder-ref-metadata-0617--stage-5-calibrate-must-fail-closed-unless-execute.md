@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0617
 title: "Stage 5 calibrate must fail closed unless execute succeeded and review consensus is posted"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - stage-5
   - holon-agentic-coder
 created_at: 2026-11-27T07:49:17Z
-updated_at: 2026-12-01T03:50:32Z
+updated_at: 2026-12-02T22:52:33Z
 ---
 
 ## Notes
@@ -74,3 +74,25 @@ updated_at: 2026-12-01T03:50:32Z
   picked up from current `main`.
 
 ## Resolution
+
+Delivered across two PRs merged into `main`:
+[PR #463](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/463) (`769b4d15`) and
+[PR #472](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/472) (`8305645c`):
+
+- **Readiness (`pr_readiness.py --record`, PR #472)**: Head `d9dec04f` (MERGED), Review Verdict `APPROVED` on
+  `0cc7ab5b`, Stage 5 Calibration `calibrate=success`
+  (`plans/I-1796129423-stage5-no-approval-refusal/P-1796129447-CLA-CO5.5_calibration.md`),
+  `gates: consensus=ok, calibration=ok, pipeline=ok` (`16/16` CI jobs `SUCCESS`).
+- **Key Architectural Deliverables**:
+  - **PR #463 (`769b4d15`)**: Added the Stage 5 resume fail-closed guard (`flow_guard.py`, `flow/pipeline.py`,
+    `tests/flow/test_stage5_fail_closed.py`).
+  - **PR #472 (`8305645c`)**: Removed the `"Merged-head CI gate skipped: no Stage 4 approval recorded"` silent
+    pass-through in `flow/review_restart.py` (`NO_APPROVAL`, `_refuse_unapproved`, `_settled_before_head_check`),
+    returning a failed `CALIBRATE` `StageResult` (`state: refused`, `reason: no Stage 4 approval recorded`) while
+    preserving dry-run, `skip_push`, and no-execution-branch skips.
+- **Verification & Tests**: Updated `tests/calibrate_scenarios.py` (`record_stage4_approval`, `approve_execution_head`,
+  `approved_at_execution_head`) and affected Stage 5 suites; rewrote `tests/test_merged_head_ci_gate.py` refusal
+  assertions; added `tests/flow/test_stage5_no_approval_refusal.py` (8 passed); `uv run task lint` exit 0;
+  `uv run task test` 11212 passed, 8 skipped.
+- **Holon Flow Traversal**: All 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed
+  successfully (`I-1796129423-stage5-no-approval-refusal`).
