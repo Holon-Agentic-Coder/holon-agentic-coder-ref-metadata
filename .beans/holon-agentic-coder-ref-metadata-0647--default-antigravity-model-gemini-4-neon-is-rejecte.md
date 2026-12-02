@@ -1,14 +1,14 @@
 ---
 # holon-agentic-coder-ref-metadata-0647
 title: "Default antigravity model gemini-4-neon is rejected by the installed holon CLI"
-status: todo
+status: in-progress
 type: bug
 priority: normal
 tags:
   - harness
   - holon-agentic-coder
 created_at: 2026-12-01T00:31:21Z
-updated_at: 2026-12-01T12:47:36Z
+updated_at: 2026-12-02T23:24:35Z
 ---
 
 ## Notes
@@ -46,5 +46,13 @@ Proposed fix:
   Neither `gemini-4-argon` nor `gemini-3.8-flash` appears in `agy models` (`gemini-4-carbon` is the middle tier).
   Reconcile `runners/antigravity.py` (or dynamic discovery) together with `AGENTS.md`, `.agents/holon-flow.md`,
   `slot_keeper.py`, and `run_holon_flow.py` (`FALLBACK_LADDER_ANTIGRAVITY`).
+
+## Acceptance Criteria
+
+- `runners/antigravity.py` supports dynamic discovery or current `gemini-4-neon*`, `gemini-4-carbon*`, and
+  `gemini-4-hydrogen*` models so `holon doctor --agent antigravity-agent --model gemini-4-neon` succeeds without
+  rejecting the model (and avoids passing unsupported `--effort` flags).
+- Unit tests under `apps/sandbox-executor/tests/` cover Antigravity model resolution and validation under
+  `uv run pytest`.
 
 ## Resolution

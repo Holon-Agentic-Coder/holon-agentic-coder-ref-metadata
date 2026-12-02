@@ -3,7 +3,7 @@
 title:
   "Role images record their source commit and a merged engine fix that is not in the running image is reported at
   post-merge and at flow launch"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - harness
   - flow
 created_at: 2026-12-01T04:01:11Z
-updated_at: 2026-12-01T07:11:26Z
+updated_at: 2026-12-02T23:24:35Z
 ---
 
 ## Notes

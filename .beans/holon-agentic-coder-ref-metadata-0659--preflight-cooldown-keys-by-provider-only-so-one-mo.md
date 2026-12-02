@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0659
 title: "Preflight cooldown keys by provider only so one model spend limit blocks healthy fallback models"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - flow
   - quotas
 created_at: 2026-12-01T12:47:30Z
-updated_at: 2026-12-02T23:01:41Z
+updated_at: 2026-12-02T23:24:35Z
 ---
 
 ## Notes

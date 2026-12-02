@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0656
 title: "Stage 2 writes plan markdown that fails Prettier; most PRs need a hand-pushed format commit"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - holon-coherence
   - flow
 created_at: 2026-12-01T07:35:36Z
-updated_at: 2026-12-01T07:35:36Z
+updated_at: 2026-12-02T23:24:35Z
 ---
 
 ## Notes

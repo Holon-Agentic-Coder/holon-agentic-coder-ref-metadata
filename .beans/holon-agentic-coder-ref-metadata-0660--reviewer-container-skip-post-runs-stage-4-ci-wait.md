@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0660
 title: "Reviewer container skip-post runs Stage 4 CI wait and blocks consensus on pending CI"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - stage-4
   - ci
 created_at: 2026-12-02T23:00:39Z
-updated_at: 2026-12-02T23:01:41Z
+updated_at: 2026-12-02T23:24:35Z
 ---
 
 ## Notes
