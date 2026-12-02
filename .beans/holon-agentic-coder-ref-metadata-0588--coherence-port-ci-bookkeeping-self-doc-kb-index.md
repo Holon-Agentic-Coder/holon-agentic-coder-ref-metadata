@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0588
 title: "Port ci_bookkeeping_gate, self-explaining check, budget-label actor check, and remove KB index.json"
-status: in-progress
+status: completed
 type: task
 priority: normal
 tags:
@@ -10,7 +10,7 @@ tags:
   - hygiene
   - invariants
 created_at: 2026-11-27T00:33:33Z
-updated_at: 2026-12-01T04:27:47Z
+updated_at: 2026-12-02T22:48:23Z
 ---
 
 ## Problem
@@ -88,3 +88,31 @@ updated_at: 2026-12-01T04:27:47Z
   `tests/test_repo_self_doc.py`. Bean stays `in-progress`: `module-budget-change` maintainer-actor verification is still
   absent from `scripts/check_module_budgets.py` and the workflows on `2809ad9`. Flow worktree and all
   `coherence-bookkeeping-gate` branches (both intents) deleted.
+
+## Resolution
+
+Completed across three merged `holon-coherence` pull requests:
+
+1. **KB `index.json` removal**: [PR #68](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/68)
+   (`coherence-remove-kb-index-json`, merge commit `dbf76cd6`) removed tracked
+   `holon-knowledge/kb/{failure_modes,patterns}/index.json` files and added `tests/test_no_kb_index_files.py`.
+2. **Bookkeeping CI gate**: [PR #96](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/96)
+   (`coherence-bookkeeping-gate`, merge commit `9ecf5db916`, head `bb1b6204`, review `APPROVED` on `792b3868`, 10/10 PR
+   checks `SUCCESS`) ported `scripts/ci_bookkeeping_gate.py`, `scripts/ci_bookkeeping_api.py`,
+   `.github/actions/bookkeeping-gate`, workflow wiring, and `tests/test_ci_bookkeeping_gate.py`. Self-explaining code
+   enforcement was already present via AST-based `tests/test_repo_self_doc.py`.
+3. **`module-budget-change` maintainer-actor check**:
+   [PR #105](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/105) (`coherence-budget-label-actor`, merge
+   commit `3a23cfad` / `3a23cfade34a72419a5db511acce1f47853d66b7`, merged `2026-12-02T22:46:02Z`):
+   - **Key Architectural Deliverables**: Added `scripts/check_module_budget_label_actor.py` (verifying intent ledger
+     `module_budget_change` field and GitHub issue-event `User` with `admin` collaborator permission on
+     `module-budget-change`), updated `scripts/check_module_budgets.py` for `HOLON_ALLOW_MODULE_BUDGET_CHANGE=1`, wired
+     the gated check into `.github/workflows/test-hygiene.yml`, and documented it in `.github/workflows/README.md`.
+   - **Verification & Tests**: Added `tests/test_check_module_budget_label_actor.py` and expanded
+     `tests/test_module_budgets.py`.
+   - **`pr_readiness.py --record` summary**: `READY: PR #105 (Holon-Agentic-Coder/holon-coherence)` — head
+     `3ebc9de8ef984a645ee69a1799147ca203a04f69` (gates: `consensus=ok` `APPROVED` on `9b8e2498`, `calibration=ok`
+     `plans/I-1796129427-coherence-budget-label-actor/P-1796129448-CLA-CO5.5_calibration.md`, `pipeline=ok` with 10/10
+     checks `COMPLETED`/`SUCCESS`: `commit-trailers`, `docker-build`, `hygiene (ubuntu-latest)`,
+     `integration (ubuntu-latest)`, `ledger-invariants`, `make (macos-latest)`, `make (ubuntu-latest)`,
+     `no-harness-references`, `unit (macos-latest)`, `unit (ubuntu-latest)`).
