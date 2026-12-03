@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-03T22:59:46Z
+updated_at: 2026-12-03T23:18:55Z
 ---
 
 ## Problem
@@ -283,14 +283,20 @@ after PR #230 merges.
     `SUCCESS`, calibration at `plans/I-1796329243-hac-pytest-migrate-unittest-b17/P-1796329270-ANA-G4N_calibration.md`,
     Predicted EV `44.14` / Actual EV `56.42`, ΔEV `+12.28`. Worktree `flow-hac-pytest-migrate-unittest-b17`,
     local/remote branches, and state file pruned.
-- **Batch 18 (launched in Slot 8, `hac-pytest-migrate-unittest-b18`):** Launched `holon flow` with
-  `todo/intent-0176-hac-pytest-migrate-unittest-b18.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0176-b18.json`) migrating 7 helper-exporting test modules
-  (`test_calibration_evaluating_agent.py`, `test_executor_characterisation.py`, `test_calibration_report.py`,
-  `test_local_llm_health.py`, `test_local_llm_config.py`, `test_local_llm.py`, `test_url_credential_redaction.py`,
-  eliminating `11` `unittest` imports while preserving every externally imported helper symbol and staying `<= 900`
-  lines each) off `unittest` / `unittest.mock` to pure `pytest`. `holon intent-check` = 0 missing, 0 warnings;
-  `coverage_refusal = None`; 0 overlap across 32 active/ready intents.
+- **Batch 18 ([PR #542](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/542) — `READY` for merge,
+  `hac-pytest-migrate-unittest-b18`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`, zero fallbacks)
+  with `todo/intent-0176-hac-pytest-migrate-unittest-b18.json` and `todo/intent-coverage-0176-b18.json`, migrating 7
+  helper-exporting test modules (`test_calibration_evaluating_agent.py` `148L`, `test_executor_characterisation.py`
+  `413L`, `test_calibration_report.py` `330L`, `test_local_llm_health.py` `322L`, `test_local_llm_config.py` `458L`,
+  `test_local_llm.py` `511L`, `test_url_credential_redaction.py` `869L`, eliminating `11` `unittest` imports while
+  preserving every externally imported helper symbol and staying `<= 900` lines each) off `unittest` / `unittest.mock`
+  to pure `pytest`. `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 32
+  active/ready intents.
+  - **Readiness (`pr_readiness.py 542`):** `READY`, head `debdeb1efd08edcd53f8d0b5d678c86fe5b155aa`, consensus
+    `APPROVED` 3/3 on `728b668242c7614a4556554a48772b2c566c0108` (carried over via PR-own fingerprint
+    `pf2:e13bc14af483601d3496345e45c2c6749357cc51`), `18/18` CI `SUCCESS`, calibration at
+    `plans/I-1796329923-hac-pytest-migrate-unittest-b18/P-1796329970-ANA-G4N_calibration.md`, Predicted EV `39.85` /
+    Actual EV `51.69`, ΔEV `+11.84`. Ready for human maintainer merge.
 - **Batch 19 ([PR #543](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/543), merged into `main` as
   `16484ff6c1` at `2026-12-03T22:52:31Z`, `hac-pytest-migrate-unittest-b19`):** Completed all 5 stages
   (`antigravity-agent` / `gemini-4-neon`, zero fallbacks), migrating 5 helper-exporting `tc=False` test modules

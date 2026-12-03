@@ -10,7 +10,7 @@ tags:
   - tests
   - modularity
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T22:59:46Z
+updated_at: 2026-12-03T23:18:55Z
 ---
 
 ## Problem
@@ -93,3 +93,10 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
   Currently `tests.files_over_900 == 3`: `tests/test_turns.py` (`966L`), `tests/test_planner.py` (`940L`), and
   `tests/test_turn_supervisor.py` (`917L`). Include `tests/test_turns.py` (`966L`) in this split wave so
   `tests.files_over_900 == 0`.
+- **Slice 6 (launched in Slot 1, `hac-split-test-planner`):** Launched `holon flow` with
+  `todo/intent-0679-hac-split-test-planner.json` and `todo/intent-coverage-0679-s6.json` (`antigravity-agent` /
+  `gemini-4-neon`) splitting `tests/test_planner.py` (`940L`) into `<= 500L` + `tests/test_planner_main.py` (`<= 520L`)
+  and migrating both off `unittest` / `unittest.mock` to pure `pytest` (`0` scope overlap).
+- **Slice 7 (Slot 8 backfill, `hac-split-test-turns`):** Splitting the final `>900L` test module `tests/test_turns.py`
+  (`966L`) into `<= 550L` + `tests/test_turns_telemetry.py` (`<= 500L`, `TestTurnTokenAndTimingTelemetry`) and migrating
+  both off `unittest` / `unittest.mock` to pure `pytest` (`tests.files_over_900 -> 0` alongside Slice 6).
