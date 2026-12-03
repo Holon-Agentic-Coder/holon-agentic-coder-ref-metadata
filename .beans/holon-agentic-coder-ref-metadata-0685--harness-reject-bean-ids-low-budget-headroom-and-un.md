@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: high
 created_at: 2026-12-03T13:34:09Z
-updated_at: 2026-12-03T21:57:34Z
+updated_at: 2026-12-03T23:08:37Z
 ---
 
 ## Notes
@@ -32,10 +32,15 @@ the top two repeat categories (`intent-scope`: `31` rows, `brief`: `20` rows):
   (`BASELINE_CYCLE_EDGE_COUNTS`) via `local_llm.py:92` importing `normalise_agent_id`; splitting `agent_capabilities.py`
   without extracting `agent_id.py` and updating `local_llm.py` + `test_dry_normalization_numstat.py` would fail the
   import-cycle ratchet.
+- **`CF-0104` (`intent-scope`, Bean `0689`, `2026-12-03T22:14:45Z`):** Aborted Stage 2 (`plan_touch_set_out_of_scope`
+  after `3.7 min`, plus two Stage-2 worktrees to prune) because `test_ci_bookkeeping_gate_macos.py:335` asserted
+  `status=in_progress` stops `walk_cancelled=True` and the intent slug exceeded `32` chars
+  (`hac-walk-in-progress-prematrix-cancelled`).
 
 ### Proposed Change
 
 1. Update `.agents/skills/holon_flow/scripts/run_holon_flow.py` pre-flight (for new intents, before launching Docker):
+   - Refuse intents whose `slug` exceeds `32` characters (`CF-0104`).
    - Refuse intents whose `goal`, `description`, or `rationale` reference harness task IDs (`bean \d{4}`) or harness
      paths (`.beans/`, `todo/`, `.agents/`).
    - Check each existing `.py` file in `intent.scope` against `holon-config/hygiene/module_budgets.json`

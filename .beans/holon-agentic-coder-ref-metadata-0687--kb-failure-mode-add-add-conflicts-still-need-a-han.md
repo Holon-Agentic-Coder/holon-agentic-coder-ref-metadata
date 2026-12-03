@@ -5,7 +5,7 @@ status: todo
 type: bug
 priority: normal
 created_at: 2026-12-03T16:18:09Z
-updated_at: 2026-12-03T21:57:34Z
+updated_at: 2026-12-03T23:08:37Z
 tags:
   - flow
   - knowledge-base
@@ -34,3 +34,7 @@ it, so one KB promotion on main fans out into N conflict passes across every in-
 - **Audit update (`2026-12-03T21:50:23Z`, `holon-agentic-coder@37380da37`):** Across the `#504–#536` wave, `8` PRs
   (`#510`, `#512`, `#514`–`#516`, `#519`, `#521`, `#522`) ran `Merge remote-tracking branch 'origin/main'` after Stage
   4/5, stretching Stage 5 `finalCI` spans to `25.33m–119.75m` (`#510` `119.75m`, `#519` `79.03m`, `#512` `62.37m`).
+- **Audit update (`holon-agentic-coder@063d0f67d`, `#518`–`#548` wave):** `2` PRs (`#518`, `#520`) ran post-Stage-5
+  `Merge remote-tracking branch 'origin/main'` (`243.20m` and `253.73m` CI spans dominated by `build (macos-latest)`
+  runner queue waits), and `5` PRs (`#535`, `#537`, `#539`, `#540`, `#541`) ran `sync: merge target origin/main` at
+  Stage 4/5 exit.

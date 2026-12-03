@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-25T03:08:00Z
-updated_at: 2026-12-03T21:57:34Z
+updated_at: 2026-12-03T23:08:37Z
 ---
 
 ## Problem
@@ -217,3 +217,15 @@ via the Holon flow.
   **`173/2,319` (`7.5%`)** check-runs were cancelled (`73` on `macos-latest`), keeping Stage 4 double pushes
   (`fix->chore` and `chore(review)->chore(calibration)`) as a primary source of CI cancellation churn (and exposing the
   `0689` `ci_bookkeeping_chain` bug on `#528`, `#530`, `#536` when `chore(review)` cancels mid-flight).
+
+## Audit evidence (`holon-agentic-coder@063d0f67d`, `12` HAC PRs `#518`–`#548`)
+
+- Across the 12-PR wave, `43/56` (`76.8%`) CI-tested heads were bookkeeping/sync commits and **`111/935` (`11.9%`)**
+  check-runs were cancelled (`41` on `macos-latest`, up from `7.5%`):
+  - `#537`, `#539`, `#540`, `#541` each triple-pushed `chore(review) (iteration 2)` $\rightarrow$ `+10s`
+    `sync: merge target origin/main` $\rightarrow$ `+4s` `chore(review) (stage 5 carry-over)`, cancelling `9–11` checks
+    on `iteration 2` and forcing `stage 5 carry-over` through full `12.6–48.3 min` CI (`#537` `41.0m`, `#539` `48.3m`,
+    `#540` `21.2m`, `#541` `12.6m`).
+  - `#538`, `#545`, `#548` double-pushed `chore(review) (iteration 1)` $\rightarrow$ `+28–31s` `chore(calibration)`, and
+    on `#538`/`#545` (where `execute`'s `Test - Unit` had also been cancelled mid-flight) left no `REAL_SUCCESS`
+    ancestor, forcing full `unit (macos-latest)` Stage 5 runs (`36.9m` on `#538`, `18.4m` on `#545`).

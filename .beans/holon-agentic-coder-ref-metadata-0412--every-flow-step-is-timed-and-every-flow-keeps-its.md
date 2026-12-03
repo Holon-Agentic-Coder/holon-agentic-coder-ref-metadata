@@ -11,7 +11,7 @@ tags:
   - timing
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-12-03T21:57:34Z
+updated_at: 2026-12-03T23:08:37Z
 ---
 
 ## Why
@@ -333,3 +333,12 @@ Instrumentation gaps from section 4 of `todo/flow-time-audit-2026-11-26.md`:
   LLM time remain `NOT_MEASURED`.
 - `duration_seconds_median` across `ACT-CAL` (`451` rows) rose to `1006.85s` (`16.78 min`), while `tokens_median` stays
   `null` (`0682`) and `tool_call_failure_rate` remains `NOT_MEASURED` (`0680` AC 2).
+
+### Update (`holon-agentic-coder@063d0f67d`, `12` HAC PRs `#518`–`#548`)
+
+- **Consecutive `0/12` `todo/flow-*.log` miss (`0/68` across seven batches):** `0/12` flows in the `#518`–`#548` wave
+  retained `todo/flow-*.log` on disk, keeping pre-flight, Stage 1 turn, `execute -> PR open` inner split (`0.64 min`
+  med), per-reviewer latencies, resolver inner splits (`#539`, `#541`), and container `ci_wait` vs LLM time
+  `NOT_MEASURED`.
+- `duration_seconds_median` across `ACT-CAL` (`464` rows) edged to `1019.2s` (`16.99 min`), while `tokens_median` stays
+  `null` (`0682`) and `tool_call_failure_rate` stays `NOT_MEASURED` (`0680` AC 2).

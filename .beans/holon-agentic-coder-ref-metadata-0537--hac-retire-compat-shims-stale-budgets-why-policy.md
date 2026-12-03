@@ -10,7 +10,7 @@ tags:
   - clean-code
   - testing
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T21:57:34Z
+updated_at: 2026-12-03T23:08:37Z
 ---
 
 ## Problem
@@ -59,3 +59,7 @@ explanations from subtle safety/platform invariants.
   override (`apps/sandbox-executor/src/sandbox_executor/calibration.py`), `2` stale overrides
   (`apps/sandbox-executor/src/sandbox_executor/flow/__init__.py` `27/522L`, `scripts/ci_timing_noise.py` `312/434L`
   after `#522`), and `14` shrinkable overrides in `holon-config/hygiene/module_budgets.json`.
+- **Audit update (`holon-agentic-coder@063d0f67d`, `#518`–`#548` wave):** `stale_override_count` grew **`2 -> 4`** after
+  `#518` shrank `agent_defaults.py` (`294/494L`) and `#545` shrank `entrypoint/planner.py` (`181/655L`), joining
+  `flow/__init__.py` (`27/522L`) and `scripts/ci_timing_noise.py` (`312/434L`); `1` orphaned (`calibration.py`) and `12`
+  shrinkable overrides remain.
