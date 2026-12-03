@@ -10,7 +10,7 @@ tags:
   - review
   - tests
 created_at: 2026-12-03T15:57:49Z
-updated_at: 2026-12-03T23:28:35Z
+updated_at: 2026-12-03T23:34:05Z
 ---
 
 ## Problem
@@ -51,9 +51,14 @@ votes:
 
 ## Resolution
 
-- **Slice 1 (in flight in Slot 5, [PR #551](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/551),
-  `hac-stub-test-preflight-cooldown`):** Stubbing `check_image_source_commit` in `tests/test_preflight_cooldown.py` (AC
-  1).
+- **Slice 1 ([PR #551](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/551) — `READY` for merge,
+  `hac-stub-test-preflight-cooldown`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`, zero fallbacks),
+  stubbing `check_image_source_commit` in `tests/test_preflight_cooldown.py` (`408L`) so
+  `test_preflight_gate_exempts_host_local_pi_from_active_cooldown` passes hermetically without a host Docker socket (AC
+  1). Verified via `pr_readiness.py 551` (`READY`, head `9a4e91902b433a1c348e08114452948603d37e37`, `MERGEABLE / CLEAN`,
+  consensus `APPROVED` 3/3 `0` findings on `9a4e9190`, `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796336943-hac-stub-test-preflight-cooldown/P-1796336970-ANA-G4N_calibration.md`, Predicted EV `35.45` /
+  Actual EV `40.85`, ΔEV `+5.40`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for human maintainer merge.
 - **Slice 2 (Slot 3 backfill, `hac-inloop-clear-stale-find-ci`):** Auto-clearing stale sole `FIND-CI-*` carried findings
   (including mixed local-test + CI findings) in-loop inside `flow/review/carried_findings.py` and `flow/review/loop.py`
   whenever GitHub CI passes completely (`_ci_status_is_green`, `not ci_finding`) so Stage 4 converges instead of halting
