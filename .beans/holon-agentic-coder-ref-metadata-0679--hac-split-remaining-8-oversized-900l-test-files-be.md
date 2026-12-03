@@ -10,7 +10,7 @@ tags:
   - tests
   - modularity
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T12:31:30Z
+updated_at: 2026-12-03T15:22:16Z
 ---
 
 ## Problem
@@ -42,10 +42,17 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
 
 ## Resolution
 
-- **Slice 1 (launched in Slot 8, `hac-split-test-preflight-pytest`):** Launched `holon flow` with
-  `todo/intent-0679-hac-split-test-preflight-pytest.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0679.json`) targeting `apps/holon-agentic-coder/main` (auto-creates
-  `flow-hac-split-test-preflight-pytest`) to split `apps/sandbox-executor/tests/test_preflight.py` (`999L`) into `<750L`
-  pure-`pytest` modules (`test_preflight.py` + `test_preflight_flow_and_image.py`) with zero `unittest` /
-  `unittest.mock` imports. `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across all
-  10 active/open scopes. Remaining 8 `>900L` test files stay queued for subsequent disjoint slices.
+- **Slice 1 ([PR #510](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/510), `READY` for merge,
+  `hac-split-test-preflight-pytest`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`) splitting
+  `tests/test_preflight.py` (`999L`) into `<750L` pure-`pytest` modules. Verified via `pr_readiness.py 510` (`READY`,
+  head `85313c60a397b9ddbd7665cb23ab75969e7cd489`, consensus `APPROVED` 3/3 `0/0/0` on `aa1f9c18` carried over, `18/18`
+  CI `SUCCESS`, calibration at `plans/I-1796301134-hac-split-test-preflight-pytest/P-1796301158-ANA-G4N_calibration.md`,
+  Predicted EV `33.75`, Actual EV `43.44`, ΔEV `+9.69`). Awaiting human maintainer merge.
+- **Slice 2 (launched in Slot 8, `hac-split-sandbox-ci-gate-tests`):** Launched `holon flow` with
+  `todo/intent-0679-hac-split-sandbox-ci-gate-tests.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0679.json`) targeting `apps/holon-agentic-coder/main` to split
+  `tests/test_host_worktree_sandbox.py` (`964L`, migrating `unittest.mock` -> `monkeypatch` while keeping
+  `_host_writable` / `_mount_pairs`) and `tests/test_ci_bookkeeping_gate.py` (`948L`) into `<=650L` pure-`pytest`
+  modules (`test_host_worktree_sandbox_exec.py` and `test_ci_bookkeeping_gate_macos.py`). `holon intent-check` = 0
+  missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 15 active/ready intents. Remaining `>900L` test files
+  stay queued for subsequent disjoint slices.

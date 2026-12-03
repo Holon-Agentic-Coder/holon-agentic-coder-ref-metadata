@@ -10,7 +10,7 @@ tags:
   - complexity
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T14:47:06Z
+updated_at: 2026-12-03T15:22:17Z
 ---
 
 ## Problem
@@ -116,3 +116,12 @@ Bidirectional import cycles link `flow` ↔ `entrypoint` (11 imports each way) a
   the `config_env -> preflight` cycle edge cleanly (`test_config_env_inheritance.py` +
   `tests/test_config_env_preflight_acyclic.py`). `holon intent-check` = 0 missing, 0 warnings;
   `coverage_refusal = None`; 0 overlap across all 11 active/open intents.
+- **Slice 7 (launched in Slot 2, `hac-break-flow-stage-sccs`):** Launched `holon flow` with
+  `todo/intent-0531-hac-break-flow-stage-sccs.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0531.json`) targeting `apps/holon-agentic-coder/main` to break both 4-module `flow` stage SCCs
+  (`{flow.calibrate_rerun, flow.review.loop, flow.stages.calibrate, flow.stages.review}` via new leaf
+  `flow/stages/branch_checkout.py`, and
+  `{flow.pipeline, flow.stages.children, flow.stages.decomposition, flow.stages.execute}` via registered/injectable
+  `ChildPipelineRunner`) and directly export `format_decomposition_summary` from `flow/stages/decomposition.py`
+  (`unimported_module_count -> 0`), verified in `tests/flow/test_flow_stage_sccs_acyclic.py`. `holon intent-check` = 0
+  missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 15 active/ready intents.
