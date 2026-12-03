@@ -10,7 +10,7 @@ tags:
   - complexity
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T15:22:17Z
+updated_at: 2026-12-03T15:40:41Z
 ---
 
 ## Problem
@@ -108,14 +108,16 @@ Bidirectional import cycles link `flow` ↔ `entrypoint` (11 imports each way) a
     (`3182134f`), `18/18` CI `SUCCESS`, Stage 5 calibration at
     `plans/I-1796302194-hac-break-calibration-scc/P-1796302218-ANA-G4N_calibration.md`,
     `gates: consensus=ok, calibration=ok, pipeline=ok`. Awaiting human merge.
-- **Slice 6 (launched in Slot 3, `hac-break-config-env-preflight-cycle`):** Launched `holon flow` with
-  `todo/intent-0531-hac-break-config-env-preflight-cycle.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0531.json`) targeting `apps/holon-agentic-coder/main` to move the 3 preflight env-var constants
-  (`PREFLIGHT_DEFAULT_TIMEOUT_SECONDS`, `PREFLIGHT_TIMEOUT_ENV_VAR`, `PREFLIGHT_SKIP_ENV_VAR`) into zero-dependency
-  `config_env_keys.py`, re-export them in `preflight.py`, and remove `preflight` import from `config_env.py` — breaking
-  the `config_env -> preflight` cycle edge cleanly (`test_config_env_inheritance.py` +
-  `tests/test_config_env_preflight_acyclic.py`). `holon intent-check` = 0 missing, 0 warnings;
-  `coverage_refusal = None`; 0 overlap across all 11 active/open intents.
+- **Slice 6 ([PR #519](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/519), `READY` for merge,
+  `hac-break-config-env-preflight`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-0531-hac-break-config-env-preflight-cycle.json`) breaking the `{config_env, preflight, launcher}` SCC via
+  zero-dependency `config_env_keys.py` (`test_config_env_inheritance.py` +
+  `tests/test_config_env_preflight_acyclic.py`).
+  - **Readiness (`pr_readiness.py 519`):** Head `bf357557648f0a8fbdd0edd00b8147220f08106d`, Consensus `APPROVED`
+    (`9b8952eb`), `18/18` CI `SUCCESS`, Stage 5 calibration at
+    `plans/I-1796309315-hac-break-config-env-preflight/P-1796309337-ANA-G4N_calibration.md` (Predicted EV `43.64`,
+    Actual EV `56.47`, ΔEV `+12.83`), `gates: consensus=ok, calibration=ok, pipeline=ok`. Pruned unused pre-truncation
+    stub worktree `flow-hac-break-config-env-preflight-cycle`; `PR #519` awaits human merge.
 - **Slice 7 (launched in Slot 2, `hac-break-flow-stage-sccs`):** Launched `holon flow` with
   `todo/intent-0531-hac-break-flow-stage-sccs.json` (`antigravity-agent` / `gemini-4-neon`,
   `todo/intent-coverage-0531.json`) targeting `apps/holon-agentic-coder/main` to break both 4-module `flow` stage SCCs

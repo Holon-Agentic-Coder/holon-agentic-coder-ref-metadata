@@ -10,7 +10,7 @@ tags:
   - tests
   - modularity
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T15:22:16Z
+updated_at: 2026-12-03T15:40:41Z
 ---
 
 ## Problem
@@ -54,5 +54,12 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
   `tests/test_host_worktree_sandbox.py` (`964L`, migrating `unittest.mock` -> `monkeypatch` while keeping
   `_host_writable` / `_mount_pairs`) and `tests/test_ci_bookkeeping_gate.py` (`948L`) into `<=650L` pure-`pytest`
   modules (`test_host_worktree_sandbox_exec.py` and `test_ci_bookkeeping_gate_macos.py`). `holon intent-check` = 0
-  missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 15 active/ready intents. Remaining `>900L` test files
-  stay queued for subsequent disjoint slices.
+  missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 15 active/ready intents.
+- **Slice 3 (launched in Slot 3, `hac-split-flow-loop-pipeline`):** Launched `holon flow` with
+  `todo/intent-0679-hac-split-flow-loop-pipeline.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0679.json`) targeting `apps/holon-agentic-coder/main` to split `tests/flow/test_pipeline.py`
+  (`985L`, keeping `TestFlowCLI` + `TestFlowStages` and moving budgets/worktree/teardown tests into
+  `test_pipeline_budgets_and_worktree.py`) and `tests/flow/review/test_loop.py` (`952L`, moving
+  delta/resolver/adapter/CI tests into `test_loop_gates_and_ci.py`), keeping all 4 files `<=650L` with zero `unittest` /
+  `unittest.mock` imports. `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 15
+  active/ready intents. Remaining `>900L` test files stay queued for subsequent disjoint slices.
