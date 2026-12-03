@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-03T23:34:05Z
+updated_at: 2026-12-03T23:43:52Z
 ---
 
 ## Problem
@@ -327,3 +327,8 @@ after PR #230 merges.
   `tests/env_file_capture.py`, `tests/sidecar_fixtures.py`, `tests/flow/stages/conftest.py`,
   `tests/calibrate_scenarios.py`, `tests/hermetic_fixtures.py`, `docs/hermetic_testing.md`) off `unittest` /
   `unittest.mock` to pure `pytest` (`0` overlap across all 7 running flows and 5 open READY PRs).
+- **Batch 22 (Slot 1 backfill, `hac-pytest-migrate-unittest-b22`):** Queuing `holon flow` with
+  `todo/intent-0176-hac-pytest-migrate-unittest-b22.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0176.json`) migrating 4 disjoint helper/conftest/test files (`tests/conftest.py` `493L`,
+  `tests/flow/github/test_ci.py` `390L`, `tests/flow/sleep_patch.py` `23L`, `tests/cli/_helpers.py` `68L`) off
+  `unittest` / `unittest.mock` to pure `pytest` (`0` overlap across all active flows and open READY PRs).

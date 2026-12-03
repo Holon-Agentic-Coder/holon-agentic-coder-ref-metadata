@@ -10,7 +10,7 @@ tags:
   - tests
   - modularity
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T23:18:55Z
+updated_at: 2026-12-03T23:43:52Z
 ---
 
 ## Problem
@@ -93,10 +93,14 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
   Currently `tests.files_over_900 == 3`: `tests/test_turns.py` (`966L`), `tests/test_planner.py` (`940L`), and
   `tests/test_turn_supervisor.py` (`917L`). Include `tests/test_turns.py` (`966L`) in this split wave so
   `tests.files_over_900 == 0`.
-- **Slice 6 (launched in Slot 1, `hac-split-test-planner`):** Launched `holon flow` with
-  `todo/intent-0679-hac-split-test-planner.json` and `todo/intent-coverage-0679-s6.json` (`antigravity-agent` /
-  `gemini-4-neon`) splitting `tests/test_planner.py` (`940L`) into `<= 500L` + `tests/test_planner_main.py` (`<= 520L`)
-  and migrating both off `unittest` / `unittest.mock` to pure `pytest` (`0` scope overlap).
+- **Slice 6 ([PR #553](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/553) — `READY` for merge,
+  `hac-split-test-planner`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), splitting
+  `tests/test_planner.py` (`940L -> 463L`, `<= 500L`) and extracting `tests/test_planner_main.py` (`520L`, `<= 520L`)
+  while migrating both completely off `unittest` / `unittest.mock` to pure `pytest` (`0` external importer breakage).
+  Verified via `pr_readiness.py 553` (`READY`, head `e71b9df210176e925f197987a852da3bd1530c9c`, `MERGEABLE / CLEAN`,
+  consensus `APPROVED` on `3ba5e284` carried over with final head CI `18/18` `SUCCESS`, calibration at
+  `plans/I-1796338937-hac-split-test-planner/P-1796338960-ANA-G4N_calibration.md`, Predicted EV `33.19` / Actual EV
+  `40.38`, ΔEV `+7.19`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for human maintainer merge.
 - **Slice 7 (Slot 8 backfill, `hac-split-test-turns`):** Splitting the final `>900L` test module `tests/test_turns.py`
   (`966L`) into `<= 550L` + `tests/test_turns_telemetry.py` (`<= 500L`, `TestTurnTokenAndTimingTelemetry`) and migrating
   both off `unittest` / `unittest.mock` to pure `pytest` (`tests.files_over_900 -> 0` alongside Slice 6).

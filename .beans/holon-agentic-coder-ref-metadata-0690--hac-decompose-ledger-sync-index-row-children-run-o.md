@@ -11,7 +11,7 @@ tags:
   - ecosystem-audit
   - refactor
 created_at: 2026-12-03T21:56:34Z
-updated_at: 2026-12-03T23:28:35Z
+updated_at: 2026-12-03T23:43:52Z
 ---
 
 ## Notes
@@ -63,3 +63,10 @@ and keeping module line counts within `holon-config/hygiene/module_budgets.json`
   `a95879d4`, `18/18` CI `SUCCESS`, calibration at
   `plans/I-1796336519-hac-decompose-merge-gate-rel/P-1796336542-ANA-G4N_calibration.md`, Predicted EV `32.02`, Actual EV
   `37.55`, ΔEV `+5.53`). Worktree `flow-hac-decompose-merge-gate-rel`, local/remote branches, and state file pruned.
+- **Slice 3 ([PR #552](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/552) — `READY` for merge,
+  `hac-decompose-children-run-one`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), decomposing
+  `flow/stages/children.py:_run_one_child` (`CC=20 -> 3`, max CC across module `= 6`, `334L`). Verified via
+  `pr_readiness.py 552` (`READY`, head `dd27fe82407c61e411e765779b772770fb7dc7b9`, `MERGEABLE / CLEAN`, consensus
+  `APPROVED` 3/3 `0/0/0` on `aa4f4384` carried over, `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796338938-hac-decompose-children-run-one/P-1796338960-ANA-G4N-2_calibration.md`, Predicted EV `38.03` /
+  Actual EV `45.72`, ΔEV `+7.69`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for human maintainer merge.

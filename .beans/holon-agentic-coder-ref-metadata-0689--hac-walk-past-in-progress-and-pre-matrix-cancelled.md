@@ -10,7 +10,7 @@ tags:
   - pipeline
   - stage-5
 created_at: 2026-12-03T21:56:26Z
-updated_at: 2026-12-03T22:07:57Z
+updated_at: 2026-12-03T23:43:52Z
 ---
 
 ## Notes
@@ -62,3 +62,12 @@ Stage 5 calibration reruns instead of skipping via `walk_cancelled=True`:
       under `uv run pytest` and `uv run task lint` with self-explaining code.
 
 ## Resolution
+
+- **PR Ready (`hac-walk-inprog-prematrix-v2`):**
+  [PR #546](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/546) completed all 5 stages cleanly
+  (`antigravity-agent` / `gemini-4-neon`), updating `scripts/ci_bookkeeping_chain.py` and tests to walk past
+  `in_progress`/`queued` runs and pre-matrix cancelled jobs when bookkeeping-only. Verified via `pr_readiness.py 546`
+  (`READY`, head `3b7a9ce22b05f67490ea868b14f3e30227c0c46b`, `MERGEABLE / CLEAN`, consensus `APPROVED` on `c329ad39`
+  carried over, `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796336152-hac-walk-inprog-prematrix-v2/P-1796336174-ANA-G4N_calibration.md`, Predicted EV `56.12` / Actual
+  EV `66.94`, ΔEV `+10.82`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for human maintainer merge.

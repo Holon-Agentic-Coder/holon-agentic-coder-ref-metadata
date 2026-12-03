@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0379
 title: "No logic in __init__.py: package files only expose public names"
-status: todo
+status: in-progress
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - hygiene
   - holon-agentic-coder
 created_at: 2026-11-23T09:30:00Z
-updated_at: 2026-11-23T09:30:00Z
+updated_at: 2026-12-03T23:43:52Z
 ---
 
 ## Rule (maintainer, 2026-11-23)
@@ -62,3 +62,20 @@ re-export, or are empty.
 - Large, mechanical, and touches the CLI entry points: run it on its own, not beside flows that edit `cli/` or
   `flow/__init__.py`, and likely as a split flow (cli, entrypoint/executor + cli/commands, flow, enforcement test).
 - The intent JSON must not mention bean ids or harness paths.
+
+## Acceptance Criteria
+
+- [ ] `sandbox_executor/cli/commands/__init__.py` and `sandbox_executor/entrypoint/executor/__init__.py` contain zero
+      function/class/constant definitions (all logic moved into submodules and cleanly re-exported).
+- [ ] `sandbox_executor/flow/__init__.py` and `sandbox_executor/runners/__init__.py` hold no business logic beyond their
+      package re-export / dispatch surfaces (tracked for final cleanup).
+- [ ] An AST hygiene test (`tests/test_no_init_logic.py`) enforces that no `__init__.py` under `sandbox_executor/` adds
+      new logic/definitions, and `uv run pytest` + `uv run task lint` pass with self-explaining code.
+
+## Resolution
+
+- **Slice 1 (Slot 7 backfill, `hac-no-init-logic-cli-executor`):** Moving `discover()` out of `cli/commands/__init__.py`
+  into `cli/commands/discovery.py` and moving `main()` + constants (`OVER_BUDGET_EXIT_CODE`, `EXECUTOR_GIT_EMAIL`,
+  `EXECUTOR_GIT_NAME`, `EXECUTIONS_LEDGER_REL`) out of `entrypoint/executor/__init__.py` into
+  `entrypoint/executor/main.py` (with explicit `as` re-exports in both `__init__.py` files so callers keep working
+  unchanged), plus adding `tests/test_no_init_logic.py` AST guard.
