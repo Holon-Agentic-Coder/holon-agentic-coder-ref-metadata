@@ -2,7 +2,7 @@
 # holon-agentic-coder-ref-metadata-0690
 title:
   "HAC: decompose ledger_sync index_row, children _run_one_child, and ci_merge_push_gate _relation_check to CC <= 15"
-status: todo
+status: in-progress
 type: task
 priority: normal
 tags:
@@ -11,7 +11,7 @@ tags:
   - ecosystem-audit
   - refactor
 created_at: 2026-12-03T21:56:34Z
-updated_at: 2026-12-03T21:56:34Z
+updated_at: 2026-12-03T22:18:31Z
 ---
 
 ## Notes
