@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0176
 title: "Remove every unittest reference from holon-agentic-coder; the suite is pytest only"
-status: todo
+status: in-progress
 type: task
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-03T02:52:52Z
+updated_at: 2026-12-03T07:22:57Z
 ---
 
 ## Problem
@@ -40,6 +40,16 @@ flow can start.
    and historical `plans/` / `executions/` records, which cannot be rewritten), so it cannot return.
 5. No test weakened, skipped or deleted; test count and subtest count unchanged or higher; full suite via
    `uv run task test` and CI green.
+
+## Acceptance Criteria
+
+- Batch 1 migrates `test_executor_error_context.py`, `test_cli_unlimited_budgets.py`, `test_resolver_test_failure.py`,
+  `test_planner_quota.py`, `test_calibration_ev_fail_closed.py`, `test_review_resolver_turn_budgets.py`,
+  `test_workspace_survival_stress.py`, `test_stress_selection.py`, `test_review_loop_budget_guard.py`, and
+  `test_gh_write_guard.py` completely off `unittest` / `unittest.mock` to idiomatic `pytest` while passing under
+  `uv run pytest`.
+- Remaining `unittest` test files, docs, and hygiene guard are migrated in subsequent disjoint batches until zero
+  `unittest` references remain outside append-only ledgers and historical records.
 
 ## Notes
 
@@ -74,3 +84,15 @@ after PR #230 merges.
   **`187 -> 190` (`+3`, `+6` vs baseline `184`)** because `HAC #486` split `test_review_loop.py` (`2,577L`) into
   `test_review_loop_empty_diff.py`, `test_review_loop_ensemble.py`, and `test_review_loop_resolver.py`, copying
   `from unittest.mock import ...` into each new file.
+
+## Audit (2026-12-03, fifth-merge audit `#490`–`#494`, `#497`)
+
+- `ecosystem_audit.py` at `holon-agentic-coder@f009800b7` flagged another regression: `tests.unittest_imports` rose
+  **`190 -> 191` (`+1`, `+7` vs baseline `184`)** because `HAC #492` added
+  `apps/sandbox-executor/tests/test_git_error.py` importing `unittest`.
+- **Batch 1 (launched, `hac-pytest-migrate-unittest-batch1`):** Launched `holon flow` with
+  `todo/intent-0176-hac-pytest-migrate-unittest-batch1.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0176.json`) targeting `apps/holon-agentic-coder/flow-hac-pytest-migrate-unittest-batch1` to
+  migrate 10 small `unittest` test files to pure `pytest` (`191 -> 181` vs baseline `184`). `holon intent-check`
+  reported 0 missing files and 14 advisory production/package companions (excluded because test-only migration never
+  edits production modules); 0 scope overlap across active/parked flows.

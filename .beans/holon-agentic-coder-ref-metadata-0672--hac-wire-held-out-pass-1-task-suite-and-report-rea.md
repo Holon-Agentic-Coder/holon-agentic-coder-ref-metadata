@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0672
 title: "HAC: wire held-out Pass@1 task suite and report reader into ecosystem_audit.py"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-03T02:52:10Z
-updated_at: 2026-12-03T02:52:52Z
+updated_at: 2026-12-03T07:22:57Z
 ---
 
 ## Notes
@@ -41,3 +41,9 @@ updated_at: 2026-12-03T02:52:52Z
       otherwise), verified under `uv run pytest`.
 
 ## Resolution
+
+- **Slice 1 (launched, `hac-pass-at-1-held-out-suite`):** Launched `holon flow` with
+  `todo/intent-0672-hac-pass-at-1-held-out-suite.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0672.json`) targeting `apps/holon-agentic-coder/flow-hac-pass-at-1-held-out-suite` to add
+  `held_out_suite.py` and `__main__.py` CLI runner backed by `benchmark.pass_at_1`. `holon intent-check` reported 0
+  missing files and 0 companion proposals; harness `ecosystem_audit.py` reader stays deferred until this suite merges.

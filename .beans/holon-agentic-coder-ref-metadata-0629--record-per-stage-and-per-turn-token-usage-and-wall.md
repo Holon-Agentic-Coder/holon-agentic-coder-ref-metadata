@@ -10,7 +10,7 @@ tags:
   - tokens
   - holon-agentic-coder
 created_at: 2026-11-27T11:52:42Z
-updated_at: 2026-12-03T07:14:53Z
+updated_at: 2026-12-03T07:22:57Z
 ---
 
 ## Notes
@@ -61,3 +61,10 @@ updated_at: 2026-12-03T07:14:53Z
     `plans/I-1796266195-hac-turn-token-timing-telemetry/P-1796266220-ANA-G4N_calibration.md`.
   - **Status**: Worktree and branches pruned. Bean stays `in-progress` for Slice 2 (`FlowContext`, `executions.jsonl`,
     `executions/E-*.md`, and Stage 5 `P-*_calibration.md` persistence).
+- **Slice 2 (launched, `hac-executor-token-usage-ledger`):** Launched `holon flow` with
+  `todo/intent-0629-hac-executor-token-usage-ledger.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0629.json`) targeting `apps/holon-agentic-coder/flow-hac-executor-token-usage-ledger` to
+  aggregate `TokenUsage` on `AuthoringOutcome` and propagate optional token fields into execution summary ledger rows.
+  `holon intent-check` reported 0 missing files and 26 advisory companions (excluded because `planner.py`,
+  `review_loop.py`, and existing test fixtures require no edits when `token_usage` is optional); 0 scope overlap across
+  active/parked flows.

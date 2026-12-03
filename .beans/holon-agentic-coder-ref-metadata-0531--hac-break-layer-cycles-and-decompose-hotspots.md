@@ -10,7 +10,7 @@ tags:
   - complexity
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T03:18:18Z
+updated_at: 2026-12-03T07:22:57Z
 ---
 
 ## Problem
@@ -86,3 +86,9 @@ Bidirectional import cycles link `flow` ↔ `entrypoint` (11 imports each way) a
   `todo/intent-coverage-0531.json`) targeting `apps/holon-agentic-coder/flow-hac-flow-github-launcher-acyclic` to
   extract `github_token.py`, break `flow/github -> launcher`, and add an AST import-boundary test in
   `tests/flow/github/test_token_scopes.py`.
+- **Slice 4 (launched, `hac-break-three-pair-cycles`):** Launched `holon flow` with
+  `todo/intent-0531-hac-break-three-pair-cycles.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0531.json`) targeting `apps/holon-agentic-coder/flow-hac-break-three-pair-cycles` to break three
+  2-module cycles (`flow/review/conflict_gate <-> posting`, `flow/stage_conflict_resolution <-> stage_conflicts`,
+  `ledger/query <-> rows`). `holon intent-check` reported 0 missing files and 10 advisory companions (excluded because
+  public symbols stay re-exported on existing modules); 0 scope overlap across active/parked flows.
