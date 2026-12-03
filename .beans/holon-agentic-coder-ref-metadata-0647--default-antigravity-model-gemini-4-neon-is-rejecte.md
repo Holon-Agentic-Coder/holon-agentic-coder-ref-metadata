@@ -8,7 +8,7 @@ tags:
   - harness
   - holon-agentic-coder
 created_at: 2026-12-01T00:31:21Z
-updated_at: 2026-12-03T03:46:27Z
+updated_at: 2026-12-03T04:25:21Z
 ---
 
 ## Notes
@@ -63,4 +63,7 @@ Proposed fix:
 - **Re-cut (`2026-12-03`, `antigravity-agent` / `gemini-4-neon`):** Updated
   `todo/intent-0647-hac-antigravity-model-discovery.json` from `542ff14a8` adding `agent_defaults.py` and
   `cli/commands/models.py` (plus `os.killpg` stubbing in `test_runner_specs.py`) and relaunched
-  `flow-hac-antigravity-model-discovery`.
+  `flow-hac-antigravity-model-discovery`. Stage 2 (`4.3m`) and Stage 3 (`16.2m`) succeeded and opened
+  [PR #495](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/495) (head `4095ff1e`), then Stage 4 iter 1
+  resolver exited `-9` (OOM at `3.94 GiB / 4 GiB`, `CF-0098`). Checkpoint preserved; parked behind container
+  resource-limit fixes (`0673` / `0674`).
