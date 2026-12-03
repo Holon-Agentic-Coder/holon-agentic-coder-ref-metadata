@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-03T13:34:09Z
-updated_at: 2026-12-03T14:07:08Z
+updated_at: 2026-12-03T14:16:05Z
 ---
 
 ## Notes
@@ -57,3 +57,8 @@ updated_at: 2026-12-03T14:07:08Z
   in `tests/test_agent_capabilities.py`). `entrypoint/review_loop.py` (`904L -> <= 650L`) stays deferred to Slice 2
   behind `PR #514` (`0677` s2). `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap
   across all active/open intents.
+  - **Stage 2 Re-cut (`CF-0103`):** First plan (`P-1796306936-ANA-G4N`) halted on `plan_touch_set_out_of_scope` after
+    discovering pre-existing SCC edge `local_llm.py:92 -> agent_defaults` in `test_import_cycle_ratchet.py`. Updated
+    `todo/intent-0684-hac-split-agent-defaults.json` to include `agent_id.py (new)` (zero-dependency
+    `normalise_agent_id`), `local_llm.py` (`858/859L` 0-net-line import swap breaking `local_llm -> agent_defaults`),
+    and `tests/test_dry_normalization_numstat.py`, cleaned aborted worktree/branches, and relaunched Slot 4.
