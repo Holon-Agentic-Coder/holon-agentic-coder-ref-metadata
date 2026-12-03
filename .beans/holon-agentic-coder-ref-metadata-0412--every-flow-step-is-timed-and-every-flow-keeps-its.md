@@ -11,7 +11,7 @@ tags:
   - timing
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-12-03T01:13:26Z
+updated_at: 2026-12-03T02:52:52Z
 ---
 
 ## Why
@@ -281,3 +281,14 @@ Instrumentation gaps from section 4 of `todo/flow-time-audit-2026-11-26.md`:
   `publish_new_child_branches` vs Stage 4 `target_sync`/checkout vs `gh pr create` cannot be separated.
 - Pre-flight, Stage 1 turn, per-reviewer latencies, resolver inner split, container `ci_wait` vs LLM time, and wrapper
   post-verify also remain `NOT_MEASURED` (`0/5`).
+
+### Update (2026-12-03 fifth-merge audit, `7` HAC PRs `#483`–`#489`)
+
+- **Consecutive `0/7` logging miss (`0/12` across two batches):** **`0/7`** merged flows (`#483`–`#487`
+  `claude-opus-5-5`, `#488`–`#489` `gemini-4-neon`) left `todo/flow-<slug>.log` on disk, so after `post-pr-merge` pruned
+  worktrees, pre-flight, Stage 1 turn, per-reviewer latencies, resolver inner splits (`5` runs), container `ci_wait` vs
+  LLM time, and wrapper post-verify all remained `not measured`.
+- **Unexplained `execute -> PR created` gap persists under concurrency:** `6.63 min` median (`2.68–9.35 min`,
+  `30.88 min` total) across the `5` concurrent Opus runs (`#483`–`#487`) vs `0.68 min` (`#488`) and `0.77 min` (`#489`)
+  when only `2` Neon flows ran. Without `todo/flow-*.log`, Stage 3 push/teardown vs Stage 4 `target_sync` vs
+  `gh pr create` cannot be separated.

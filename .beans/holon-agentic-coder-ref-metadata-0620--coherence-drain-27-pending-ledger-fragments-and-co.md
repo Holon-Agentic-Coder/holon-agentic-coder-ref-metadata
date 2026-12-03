@@ -9,7 +9,7 @@ tags:
   - ci
   - ledger
 created_at: 2026-11-27T08:03:26Z
-updated_at: 2026-12-03T01:13:27Z
+updated_at: 2026-12-03T02:52:52Z
 ---
 
 ## Notes
@@ -34,6 +34,8 @@ updated_at: 2026-12-03T01:13:27Z
   rows)** and **`19` historical chronological violations** (`2026-10-30..31` rows at lines `51..68`) in
   `holon-knowledge/ledger/executions.jsonl` (`ecosystem_audit.py` reports `chrono_bad=16` under its comparison). Also
   normalise those historical `executions.jsonl` rows when draining.
+- **Audit update (`2026-12-03`, `28507d433`, `COH #104`):** Pending fragments grew to **`132` files (`1,389` rows)**
+  while `chrono_bad=16` remains in `holon-knowledge/ledger/executions.jsonl`.
 - **Proposed Change**: Configure `HOLON_LEDGER_BOT_TOKEN` on `Holon-Agentic-Coder/holon-coherence` (or run
   `promote-ledger.yml` via `workflow_dispatch` once configured) and drain all 27 pending fragments into canonical
   `holon-knowledge/ledger/{intents,plans,executions}.jsonl`.

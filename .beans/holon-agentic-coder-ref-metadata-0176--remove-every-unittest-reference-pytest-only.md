@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-03T01:13:26Z
+updated_at: 2026-12-03T02:52:52Z
 ---
 
 ## Problem
@@ -67,3 +67,10 @@ after PR #230 merges.
   increased **`184 -> 187` (`+3`)** after `HAC #477` split `test_local_llm.py` (`1,289L`) into `test_local_llm.py`,
   `test_local_llm_config.py`, `test_local_llm_health.py`, and `test_local_llm_rewrites.py`, each preserving
   `import unittest` and `unittest.TestCase`.
+
+## Audit (2026-12-03 later, fifth-merge audit `#483`–`#489`)
+
+- `ecosystem_audit.py` at `holon-agentic-coder@0c4f9a68d` flagged a further regression: `tests.unittest_imports` rose
+  **`187 -> 190` (`+3`, `+6` vs baseline `184`)** because `HAC #486` split `test_review_loop.py` (`2,577L`) into
+  `test_review_loop_empty_diff.py`, `test_review_loop_ensemble.py`, and `test_review_loop_resolver.py`, copying
+  `from unittest.mock import ...` into each new file.

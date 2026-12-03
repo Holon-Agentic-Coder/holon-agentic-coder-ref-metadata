@@ -9,7 +9,7 @@ tags:
   - ci
   - ledger
 created_at: 2026-11-27T15:53:29Z
-updated_at: 2026-12-03T01:13:27Z
+updated_at: 2026-12-03T02:52:52Z
 ---
 
 ## Notes
@@ -27,6 +27,8 @@ updated_at: 2026-12-03T01:13:27Z
   `HOLON_LEDGER_BOT_TOKEN` remains unset.
 - **Audit update (`2026-12-03`, `bb33b869c`):** `ecosystem_audit.py` flagged a baseline latch regression: pending
   fragments grew **`423 -> 438` files (`+15`)**, **`5,624 -> 5,752` rows (`+128`)** (`+5` flows `#475`, `#477`–`#480`).
+- **Audit update (`2026-12-03`, `0c4f9a68d`):** Pending fragments regressed further to **`459` files (`+21` since
+  `bb33b869c`, `+36` vs baseline `423`)** / **`5,973` rows (`+221`)** (`+7` flows `#483`–`#489`).
 
 ### Proposed Change
 

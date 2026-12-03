@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-23T12:40:00Z
-updated_at: 2026-12-03T01:13:26Z
+updated_at: 2026-12-03T02:52:52Z
 ---
 
 ## Problem
@@ -324,3 +324,10 @@ not the flow engine. The other recommendations for the whole flow are listed in 
   cancelled `chore(review)` and made `ci_bookkeeping_chain.py` refuse skipping `chore(calibration)`. Only `#478` itself
   skipped `macos-latest` in `2.37 min` (`10s` per macOS leg) — and only because its Stage 5 `target_sync` carry-over had
   already waited `13.92 min` for `1dacd3dba` to pass all `18` checks first.
+- **Audit evidence (`2026-12-03`, `7` HAC PRs `#483`–`#489`):** Before `#488` (`walk_cancelled`) merged at the batch end
+  (`02:40:54Z`), the `+24–31 s` Stage 4->5 double push still fired on `4/4` non-sync PRs (`#483` `+31s`, `#484` `+31s`,
+  `#488` `+24s`, `#489` `+25s`), cancelling `chore(review)` (`11/15` on `#483`, forcing `9.53 min` full macOS Stage 5
+  CI; cancelling `hygiene` on `#484`/`#488`/`#489`), while `3/7` PRs (`#485`, `#486`, `#487`) triggered Stage 5
+  `target_sync` carry-over CI (`7.05–26.28 min`, `11.55 min` med; `#487` queued `~19 min` on `macos-latest`) followed by
+  a second `1.92–2.55 min` `chore(calibration)` CI wait (double Stage 5 CI wait). Stage 5 total hit `10.37–29.43 min` on
+  `4/7` PRs (`#483`, `#485`, `#486`, `#487`) even though calibration work took `0.41–0.58 min` (`0.43 min` med).
