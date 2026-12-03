@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0663
 title: "HAC: split oversized test files above 1000 lines (test_review_loop.py 2577L, test_local_llm.py 1289L)"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - testing
   - modularity
 created_at: 2026-12-02T23:18:00Z
-updated_at: 2026-12-03T00:43:19Z
+updated_at: 2026-12-03T02:47:48Z
 ---
 
 ## Problem
@@ -52,3 +52,14 @@ between concurrent Stage 4 fixes (Aspect 7 target: `< 1,000L` per test module).
 - Bean stays `in-progress` for Slice 2 (`test_review_loop.py` `2,577L`).
 
 ## Resolution
+
+- Delivered in two slices:
+  - **Slice 1 ([PR #477](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/477), `5e54c6a991`):** split
+    `test_local_llm.py` (`1,289L -> 401L`) into `test_local_llm_config.py`, `test_local_llm_health.py`, and
+    `test_local_llm_rewrites.py`.
+  - **Slice 2 ([PR #486](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/486),
+    `971d467a99491f9d3fc32eb800c4ecb66b956aa4`, `2026-12-03T02:39:42Z`):** split `test_review_loop.py` (`2,577L`) into
+    focused modules (`test_review_loop_empty_diff.py`, `test_review_loop_ensemble.py`, `test_review_loop_resolver.py`);
+    `pr_readiness.py 486 --record` = `READY`, `APPROVED` on `e240bc50`, `18/18` checks `SUCCESS`, calibrated at
+    `plans/I-1796258848-hac-split-test-review-loop/P-1796258916-CLA-CO5.5_calibration.md`; pruned worktree
+    `flow-hac-split-test-review-loop`.

@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0662
 title: "HAC: SHA-pin all 34 GitHub Actions uses references across .github/workflows"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - security
   - ci
 created_at: 2026-12-02T23:18:00Z
-updated_at: 2026-12-03T01:05:40Z
+updated_at: 2026-12-03T02:47:48Z
 ---
 
 ## Problem
@@ -31,7 +31,7 @@ immutable 40-character commit SHAs, leaving CI builds exposed to mutable tag sup
 
 ## Acceptance Criteria
 
-- Every third-party `uses:` entry in `.github/workflows/*.yml` is pinned to a 40-char commit SHA with a version comment.
+- Every third-party uses entry in .github/workflows/*.yml is pinned to a 40-char commit SHA with a version comment.
 - A hygiene test fails on any newly added unpinned third-party Action ref.
 - `uv run pytest` passes.
 
@@ -42,3 +42,12 @@ immutable 40-character commit SHAs, leaving CI builds exposed to mutable tag sup
   `13` `.github/workflows/*.yml` files (disjoint backfill for `HAC PR #478`).
 
 ## Resolution
+
+- Merged
+  [Holon-Agentic-Coder/holon-agentic-coder#487](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/487)
+  (`6a5c4531fda3a44606ed9c8a2cf151b824ad58f3`, `2026-12-03T02:40:35Z`; `pr_readiness.py 487 --record` = `READY`,
+  consensus `APPROVED` on `5c12e571`, `18/18` checks `SUCCESS`, calibrated at
+  `plans/I-1796260102-hac-sha-pin-github-actions/P-1796260359-CLA-CO5.5_calibration.md`).
+- Pinned all 36 third-party GitHub Actions `uses:` references across `.github/workflows/*.yml` to verified 40-char
+  commit SHAs and added `apps/sandbox-executor/tests/test_workflow_action_pins.py`; pruned worktree
+  `flow-hac-sha-pin-github-actions`.

@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0667
 title: "HAC: fix Stage 3 load flakiness in test_ledger_lock.py and test_process_reaper.py"
-status: in-progress
+status: completed
 type: bug
 priority: high
 created_at: 2026-12-03T01:12:15Z
-updated_at: 2026-12-03T01:47:45Z
+updated_at: 2026-12-03T02:47:48Z
 ---
 
 ## Notes
@@ -51,11 +51,19 @@ updated_at: 2026-12-03T01:47:45Z
 
 ## Acceptance Criteria
 
-- [ ] `apps/sandbox-executor/tests/test_ledger_lock.py::test_concurrent_process_appends_do_not_interleave` and
+- [x] `apps/sandbox-executor/tests/test_ledger_lock.py::test_concurrent_process_appends_do_not_interleave` and
       `apps/sandbox-executor/tests/flow/test_process_reaper.py::test_a_halted_run_leaves_no_child_and_stops_its_container`
       pass deterministically under multi-worker xdist load (`uv run pytest -n auto` / `uv run task test`) without
       skipping or relaxing assertions.
-- [ ] All affected unit and stress tests pass under `uv run pytest` and `uv run task lint` with self-explaining code (no
+- [x] All affected unit and stress tests pass under `uv run pytest` and `uv run task lint` with self-explaining code (no
       docstrings or prose comments except `# why:`).
 
 ## Resolution
+
+- Merged
+  [Holon-Agentic-Coder/holon-agentic-coder#489](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/489)
+  (`0c4f9a68d2ec7428ee2dc1949648c050f3c46c53`, `2026-12-03T02:40:54Z`; `pr_readiness.py 489 --record` = `READY`,
+  consensus `APPROVED` on `32c86adb`, `18/18` checks `SUCCESS`, calibrated at
+  `plans/I-1796262633-hac-fix-stage3-test-flakiness/P-1796262670-ANA-G4N_calibration.md`).
+- Fixed parallel xdist load flakiness in `ledger/lock.py`, `tests/test_ledger_lock.py`, and
+  `tests/flow/test_process_reaper.py`; pruned worktree `flow-hac-fix-stage3-test-flakiness`.

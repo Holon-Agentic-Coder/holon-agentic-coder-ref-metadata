@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0665
 title: "HAC: persist duration_seconds, tokens, tool_call_failure_rate and compaction telemetry in Stage 5 ACT-CAL rows"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - observability
   - telemetry
 created_at: 2026-12-02T23:18:01Z
-updated_at: 2026-12-03T00:45:44Z
+updated_at: 2026-12-03T02:47:48Z
 ---
 
 ## Problem
@@ -42,3 +42,12 @@ economics unmeasurable across merges (Aspect 12).
 ## Notes
 
 ## Resolution
+
+- Merged
+  [Holon-Agentic-Coder/holon-agentic-coder#485](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/485)
+  (`c41c015bff093c7d743d1c06d4d2c7842546ba22`, `2026-12-03T02:40:17Z`; `pr_readiness.py 485 --record` = `READY`,
+  consensus `APPROVED` on `d2b53897`, `18/18` checks `SUCCESS`, calibrated at
+  `plans/I-1796258851-hac-calibration-telemetry/P-1796258923-CLA-CO5.5-2_calibration.md`).
+- Updated Stage 5 calibration metric collection (`calibration/actual.py`, `calibration/actual_evidence.py`) with tests
+  (`tests/test_calibration_metrics.py`, `tests/test_calibration.py`, `tests/test_calibration_commit.py`); pruned
+  worktree `flow-hac-calibration-telemetry`.

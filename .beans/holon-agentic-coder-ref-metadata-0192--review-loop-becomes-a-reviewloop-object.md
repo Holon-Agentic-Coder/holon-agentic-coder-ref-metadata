@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0192
 title: "Decompose run_review_loop and run_review_stage into a ReviewLoop object with named steps"
-status: todo
+status: in-progress
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - review-loop
   - holon-agentic-coder
 created_at: 2026-10-29T12:20:00Z
-updated_at: 2026-11-23T08:05:48Z
+updated_at: 2026-12-03T02:47:48Z
 ---
 
 ## Problem
@@ -69,3 +69,21 @@ exist. Still blocked by 0191 (shared call sites).
 
 - 2026-11-23: unblocked. Its `blocked_by` bean 0191 is completed (parent PR #260 merged into `main` as `7225685d`).
   Status left as `todo`.
+
+## Acceptance Criteria
+
+- [ ] `flow/review/loop_state.py` extracts pure review-loop iteration state and named step transitions from
+      `flow/review/loop.py:run_review_loop`, keeping fail-closed behavior and `test_review_loop.py` compatibility while
+      reducing `run_review_loop` complexity and line count under module budget caps.
+- [ ] `run_review_stage` (`flow/stages/review.py`) and CLI review command (`cli/commands/review*.py`) delegates cleanly
+      to the decomposed review-loop object (deferred Slice 2).
+- [ ] Hermetic pure unit tests (`tests/flow/review/test_loop_state.py`), `uv run pytest`, and `uv run task lint` pass
+      with self-explaining code.
+
+## Flow
+
+- **Slice 1 (launched, `hac-review-loop-verdict-core`):** Launched `holon flow` with
+  `todo/intent-0192-hac-review-loop-verdict-core.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0192.json`) targeting `apps/holon-agentic-coder/flow-hac-review-loop-verdict-core` to extract
+  `flow/review/loop_state.py` and reduce `run_review_loop` complexity/LOC; `run_review_stage`/CLI delegation deferred to
+  Slice 2.

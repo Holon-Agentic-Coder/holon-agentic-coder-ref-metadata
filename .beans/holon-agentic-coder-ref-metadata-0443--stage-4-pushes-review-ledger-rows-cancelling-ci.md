@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-25T03:08:00Z
-updated_at: 2026-12-03T01:47:45Z
+updated_at: 2026-12-03T02:47:48Z
 ---
 
 ## Problem
@@ -162,7 +162,7 @@ via the Holon flow.
 
 ## Acceptance Criteria
 
-- [ ] `scripts/ci_bookkeeping_chain.py` and `scripts/ci_bookkeeping_gate.py` walk past cancelled intermediate
+- [x] `scripts/ci_bookkeeping_chain.py` and `scripts/ci_bookkeeping_gate.py` walk past cancelled intermediate
       bookkeeping runs on `pull_request` `synchronize` checks (preserving `diff_rule` verification across the walked
       commit and keeping `ci_main_push_gate.py` unchanged), verified by hermetic tests under `uv run pytest` and
       `uv run task lint`.
@@ -171,7 +171,11 @@ via the Holon flow.
 
 ## Flow
 
-- **Slice 1 (launched, `hac-walk-cancelled-bookkeeping`):** `todo/intent-0443-hac-walk-cancelled-bookkeeping.json`
-  (`todo/intent-coverage-0443.json`, `antigravity-agent` / `gemini-4-neon`) targeting
-  `apps/holon-agentic-coder/flow-hac-walk-cancelled-bookkeeping`. Slice 2 (Stage 4 host push-batching) deferred until
-  Slice 1 lands.
+- **Slice 1 (merged, `hac-walk-cancelled-bookkeeping`):** Merged
+  [Holon-Agentic-Coder/holon-agentic-coder#488](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/488)
+  (`c106236eebbb5bf7fadf20efd860a550acfb511f`, `2026-12-03T02:40:54Z`; `pr_readiness.py 488 --record` = `READY`,
+  consensus `APPROVED` on `a02c0c48`, `18/18` checks `SUCCESS`, calibrated at
+  `plans/I-1796262537-hac-walk-cancelled-bookkeeping/P-1796262575-ANA-G4N_calibration.md`), updating
+  `scripts/ci_bookkeeping_chain.py` and `scripts/ci_bookkeeping_gate.py` to walk past cancelled bookkeeping runs on PR
+  `synchronize` checks; pruned worktree `flow-hac-walk-cancelled-bookkeeping`. Bean stays `in-progress` for Slice 2
+  (Stage 4 host push-batching).

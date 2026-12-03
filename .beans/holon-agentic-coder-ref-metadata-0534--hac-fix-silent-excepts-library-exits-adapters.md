@@ -9,7 +9,7 @@ tags:
   - resilience
   - error-handling
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-11-28T00:03:59Z
+updated_at: 2026-12-03T02:47:48Z
 ---
 
 ## Problem
@@ -64,3 +64,7 @@ modules call `sys.exit(1)` instead of raising domain exceptions, `GitHubAdapter`
 - **Audit update (`2026-11-28T00:01Z`, `27b4197e7`):** `PR #444` (`ec16d88c3`, narrow broad excepts) + `PR #453`
   (`579c13e24`, `agent_runner.py`) reduced `except Exception` in `src/` from `137` (`3` silent `pass`) to **`131` (`2`
   silent `pass` at `flow/pipeline.py:392` and `launcher/containers.py:255`)**.
+- **Slice 2 (launched, `hac-git-error-pipeline-except`):** Launched `holon flow` with
+  `todo/intent-0534-hac-git-error-pipeline-except.json` (`antigravity-agent` / `gemini-4-neon`) targeting
+  `apps/holon-agentic-coder/flow-hac-git-error-pipeline-except` to introduce `GitCommandError(RuntimeError)` in `git.py`
+  and replace the silent `except Exception: pass` in `flow/pipeline.py`.

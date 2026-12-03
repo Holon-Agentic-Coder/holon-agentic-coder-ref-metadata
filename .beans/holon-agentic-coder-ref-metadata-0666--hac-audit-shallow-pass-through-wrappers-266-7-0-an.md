@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0666
 title: "HAC: audit shallow pass-through wrappers (266 / 7.0%) and add shallow-wrapper ratchet check"
-status: todo
+status: in-progress
 type: task
 priority: normal
 tags:
@@ -10,7 +10,7 @@ tags:
   - modularity
   - anti-gaming
 created_at: 2026-12-02T23:18:01Z
-updated_at: 2026-12-02T23:18:46Z
+updated_at: 2026-12-03T02:47:48Z
 ---
 
 ## Problem
@@ -37,5 +37,8 @@ functions that lower static metrics without reducing cognitive load (Aspects 2 &
 - Tests pass under `uv run pytest`.
 
 ## Notes
+
+- Launched `holon flow` with `todo/intent-0666-hac-shallow-wrapper-ratchet.json` (`antigravity-agent` / `gemini-4-neon`)
+  targeting `apps/holon-agentic-coder/flow-hac-shallow-wrapper-ratchet`.
 
 ## Resolution

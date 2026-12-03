@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0629
 title: "Record per-stage and per-turn token usage and wall timings in checkpoints"
-status: todo
+status: in-progress
 type: feature
 priority: normal
 tags:
@@ -10,7 +10,7 @@ tags:
   - tokens
   - holon-agentic-coder
 created_at: 2026-11-27T11:52:42Z
-updated_at: 2026-11-27T11:55:26Z
+updated_at: 2026-12-03T02:47:48Z
 ---
 
 ## Notes
@@ -51,3 +51,9 @@ updated_at: 2026-11-27T11:55:26Z
 - [ ] Hermetic tests verify token and timing propagation with `uv run pytest` and `uv run task lint`.
 
 ## Resolution
+
+- **Slice 1 (launched, `hac-turn-token-timing-telemetry`):** Launched `holon flow` with
+  `todo/intent-0629-hac-turn-token-timing-telemetry.json` (`antigravity-agent` / `gemini-4-neon`) targeting
+  `apps/holon-agentic-coder/flow-hac-turn-token-timing-telemetry` to capture structured `TokenUsage` and monotonic
+  `elapsed_seconds` on `TurnResult` in `turns.py` (`todo/intent-coverage-0629.json`; FlowContext/calibration persistence
+  deferred to Slice 2).

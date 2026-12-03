@@ -10,7 +10,7 @@ tags:
   - docker
   - secrets
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-11-27T01:17:18Z
+updated_at: 2026-12-03T02:47:48Z
 ---
 
 ## Problem
@@ -94,3 +94,10 @@ characterisation expectations were updated (`test_container_launch_characterisat
 bean stays `in-progress` for the remaining scope: container resource limits (`--memory`, `--cpus`, `--pids-limit`) and
 `--read-only` rootfs, `local_llm` modes, `git.py` `--` terminators, and the `Dockerfile` installer pin with SHA256
 verification (excluded in `todo/intent-coverage-0532.json`).
+
+## Flow outcome 3 (2026-12-03, launched)
+
+- **Slice 3 (`hac-docker-resource-limits`):** Launched `holon flow` with
+  `todo/intent-0532-hac-docker-resource-limits.json` (`antigravity-agent` / `gemini-4-neon`) targeting
+  `apps/holon-agentic-coder/flow-hac-docker-resource-limits` to add default `--memory`, `--cpus`, and `--pids-limit`
+  container limits in `launcher/containers.py` and update launch characterisation/unit tests.
