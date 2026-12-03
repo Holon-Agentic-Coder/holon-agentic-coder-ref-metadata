@@ -1,6 +1,6 @@
 # Holon Ecosystem Bean Triage and Prioritisation Matrix
 
-**Last Updated:** 2026-12-03 01:05:41 UTC
+**Last Updated:** 2026-12-03 01:16:08 UTC
 
 ## Executive Summary
 
@@ -18,10 +18,10 @@ after another; only flows with disjoint touch sets run together. `0407` (stop re
 reviewable changed) and `0376` (in-flow conflict resolver) have now completed, so the review-loop lane is free for
 `0255` and `0409`.
 
-- **Total Tracked Beans**: 661 (excluding template)
-- **Completed**: 459 (69.4%)
+- **Total Tracked Beans**: 665 (excluding template)
+- **Completed**: 459 (69.0%)
 - **Scrapped / Superseded**: 17 (2.6%)
-- **Active**: 185 (28.0%), of which 43 are in progress, 140 are todo and 2 are draft
+- **Active**: 189 (28.4%), of which 43 are in progress, 144 are todo and 2 are draft
 
 Dates below are UTC, as in `gh`, the bean timestamps and the milestones.
 
@@ -1086,6 +1086,10 @@ bean has a dated parked note. No bean was closed without evidence: the burst PRs
 | **P0**   | in-progress |  High  |             M             | 0590   | Generate flow intents from beans inside the flow; agents never hand-write intents                                                                             | Flow / Architecture              |                                                                                                                                                                                                                                                       |
 | **P0**   | in-progress |  High  |             L             | 0566   | Check: git safety rules enforced by tooling, not only by briefs                                                                                               | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P0**   | in-progress |  High  |             M             | 0562   | Every invariant has an explicit, automatic check (umbrella)                                                                                                   | Ledger / Observability           |                                                                                                                                                                                                                                                       |
+| **P1**   | todo        |  High  |             L             | 0670   | Coherence: split oversized test file tests/test_mitm_addon_sse.py above 1000 lines                                                                            | Architecture / Quality           |                                                                                                                                                                                                                                                       |
+| **P1**   | todo        | Medium |             M             | 0669   | Coherence: SHA-pin all 27 GitHub Actions uses references across .github/workflows                                                                             | Build / DevEx                    |                                                                                                                                                                                                                                                       |
+| **P1**   | todo        |  High  |             L             | 0668   | Coherence: move macos-latest bookkeeping gate to ubuntu-latest gate job in make.yml and test-unit.yml                                                         | Architecture / Quality           |                                                                                                                                                                                                                                                       |
+| **P1**   | todo        |  High  |             L             | 0667   | HAC: fix Stage 3 load flakiness in test_ledger_lock.py and test_process_reaper.py                                                                             | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        | Medium |             M             | 0666   | HAC: audit shallow pass-through wrappers (266 / 7.0%) and add shallow-wrapper ratchet check                                                                   | CLI / Telemetry                  |                                                                                                                                                                                                                                                       |
 | **P1**   | in-progress | Medium |             M             | 0665   | HAC: persist duration_seconds, tokens, tool_call_failure_rate and compaction telemetry in Stage 5 ACT-CAL rows                                                | CLI / Telemetry                  |                                                                                                                                                                                                                                                       |
 | **P1**   | in-progress | Medium |             M             | 0664   | HAC: wire held-out Pass@1 benchmark harness to measure net capability gain for Aspect 11                                                                      | CLI / Telemetry                  |                                                                                                                                                                                                                                                       |
