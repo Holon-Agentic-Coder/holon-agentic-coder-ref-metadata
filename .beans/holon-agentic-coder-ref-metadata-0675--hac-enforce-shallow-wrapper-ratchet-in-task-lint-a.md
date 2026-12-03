@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-03T07:22:52Z
-updated_at: 2026-12-03T11:42:19Z
+updated_at: 2026-12-03T13:18:24Z
 ---
 
 ## Notes
@@ -60,3 +60,9 @@ updated_at: 2026-12-03T11:42:19Z
 - **Audit update (`2026-12-03`, `holon-agentic-coder@3fdece020`):** Prior to `0675` landing, `src.shallow_wrappers`
   ticked up **`276 -> 278`** (`+2` via `PR #499` in `turns.py`, `+12` vs baseline `266`; `launcher/mounts.py`'s `1`
   wrapper moved cleanly to `github_token.py` in `PR #496`).
+- **PR #503 superseded (`CF-0102`) & Re-cut (`hac-shallow-wrapper-lint-ratchet`, Slot 4):** Closed
+  [PR #503](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/503) after Stage 4 halted (`no-convergence`
+  on unreachable `< 266` multi-root ceiling when expanding `scripts/check_shallow_wrappers.py` to include `scripts/`).
+  Re-cut with `todo/intent-0675-hac-shallow-wrapper-lint-ratchet.json` (`todo/intent-coverage-0675.json`) on
+  `antigravity-agent` / `gemini-4-neon` using verified counts (`351 -> <= 333` / `<= 0.0850` across `src/` + `scripts/`
+  in `check_shallow_wrappers.py`, reducing `ecosystem_audit` `src.shallow_wrappers` `278 -> 259 < 266`).
