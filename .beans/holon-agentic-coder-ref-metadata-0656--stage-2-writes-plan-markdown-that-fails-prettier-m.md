@@ -9,7 +9,7 @@ tags:
   - holon-coherence
   - flow
 created_at: 2026-12-01T07:35:36Z
-updated_at: 2026-12-03T03:51:17Z
+updated_at: 2026-12-03T04:11:47Z
 ---
 
 ## Notes
@@ -55,6 +55,10 @@ updated_at: 2026-12-03T03:51:17Z
   signatures like `format_calibration_report` and `converge_prettier` remain unchanged and other callers need no edits);
   `intent_coverage.py --bean 0656` exited `0`, and 8-way scope disjointness across active/ready flows is clean.
   Relaunched on `antigravity-agent` / `gemini-4-neon`.
+- Re-cut Stage 2 succeeded (`plans/I-1796269935-hac-stage2-plan-prettier/P-1796269958-ANA-G4N.md`, checkpoint preserved
+  at `apps/holon-agentic-coder/flow-hac-stage2-plan-prettier/.holon/flow/checkpoint-hac-stage2-plan-prettier.json`),
+  then Stage 3 halted at `10.4m` on `RuntimeError: can't start new thread` (`turns.py:502`) due to `--pids-limit=512`
+  (`CF-0097`). Parked behind bean `0673` for Stage 3 checkpoint resume once `0673` merges and `holon` reinstalls.
 
 ## Acceptance Criteria
 
