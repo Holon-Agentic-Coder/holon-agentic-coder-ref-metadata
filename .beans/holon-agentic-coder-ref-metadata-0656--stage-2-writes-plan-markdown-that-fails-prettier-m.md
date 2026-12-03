@@ -9,7 +9,7 @@ tags:
   - holon-coherence
   - flow
 created_at: 2026-12-01T07:35:36Z
-updated_at: 2026-12-02T23:24:35Z
+updated_at: 2026-12-03T03:51:17Z
 ---
 
 ## Notes
@@ -41,6 +41,20 @@ updated_at: 2026-12-02T23:24:35Z
 - Gain: no hand-pushed format commits (5 of 9 PRs today), no hygiene CI failure from the flow's own plan, one CI run
   less per affected flow, and one brief step and one coordinator failure category (CF-0087, CF-0092) gone.
 - Cost: one engine slice in the Stage 2 commit path plus a test.
+
+### Recovery note (re-cut from main after PR #476 / CF-0096)
+
+- Superseded PR #476 (exhausted 25 Stage 4 review iterations because reviewers flagged `formatting.py` calling private
+  `calibration_format._prettier_failure`, while `calibration_format.py` and `tests/flow/conftest.py` were outside
+  scope).
+- Closed PR #476, pruned the old worktree/branches, logged `CF-0096`, and re-cut
+  `todo/intent-0656-hac-stage2-plan-prettier.json` from `origin/main` (`542ff14a8`) with `calibration_format.py`,
+  `tests/flow/conftest.py`, and `tests/test_formatting.py` added to scope so `repository_prettier_failure` can be
+  promoted as a clean public shared helper.
+- `holon intent-check` reported zero missing files and 23 advisory companion proposals (excluded because external
+  signatures like `format_calibration_report` and `converge_prettier` remain unchanged and other callers need no edits);
+  `intent_coverage.py --bean 0656` exited `0`, and 8-way scope disjointness across active/ready flows is clean.
+  Relaunched on `antigravity-agent` / `gemini-4-neon`.
 
 ## Acceptance Criteria
 
