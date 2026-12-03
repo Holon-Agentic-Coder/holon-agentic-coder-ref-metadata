@@ -9,7 +9,7 @@ tags:
   - resilience
   - error-handling
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T07:14:53Z
+updated_at: 2026-12-03T13:06:49Z
 ---
 
 ## Problem
@@ -75,3 +75,9 @@ modules call `sys.exit(1)` instead of raising domain exceptions, `GitHubAdapter`
   - **Status**: Worktree and branches pruned. Bean stays `in-progress` for remaining silent catch
     (`launcher/containers.py`), library `sys.exit(...)` removals (`agent_runner.py`, `launcher/mounts.py`), and
     `GitHubAdapter.gh()` `parse_gh_json` / `proxy_env` fixes.
+- **Slice 3 (`hac-containers-silent-except-gh-adapter`, Slot 5 backfill):** Launched `holon flow` via
+  `todo/intent-0534-hac-containers-silent-except-gh-adapter.json` (`todo/intent-coverage-0534.json`) on
+  `antigravity-agent` / `gemini-4-neon` to eliminate the final silent `except Exception: pass` in
+  `launcher/containers.py` with redacted warning logging and harden `flow/github/adapter.py` (`parse_gh_json` in
+  `open_or_update()` and `self.proxy_env` forwarding in `gh()`). Library `sys.exit(1)` removal in `agent_runner.py`
+  remains deferred to Slice 4 after concurrent annotation PRs merge.
