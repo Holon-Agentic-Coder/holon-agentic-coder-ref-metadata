@@ -10,7 +10,7 @@ tags:
   - review
   - tests
 created_at: 2026-12-03T15:57:49Z
-updated_at: 2026-12-03T22:28:02Z
+updated_at: 2026-12-03T23:28:35Z
 ---
 
 ## Problem
@@ -50,3 +50,11 @@ votes:
 - [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
 
 ## Resolution
+
+- **Slice 1 (in flight in Slot 5, [PR #551](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/551),
+  `hac-stub-test-preflight-cooldown`):** Stubbing `check_image_source_commit` in `tests/test_preflight_cooldown.py` (AC
+  1).
+- **Slice 2 (Slot 3 backfill, `hac-inloop-clear-stale-find-ci`):** Auto-clearing stale sole `FIND-CI-*` carried findings
+  (including mixed local-test + CI findings) in-loop inside `flow/review/carried_findings.py` and `flow/review/loop.py`
+  whenever GitHub CI passes completely (`_ci_status_is_green`, `not ci_finding`) so Stage 4 converges instead of halting
+  on `no-convergence` (AC 2).
