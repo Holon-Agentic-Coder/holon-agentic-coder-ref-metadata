@@ -10,7 +10,7 @@ tags:
   - tests
   - modularity
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T15:40:41Z
+updated_at: 2026-12-03T15:47:10Z
 ---
 
 ## Problem
@@ -62,4 +62,13 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
   `test_pipeline_budgets_and_worktree.py`) and `tests/flow/review/test_loop.py` (`952L`, moving
   delta/resolver/adapter/CI tests into `test_loop_gates_and_ci.py`), keeping all 4 files `<=650L` with zero `unittest` /
   `unittest.mock` imports. `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 15
-  active/ready intents. Remaining `>900L` test files stay queued for subsequent disjoint slices.
+  active/ready intents.
+- **Slice 4 (launched in Slot 5, `hac-split-ci-wait-rerun-tests`):** Launched `holon flow` with
+  `todo/intent-0679-hac-split-ci-wait-rerun-tests.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0679.json`) targeting `apps/holon-agentic-coder/main` to split `tests/test_review_ci_wait.py`
+  (`964L`, extracting loop/fast-path/settle tests into `test_review_ci_wait_loop.py` while keeping `EXEC_TARGET`,
+  `PENDING`, `FakeTime`, `_context`, `_github`) and `tests/test_calibrate_rerun.py` (`950L`, extracting warning/trigger
+  tests into `test_calibrate_rerun_warnings.py` while keeping external helper imports), keeping all 4 files `<=650L`
+  with zero `unittest` / `unittest.mock` imports. `holon intent-check` = 0 missing, 0 warnings;
+  `coverage_refusal = None`; 0 overlap across 16 active/ready intents. Only `test_turn_supervisor.py` (`917L`) and
+  `test_planner.py` (`934L`, in `0176` Batch 4) remain `>900L`.

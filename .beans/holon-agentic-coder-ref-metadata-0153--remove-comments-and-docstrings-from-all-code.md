@@ -13,7 +13,7 @@ tags:
   - holon-agentic-coder
   - holon-coherence
 created_at: 2026-10-25T07:42:56Z
-updated_at: 2026-12-03T15:02:22Z
+updated_at: 2026-12-03T15:47:10Z
 ---
 
 ## Problem
@@ -688,10 +688,12 @@ Slice `self-doc-src-i` (10 sandbox-executor flow modules plus `tests/test_self_d
   merged and pruned.
 - `self-doc-tests-49` ([PR #426](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/426), `1f333163`,
   replacing closed `#408`) merged and pruned.
-- **CI-timing scripts slice (launched in Slot 5, `hac-self-doc-ci-timing-scripts`):** Launched `holon flow` via
-  `todo/intent-0153-hac-self-doc-ci-timing-scripts.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0153.json`) targeting `apps/holon-agentic-coder/main` to remove all 106 docstrings and 6 prose
-  comments from `scripts/ci_timing_noise.py`, `scripts/ci_timing_gate.py`, `scripts/ci_durations_collect.py`,
-  `scripts/ci_durations_stats.py`, and `scripts/ci_durations_svg.py` (retaining genuine reasons as `# why:` comments)
-  with AST/tokenize tests in `tests/test_self_doc_ci_timing_scripts.py`.
+- **CI-timing scripts slice ([PR #522](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/522), `READY` for
+  merge, `hac-self-doc-ci-timing-scripts`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-0153-hac-self-doc-ci-timing-scripts.json`) cleaning 106 docstrings and 6 prose comments across
+  `scripts/ci_timing_{noise,gate}.py` and `scripts/ci_durations_{collect,stats,svg}.py` with AST/tokenize checks in
+  `tests/test_self_doc_ci_timing_scripts.py`. Verified via `pr_readiness.py 522` (`READY`, head
+  `b0003e3fcc866680cc995278928e36a17a0c0e08`, consensus `APPROVED` on `c373724a`, `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796310259-hac-self-doc-ci-timing-scripts/P-1796310283-ANA-G4N_calibration.md`, Predicted EV `49.87`, Actual
+  EV `60.56`, ΔEV `+10.69`). Awaiting human maintainer merge.
 - Bean stays `in-progress` for the remaining slices.
