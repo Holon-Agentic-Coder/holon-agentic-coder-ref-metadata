@@ -8,7 +8,7 @@ tags:
   - self-explaining-code
   - holon-flow
 created_at: 2026-11-27T04:43:38Z
-updated_at: 2026-12-02T22:52:33Z
+updated_at: 2026-12-03T00:43:19Z
 ---
 
 ## Evidence (audit 2026-11-27T04:43Z, PRs #396, #393, #392, #390, #389, #385, #384, #382, #383, #380)
@@ -125,6 +125,17 @@ updated_at: 2026-12-02T22:52:33Z
     - **AC 2**: `flow/git_refs.py` (1 entry, #305), plus false positive / deleted file `tests/test_self_doc_src_g.py:29`
       (#428) to mark as not a reason.
     - **AC 3**: the `0153` intent template and PR-body rule reporting reasons kept and deleted.
+
+- **Slice 8 (`hac-restore-why-src-batch3`):** Merged into `holon-agentic-coder@main` via
+  [PR #479](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/479)
+  (`c4cf01b9ff70e6d9cc16934ecfb37582434fa93f` at `2026-12-03T00:39:49Z`), completing comment-only `# why:` restoration
+  in `flow/git_refs.py` (`1` entry) and remaining governed test modules (`+3` live `# why:` comments in `main` at
+  `c4cf01b9f`, accounting for already-obvious/obsolete `test_self_doc_src_g.py` entries in execution notes).
+  - **Readiness (`pr_readiness.py --record`)**: Head `7cadc64c` (`MERGED`), Consensus `APPROVED` on `2d5521a9`, Stage 5
+    calibration `calibrate=success`
+    (`plans/I-1796253989-hac-restore-why-src-batch3/P-1796254012-CLA-CO5.5_calibration.md`), `16/16` CI checks
+    `SUCCESS`.
+- Bean stays `in-progress` only for AC 3 (the `0153` intent template / PR-body rule reporting reasons kept and deleted).
 
 ## Resolution
 

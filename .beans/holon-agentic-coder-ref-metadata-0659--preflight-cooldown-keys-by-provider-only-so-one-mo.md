@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0659
 title: "Preflight cooldown keys by provider only so one model spend limit blocks healthy fallback models"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - flow
   - quotas
 created_at: 2026-12-01T12:47:30Z
-updated_at: 2026-12-02T23:24:35Z
+updated_at: 2026-12-03T00:45:44Z
 ---
 
 ## Notes
@@ -64,3 +64,13 @@ updated_at: 2026-12-02T23:24:35Z
 - [ ] Regression tests pass under `uv run pytest`.
 
 ## Resolution
+
+Merged into `holon-agentic-coder@main` via
+[PR #475](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/475)
+(`21b6839f20691fe993c985fc6854d7c0b4ac599d` at `2026-12-03T00:42:51Z`): added `preflight_quota_scope.py` and updated
+`sync_cooldown_for_result` in `preflight_cooldown.py` so per-model spend/rate limits write model-scoped cooldowns
+without blocking sibling fallback models, while org/account-wide spend limits continue to block the provider.
+
+- **Readiness (`pr_readiness.py --record`)**: Head `ae0181ea` (`MERGED`), Consensus `APPROVED` on `eca50d57`, Stage 5
+  calibration `calibrate=success`
+  (`plans/I-1796253983-hac-model-scoped-cooldown/P-1796254006-CLA-CO5.5_calibration.md`), `16/16` CI checks `SUCCESS`.

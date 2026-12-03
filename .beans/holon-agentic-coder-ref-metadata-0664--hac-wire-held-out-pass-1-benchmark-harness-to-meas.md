@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0664
 title: "HAC: wire held-out Pass@1 benchmark harness to measure net capability gain for Aspect 11"
-status: todo
+status: in-progress
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - self-improvement
   - evals
 created_at: 2026-12-02T23:18:00Z
-updated_at: 2026-12-02T23:18:46Z
+updated_at: 2026-12-03T00:43:19Z
 ---
 
 ## Problem

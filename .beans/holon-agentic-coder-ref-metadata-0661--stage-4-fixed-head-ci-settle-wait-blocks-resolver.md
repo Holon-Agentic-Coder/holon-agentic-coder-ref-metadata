@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0661
 title: "Stage 4 fixed-head CI settle wait blocks resolver pushes up to 30 min on macos-latest queue stalls"
-status: todo
+status: in-progress
 type: feature
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - stage-4
   - ci
 created_at: 2026-12-02T23:00:39Z
-updated_at: 2026-12-02T23:01:41Z
+updated_at: 2026-12-03T00:43:19Z
 ---
 
 ## Notes

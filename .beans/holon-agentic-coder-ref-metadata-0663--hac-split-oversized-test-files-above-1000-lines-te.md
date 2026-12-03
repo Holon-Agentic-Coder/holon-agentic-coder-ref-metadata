@@ -10,7 +10,7 @@ tags:
   - testing
   - modularity
 created_at: 2026-12-02T23:18:00Z
-updated_at: 2026-12-02T23:24:35Z
+updated_at: 2026-12-03T00:43:19Z
 ---
 
 ## Problem
@@ -40,5 +40,15 @@ between concurrent Stage 4 fixes (Aspect 7 target: `< 1,000L` per test module).
 - All tests pass under `uv run pytest` and `uv run task lint` passes.
 
 ## Notes
+
+- **Slice 1 (`hac-split-test-local-llm`)**: Merged into `holon-agentic-coder@main` via
+  [PR #477](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/477)
+  (`5e54c6a991faad56520186f46f041393fba40d15` at `2026-12-03T00:38:30Z`), splitting `test_local_llm.py`
+  (`1,289L -> 401L`) into focused modules (`test_local_llm_config.py` `448L`, `test_local_llm_health.py` `295L`,
+  `test_local_llm_rewrites.py` `162L`) with zero tests lost.
+  - **Readiness (`pr_readiness.py --record`)**: Head `f8bbde5c` (`MERGED`), Consensus `APPROVED` on `9005a677`, Stage 5
+    calibration `calibrate=success`
+    (`plans/I-1796253987-hac-split-test-local-llm/P-1796254011-CLA-CO5.5_calibration.md`), `16/16` CI checks `SUCCESS`.
+- Bean stays `in-progress` for Slice 2 (`test_review_loop.py` `2,577L`).
 
 ## Resolution

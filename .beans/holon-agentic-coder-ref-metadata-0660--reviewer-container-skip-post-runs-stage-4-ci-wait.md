@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0660
 title: "Reviewer container skip-post runs Stage 4 CI wait and blocks consensus on pending CI"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - stage-4
   - ci
 created_at: 2026-12-02T23:00:39Z
-updated_at: 2026-12-02T23:24:35Z
+updated_at: 2026-12-03T00:43:19Z
 ---
 
 ## Notes
@@ -63,3 +63,13 @@ updated_at: 2026-12-02T23:24:35Z
 - [ ] Hermetic tests pass under `uv run pytest`, `uv run task lint` passes, and self-explaining code holds.
 
 ## Resolution
+
+Merged into `holon-agentic-coder@main` via
+[PR #480](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/480)
+(`d979c47e0618d857b147fa1b1d951211646caf5a` at `2026-12-03T00:38:48Z`): `--skip-post` reviewer containers no longer wait
+on `settle_pending_ci` while CI is pending, and `consensus_blockers` allows the host to run `_post_review_gate` when all
+reviewers voted `APPROVED (0/0/0)` with no role or adjudication objections.
+
+- **Readiness (`pr_readiness.py --record`)**: Head `2805469f` (`MERGED`), Consensus `APPROVED` on `84ce2f5f`, Stage 5
+  calibration `calibrate=success`
+  (`plans/I-1796253987-hac-skip-post-no-ci-wait/P-1796254011-CLA-CO5.5-2_calibration.md`), `16/16` CI checks `SUCCESS`.

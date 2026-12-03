@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0665
 title: "HAC: persist duration_seconds, tokens, tool_call_failure_rate and compaction telemetry in Stage 5 ACT-CAL rows"
-status: todo
+status: in-progress
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - observability
   - telemetry
 created_at: 2026-12-02T23:18:01Z
-updated_at: 2026-12-02T23:18:46Z
+updated_at: 2026-12-03T00:45:44Z
 ---
 
 ## Problem
