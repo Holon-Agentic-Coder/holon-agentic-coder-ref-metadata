@@ -10,7 +10,7 @@ tags:
   - extensibility
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-01T12:50:55Z
+updated_at: 2026-12-03T02:50:44Z
 ---
 
 ## Problem
@@ -102,11 +102,12 @@ multiple modules, while circular imports connect `parsers/` ↔ `providers/` and
   still baselines `payload_cleaner <-> providers` (2/4) and `reduction_passes <-> payload_cleaner` (1/1), so the
   zero-cycle acceptance item is not enforced by an automated test yet; `hybrid_cache <-> proxy` (1/1) remains open. Bean
   stays `in-progress`.
-- **Intent-check companions (`coherence-hybrid-cache-cycle`):** `holon intent-check` reported 0 missing companions and
-  13 proposed companions excluded: `src/holon_coherence/proxy/__init__.py` and `src/holon_coherence/mitm_addon.py`
-  (excluded: `proxy/scrubbing.py` stays a backwards-compatible re-export shim), `src/holon_coherence/__init__.py`
-  (excluded: `HybridCacheStore` public API unchanged), `tests/test_mitm_addon.py` (excluded: 999 lines >= 900, covered
-  by `tests/test_scrubbing.py (new)`), and 9 historical co-change files (`docs/running_mitm_sidecar_guide.md`,
-  `docs/token_reduction_measurement_plan.md`, `ca_generator.py`, `cli.py`, `commands/endpoints.py`,
-  `commands/metrics.py`, `commands/start.py`, `payload_cleaner.py`, `tests/test_cli.py`) unrelated to scrubbing
-  extraction.
+- **Progress (2026-12-03):** [PR #104](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/104)
+  (`coherence-hybrid-cache-cycle`, merge commit `28507d4335afa0c2f27c76505ea9e9f3fab3a247`, head `dabc899bad`,
+  `2026-12-03T02:42:12Z`, `pr_readiness.py 104 --record` = `READY`, `APPROVED` on `57fc42cd`, `10/10` CI `SUCCESS`,
+  calibrated at `plans/I-1796129536-coherence-hybrid-cache-cycle/P-1796129558-CLA-CO5.5_calibration.md`) merged into
+  `main`, extracting `src/holon_coherence/scrubbing.py`, breaking the `hybrid_cache <-> proxy` cycle, and dropping
+  `tests/test_import_cycle_ratchet.py:BASELINE_CYCLE_EDGES` to `{}`; pruned worktree
+  `flow-coherence-hybrid-cache-cycle`. Bean stays `in-progress` for `1` remaining module-level AST cycle reported by
+  `ecosystem-audit` (`cycles=1` at `28507d433`) and `in_container` consolidation (deferred while focusing on
+  `holon-agentic-coder`).
