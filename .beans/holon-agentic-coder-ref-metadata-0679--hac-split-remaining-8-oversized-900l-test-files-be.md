@@ -10,7 +10,7 @@ tags:
   - tests
   - modularity
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T23:43:52Z
+updated_at: 2026-12-03T23:51:50Z
 ---
 
 ## Problem
@@ -101,6 +101,12 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
   consensus `APPROVED` on `3ba5e284` carried over with final head CI `18/18` `SUCCESS`, calibration at
   `plans/I-1796338937-hac-split-test-planner/P-1796338960-ANA-G4N_calibration.md`, Predicted EV `33.19` / Actual EV
   `40.38`, ΔEV `+7.19`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for human maintainer merge.
-- **Slice 7 (Slot 8 backfill, `hac-split-test-turns`):** Splitting the final `>900L` test module `tests/test_turns.py`
-  (`966L`) into `<= 550L` + `tests/test_turns_telemetry.py` (`<= 500L`, `TestTurnTokenAndTimingTelemetry`) and migrating
-  both off `unittest` / `unittest.mock` to pure `pytest` (`tests.files_over_900 -> 0` alongside Slice 6).
+- **Slice 7 ([PR #555](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/555) — `READY` for merge,
+  `hac-split-test-turns`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), splitting the final `>900L`
+  test module `tests/test_turns.py` (`966L -> 542L`, `<= 550L`) and extracting `tests/test_turns_telemetry.py` (`474L`,
+  `<= 500L`, `TestTurnTokenAndTimingTelemetry`) while migrating both completely off `unittest` / `unittest.mock` to pure
+  `pytest` (`0` `unittest` references). Verified via `pr_readiness.py 555` (`READY`, head
+  `1b6106ad28192a0a0c0b8839c5a7e7d66fe19bd0`, `MERGEABLE / CLEAN`, consensus `APPROVED` on `94efebcb`, `18/18` CI
+  `SUCCESS`, calibration at `plans/I-1796340011-hac-split-test-turns/P-1796340033-ANA-G4N_calibration.md`, Predicted EV
+  `35.73` / Actual EV `40.78`, ΔEV `+5.05`). Together with Slice 6 (`PR #553`), `tests.files_over_900` reaches `0` once
+  merged. Ready for human maintainer merge.
