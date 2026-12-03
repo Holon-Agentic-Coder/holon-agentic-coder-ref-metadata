@@ -3,7 +3,7 @@
 title:
   "HAC: decompose review_loop, local_test_finding, resolver, review_report, and merged_head_gate CC hotspots to <= 15
   and remove complexity noqa"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -12,7 +12,7 @@ tags:
   - complexity
   - refactor
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T14:57:11Z
+updated_at: 2026-12-03T21:19:19Z
 ---
 
 ## Problem
@@ -33,11 +33,11 @@ keep all unit tests green in small disjoint per-module slices via Holon flow.
 
 ## Acceptance Criteria
 
-- [ ] Each listed function in `entrypoint/review_loop.py`, `flow/review/local_test_finding.py`,
+- [x] Each listed function in `entrypoint/review_loop.py`, `flow/review/local_test_finding.py`,
       `flow/review/resolver.py`, `review_report.py`, and `flow/review/merged_head_gate.py` is decomposed to `CC <= 15`
       and nesting `<= 4` without shallow pass-through wrappers.
-- [ ] Complexity `# noqa` escapes on those functions are removed.
-- [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
+- [x] Complexity `# noqa` escapes on those functions are removed.
+- [x] `uv run pytest` and `uv run task lint` pass with self-explaining code.
 
 ## Notes
 
@@ -54,12 +54,13 @@ keep all unit tests green in small disjoint per-module slices via Holon flow.
     `APPROVED` (`df70bd9b`), `18/18` CI `SUCCESS`, Stage 5 calibration at
     `plans/I-1796298028-hac-decompose-entrypoint-review/P-1796298053-ANA-G4N-2_calibration.md`,
     `gates: consensus=ok, calibration=ok, pipeline=ok`.
-- **Slice 2 ([PR #514](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/514), READY for merge):**
-  Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`,
+- **Slice 2 ([PR #514](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/514), merged into `main` as
+  `8c506ffbc4` at `2026-12-03T21:04:37Z`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`,
   `todo/intent-0677-hac-decompose-review-hotspots-s2.json`) decomposing `flow/review/local_test_finding.py`,
   `flow/review/resolver.py`, `review_report.py`, and `flow/review/merged_head_gate.py` to `CC <= 15` / nesting `<= 4`
   and removing `# noqa` escapes.
-  - **Readiness (`pr_readiness.py 514`):** Head `38e39fa479dd83bc826ffc07e66d22252ec83c77`, Consensus `APPROVED`
-    (`ebc9ec26`, 3/3 reviewers), `18/18` CI `SUCCESS`, Stage 5 calibration at
+  - **Readiness (`pr_readiness.py 514 --record`):** Head `06d118d594b4b838fd2a0cf8d7efe51f1f59da94`, Consensus
+    `APPROVED` (`ebc9ec26`, 3/3 reviewers), `18/18` CI `SUCCESS`, Stage 5 calibration at
     `plans/I-1796302011-hac-decompose-review-hotspots-s2/P-1796302043-ANA-G4N-2_calibration.md`,
-    `gates: consensus=ok, calibration=ok, pipeline=ok`. Awaiting human merge.
+    `gates: consensus=ok, calibration=ok, pipeline=ok`. Worktree `flow-hac-decompose-review-hotspots-s2`, local/remote
+    branches, and state file pruned. Bean completed.

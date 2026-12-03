@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0678
 title: "HAC: annotate final 15 untyped functions in sandbox_executor/src to reach 100.0% return typing"
-status: in-progress
+status: completed
 type: task
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - ecosystem-audit
   - typing
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T19:04:39Z
+updated_at: 2026-12-03T21:19:19Z
 ---
 
 ## Problem
@@ -26,9 +26,9 @@ Add explicit return-type annotations to all `15` functions in `apps/sandbox-exec
 
 ## Acceptance Criteria
 
-- [ ] All `15` currently untyped functions in `apps/sandbox-executor/src/` carry explicit return-type annotations
+- [x] All `15` currently untyped functions in `apps/sandbox-executor/src/` carry explicit return-type annotations
       (`return_typed_pct == 100.0%` in `ecosystem_audit.py`).
-- [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
+- [x] `uv run pytest` and `uv run task lint` pass with self-explaining code.
 
 ## Notes
 
@@ -47,11 +47,12 @@ Add explicit return-type annotations to all `15` functions in `apps/sandbox-exec
     `gates: consensus=ok, calibration=ok, pipeline=ok`.
   - **Status**: Worktree and branches pruned. Bean stays `in-progress` for Slice 2 (`entrypoint/planner.py`, 3
     functions, queued behind `0656` / `PR #504`).
-- **Slice 2 (`PR #529` READY, `hac-annotate-planner-100pct`):**
-  `https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/529` (head
-  `974126998301847f6e625f6356360835c832a4b0`, consensus `APPROVED` on `7f1aaf73a78e6bf490fa8d83448153d7d9db1cde`,
+- **Slice 2 ([PR #529](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/529), merged into `main` as
+  `b40c145388` at `2026-12-03T21:11:43Z`, `hac-annotate-planner-100pct`):** Verified via `pr_readiness.py 529 --record`
+  (head `974126998301847f6e625f6356360835c832a4b0`, consensus `APPROVED` on `7f1aaf73a78e6bf490fa8d83448153d7d9db1cde`,
   `18/18` CI `SUCCESS`, calibrated `plans/I-1796321065-hac-annotate-planner-100pct/P-1796321089-ANA-G4N_calibration.md`,
-  Predicted EV `48.63` / Actual EV `53.86`, ΔEV `+5.23`, `OPEN / MERGEABLE / CLEAN`). Unblocked by `PR #504` merge
-  (`a2db73ae53`). Annotated the final 3 untyped functions in `entrypoint/planner.py` (`get_file_structure`,
-  `parse_metrics`, `main`) bringing non-test `return_typed_pct` to `100.0%`, guarded by AST test
-  `tests/test_src_return_typing.py`.
+  Predicted EV `48.63` / Actual EV `53.86`, ΔEV `+5.23`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Unblocked
+  by `PR #504` merge (`a2db73ae53`). Annotated the final 3 untyped functions in `entrypoint/planner.py`
+  (`get_file_structure`, `parse_metrics`, `main`) bringing non-test `return_typed_pct` to `100.0%`, guarded by AST test
+  `tests/test_src_return_typing.py`. Worktree `flow-hac-annotate-planner-100pct`, local/remote branches, and state file
+  pruned. Bean completed.

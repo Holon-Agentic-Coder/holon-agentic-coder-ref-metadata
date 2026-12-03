@@ -10,7 +10,7 @@ tags:
   - tests
   - modularity
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T20:59:40Z
+updated_at: 2026-12-03T21:19:19Z
 ---
 
 ## Problem
@@ -49,30 +49,32 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
   `ed6adc0f4c65340e4a658a9b555bcc584cf8d378`, consensus `APPROVED` 3/3 `0/0/0` on `aa1f9c18` carried over, `18/18` CI
   `SUCCESS`, calibration at `plans/I-1796301134-hac-split-test-preflight-pytest/P-1796301158-ANA-G4N_calibration.md`,
   Predicted EV `33.75`, Actual EV `43.44`, ΔEV `+9.69`).
-- **Slice 2 ([PR #523](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/523), `READY` for merge,
-  `hac-split-sandbox-ci-gate-tests`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), splitting
-  `tests/test_host_worktree_sandbox.py` (`964L`, removing `unittest.mock` while keeping `_host_writable` /
-  `_mount_pairs`) and `tests/test_ci_bookkeeping_gate.py` (`948L`) into `<=650L` pure-`pytest` modules
-  (`test_host_worktree_sandbox_exec.py` and `test_ci_bookkeeping_gate_macos.py`). Verified via `pr_readiness.py 523`
-  (`READY`, head `dc9204c6f7d3d31d8c5586afc6666ea338a9e943`, consensus `APPROVED` on `782fad6a`, `18/18` CI `SUCCESS`,
-  calibration at `plans/I-1796311475-hac-split-sandbox-ci-gate-tests/P-1796311498-ANA-G4N_calibration.md`, Predicted EV
-  `35.68`, Actual EV `43.31`, ΔEV `+7.63`). Awaiting human maintainer merge.
-- **Slice 3 ([PR #527](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/527), `READY` for merge,
-  `hac-split-flow-loop-pipeline`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), splitting
-  `tests/flow/test_pipeline.py` (`985L -> 633L` + `test_pipeline_budgets_and_worktree.py` `471L`) and
-  `tests/flow/review/test_loop.py` (`952L -> 506L` + `test_loop_gates_and_ci.py` `505L`) with zero `unittest` /
-  `unittest.mock` imports. Verified via `pr_readiness.py 527` (`READY`, head `01ee5c2ec118a4e4f8c3b1e5e3aae74502cfe4de`,
-  consensus `APPROVED` on `3f2014a6`, `18/18` CI `SUCCESS`, calibration at
+- **Slice 2 ([PR #523](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/523), merged into `main` as
+  `db509f25ee` at `2026-12-03T21:10:28Z`, `hac-split-sandbox-ci-gate-tests`):** Completed all 5 stages
+  (`antigravity-agent` / `gemini-4-neon`), splitting `tests/test_host_worktree_sandbox.py` (`964L`, removing
+  `unittest.mock` while keeping `_host_writable` / `_mount_pairs`) and `tests/test_ci_bookkeeping_gate.py` (`948L`) into
+  `<=650L` pure-`pytest` modules (`test_host_worktree_sandbox_exec.py` and `test_ci_bookkeeping_gate_macos.py`).
+  Verified via `pr_readiness.py 523 --record` (`READY`, head `dc9204c6f7d3d31d8c5586afc6666ea338a9e943`, consensus
+  `APPROVED` on `782fad6a`, `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796311475-hac-split-sandbox-ci-gate-tests/P-1796311498-ANA-G4N_calibration.md`, Predicted EV `35.68`, Actual
+  EV `43.31`, ΔEV `+7.63`). Worktree `flow-hac-split-sandbox-ci-gate-tests`, local/remote branches, and state file
+  pruned.
+- **Slice 3 ([PR #527](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/527), merged into `main` as
+  `90d04a0790` at `2026-12-03T21:11:06Z`, `hac-split-flow-loop-pipeline`):** Completed all 5 stages (`antigravity-agent`
+  / `gemini-4-neon`), splitting `tests/flow/test_pipeline.py` (`985L -> 633L` + `test_pipeline_budgets_and_worktree.py`
+  `471L`) and `tests/flow/review/test_loop.py` (`952L -> 506L` + `test_loop_gates_and_ci.py` `505L`) with zero
+  `unittest` / `unittest.mock` imports. Verified via `pr_readiness.py 527 --record` (`READY`, head
+  `01ee5c2ec118a4e4f8c3b1e5e3aae74502cfe4de`, consensus `APPROVED` on `3f2014a6`, `18/18` CI `SUCCESS`, calibration at
   `plans/I-1796312694-hac-split-flow-loop-pipeline/P-1796312717-ANA-G4N_calibration.md`, Predicted EV `56.35`, Actual EV
-  `70.89`, ΔEV `+14.54`). Awaiting human maintainer merge.
-- **Slice 4 ([PR #526](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/526), `READY` for merge,
-  `hac-split-ci-wait-rerun-tests`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), splitting
-  `tests/test_review_ci_wait.py` (`964L`, extracting loop/fast-path/settle tests into `test_review_ci_wait_loop.py`
-  while keeping `EXEC_TARGET`, `PENDING`, `FakeTime`, `_context`, `_github`) and `tests/test_calibrate_rerun.py`
-  (`950L`, extracting warning/trigger tests into `test_calibrate_rerun_warnings.py` while keeping external helper
-  imports), keeping all 4 files `<=650L` with zero `unittest` / `unittest.mock` imports. Verified via
-  `pr_readiness.py 526` (`READY`, head `4d689192a29c3ba22f56f03255bfe911c2ef1bcf`, consensus `APPROVED` 3/3 on
-  `63322b62`, `18/18` CI `SUCCESS`, calibration at
-  `plans/I-1796312988-hac-split-ci-wait-rerun-tests/P-1796313023-ANA-G4N_calibration.md`, Predicted EV `53.24`, Actual
-  EV `65.44`, ΔEV `+12.20`, `OPEN / MERGEABLE / CLEAN`). Awaiting human maintainer merge. Only `test_turn_supervisor.py`
-  (`917L`) and `test_planner.py` (`934L`) remain `>900L`.
+  `70.89`, ΔEV `+14.54`). Worktree `flow-hac-split-flow-loop-pipeline`, local/remote branches, and state file pruned.
+- **Slice 4 ([PR #526](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/526), merged into `main` as
+  `6b5a5cb07b` at `2026-12-03T21:11:06Z`, `hac-split-ci-wait-rerun-tests`):** Completed all 5 stages
+  (`antigravity-agent` / `gemini-4-neon`), splitting `tests/test_review_ci_wait.py` (`964L`, extracting
+  loop/fast-path/settle tests into `test_review_ci_wait_loop.py` while keeping `EXEC_TARGET`, `PENDING`, `FakeTime`,
+  `_context`, `_github`) and `tests/test_calibrate_rerun.py` (`950L`, extracting warning/trigger tests into
+  `test_calibrate_rerun_warnings.py` while keeping external helper imports), keeping all 4 files `<=650L` with zero
+  `unittest` / `unittest.mock` imports. Verified via `pr_readiness.py 526 --record` (`READY`, head
+  `4d689192a29c3ba22f56f03255bfe911c2ef1bcf`, consensus `APPROVED` 3/3 on `63322b62`, `18/18` CI `SUCCESS`, calibration
+  at `plans/I-1796312988-hac-split-ci-wait-rerun-tests/P-1796313023-ANA-G4N_calibration.md`, Predicted EV `53.24`,
+  Actual EV `65.44`, ΔEV `+12.20`). Worktree `flow-hac-split-ci-wait-rerun-tests`, local/remote branches, and state file
+  pruned. Only `test_turn_supervisor.py` (`917L`) and `test_planner.py` (`934L`) remain `>900L`.

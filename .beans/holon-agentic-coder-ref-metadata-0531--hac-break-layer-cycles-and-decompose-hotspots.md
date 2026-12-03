@@ -10,7 +10,7 @@ tags:
   - complexity
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T18:26:52Z
+updated_at: 2026-12-03T21:19:19Z
 ---
 
 ## Problem
@@ -100,31 +100,35 @@ Bidirectional import cycles link `flow` ↔ `entrypoint` (11 imports each way) a
     `gates: consensus=ok, calibration=ok, pipeline=ok`.
 - **Status:** Worktrees and branches for Slices 3–4 pruned. Bean stays `in-progress` for remaining cycles
   (`flow <-> entrypoint`, `review_target`, pure `FlowContext`, `ExecutionRun`, `planner.py:main`).
-- **Slice 5 ([PR #512](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/512), READY for merge):**
-  Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`, `todo/intent-0531-hac-break-calibration-scc.json`)
-  breaking the 3-module `calibration <-> calibration.run <-> calibration_self_check` SCC (`calibration_self_check.py` +
+- **Slice 5 ([PR #512](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/512), merged into `main` as
+  `3517667927` at `2026-12-03T21:04:18Z`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-0531-hac-break-calibration-scc.json`) breaking the 3-module
+  `calibration <-> calibration.run <-> calibration_self_check` SCC (`calibration_self_check.py` +
   `tests/test_import_cycle.py`).
-  - **Readiness (`pr_readiness.py 512`):** Head `deaabf029ede40db3a6c59cfc179ac5b08e7f129`, Consensus `APPROVED`
-    (`3182134f`), `18/18` CI `SUCCESS`, Stage 5 calibration at
+  - **Readiness (`pr_readiness.py 512 --record`):** Head `3f11a9525806cd1d9cb190cca83ea011710633c0`, Consensus
+    `APPROVED` (`3182134f`), `18/18` CI `SUCCESS`, Stage 5 calibration at
     `plans/I-1796302194-hac-break-calibration-scc/P-1796302218-ANA-G4N_calibration.md`,
-    `gates: consensus=ok, calibration=ok, pipeline=ok`. Awaiting human merge.
-- **Slice 6 ([PR #519](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/519), `READY` for merge,
-  `hac-break-config-env-preflight`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-0531-hac-break-config-env-preflight-cycle.json`) breaking the `{config_env, preflight, launcher}` SCC via
-  zero-dependency `config_env_keys.py` (`test_config_env_inheritance.py` +
+    `gates: consensus=ok, calibration=ok, pipeline=ok`. Worktree `flow-hac-break-calibration-scc`, local/remote
+    branches, and state file pruned.
+- **Slice 6 ([PR #519](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/519), merged into `main` as
+  `4095bc45aa` at `2026-12-03T21:09:51Z`, `hac-break-config-env-preflight`):** Completed all 5 stages
+  (`antigravity-agent` / `gemini-4-neon`, `todo/intent-0531-hac-break-config-env-preflight-cycle.json`) breaking the
+  `{config_env, preflight, launcher}` SCC via zero-dependency `config_env_keys.py` (`test_config_env_inheritance.py` +
   `tests/test_config_env_preflight_acyclic.py`).
-  - **Readiness (`pr_readiness.py 519`):** Head `bf357557648f0a8fbdd0edd00b8147220f08106d`, Consensus `APPROVED`
-    (`9b8952eb`), `18/18` CI `SUCCESS`, Stage 5 calibration at
+  - **Readiness (`pr_readiness.py 519 --record`):** Head `70eeb67f22bd85ab97952d79f5533c96226bd613`, Consensus
+    `APPROVED` (`9b8952eb`), `18/18` CI `SUCCESS`, Stage 5 calibration at
     `plans/I-1796309315-hac-break-config-env-preflight/P-1796309337-ANA-G4N_calibration.md` (Predicted EV `43.64`,
-    Actual EV `56.47`, ΔEV `+12.83`), `gates: consensus=ok, calibration=ok, pipeline=ok`. Pruned unused pre-truncation
-    stub worktree `flow-hac-break-config-env-preflight-cycle`; `PR #519` awaits human merge.
-- **Slice 7 (`PR #524` READY, `hac-break-flow-stage-sccs`):**
-  `https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/524` (head
-  `dc017da20f85264556e103225952bf9540b717db`, consensus `APPROVED` 3/3 on `c4c91197`, `18/18` CI `SUCCESS`, calibrated
-  `plans/I-1796311478-hac-break-flow-stage-sccs/P-1796311500-ANA-G4N_calibration.md`, Predicted EV `58.09` / Actual EV
-  `71.87`, ΔEV `+13.78`, `OPEN / MERGEABLE / CLEAN`). Broke both 4-module `flow` stage SCCs
-  (`{flow.calibrate_rerun, flow.review.loop, flow.stages.calibrate, flow.stages.review}` via new leaf
+    Actual EV `56.47`, ΔEV `+12.83`), `gates: consensus=ok, calibration=ok, pipeline=ok`. Worktree
+    `flow-hac-break-config-env-preflight`, local/remote branches, and state file pruned.
+- **Slice 7 ([PR #524](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/524), merged into `main` as
+  `38416ff5f9` at `2026-12-03T21:10:28Z`, `hac-break-flow-stage-sccs`):** Verified via `pr_readiness.py 524 --record`
+  (head `dc017da20f85264556e103225952bf9540b717db`, consensus `APPROVED` 3/3 on `c4c91197`, `18/18` CI `SUCCESS`,
+  calibrated `plans/I-1796311478-hac-break-flow-stage-sccs/P-1796311500-ANA-G4N_calibration.md`, Predicted EV `58.09` /
+  Actual EV `71.87`, ΔEV `+13.78`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Broke both 4-module `flow` stage
+  SCCs (`{flow.calibrate_rerun, flow.review.loop, flow.stages.calibrate, flow.stages.review}` via new leaf
   `flow/stages/branch_checkout.py`, and
   `{flow.pipeline, flow.stages.children, flow.stages.decomposition, flow.stages.execute}` via registered/injectable
   `ChildPipelineRunner`) and directly exported `format_decomposition_summary` from `flow/stages/decomposition.py`
-  (`unimported_module_count -> 0`), verified in `tests/flow/test_flow_stage_sccs_acyclic.py`.
+  (`unimported_module_count -> 0`), verified in `tests/flow/test_flow_stage_sccs_acyclic.py`. Worktree
+  `flow-hac-break-flow-stage-sccs`, local/remote branches, and state file pruned. Bean stays `in-progress` for remaining
+  cycles (`flow <-> entrypoint`, `ExecutionRun`, `planner.py:main`).

@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0675
 title: "HAC: enforce shallow-wrapper ratchet in task lint across all source trees and reduce below 266"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-03T07:22:52Z
-updated_at: 2026-12-03T13:18:24Z
+updated_at: 2026-12-03T21:19:19Z
 ---
 
 ## Notes
@@ -43,11 +43,11 @@ updated_at: 2026-12-03T13:18:24Z
 
 ## Acceptance Criteria
 
-- [ ] `pyproject.toml` `task lint` executes `scripts/check_shallow_wrappers.py` across `apps/sandbox-executor/src`,
+- [x] `pyproject.toml` `task lint` executes `scripts/check_shallow_wrappers.py` across `apps/sandbox-executor/src`,
       `scripts/`, and `integration_test/`.
-- [ ] Unnecessary shallow pass-through wrappers are collapsed so `src.shallow_wrappers` drops below `266` and the
+- [x] Unnecessary shallow pass-through wrappers are collapsed so `src.shallow_wrappers` drops below `266` and the
       ratchet ceiling is lowered accordingly.
-- [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
+- [x] `uv run pytest` and `uv run task lint` pass with self-explaining code.
 
 ## Resolution
 
@@ -66,3 +66,8 @@ updated_at: 2026-12-03T13:18:24Z
   Re-cut with `todo/intent-0675-hac-shallow-wrapper-lint-ratchet.json` (`todo/intent-coverage-0675.json`) on
   `antigravity-agent` / `gemini-4-neon` using verified counts (`351 -> <= 333` / `<= 0.0850` across `src/` + `scripts/`
   in `check_shallow_wrappers.py`, reducing `ecosystem_audit` `src.shallow_wrappers` `278 -> 259 < 266`).
+- **[PR #516](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/516) (merged into `main` as `c36c09feeb`
+  at `2026-12-03T21:04:56Z`):** Completed all 5 stages and merged; `pr_readiness.py 516 --record` = `READY` (head
+  `d48f1540a`, consensus `APPROVED` on `c36c09feeb` pre-merge/head, `18/18` CI `SUCCESS`,
+  `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree `flow-hac-shallow-wrapper-lint-ratchet`, local/remote
+  branches, and state file pruned. Bean completed.

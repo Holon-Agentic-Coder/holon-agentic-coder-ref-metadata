@@ -9,7 +9,7 @@ tags:
   - resilience
   - error-handling
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T20:19:00Z
+updated_at: 2026-12-03T21:19:19Z
 ---
 
 ## Problem
@@ -75,26 +75,26 @@ modules call `sys.exit(1)` instead of raising domain exceptions, `GitHubAdapter`
   - **Status**: Worktree and branches pruned. Bean stays `in-progress` for remaining silent catch
     (`launcher/containers.py`), library `sys.exit(...)` removals (`agent_runner.py`, `launcher/mounts.py`), and
     `GitHubAdapter.gh()` `parse_gh_json` / `proxy_env` fixes.
-- **Slice 3 ([PR #515](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/515), READY for merge):**
-  Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`,
+- **Slice 3 ([PR #515](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/515), merged into `main` as
+  `6cab63f358` at `2026-12-03T21:04:56Z`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`,
   `todo/intent-0534-hac-containers-silent-except-gh-adapter.json`, run as `hac-containers-silent-except-gh`) replacing
   the final silent `except Exception: pass` in `launcher/containers.py` with redacted warning logging and hardening
   `flow/github/adapter.py` (`parse_gh_json` in `open_or_update()` and `self.proxy_env` in `gh()`), with unit tests in
-  `tests/flow/github/test_adapter.py` and `tests/test_container_cleanup_logging.py`. Library `sys.exit(1)` removal in
-  `agent_runner.py` stays deferred to Slice 4. Unused truncated stub `flow-hac-containers-silent-except-gh-adapter`
-  removed.
-  - **Readiness (`pr_readiness.py 515`):** Head `8bd3d22ec5fab9066db3edf8390aa13a87be82ff`, Consensus `APPROVED`
-    (`2d654838`, 3/3 reviewers), `18/18` CI `SUCCESS`, Stage 5 calibration at
+  `tests/flow/github/test_adapter.py` and `tests/test_container_cleanup_logging.py`. Worktree
+  `flow-hac-containers-silent-except-gh`, local/remote branches, and state file pruned.
+  - **Readiness (`pr_readiness.py 515 --record`):** Head `fcca44f5ece3c7764552b9d63b824aefabeaa581`, Consensus
+    `APPROVED` (`2d654838`, 3/3 reviewers), `18/18` CI `SUCCESS`, Stage 5 calibration at
     `plans/I-1796303284-hac-containers-silent-except-gh/P-1796303309-ANA-G4N_calibration.md`,
-    `gates: consensus=ok, calibration=ok, pipeline=ok`. Awaiting human merge.
-- **Slice 4 ([PR #530](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/530), `READY` for merge,
-  `hac-fix-silent-except-pass`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), eliminating all 5
-  remaining uncontested silent `except: pass` handlers across `config_env_report.py`,
-  `entrypoint/agent_output_block.py`, `flow/partial_salvage.py`, `launcher/coherence.py`, and
+    `gates: consensus=ok, calibration=ok, pipeline=ok`.
+- **Slice 4 ([PR #530](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/530), merged into `main` as
+  `c011a9704a` at `2026-12-03T21:12:03Z`, `hac-fix-silent-except-pass`):** Completed all 5 stages (`antigravity-agent` /
+  `gemini-4-neon`), eliminating all 5 remaining uncontested silent `except: pass` handlers across
+  `config_env_report.py`, `entrypoint/agent_output_block.py`, `flow/partial_salvage.py`, `launcher/coherence.py`, and
   `scripts/check_ci_runtime_budget.py` (keeping hub `scripts/pre_commit_check.py` out of scope), with AST +
-  fallback-behavior tests in `tests/test_silent_except_pass_guard.py`. Verified via `pr_readiness.py 530` (`READY`, head
+  fallback-behavior tests in `tests/test_silent_except_pass_guard.py`. Verified via `pr_readiness.py 530 --record` (head
   `4a5797698aad67823f072a5682796bb7e9124f5f`, consensus `APPROVED` 3/3 on `b78516307b986906f2917018ced2f298ca2f184b`,
   `18/18` CI `SUCCESS`, calibration at
   `plans/I-1796321059-hac-fix-silent-except-pass/P-1796321082-ANA-G4N_calibration.md`, Predicted EV `43.71`, Actual EV
-  `52.72`, ΔEV `+9.01`, `OPEN / MERGEABLE / CLEAN`). Awaiting human maintainer merge; library `sys.exit(1)` removal in
-  `agent_runner.py` stays deferred to Slice 5.
+  `52.72`, ΔEV `+9.01`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree `flow-hac-fix-silent-except-pass`,
+  local/remote branches, and state file pruned; library `sys.exit(1)` removal in `agent_runner.py` stays deferred to
+  Slice 5.

@@ -10,7 +10,7 @@ tags:
   - touch-set
   - holon-agentic-coder
 created_at: 2026-11-26T21:08:00Z
-updated_at: 2026-12-03T19:17:58Z
+updated_at: 2026-12-03T21:19:19Z
 ---
 
 ## Problem
@@ -136,12 +136,14 @@ and the prompt templates. Add this escape to the replay set (see the Proposed fi
 
 ## Resolution
 
-- **Slice 1 ([PR #521](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/521), `READY` for merge,
-  `hac-intent-check-lazy-budget`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`, resolved
-  `origin/main` conflict and resumed Stage 4–5 cleanly). Added `flow/lazy_exports*.py` + `.github/workflows/` companion
-  rules and `<40L` / `>=900L` headroom warnings in `intent_scope_check.py`, `intent_scope_graph.py`,
-  `tests/test_intent_scope_check.py`, and `tests/cli/test_intent_check_cli.py`. Verified via `pr_readiness.py 521`
-  (`READY`, head `46ce36a660fa64a25520026a65c28e4762ce56cf`, consensus `APPROVED` on `77e4e46b`, `18/18` CI `SUCCESS`,
-  calibration at `plans/I-1796309933-hac-intent-check-lazy-budget/P-1796309956-ANA-G4N_calibration.md`, Predicted EV
-  `51.51`, Actual EV `67.12`, ΔEV `+15.61`, `OPEN / MERGEABLE / CLEAN`). Awaiting human maintainer merge;
-  ranking/capping and AST import-time caller detection stay queued for Slice 2.
+- **Slice 1 ([PR #521](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/521), merged into `main` as
+  `bc730146b5` at `2026-12-03T21:09:51Z`, `hac-intent-check-lazy-budget`):** Completed all 5 stages (`antigravity-agent`
+  / `gemini-4-neon`, resolved `origin/main` conflict and resumed Stage 4–5 cleanly). Added `flow/lazy_exports*.py` +
+  `.github/workflows/` companion rules and `<40L` / `>=900L` headroom warnings in `intent_scope_check.py`,
+  `intent_scope_graph.py`, `tests/test_intent_scope_check.py`, and `tests/cli/test_intent_check_cli.py`. Verified via
+  `pr_readiness.py 521 --record` (head `46ce36a660fa64a25520026a65c28e4762ce56cf`, consensus `APPROVED` on `77e4e46b`,
+  `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796309933-hac-intent-check-lazy-budget/P-1796309956-ANA-G4N_calibration.md`, Predicted EV `51.51`, Actual EV
+  `67.12`, ΔEV `+15.61`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree
+  `flow-hac-intent-check-lazy-budget`, local/remote branches, and state file pruned; ranking/capping and AST import-time
+  caller detection stay queued for Slice 2.
