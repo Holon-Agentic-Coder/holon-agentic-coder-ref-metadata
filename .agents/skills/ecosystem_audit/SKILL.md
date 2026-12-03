@@ -37,8 +37,12 @@ economics inside **throwaway detached worktrees**, supporting baseline latching 
    - Every unavailable or uninstrumented metric (such as held-out Pass@1 evals or `tokens_median` when ledgers contain
      `tokens: null`) MUST be reported explicitly as `NOT_MEASURED` with a brief reason.
 5. **Strictly Read-Only on Target Repositories**:
-   - Never modify target repository code, branches, or ledgers; outputs go only to stdout, `--out`, `--write-baseline`,
-     or caller-managed reports and `.beans/`.
+   - Never modify target repository code, branches, or ledgers; outputs go only to stdout, `--out`, `--out-dir`,
+     `--write-baseline`, or caller-managed reports and `.beans/`.
+6. **Timestamped Reports for Time-Series Plotting**:
+   - Write each audit report to a new immutable UTC-timestamped filename
+     `ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md` (and matching `.json` snapshot) using `--out-dir` rather than
+     overwriting prior reports, so scores and metrics can be plotted over time.
 
 ---
 
@@ -98,18 +102,19 @@ simply because scores are below the `9.5+` target.
 
 ### CLI Flags
 
-| Flag                   | Description                                                            | Default                       |
-| :--------------------- | :--------------------------------------------------------------------- | :---------------------------- |
-| `--repo`               | Target repository path (repeatable; accepts bare/worktree/clone roots) | Auto-discovered under `apps/` |
-| `--root`               | Workspace root used for `--repo` auto-discovery                        | Current working directory     |
-| `--ref`                | Git ref to resolve in each repository                                  | `origin/main`, `main`, `HEAD` |
-| `--window`             | Recent commits scanned for reverts, hot files, and guardrail edits     | `50`                          |
-| `--harness-root`       | Optional harness root for `.agents/ledger/coordinator-failures.jsonl`  | Auto-detected if present      |
-| `--json`               | Emit machine-readable JSON instead of Markdown                         | `false`                       |
-| `--out`                | Write rendered Markdown or JSON output to file                         | `stdout`                      |
-| `--write-baseline`     | Write current JSON snapshot as a latched baseline                      | `none`                        |
-| `--baseline`           | Compare current metrics against a latched JSON baseline                | `none`                        |
-| `--fail-on-regression` | Exit `1` if `--baseline` detects a latched metric regression           | `false`                       |
+| Flag                   | Description                                                                                             | Default                       |
+| :--------------------- | :------------------------------------------------------------------------------------------------------ | :---------------------------- |
+| `--repo`               | Target repository path (repeatable; accepts bare/worktree/clone roots)                                  | Auto-discovered under `apps/` |
+| `--root`               | Workspace root used for `--repo` auto-discovery                                                         | Current working directory     |
+| `--ref`                | Git ref to resolve in each repository                                                                   | `origin/main`, `main`, `HEAD` |
+| `--window`             | Recent commits scanned for reverts, hot files, and guardrail edits                                      | `50`                          |
+| `--harness-root`       | Optional harness root for `.agents/ledger/coordinator-failures.jsonl`                                   | Auto-detected if present      |
+| `--json`               | Emit machine-readable JSON instead of Markdown                                                          | `false`                       |
+| `--out`                | Write rendered Markdown or JSON output to file (mutually exclusive with `--out-dir`)                    | `stdout`                      |
+| `--out-dir`            | Write a new UTC-timestamped `ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.{md,json}` file into directory | `none`                        |
+| `--write-baseline`     | Write current JSON snapshot as a latched baseline                                                       | `none`                        |
+| `--baseline`           | Compare current metrics against a latched JSON baseline                                                 | `none`                        |
+| `--fail-on-regression` | Exit `1` if `--baseline` detects a latched metric regression                                            | `false`                       |
 
 ### 3. Qualitative Review & Bean Synthesis (When Called from Audits)
 

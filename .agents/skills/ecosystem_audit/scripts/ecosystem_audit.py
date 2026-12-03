@@ -346,6 +346,12 @@ def render_markdown(report: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def timestamped_report_filename(generated_at: str, *, as_json: bool = False) -> str:
+    stamp = generated_at.replace(":", "-")
+    ext = "json" if as_json else "md"
+    return f"ecosystem-audit-report-{stamp}.{ext}"
+
+
 def _default_harness_root() -> Path | None:
     parents = Path(__file__).resolve().parents
     if len(parents) > 4:
@@ -364,10 +370,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--harness-root", type=Path, default=None)
     parser.add_argument("--json", action="store_true", dest="as_json")
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--out-dir", type=Path, default=None)
     parser.add_argument("--write-baseline", type=Path, default=None)
     parser.add_argument("--baseline", type=Path, default=None)
     parser.add_argument("--fail-on-regression", action="store_true")
     args = parser.parse_args(argv)
+
+    if args.out is not None and args.out_dir is not None:
+        parser.error("--out and --out-dir are mutually exclusive")
 
     root = (args.root or Path.cwd()).resolve()
     repo_paths = [Path(p) for p in args.repo] if args.repo else discover_repos(root)
@@ -393,7 +403,12 @@ def main(argv: list[str] | None = None) -> int:
         args.write_baseline.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
     output_text = json.dumps(report, indent=2) + "\n" if args.as_json else render_markdown(report)
-    if args.out is not None:
+    if args.out_dir is not None:
+        out_path = args.out_dir / timestamped_report_filename(report["generated_at"], as_json=args.as_json)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(output_text, encoding="utf-8")
+        sys.stdout.write(f"{out_path}\n")
+    elif args.out is not None:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(output_text, encoding="utf-8")
     else:

@@ -3,6 +3,7 @@ from __future__ import annotations
 import ast
 import io
 import json
+import re
 import subprocess
 import sys
 import tokenize
@@ -367,10 +368,49 @@ def test_baseline_latch_comparison_and_advisory_exit_codes(tmp_path: Path) -> No
     assert rc_recovered == 0
 
 
+def test_timestamped_report_filename_and_out_dir(tmp_path: Path) -> None:
+    repo = tmp_path / "dynamic_service"
+    _init_repo(repo, {"src/app.py": "def greet() -> str:\n    return 'hi'\n"})
+    out_dir = tmp_path / "reports"
+
+    assert (
+        ecosystem_audit.timestamped_report_filename("2026-12-03T11:45:09Z")
+        == "ecosystem-audit-report-2026-12-03T11-45-09Z.md"
+    )
+    assert (
+        ecosystem_audit.timestamped_report_filename("2026-12-03T11:45:09Z", as_json=True)
+        == "ecosystem-audit-report-2026-12-03T11-45-09Z.json"
+    )
+
+    rc_md = ecosystem_audit.main(["--repo", str(repo), "--ref", "HEAD", "--out-dir", str(out_dir)])
+    rc_json = ecosystem_audit.main(["--repo", str(repo), "--ref", "HEAD", "--json", "--out-dir", str(out_dir)])
+    assert rc_md == 0
+    assert rc_json == 0
+
+    md_files = list(out_dir.glob("ecosystem-audit-report-*.md"))
+    json_files = list(out_dir.glob("ecosystem-audit-report-*.json"))
+    assert len(md_files) == 1
+    assert len(json_files) == 1
+    assert re.fullmatch(r"ecosystem-audit-report-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\.md", md_files[0].name)
+    assert re.fullmatch(r"ecosystem-audit-report-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\.json", json_files[0].name)
+    payload = json.loads(json_files[0].read_text(encoding="utf-8"))
+    assert json_files[0].name == ecosystem_audit.timestamped_report_filename(payload["generated_at"], as_json=True)
+
+    with pytest.raises(SystemExit):
+        ecosystem_audit.main(
+            ["--repo", str(repo), "--ref", "HEAD", "--out", str(tmp_path / "x.md"), "--out-dir", str(out_dir)]
+        )
+
+
 def test_self_improvement_audit_uses_ecosystem_audit_and_never_instructs_main_worktree() -> None:
     audit_doc = (ROOT / ".agents" / "self-improvement-audit.md").read_text(encoding="utf-8")
+    agents_doc = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "ecosystem-audit" in audit_doc
     assert "ecosystem_audit.py" in audit_doc
+    assert "ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md" in audit_doc
+    assert "ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md" in agents_doc
+    assert "ecosystem-audit-report-YYYY-MM.md" not in audit_doc
+    assert "ecosystem-audit-report-YYYY-MM.md" not in agents_doc
     assert "throwaway detached worktrees" in audit_doc
     assert "against `apps/*/main`" not in audit_doc
     assert "against current `apps/holon-agentic-coder/main`" not in audit_doc

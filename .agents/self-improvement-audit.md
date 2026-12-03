@@ -24,8 +24,9 @@ An audit that is due is not skipped because flows are running; it is read-only a
 - **Model tier**: the session model or one tier below it; the audit needs judgement, so not the lowest tier
   ([model-tiers.md](model-tiers.md)).
 - **Read-only** on target repositories, flows, worktrees, branches and pull requests. It writes only new or extended
-  beans, the architecture & code-quality report (`docs/ecosystem-audit-report-YYYY-MM.md`), and the audit log
-  (`.beans/self-improvement-audits.md`). It never launches a flow and never edits another bean's scope.
+  beans, the new UTC-timestamped architecture & code-quality report
+  (`docs/ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md`), and the audit log (`.beans/self-improvement-audits.md`). It
+  never launches a flow and never edits another bean's scope.
 
 ## What it audits
 
@@ -94,11 +95,13 @@ improvements, comprehensive timing around all the steps are to be done").
 
 ## What it produces
 
-- **Comprehensive architecture, code-quality, efficacy & efficiency report**, `docs/ecosystem-audit-report-YYYY-MM.md`
-  (refreshed via `ecosystem-audit` from throwaway detached worktrees at `origin/main`, consulting `todo/` audit
-  reports): 12-aspect scorecard targeting `9.5+ / 10` (advisory, with latched baseline deltas), done-well vs
-  could-be-better commentary, explicit `NOT_MEASURED` instrumentation gaps, and updated remediation matrix linking each
-  actionable gap to an open or newly created bean.
+- **Comprehensive architecture, code-quality, efficacy & efficiency report**,
+  `docs/ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md` (written as a new immutable UTC-timestamped file per audit run
+  via `--out-dir docs`, alongside matching `todo/ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.json`, so reports can be
+  plotted over time; run from throwaway detached worktrees at `origin/main`, consulting `todo/` audit reports):
+  12-aspect scorecard targeting `9.5+ / 10` (advisory, with latched baseline deltas), done-well vs could-be-better
+  commentary, explicit `NOT_MEASURED` instrumentation gaps, and updated remediation matrix linking each actionable gap
+  to an open or newly created bean.
 - **One bean per suggestion**, with the evidence (pull request, log line, timing, or AST/code-quality measurement), the
   proposed change, the expected gain and the cost. Before writing a bean it searches `.beans/` and adds to an existing
   open bean instead of duplicating it.
@@ -106,8 +109,8 @@ improvements, comprehensive timing around all the steps are to be done").
   scorecard, the beans created or extended, and what was examined but found in order.
 - **An entry in the audit log**, `.beans/self-improvement-audits.md`: the date and time (UTC), the trigger (session
   start or fifth merge), the last merged pull request of each target repository at that moment, a link and summary of
-  the refreshed `docs/ecosystem-audit-report-YYYY-MM.md` architecture & code-quality report, and the beans created. The
-  next count of five starts from that entry.
+  the new timestamped `docs/ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md` architecture & code-quality report, and the
+  beans created. The next count of five starts from that entry.
 
 The main agent passes the ranked suggestions to the maintainer and regenerates the triage matrix. It does not start work
 on a suggestion without the usual priority order or the maintainer's word.
