@@ -11,7 +11,7 @@ tags:
   - harness
   - flow
 created_at: 2026-12-01T04:01:11Z
-updated_at: 2026-12-02T23:24:35Z
+updated_at: 2026-12-03T11:31:40Z
 ---
 
 ## Notes
@@ -68,3 +68,15 @@ updated_at: 2026-12-02T23:24:35Z
   stopped, so today's container-side engine fixes are now live in the stage images. Scope and status unchanged.
 
 ## Resolution
+
+- **Target-repo slice merged via [PR #482](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/482)
+  (`69a6be173b1519a6e95f23dccfc60599bdfeecfe` at `2026-12-03T11:25:39Z`):** Tagged built Holon Docker role images with
+  `org.holon.source-commit` in `build_all_images.sh` and added pre-flight commit-mismatch detection/override in
+  `apps/sandbox-executor/src/sandbox_executor/preflight_image_commit.py`. Verified
+  `org.holon.source-commit=3fdece020de128c8a8620395ccb4bc1b5bc758a5` on rebuilt `holon/base:latest`.
+  - **Readiness (`pr_readiness.py 482 --record`):** Head `0c42ee760e4f39511a50f5805008cc3d813f3853`, Consensus
+    `APPROVED` (`8e02ac0e`), Stage 5 calibration at
+    `plans/I-1796253987-hac-image-source-commit-label/P-1796254010-CLA-CO5.5_calibration.md`, `18/18` CI `SUCCESS`,
+    `gates: consensus=ok, calibration=ok, pipeline=ok`.
+  - **Status:** Flow worktree and branches pruned; bean remains `in-progress` for the harness `install_holon.py` /
+    `post-pr-merge` stale-image gate checks (Acceptance Criteria 3–4).

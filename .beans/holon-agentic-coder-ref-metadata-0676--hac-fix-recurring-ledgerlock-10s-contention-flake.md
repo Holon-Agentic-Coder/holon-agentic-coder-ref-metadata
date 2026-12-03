@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0676
 title: "HAC: fix recurring LedgerLock 10s contention flake in test_concurrent_process_appends_do_not_interleave"
-status: todo
+status: in-progress
 type: bug
 priority: high
 created_at: 2026-12-03T07:22:52Z
-updated_at: 2026-12-03T07:24:20Z
+updated_at: 2026-12-03T11:39:42Z
 ---
 
 ## Notes
@@ -46,3 +46,8 @@ updated_at: 2026-12-03T07:24:20Z
 - [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
 
 ## Resolution
+
+- **Launched (`hac-fix-ledger-lock-flake`, Slot 5):** `todo/intent-0676-hac-fix-ledger-lock-flake.json`
+  (`antigravity-agent` / `gemini-4-neon`, `todo/intent-coverage-0676.json`) targeting
+  `apps/holon-agentic-coder/flow-hac-fix-ledger-lock-flake`. Scope: `ledger/rows.py` + `tests/test_ledger_lock.py`
+  (`holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across all 8 slots).

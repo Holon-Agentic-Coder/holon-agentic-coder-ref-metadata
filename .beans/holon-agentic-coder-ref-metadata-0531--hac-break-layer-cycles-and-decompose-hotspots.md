@@ -10,7 +10,7 @@ tags:
   - complexity
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T07:22:57Z
+updated_at: 2026-12-03T11:31:41Z
 ---
 
 ## Problem
@@ -81,14 +81,22 @@ Bidirectional import cycles link `flow` ↔ `entrypoint` (11 imports each way) a
     `calibrate=success` (`plans/I-1795801599-hac-turns-run-turn-decompose/P-1795801622-ANA-G4N_calibration.md`), `16/16`
     CI checks `SUCCESS`, `gates: consensus=ok, calibration=ok, pipeline=ok`. Bean stays `in-progress` for remaining
     slices (`flow <-> entrypoint`, `flow/github -> launcher`, pure `FlowContext`, `planner.py:main`, `ExecutionRun`).
-- **Slice 3 (launched, `hac-flow-github-launcher-acyclic`):** Launched `holon flow` with
-  `todo/intent-0531-hac-flow-github-launcher-acyclic.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0531.json`) targeting `apps/holon-agentic-coder/flow-hac-flow-github-launcher-acyclic` to
-  extract `github_token.py`, break `flow/github -> launcher`, and add an AST import-boundary test in
-  `tests/flow/github/test_token_scopes.py`.
-- **Slice 4 (launched, `hac-break-three-pair-cycles`):** Launched `holon flow` with
-  `todo/intent-0531-hac-break-three-pair-cycles.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0531.json`) targeting `apps/holon-agentic-coder/flow-hac-break-three-pair-cycles` to break three
-  2-module cycles (`flow/review/conflict_gate <-> posting`, `flow/stage_conflict_resolution <-> stage_conflicts`,
-  `ledger/query <-> rows`). `holon intent-check` reported 0 missing files and 10 advisory companions (excluded because
-  public symbols stay re-exported on existing modules); 0 scope overlap across active/parked flows.
+- **Slice 3 ([PR #496](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/496), merged into `main` as
+  `d17425568994f0e40ee256d9a014ee7f407d9d30` at `2026-12-03T11:25:56Z`):** Extracted `CommandRunner` and
+  `resolve_github_token` into leaf module `apps/sandbox-executor/src/sandbox_executor/github_token.py`, re-exported from
+  `launcher/mounts.py`, updated `flow/github/token_scopes.py` to import only from `sandbox_executor.github_token`, and
+  added an AST import-boundary test in `tests/flow/github/test_token_scopes.py`.
+  - **Readiness (`pr_readiness.py 496 --record`):** Head `bfac6fa89a18935a70b91fa0fb731beb1fde7c20`, Consensus
+    `APPROVED` (`f99524ea`), Stage 5 calibration at
+    `plans/I-1796268023-hac-flow-github-launcher-acyclic/P-1796268316-ANA-G4N_calibration.md`, `18/18` CI `SUCCESS`,
+    `gates: consensus=ok, calibration=ok, pipeline=ok`.
+- **Slice 4 ([PR #500](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/500), merged into `main` as
+  `2021b96f6a12aec05e67ebe9181e615077f1fc54` at `2026-12-03T11:26:32Z`):** Broke the three 2-module import cycles across
+  `flow/review/conflict_gate <-> flow/review/posting`, `flow/stage_conflict_resolution <-> flow/stage_conflicts`, and
+  `ledger/query <-> ledger/rows`.
+  - **Readiness (`pr_readiness.py 500 --record`):** Head `7171347ba8b411d67efcbb1b7814cede8ec558ce`, Consensus
+    `APPROVED` (`03de605a`), Stage 5 calibration at
+    `plans/I-1796282675-hac-break-three-pair-cycles/P-1796282702-ANA-G4N_calibration.md`, `18/18` CI `SUCCESS`,
+    `gates: consensus=ok, calibration=ok, pipeline=ok`.
+- **Status:** Worktrees and branches for Slices 3–4 pruned. Bean stays `in-progress` for remaining cycles
+  (`flow <-> entrypoint`, `review_target`, pure `FlowContext`, `ExecutionRun`, `planner.py:main`).

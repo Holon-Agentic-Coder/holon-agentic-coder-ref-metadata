@@ -10,7 +10,7 @@ tags:
   - tokens
   - holon-agentic-coder
 created_at: 2026-11-27T11:52:42Z
-updated_at: 2026-12-03T07:22:57Z
+updated_at: 2026-12-03T11:31:41Z
 ---
 
 ## Notes
@@ -61,10 +61,13 @@ updated_at: 2026-12-03T07:22:57Z
     `plans/I-1796266195-hac-turn-token-timing-telemetry/P-1796266220-ANA-G4N_calibration.md`.
   - **Status**: Worktree and branches pruned. Bean stays `in-progress` for Slice 2 (`FlowContext`, `executions.jsonl`,
     `executions/E-*.md`, and Stage 5 `P-*_calibration.md` persistence).
-- **Slice 2 (launched, `hac-executor-token-usage-ledger`):** Launched `holon flow` with
-  `todo/intent-0629-hac-executor-token-usage-ledger.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0629.json`) targeting `apps/holon-agentic-coder/flow-hac-executor-token-usage-ledger` to
-  aggregate `TokenUsage` on `AuthoringOutcome` and propagate optional token fields into execution summary ledger rows.
-  `holon intent-check` reported 0 missing files and 26 advisory companions (excluded because `planner.py`,
-  `review_loop.py`, and existing test fixtures require no edits when `token_usage` is optional); 0 scope overlap across
-  active/parked flows.
+- **Slice 2 ([PR #499](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/499), merged into `main` as
+  `dbc6cf9a3bd3260316529e4baf8fedfa3f75df51` at `2026-12-03T11:26:32Z`):** Aggregated optional `TokenUsage` on
+  `AuthoringOutcome` and propagated optional token telemetry into Stage 3 execution summary ledger rows
+  (`test_executor_token_telemetry.py`).
+  - **Readiness (`pr_readiness.py 499 --record`):** Head `7d30a3513f4a495dbd6f711a01825486d0a9443d`, Consensus
+    `APPROVED` (`3aa622d7`), Stage 5 calibration at
+    `plans/I-1796282685-hac-executor-token-usage-ledger/P-1796282710-ANA-G4N_calibration.md`, `18/18` CI `SUCCESS`,
+    `gates: consensus=ok, calibration=ok, pipeline=ok`.
+  - **Status:** Worktree and branches pruned. Bean stays `in-progress` for Slice 3 (`FlowContext` / Stage 5
+    `P-*_calibration.md` token totals).

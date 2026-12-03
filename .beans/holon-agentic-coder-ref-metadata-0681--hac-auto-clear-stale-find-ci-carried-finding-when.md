@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0681
 title: "HAC: auto-clear stale FIND-CI carried finding when head CI is green before pre-iteration resolver"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - review-loop
   - agent-loop-economics
 created_at: 2026-12-03T08:03:21Z
-updated_at: 2026-12-03T08:03:48Z
+updated_at: 2026-12-03T11:39:43Z
 ---
 
 ## Problem
@@ -50,3 +50,9 @@ example, refusing to touch out-of-scope pre-existing `plans/**/*.md` files), `_r
   economics).
 
 ## Resolution
+
+- **Launched (`hac-clear-stale-find-ci-green`, Slot 6):** `todo/intent-0681-hac-clear-stale-find-ci-green.json`
+  (`antigravity-agent` / `gemini-4-neon`, `todo/intent-coverage-0681.json`) targeting
+  `apps/holon-agentic-coder/flow-hac-clear-stale-find-ci-green`. Scope: `flow/review/carried_findings.py`,
+  `tests/flow/review/test_carried_finding_clean_tree.py`, `tests/test_review_carried_findings.py` (`holon intent-check`
+  = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across all 8 slots).

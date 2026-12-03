@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-03T07:24:19Z
+updated_at: 2026-12-03T11:31:41Z
 ---
 
 ## Problem
@@ -90,9 +90,14 @@ after PR #230 merges.
 - `ecosystem_audit.py` at `holon-agentic-coder@f009800b7` flagged another regression: `tests.unittest_imports` rose
   **`190 -> 191` (`+1`, `+7` vs baseline `184`)** because `HAC #492` added
   `apps/sandbox-executor/tests/test_git_error.py` importing `unittest`.
-- **Batch 1 (launched, `hac-pytest-migrate-unittest-batch1`):** Launched `holon flow` with
-  `todo/intent-0176-hac-pytest-migrate-unittest-batch1.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0176.json`) targeting `apps/holon-agentic-coder/flow-hac-pytest-migrate-unittest-batch1` to
-  migrate 10 small `unittest` test files to pure `pytest` (`191 -> 181` vs baseline `184`). `holon intent-check`
-  reported 0 missing files and 14 advisory production/package companions (excluded because test-only migration never
-  edits production modules); 0 scope overlap across active/parked flows.
+- **Batch 1 ([PR #501](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/501), merged into `main` as
+  `3fdece020de128c8a8620395ccb4bc1b5bc758a5` at `2026-12-03T11:27:14Z`):** Migrated 10 sandbox-executor unit test
+  modules (`test_executor_error_context.py`, `test_cli_unlimited_budgets.py`, `test_resolver_test_failure.py`,
+  `test_planner_quota.py`, `test_calibration_ev_fail_closed.py`, `test_review_resolver_turn_budgets.py`,
+  `test_workspace_survival_stress.py`, `test_stress_selection.py`, `test_review_loop_budget_guard.py`,
+  `test_gh_write_guard.py`) completely off `unittest` / `unittest.mock` to idiomatic `pytest`.
+  - **Readiness (`pr_readiness.py 501 --record`):** Head `29f194232388feb82e21316dd2bebdaa19292113`, Consensus
+    `APPROVED` (`5d7282dd`), Stage 5 calibration at
+    `plans/I-1796282773-hac-pytest-migrate-unittest/P-1796282806-ANA-G4N-2_calibration.md`, `18/18` CI `SUCCESS`,
+    `gates: consensus=ok, calibration=ok, pipeline=ok`.
+  - **Status:** Worktree and branches pruned. Bean stays `in-progress` for remaining `unittest` batches.

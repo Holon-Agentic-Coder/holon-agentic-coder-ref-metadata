@@ -3,7 +3,7 @@
 title:
   "HAC: decompose review_loop, local_test_finding, resolver, review_report, and merged_head_gate CC hotspots to <= 15
   and remove complexity noqa"
-status: todo
+status: in-progress
 type: task
 priority: high
 tags:
@@ -12,7 +12,7 @@ tags:
   - complexity
   - refactor
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T07:30:17Z
+updated_at: 2026-12-03T11:39:43Z
 ---
 
 ## Problem
@@ -45,3 +45,11 @@ keep all unit tests green in small disjoint per-module slices via Holon flow.
 - Source: `/ecosystem-audit` Aspect 3 gap (`7.0 / 10 -> 9.5+ / 10`).
 
 ## Resolution
+
+- **Slice 1 launched (`hac-decompose-entrypoint-review-loop`, Slot 7):**
+  `todo/intent-0677-hac-decompose-entrypoint-review-loop.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0677.json`) targeting `apps/holon-agentic-coder/flow-hac-decompose-entrypoint-review-loop` to
+  decompose `_run_resolver_mode`, `_run_main`, `_commit_resolution`, and `_load_resolver_findings` in
+  `entrypoint/review_loop.py` to `CC <= 15` / nesting `<= 4` and drop `# noqa: C901, PLR0915` (`holon intent-check` = 0
+  missing, 0 warnings; `coverage_refusal = None`; 0 overlap across all 8 slots). Remaining slices
+  (`local_test_finding.py`, `resolver.py`, `review_report.py`, `merged_head_gate.py`) stay queued after Slice 1.
