@@ -10,7 +10,7 @@ tags:
   - tests
   - modularity
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T22:25:14Z
+updated_at: 2026-12-03T22:59:46Z
 ---
 
 ## Problem
@@ -78,15 +78,16 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
   at `plans/I-1796312988-hac-split-ci-wait-rerun-tests/P-1796313023-ANA-G4N_calibration.md`, Predicted EV `53.24`,
   Actual EV `65.44`, ΔEV `+12.20`). Worktree `flow-hac-split-ci-wait-rerun-tests`, local/remote branches, and state file
   pruned.
-- **Slice 5 ([PR #544](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/544), `READY` for merge,
-  `hac-split-test-turn-supervisor`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), splitting
-  `tests/test_turn_supervisor.py` (`917L -> 640L`, `<= 650L`) and extracting `tests/test_turn_supervisor_sampler.py`
-  (`262L`, `<= 400L`) with zero `unittest` / `unittest.mock` imports while preserving all shared helper exports used by
-  `test_turns.py` and `test_turn_live_children.py`. Verified via `pr_readiness.py 544` (`READY`, `MERGEABLE / CLEAN`,
-  head `0e6938f5d2f95d3fe7a61235063c961bd8579d8d`, consensus `APPROVED` on `c4eb3f24`, `18/18` CI `SUCCESS`, calibration
-  at `plans/I-1796334714-hac-split-test-turn-supervisor/P-1796334737-ANA-G4N_calibration.md`, Predicted EV `26.52` /
-  Actual EV `33.32`, ΔEV `+6.80`). Awaiting human maintainer merge; `tests/test_turns.py` (`966L`) and
-  `tests/test_planner.py` (`940L`) remain queued once `#544` and `0531` S8 settle.
+- **Slice 5 ([PR #544](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/544), merged into `main` as
+  `a91ffcbca9` at `2026-12-03T22:52:50Z`, `hac-split-test-turn-supervisor`):** Completed all 5 stages
+  (`antigravity-agent` / `gemini-4-neon`), splitting `tests/test_turn_supervisor.py` (`917L -> 640L`, `<= 650L`) and
+  extracting `tests/test_turn_supervisor_sampler.py` (`262L`, `<= 400L`) with zero `unittest` / `unittest.mock` imports
+  while preserving all shared helper exports used by `test_turns.py` and `test_turn_live_children.py`. Verified via
+  `pr_readiness.py 544 --record` (`READY`, head `0e6938f5d2f95d3fe7a61235063c961bd8579d8d`, consensus `APPROVED` on
+  `c4eb3f24`, `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796334714-hac-split-test-turn-supervisor/P-1796334737-ANA-G4N_calibration.md`, Predicted EV `26.52` / Actual
+  EV `33.32`, ΔEV `+6.80`). Worktree `flow-hac-split-test-turn-supervisor`, local/remote branches, and state file
+  pruned; `tests/test_turns.py` (`966L`) and `tests/test_planner.py` (`940L`) remain `>900L`.
 - **Audit update (`2026-12-03T21:50:23Z`, `holon-agentic-coder@37380da37`):** `PR #513` (`1cd11e860`, Bean `0680`
   Slice 1) added `111` lines to `apps/sandbox-executor/tests/test_turns.py`, growing it to **`966L`** (`>900L`).
   Currently `tests.files_over_900 == 3`: `tests/test_turns.py` (`966L`), `tests/test_planner.py` (`940L`), and

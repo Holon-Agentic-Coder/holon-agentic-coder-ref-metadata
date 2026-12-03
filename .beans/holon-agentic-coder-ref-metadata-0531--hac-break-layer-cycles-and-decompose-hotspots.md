@@ -10,7 +10,7 @@ tags:
   - complexity
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T21:19:19Z
+updated_at: 2026-12-03T22:59:46Z
 ---
 
 ## Problem
@@ -132,3 +132,12 @@ Bidirectional import cycles link `flow` ↔ `entrypoint` (11 imports each way) a
   (`unimported_module_count -> 0`), verified in `tests/flow/test_flow_stage_sccs_acyclic.py`. Worktree
   `flow-hac-break-flow-stage-sccs`, local/remote branches, and state file pruned. Bean stays `in-progress` for remaining
   cycles (`flow <-> entrypoint`, `ExecutionRun`, `planner.py:main`).
+- **Slice 8 ([PR #545](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/545), merged into `main` as
+  `4a7e18a792` at `2026-12-03T22:54:30Z`, `hac-decompose-planner-main`):** Completed all 5 stages (`antigravity-agent` /
+  `gemini-4-neon`), decomposing `entrypoint/planner.py:main` (`CC=51`, `593L`) into `planner.py` (`<= 340L`) plus
+  cohesive `planner_helpers.py` (`302L`) and `planner_run.py` (`333L`) so every function meets Ruff complexity limits
+  without `# noqa` suppressions. Verified via `pr_readiness.py 545 --record` (`READY`, head `98b2495879`, consensus
+  `APPROVED` on `8c44943c`, `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796334720-hac-decompose-planner-main/P-1796334742-ANA-G4N_calibration.md`, Predicted EV `56.31`, Actual EV
+  `65.73`, ΔEV `+9.42`). Worktree `flow-hac-decompose-planner-main`, local/remote branches, and state file pruned; bean
+  stays `in-progress` for remaining `flow <-> entrypoint` cycle, pure `FlowContext`, and `ExecutionRun`.

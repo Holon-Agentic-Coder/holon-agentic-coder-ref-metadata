@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-03T13:34:09Z
-updated_at: 2026-12-03T17:09:45Z
+updated_at: 2026-12-03T22:59:46Z
 ---
 
 ## Notes
@@ -41,7 +41,7 @@ updated_at: 2026-12-03T17:09:45Z
 
 ## Acceptance Criteria
 
-- [ ] `apps/sandbox-executor/src/sandbox_executor/agent_defaults.py` is `<= 300` lines while preserving all public
+- [x] `apps/sandbox-executor/src/sandbox_executor/agent_defaults.py` is `<= 300` lines while preserving all public
       exports and `RUNNER_CAPABILITIES` compatibility.
 - [ ] `apps/sandbox-executor/src/sandbox_executor/entrypoint/review_loop.py` is `<= 650` lines with `CC <= 15` and
       nesting `<= 4`.
@@ -49,11 +49,11 @@ updated_at: 2026-12-03T17:09:45Z
 
 ## Resolution
 
-- **Slice 1 ([PR #518](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/518), `READY` for merge,
-  `hac-split-agent-defaults`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`, re-cut after `CF-0103`
-  with `agent_id.py` + `local_llm.py` cycle edge break + `agent_capabilities.py` extraction). Verified via
-  `pr_readiness.py 518` (`READY`, head `9d17ec085485a8db45afc6af8799a5fc6c164214`, consensus `APPROVED` on `7165d9bb`,
-  `18/18` CI `SUCCESS`, calibration at
+- **Slice 1 ([PR #518](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/518), merged into `main` as
+  `98a8d21a33` at `2026-12-03T22:49:01Z`, `hac-split-agent-defaults`):** Completed all 5 stages (`antigravity-agent` /
+  `gemini-4-neon`, re-cut after `CF-0103` with `agent_id.py` + `local_llm.py` cycle edge break + `agent_capabilities.py`
+  extraction). Verified via `pr_readiness.py 518 --record` (`READY`, head `cd283d4531`, consensus `APPROVED` on
+  `7165d9bb`, `18/18` CI `SUCCESS`, calibration at
   `plans/I-1796307505-hac-split-agent-defaults/P-1796307527-ANA-G4N_calibration.md`, Predicted EV `32.40`, Actual EV
-  `41.19`, ΔEV `+8.79`). Awaiting human maintainer merge; `entrypoint/review_loop.py` (`904L -> <= 650L`) stays queued
-  for Slice 2 once `PR #514`/`#518`/`#520` settle.
+  `41.19`, ΔEV `+8.79`). Worktree `flow-hac-split-agent-defaults`, local/remote branches, and state file pruned;
+  `entrypoint/review_loop.py` (`904L -> <= 650L`) stays queued for Slice 2.
