@@ -1,6 +1,6 @@
 # Holon Ecosystem Bean Triage and Prioritisation Matrix
 
-**Last Updated:** 2026-12-03 02:50:44 UTC
+**Last Updated:** 2026-12-03 02:55:49 UTC
 
 ## Executive Summary
 
@@ -18,10 +18,10 @@ after another; only flows with disjoint touch sets run together. `0407` (stop re
 reviewable changed) and `0376` (in-flow conflict resolver) have now completed, so the review-loop lane is free for
 `0255` and `0409`.
 
-- **Total Tracked Beans**: 665 (excluding template)
-- **Completed**: 465 (69.9%)
-- **Scrapped / Superseded**: 17 (2.6%)
-- **Active**: 183 (27.5%), of which 42 are in progress, 139 are todo and 2 are draft
+- **Total Tracked Beans**: 667 (excluding template)
+- **Completed**: 465 (69.7%)
+- **Scrapped / Superseded**: 17 (2.5%)
+- **Active**: 185 (27.7%), of which 42 are in progress, 141 are todo and 2 are draft
 
 Dates below are UTC, as in `gh`, the bean timestamps and the milestones.
 
@@ -1086,6 +1086,8 @@ bean has a dated parked note. No bean was closed without evidence: the burst PRs
 | **P0**   | in-progress |  High  |             M             | 0590   | Generate flow intents from beans inside the flow; agents never hand-write intents                                                                             | Flow / Architecture              |                                                                                                                                                                                                                                                       |
 | **P0**   | in-progress |  High  |             L             | 0566   | Check: git safety rules enforced by tooling, not only by briefs                                                                                               | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P0**   | in-progress |  High  |             M             | 0562   | Every invariant has an explicit, automatic check (umbrella)                                                                                                   | Ledger / Observability           |                                                                                                                                                                                                                                                       |
+| **P1**   | todo        |  High  |             M             | 0672   | HAC: wire held-out Pass@1 task suite and report reader into ecosystem_audit.py                                                                                | Flow / Architecture              |                                                                                                                                                                                                                                                       |
+| **P1**   | todo        |  High  |             M             | 0671   | Harness: enforce antigravity-agent default in run_holon_flow.py and probe via run_preflight_probe                                                             | Flow / Architecture              |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             L             | 0670   | Coherence: split oversized test file tests/test_mitm_addon_sse.py above 1000 lines                                                                            | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        | Medium |             M             | 0669   | Coherence: SHA-pin all 27 GitHub Actions uses references across .github/workflows                                                                             | Build / DevEx                    |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             L             | 0668   | Coherence: move macos-latest bookkeeping gate to ubuntu-latest gate job in make.yml and test-unit.yml                                                         | Architecture / Quality           |                                                                                                                                                                                                                                                       |
