@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-03T20:03:07Z
+updated_at: 2026-12-03T20:19:01Z
 ---
 
 ## Problem
@@ -226,3 +226,9 @@ after PR #230 merges.
   `flow/review/test_sync_points.py`, `test_executor_agent_output_redaction.py`, `cli/test_main.py`, eliminating `6`
   `unittest` imports while staying `<= 900` lines each) off `unittest` / `unittest.mock` to pure `pytest`.
   `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 30 active/ready intents.
+- **Batch 17 (launched in Slot 1, `hac-pytest-migrate-unittest-b17`):** Launched `holon flow` with
+  `todo/intent-0176-hac-pytest-migrate-unittest-b17.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0176-b17.json`) migrating the final 3 clean `imp=0` `TestCase` leaf modules
+  (`test_ledger_query.py`, `test_calibration_metrics.py`, `test_agent_runner.py`, eliminating `22` `unittest` imports
+  while staying `<= 900` lines each) off `unittest` / `unittest.mock` to pure `pytest`. `holon intent-check` = 0
+  missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 31 active/ready intents.

@@ -9,7 +9,7 @@ tags:
   - resilience
   - error-handling
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T18:01:59Z
+updated_at: 2026-12-03T20:19:00Z
 ---
 
 ## Problem
@@ -87,11 +87,14 @@ modules call `sys.exit(1)` instead of raising domain exceptions, `GitHubAdapter`
     (`2d654838`, 3/3 reviewers), `18/18` CI `SUCCESS`, Stage 5 calibration at
     `plans/I-1796303284-hac-containers-silent-except-gh/P-1796303309-ANA-G4N_calibration.md`,
     `gates: consensus=ok, calibration=ok, pipeline=ok`. Awaiting human merge.
-- **Slice 4 (launched in Slot 1, `hac-fix-silent-except-pass`):** Launched `holon flow` with
-  `todo/intent-0534-hac-fix-silent-except-pass.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0534.json`) targeting `apps/holon-agentic-coder/main` to eliminate all 5 remaining uncontested
-  silent `except: pass` handlers across `config_env_report.py`, `entrypoint/agent_output_block.py`,
-  `flow/partial_salvage.py`, `launcher/coherence.py`, and `scripts/check_ci_runtime_budget.py` (keeping hub
-  `scripts/pre_commit_check.py` out of scope), with AST + fallback-behavior tests in
-  `tests/test_silent_except_pass_guard.py`. `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0
-  overlap across 20 active/ready intents. Library `sys.exit(1)` removal in `agent_runner.py` stays deferred to Slice 5.
+- **Slice 4 ([PR #530](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/530), `READY` for merge,
+  `hac-fix-silent-except-pass`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), eliminating all 5
+  remaining uncontested silent `except: pass` handlers across `config_env_report.py`,
+  `entrypoint/agent_output_block.py`, `flow/partial_salvage.py`, `launcher/coherence.py`, and
+  `scripts/check_ci_runtime_budget.py` (keeping hub `scripts/pre_commit_check.py` out of scope), with AST +
+  fallback-behavior tests in `tests/test_silent_except_pass_guard.py`. Verified via `pr_readiness.py 530` (`READY`, head
+  `4a5797698aad67823f072a5682796bb7e9124f5f`, consensus `APPROVED` 3/3 on `b78516307b986906f2917018ced2f298ca2f184b`,
+  `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796321059-hac-fix-silent-except-pass/P-1796321082-ANA-G4N_calibration.md`, Predicted EV `43.71`, Actual EV
+  `52.72`, ΔEV `+9.01`, `OPEN / MERGEABLE / CLEAN`). Awaiting human maintainer merge; library `sys.exit(1)` removal in
+  `agent_runner.py` stays deferred to Slice 5.
