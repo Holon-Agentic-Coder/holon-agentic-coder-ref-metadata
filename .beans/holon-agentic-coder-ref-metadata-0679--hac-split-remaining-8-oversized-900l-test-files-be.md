@@ -10,7 +10,7 @@ tags:
   - tests
   - modularity
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T17:09:45Z
+updated_at: 2026-12-03T18:16:06Z
 ---
 
 ## Problem
@@ -56,14 +56,14 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
   (`READY`, head `dc9204c6f7d3d31d8c5586afc6666ea338a9e943`, consensus `APPROVED` on `782fad6a`, `18/18` CI `SUCCESS`,
   calibration at `plans/I-1796311475-hac-split-sandbox-ci-gate-tests/P-1796311498-ANA-G4N_calibration.md`, Predicted EV
   `35.68`, Actual EV `43.31`, ΔEV `+7.63`). Awaiting human maintainer merge.
-- **Slice 3 (launched in Slot 3, `hac-split-flow-loop-pipeline`):** Launched `holon flow` with
-  `todo/intent-0679-hac-split-flow-loop-pipeline.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0679.json`) targeting `apps/holon-agentic-coder/main` to split `tests/flow/test_pipeline.py`
-  (`985L`, keeping `TestFlowCLI` + `TestFlowStages` and moving budgets/worktree/teardown tests into
-  `test_pipeline_budgets_and_worktree.py`) and `tests/flow/review/test_loop.py` (`952L`, moving
-  delta/resolver/adapter/CI tests into `test_loop_gates_and_ci.py`), keeping all 4 files `<=650L` with zero `unittest` /
-  `unittest.mock` imports. `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 15
-  active/ready intents.
+- **Slice 3 ([PR #527](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/527), `READY` for merge,
+  `hac-split-flow-loop-pipeline`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), splitting
+  `tests/flow/test_pipeline.py` (`985L -> 633L` + `test_pipeline_budgets_and_worktree.py` `471L`) and
+  `tests/flow/review/test_loop.py` (`952L -> 506L` + `test_loop_gates_and_ci.py` `505L`) with zero `unittest` /
+  `unittest.mock` imports. Verified via `pr_readiness.py 527` (`READY`, head `01ee5c2ec118a4e4f8c3b1e5e3aae74502cfe4de`,
+  consensus `APPROVED` on `3f2014a6`, `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796312694-hac-split-flow-loop-pipeline/P-1796312717-ANA-G4N_calibration.md`, Predicted EV `56.35`, Actual EV
+  `70.89`, ΔEV `+14.54`). Awaiting human maintainer merge.
 - **Slice 4 (launched in Slot 5, `hac-split-ci-wait-rerun-tests`):** Launched `holon flow` with
   `todo/intent-0679-hac-split-ci-wait-rerun-tests.json` (`antigravity-agent` / `gemini-4-neon`,
   `todo/intent-coverage-0679.json`) targeting `apps/holon-agentic-coder/main` to split `tests/test_review_ci_wait.py`
