@@ -1,0 +1,47 @@
+---
+# holon-agentic-coder-ref-metadata-0677
+title:
+  "HAC: decompose review_loop, local_test_finding, resolver, review_report, and merged_head_gate CC hotspots to <= 15
+  and remove complexity noqa"
+status: todo
+type: task
+priority: high
+tags:
+  - holon-agentic-coder
+  - ecosystem-audit
+  - complexity
+  - refactor
+created_at: 2026-12-03T07:29:08Z
+updated_at: 2026-12-03T07:30:17Z
+---
+
+## Problem
+
+At `holon-agentic-coder@f009800b7`, Aspect 3 (`Complexity & Control Flow`) sits at `7.0 / 10` (`max_cc=51`,
+`noqa_comments=29`). After `#494` cut `flow/review/loop.py` from `CC=222` to `19`, the remaining top complexity hotspots
+outside `entrypoint/planner.py:main` (`0531`) and `flow/stages/review.py:_run_review_stage_body` (`0192` Slice 2) are
+`entrypoint/review_loop.py` (`_run_resolver_mode` `CC=29`, `_run_main` `CC=29`, `_commit_resolution` `CC=25`,
+`_load_resolver_findings` `CC=24`), `flow/review/local_test_finding.py:parked_record_from_ci_status` (`CC=27`),
+`flow/review/resolver.py:_run_resolver_pass` (`CC=25`), `review_report.py:_disposition_from_mapping` (`CC=25`), and
+`flow/review/merged_head_gate.py:_poll_head` (`CC=23`).
+
+## Proposed Change
+
+Decompose each listed hotspot into cohesive step helpers with cyclomatic complexity `<= 15` and nesting depth `<= 4`
+without introducing shallow pass-through wrappers, remove the complexity `# noqa` suppressions on those functions, and
+keep all unit tests green in small disjoint per-module slices via Holon flow.
+
+## Acceptance Criteria
+
+- [ ] Each listed function in `entrypoint/review_loop.py`, `flow/review/local_test_finding.py`,
+      `flow/review/resolver.py`, `review_report.py`, and `flow/review/merged_head_gate.py` is decomposed to `CC <= 15`
+      and nesting `<= 4` without shallow pass-through wrappers.
+- [ ] Complexity `# noqa` escapes on those functions are removed.
+- [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
+
+## Notes
+
+- Target repository: `holon-agentic-coder` (`origin/main@f009800b7`).
+- Source: `/ecosystem-audit` Aspect 3 gap (`7.0 / 10 -> 9.5+ / 10`).
+
+## Resolution

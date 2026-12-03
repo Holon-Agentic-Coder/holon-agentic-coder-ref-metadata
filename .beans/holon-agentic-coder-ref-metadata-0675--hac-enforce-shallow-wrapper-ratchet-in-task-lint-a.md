@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0675
 title: "HAC: enforce shallow-wrapper ratchet in task lint across all source trees and reduce below 266"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-03T07:22:52Z
-updated_at: 2026-12-03T07:24:20Z
+updated_at: 2026-12-03T07:30:17Z
 ---
 
 ## Notes
@@ -50,3 +50,10 @@ updated_at: 2026-12-03T07:24:20Z
 - [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
 
 ## Resolution
+
+- **Launched (`hac-enforce-shallow-wrapper-ratchet`):** Launched `holon flow` with
+  `todo/intent-0675-hac-enforce-shallow-wrapper-ratchet.json` (`antigravity-agent` / `gemini-4-neon`) targeting
+  `apps/holon-agentic-coder/flow-hac-enforce-shallow-wrapper-ratchet`. `holon intent-check` reported 0 missing files and
+  6 advisory companions (`ledger/order.py`, `preflight_cooldown.py`, `test_ledger_interleave.py`,
+  `scripts/check_self_explaining.py`, `scripts/pre_commit_check.py`, `scripts/self_explaining_comments.py`), excluded
+  because public exported APIs remain intact; `coverage_refusal` returned `None` and 10-way scope overlap is empty.
