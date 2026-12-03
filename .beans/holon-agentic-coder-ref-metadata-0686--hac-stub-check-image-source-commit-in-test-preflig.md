@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0686
 title: "HAC: stub check_image_source_commit in test_preflight_cooldown and auto-clear FIND-CI in-loop on green CI"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - review
   - tests
 created_at: 2026-12-03T15:57:49Z
-updated_at: 2026-12-03T17:09:45Z
+updated_at: 2026-12-03T22:28:02Z
 ---
 
 ## Problem
