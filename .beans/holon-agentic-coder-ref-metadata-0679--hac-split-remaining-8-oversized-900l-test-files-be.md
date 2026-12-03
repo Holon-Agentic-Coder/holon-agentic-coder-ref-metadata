@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0679
 title: "HAC: split remaining 8 oversized (>900L) test files below 800L and migrate them off unittest"
-status: todo
+status: in-progress
 type: task
 priority: normal
 tags:
@@ -10,7 +10,7 @@ tags:
   - tests
   - modularity
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T11:42:19Z
+updated_at: 2026-12-03T12:31:30Z
 ---
 
 ## Problem
@@ -41,3 +41,11 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
   `tests/test_preflight_image_commit.py`) in this split wave so `tests.files_over_900 == 0`.
 
 ## Resolution
+
+- **Slice 1 (launched in Slot 8, `hac-split-test-preflight-pytest`):** Launched `holon flow` with
+  `todo/intent-0679-hac-split-test-preflight-pytest.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0679.json`) targeting `apps/holon-agentic-coder/main` (auto-creates
+  `flow-hac-split-test-preflight-pytest`) to split `apps/sandbox-executor/tests/test_preflight.py` (`999L`) into `<750L`
+  pure-`pytest` modules (`test_preflight.py` + `test_preflight_flow_and_image.py`) with zero `unittest` /
+  `unittest.mock` imports. `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across all
+  10 active/open scopes. Remaining 8 `>900L` test files stay queued for subsequent disjoint slices.
