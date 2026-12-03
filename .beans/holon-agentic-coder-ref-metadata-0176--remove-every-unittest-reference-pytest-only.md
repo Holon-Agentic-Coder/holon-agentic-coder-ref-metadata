@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-03T23:18:55Z
+updated_at: 2026-12-03T23:26:10Z
 ---
 
 ## Problem
@@ -310,9 +310,14 @@ after PR #230 merges.
     EV `41.74` / Actual EV `55.41`, ΔEV `+13.67`. Worktree `flow-hac-pytest-migrate-unittest-b19`, local/remote
     branches, and state file pruned. Note: PR `#544` (`a91ffcbca9`) also cleared `test_turn_supervisor.py` off
     `unittest`.
-- **Batch 20 (launched in Slot 4, `hac-pytest-migrate-unittest-b20`):** Launched `holon flow` with
-  `todo/intent-0176-hac-pytest-migrate-unittest-b20.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0176-b20.json`) migrating the remaining 4 standalone `imp=0` leaf modules
-  (`flow/test_flow_stage_sccs_acyclic.py`, `test_config_env_inheritance.py`, `test_executor_token_telemetry.py`,
-  `test_review_loop_resolver.py`, keeping every file `<= 900L`) off `unittest` / `unittest.mock` to pure `pytest`.
-  `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 14 active intents.
+- **Batch 20 ([PR #549](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/549) — `READY` for merge,
+  `hac-pytest-migrate-unittest-b20`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`, zero fallbacks)
+  with `todo/intent-0176-hac-pytest-migrate-unittest-b20.json` and `todo/intent-coverage-0176-b20.json`, migrating the
+  remaining 4 standalone `imp=0` leaf modules (`flow/test_flow_stage_sccs_acyclic.py` `223L`,
+  `test_config_env_inheritance.py` `270L`, `test_executor_token_telemetry.py` `481L`, `test_review_loop_resolver.py`
+  `886L`, keeping every file `<= 900L`) off `unittest` / `unittest.mock` to pure `pytest`. `holon intent-check` = 0
+  missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 14 active intents.
+  - **Readiness (`pr_readiness.py 549`):** `READY`, head `2cdab0ef1835c4280c2860b5ff0638aceae9c8f7`, consensus
+    `APPROVED` 3/3 (score `1.0`, `1` iteration, carried over via PR-own fingerprint), `18/18` CI `SUCCESS`, calibration
+    at `plans/I-1796336458-hac-pytest-migrate-unittest-b20/P-1796336480-ANA-G4N_calibration.md`, Predicted EV `40.74` /
+    Actual EV `49.74`, ΔEV `+9.00`. Ready for human maintainer merge.

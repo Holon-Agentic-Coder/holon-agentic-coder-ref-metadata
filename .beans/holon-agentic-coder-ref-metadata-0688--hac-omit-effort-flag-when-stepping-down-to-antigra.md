@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0688
 title: "HAC: omit --effort flag when stepping down to antigravity-agent models that reject --effort"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - flow
   - quota
 created_at: 2026-12-03T17:08:10Z
-updated_at: 2026-12-03T17:09:45Z
+updated_at: 2026-12-03T23:26:10Z
 ---
 
 ## Problem
