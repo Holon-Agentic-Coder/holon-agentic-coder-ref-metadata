@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-03T07:22:52Z
-updated_at: 2026-12-03T07:30:17Z
+updated_at: 2026-12-03T11:42:19Z
 ---
 
 ## Notes
@@ -57,3 +57,6 @@ updated_at: 2026-12-03T07:30:17Z
   6 advisory companions (`ledger/order.py`, `preflight_cooldown.py`, `test_ledger_interleave.py`,
   `scripts/check_self_explaining.py`, `scripts/pre_commit_check.py`, `scripts/self_explaining_comments.py`), excluded
   because public exported APIs remain intact; `coverage_refusal` returned `None` and 10-way scope overlap is empty.
+- **Audit update (`2026-12-03`, `holon-agentic-coder@3fdece020`):** Prior to `0675` landing, `src.shallow_wrappers`
+  ticked up **`276 -> 278`** (`+2` via `PR #499` in `turns.py`, `+12` vs baseline `266`; `launcher/mounts.py`'s `1`
+  wrapper moved cleanly to `github_token.py` in `PR #496`).

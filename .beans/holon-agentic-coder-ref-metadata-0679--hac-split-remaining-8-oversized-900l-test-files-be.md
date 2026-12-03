@@ -10,7 +10,7 @@ tags:
   - tests
   - modularity
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T07:30:17Z
+updated_at: 2026-12-03T11:42:19Z
 ---
 
 ## Problem
@@ -35,5 +35,9 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
 
 - Target repository: `holon-agentic-coder` (`origin/main@f009800b7`).
 - Source: `/ecosystem-audit` Aspect 7 gap (`8.3 / 10 -> 9.5+ / 10`).
+- **Audit update (`2026-12-03`, `holon-agentic-coder@3fdece020`):** `tests.files_over_900` grew **`8 -> 9`** because
+  `PR #482` (`69a6be173`) grew `apps/sandbox-executor/tests/test_preflight.py` from `870L` to **`999L`** (temporarily
+  hitting `1,024L` in Stage 4 iter 2). Include `tests/test_preflight.py` (`999L`, splitting image-commit tests into
+  `tests/test_preflight_image_commit.py`) in this split wave so `tests.files_over_900 == 0`.
 
 ## Resolution

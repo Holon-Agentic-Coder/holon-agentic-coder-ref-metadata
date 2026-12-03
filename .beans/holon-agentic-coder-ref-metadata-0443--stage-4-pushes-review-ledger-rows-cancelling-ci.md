@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-25T03:08:00Z
-updated_at: 2026-12-03T07:24:19Z
+updated_at: 2026-12-03T11:42:19Z
 ---
 
 ## Problem
@@ -188,3 +188,13 @@ via the Holon flow.
     `fix(review)` followed by `chore(review)`, cancelling **`33`** check-runs (`11/15` on each `fix(review)` head).
   - `3/3` non-sync flows (`#490` `+27 s`, `#494` `+31 s`, `#497` `+29 s`) still double-pushed `chore(review)` before
     `chore(calibration)`, cancelling **`12`** check-runs (`10` on `#490`, `1` on `#494`, `1` on `#497`).
+
+## Audit evidence, 2026-12-03 (fifth-merge audit, `#482`, `#496`, `#498`–`#501`)
+
+- `#488`'s `walk_cancelled` succeeded live on all `6/6` PRs (`chore(calibration)` Stage 5 CI finished in
+  **`1.78–2.38 min`**, `1.83 min` med). However, Slice 2 (Stage 4 push-batching) remains unlanded:
+  - `PR #482`'s `fix(review)` -> `chore(review)` double pushes across `7` resolver passes (`af279aeac`, `71ba7dbfb`,
+    `844333d4a`, `e16b89c86`, `08b0b1946`, `f033e5b40`, `98f10568d`) cancelled **`79`** check-runs (`11–12` per pass).
+  - `4/4` clean Neon flows (`#498`–`#501`) still double-pushed `chore(review)` `25–33 s` before `chore(calibration)`,
+    cancelling **`7`** check-runs (`1–3` per flow), and `53/65` (`81.5%`) CI-tested heads across the 6 PRs were
+    bookkeeping/sync commits.

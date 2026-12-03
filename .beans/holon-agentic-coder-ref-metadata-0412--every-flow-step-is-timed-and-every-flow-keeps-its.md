@@ -11,7 +11,7 @@ tags:
   - timing
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-12-03T07:24:19Z
+updated_at: 2026-12-03T11:42:19Z
 ---
 
 ## Why
@@ -302,3 +302,11 @@ Instrumentation gaps from section 4 of `todo/flow-time-audit-2026-11-26.md`:
 - Note: Stage 5 `ACT-CAL` `actual_metrics.duration_seconds` is now non-null across all `6/6` PRs (`588.4s` / `9.81 min`
   median via `#485`), and `#493` (`0629` Slice 1) added `TokenUsage` + `elapsed_seconds` on `TurnResult`, though
   `tokens` and per-stage/turn breakdowns remain `null` until `0629` Slice 2 lands.
+
+### Update (2026-12-03 fifth-merge audit, `6` HAC PRs `#482`, `#496`, `#498`–`#501`)
+
+- **Consecutive `0/6` logging miss (`0/24` across four batches):** **`0/6`** flows (`#482`, `#496`, `#498`–`#501`) wrote
+  `todo/flow-*.log`, leaving pre-flight, Stage 1 turn, `execute -> PR open` inner split (`0.60–8.85 min`, `1.29 min`
+  med), per-reviewer latencies, resolver inner splits (`#482`, `#496`), and container `ci_wait` vs LLM time
+  `not measured`. `duration_seconds` is now populated across `12` `ACT-CAL` rows (`743.7s` / `12.40 min` median), while
+  `tokens` remains `null` (`0682`).

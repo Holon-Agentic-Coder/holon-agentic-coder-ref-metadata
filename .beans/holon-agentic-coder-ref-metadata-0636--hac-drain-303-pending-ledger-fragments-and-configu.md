@@ -9,7 +9,7 @@ tags:
   - ci
   - ledger
 created_at: 2026-11-27T15:53:29Z
-updated_at: 2026-12-03T07:24:20Z
+updated_at: 2026-12-03T11:42:19Z
 ---
 
 ## Notes
@@ -31,6 +31,8 @@ updated_at: 2026-12-03T07:24:20Z
   `bb33b869c`, `+36` vs baseline `423`)** / **`5,973` rows (`+221`)** (`+7` flows `#483`–`#489`).
 - **Audit update (`2026-12-03`, `f009800b7`):** Pending fragments regressed further to **`477` files (`+18` since
   `0c4f9a68d`, `+54` vs baseline `423`)** / **`6,128` rows (`+155`)** (`+6` flows `#490`–`#494`, `#497`).
+- **Audit update (`2026-12-03`, `3fdece020`):** Pending fragments regressed further to **`495` files (`+18` since
+  `f009800b7`, `+72` vs baseline `423`)** / **`6,689` rows (`+561`)** (`+6` flows `#482`, `#496`, `#498`–`#501`).
 
 ### Proposed Change
 
