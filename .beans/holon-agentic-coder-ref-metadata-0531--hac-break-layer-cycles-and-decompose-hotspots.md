@@ -10,7 +10,7 @@ tags:
   - complexity
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T12:49:17Z
+updated_at: 2026-12-03T14:47:06Z
 ---
 
 ## Problem
@@ -100,9 +100,19 @@ Bidirectional import cycles link `flow` ↔ `entrypoint` (11 imports each way) a
     `gates: consensus=ok, calibration=ok, pipeline=ok`.
 - **Status:** Worktrees and branches for Slices 3–4 pruned. Bean stays `in-progress` for remaining cycles
   (`flow <-> entrypoint`, `review_target`, pure `FlowContext`, `ExecutionRun`, `planner.py:main`).
-- **Slice 5 (launched in Slot 3, `hac-break-calibration-scc`):** Launched `holon flow` with
-  `todo/intent-0531-hac-break-calibration-scc.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0531.json`) targeting `apps/holon-agentic-coder/main` to break the 3-module
-  `calibration <-> calibration.run <-> calibration_self_check` SCC (`calibration_self_check.py` +
-  `tests/test_import_cycle.py`). `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap
-  across all 14 active/open scopes.
+- **Slice 5 ([PR #512](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/512), READY for merge):**
+  Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`, `todo/intent-0531-hac-break-calibration-scc.json`)
+  breaking the 3-module `calibration <-> calibration.run <-> calibration_self_check` SCC (`calibration_self_check.py` +
+  `tests/test_import_cycle.py`).
+  - **Readiness (`pr_readiness.py 512`):** Head `deaabf029ede40db3a6c59cfc179ac5b08e7f129`, Consensus `APPROVED`
+    (`3182134f`), `18/18` CI `SUCCESS`, Stage 5 calibration at
+    `plans/I-1796302194-hac-break-calibration-scc/P-1796302218-ANA-G4N_calibration.md`,
+    `gates: consensus=ok, calibration=ok, pipeline=ok`. Awaiting human merge.
+- **Slice 6 (launched in Slot 3, `hac-break-config-env-preflight-cycle`):** Launched `holon flow` with
+  `todo/intent-0531-hac-break-config-env-preflight-cycle.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0531.json`) targeting `apps/holon-agentic-coder/main` to move the 3 preflight env-var constants
+  (`PREFLIGHT_DEFAULT_TIMEOUT_SECONDS`, `PREFLIGHT_TIMEOUT_ENV_VAR`, `PREFLIGHT_SKIP_ENV_VAR`) into zero-dependency
+  `config_env_keys.py`, re-export them in `preflight.py`, and remove `preflight` import from `config_env.py` — breaking
+  the `config_env -> preflight` cycle edge cleanly (`test_config_env_inheritance.py` +
+  `tests/test_config_env_preflight_acyclic.py`). `holon intent-check` = 0 missing, 0 warnings;
+  `coverage_refusal = None`; 0 overlap across all 11 active/open intents.
