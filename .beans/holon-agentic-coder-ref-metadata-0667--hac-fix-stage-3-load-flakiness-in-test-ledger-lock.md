@@ -1,14 +1,17 @@
 ---
 # holon-agentic-coder-ref-metadata-0667
 title: "HAC: fix Stage 3 load flakiness in test_ledger_lock.py and test_process_reaper.py"
-status: todo
+status: in-progress
 type: bug
 priority: high
 created_at: 2026-12-03T01:12:15Z
-updated_at: 2026-12-03T01:12:15Z
+updated_at: 2026-12-03T01:42:05Z
 ---
 
 ## Notes
+
+- Launched `holon flow` with `todo/intent-0667-hac-fix-stage3-test-flakiness.json` (`claude-agent` / `claude-opus-5-5`)
+  targeting `apps/holon-agentic-coder/flow-hac-fix-stage3-test-flakiness`.
 
 ### Evidence (2026-12-03 fifth-merge audit, `HAC #475`, `#477`, `#478`, `#479`, `#480`)
 

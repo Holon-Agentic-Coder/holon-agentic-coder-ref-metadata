@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0661
 title: "Stage 4 fixed-head CI settle wait blocks resolver pushes up to 30 min on macos-latest queue stalls"
-status: in-progress
+status: completed
 type: feature
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - stage-4
   - ci
 created_at: 2026-12-02T23:00:39Z
-updated_at: 2026-12-03T00:43:19Z
+updated_at: 2026-12-03T01:40:36Z
 ---
 
 ## Notes
@@ -50,9 +50,19 @@ updated_at: 2026-12-03T00:43:19Z
 
 ## Acceptance Criteria
 
-- [ ] Fixed-head CI settle before a resolver push is bounded by a short wait (e.g., `<= 180 s` or fast-leg completion)
+- [x] Fixed-head CI settle before a resolver push is bounded by a short wait (e.g., `<= 180 s` or fast-leg completion)
       so queued `macos-latest` runners on the superseded head never stall the resolver push for `20–30 min`.
-- [ ] All completed failures observed within that window are still recorded in `review_state['fixed_runs']`.
-- [ ] Hermetic tests pass under `uv run pytest`, `uv run task lint` passes, and self-explaining code holds.
+- [x] All completed failures observed within that window are still recorded in `review_state['fixed_runs']`.
+- [x] Hermetic tests pass under `uv run pytest`, `uv run task lint` passes, and self-explaining code holds.
 
 ## Resolution
+
+- Merged
+  [Holon-Agentic-Coder/holon-agentic-coder#483](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/483)
+  (`0296f4fba70be21f811139d9ca4857334fe04a45`, `2026-12-03T01:36:47Z`; `pr_readiness.py 483 --record` = `READY`,
+  consensus `APPROVED` on `d1ee8fb4`, `18/18` checks `SUCCESS`, calibrated at
+  `plans/I-1796258866-hac-bound-fixed-head-ci-wait/P-1796258933-CLA-CO5.5_calibration.md`).
+- Bounded superseded fixed-head CI settle in
+  `apps/sandbox-executor/src/sandbox_executor/flow/review/fixed_run_failures.py` with hermetic unit tests in
+  `tests/flow/review/test_fixed_run_failures.py` and `tests/test_review_loop_fixed_run.py`; pruned worktree
+  `flow-hac-bound-fixed-head-ci-wait`.

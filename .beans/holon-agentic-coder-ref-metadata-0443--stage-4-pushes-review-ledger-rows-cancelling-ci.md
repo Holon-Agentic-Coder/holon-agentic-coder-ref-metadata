@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0443
 title: "Stage 4 pushes review ledger rows seconds after resolver or conflict merge, cancelling CI"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-25T03:08:00Z
-updated_at: 2026-12-03T01:13:27Z
+updated_at: 2026-12-03T01:42:05Z
 ---
 
 ## Problem
@@ -154,8 +154,24 @@ via the Holon flow.
 - **`5/5` PRs still hit the `27–37 s` Stage 4->5 double push**, cancelling **`31`** check-runs on `chore(review)`
   (`#475`: `+27 s`, `9` canc; `#477`: `+29 s`, `4` canc; `#478`: `+14 s` to `sync:` + `+4 s` to carry-over, `11` canc;
   `#479`: `+37 s`, `3` canc; `#480`: `+29 s`, `4` canc).
-- Crucially, this proves `#478` (`0403` ubuntu `macOS gate`) alone does NOT eliminate Stage 5 macOS runs: on **`4/5` PRs
-  (`#475`, `#477`, `#479`, `#480`)**, cancelling `chore(review)` broke `ci_bookkeeping_chain.py` and forced full
+- Critically, this proves `#478` (`0403` ubuntu `macOS gate`) alone does NOT eliminate Stage 5 macOS runs: on **`4/5`
+  PRs (`#475`, `#477`, `#479`, `#480`)**, cancelling `chore(review)` broke `ci_bookkeeping_chain.py` and forced full
   `macos-latest` unit runs (**`9.45–12.47 min`**, **`43.67 min` total**) on `chore(calibration)`. (`#475` also had `12`
   checks cancelled on `fix(review)` `390b802d6` `37 s` later by `chore(review)` `eca50d579`; `#478` had `11` checks
   cancelled on `fix(review)` `c1eb71c58` `3 s` after CI started by `854bc3fc9`.)
+
+## Acceptance Criteria
+
+- [ ] `scripts/ci_bookkeeping_chain.py` and `scripts/ci_bookkeeping_gate.py` walk past cancelled intermediate
+      bookkeeping runs on `pull_request` `synchronize` checks (preserving `diff_rule` verification across the walked
+      commit and keeping `ci_main_push_gate.py` unchanged), verified by hermetic tests under `uv run pytest` and
+      `uv run task lint`.
+- [ ] Stage 4 host push-batching (`flow/review/loop.py`, `ledger_commit.py`, `conflict_gate.py`) folds review ledger
+      rows / eliminates sequential double pushes that cancel in-flight CI.
+
+## Flow
+
+- **Slice 1 (launched, `hac-walk-cancelled-bookkeeping`):** `todo/intent-0443-hac-walk-cancelled-bookkeeping.json`
+  (`todo/intent-coverage-0443.json`, `claude-agent` / `claude-opus-5-5`) targeting
+  `apps/holon-agentic-coder/flow-hac-walk-cancelled-bookkeeping`. Slice 2 (Stage 4 host push-batching) deferred until
+  Slice 1 lands.
