@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-03T13:34:09Z
-updated_at: 2026-12-03T14:16:05Z
+updated_at: 2026-12-03T17:09:45Z
 ---
 
 ## Notes
@@ -49,16 +49,11 @@ updated_at: 2026-12-03T14:16:05Z
 
 ## Resolution
 
-- **Slice 1 (launched in Slot 4, `hac-split-agent-defaults`):** Launched `holon flow` with
-  `todo/intent-0684-hac-split-agent-defaults.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0684.json`) targeting `apps/holon-agentic-coder/main` to extract model-capability and
-  normalisation helpers into pure leaf module `apps/sandbox-executor/src/sandbox_executor/agent_capabilities.py` so
-  `agent_defaults.py` drops from `352L` to `<= 300L` (zero shallow wrappers, lazy `RUNNER_CAPABILITIES` preserved, tests
-  in `tests/test_agent_capabilities.py`). `entrypoint/review_loop.py` (`904L -> <= 650L`) stays deferred to Slice 2
-  behind `PR #514` (`0677` s2). `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap
-  across all active/open intents.
-  - **Stage 2 Re-cut (`CF-0103`):** First plan (`P-1796306936-ANA-G4N`) halted on `plan_touch_set_out_of_scope` after
-    discovering pre-existing SCC edge `local_llm.py:92 -> agent_defaults` in `test_import_cycle_ratchet.py`. Updated
-    `todo/intent-0684-hac-split-agent-defaults.json` to include `agent_id.py (new)` (zero-dependency
-    `normalise_agent_id`), `local_llm.py` (`858/859L` 0-net-line import swap breaking `local_llm -> agent_defaults`),
-    and `tests/test_dry_normalization_numstat.py`, cleaned aborted worktree/branches, and relaunched Slot 4.
+- **Slice 1 ([PR #518](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/518), `READY` for merge,
+  `hac-split-agent-defaults`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`, re-cut after `CF-0103`
+  with `agent_id.py` + `local_llm.py` cycle edge break + `agent_capabilities.py` extraction). Verified via
+  `pr_readiness.py 518` (`READY`, head `9d17ec085485a8db45afc6af8799a5fc6c164214`, consensus `APPROVED` on `7165d9bb`,
+  `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796307505-hac-split-agent-defaults/P-1796307527-ANA-G4N_calibration.md`, Predicted EV `32.40`, Actual EV
+  `41.19`, ΔEV `+8.79`). Awaiting human maintainer merge; `entrypoint/review_loop.py` (`904L -> <= 650L`) stays queued
+  for Slice 2 once `PR #514`/`#518`/`#520` settle.

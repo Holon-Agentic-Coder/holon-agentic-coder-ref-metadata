@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0656
 title: "Stage 2 writes plan markdown that fails Prettier; most PRs need a hand-pushed format commit"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - holon-coherence
   - flow
 created_at: 2026-12-01T07:35:36Z
-updated_at: 2026-12-03T15:22:16Z
+updated_at: 2026-12-03T17:09:45Z
 ---
 
 ## Notes
@@ -69,8 +69,10 @@ updated_at: 2026-12-03T15:22:16Z
 
 ## Resolution
 
-- **PR #504 (`READY` for merge, `hac-stage2-plan-prettier`):** Resumed Stage 3 checkpoint on `antigravity-agent` /
-  `gemini-4-neon` with Gemini Hydrogen coordinator; completed Stages 3–5 and verified via `pr_readiness.py 504`
-  (`READY`, head `9a9a2026e81c697d8c88223981469f3b938798b7`, consensus `APPROVED` 3/3 `0/0/0` on `a096975d`, `18/18` CI
-  `SUCCESS`, calibration included at `plans/I-1796269935-hac-stage2-plan-prettier/P-1796269958-ANA-G4N_calibration.md`,
-  ΔEV `+16.65`). Awaiting human maintainer merge; Stage 5 worktree kept pending merge.
+- **Merged via [PR #504](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/504)**
+  (`a2db73ae53cf9928acb3b4269197cc306173b45a`, `2026-12-03T16:05:20Z`; `pr_readiness.py 504 --record` = `READY`, head
+  `9a9a2026e81c697d8c88223981469f3b938798b7`, consensus `APPROVED` 3/3 `0/0/0` on `a096975d`, `18/18` CI `SUCCESS`,
+  calibration at `plans/I-1796269935-hac-stage2-plan-prettier/P-1796269958-ANA-G4N_calibration.md`, ΔEV `+16.65`). Stage
+  2 now formats plan markdown Prettier-clean and catches Prettier warnings cleanly without failing closed.
+  Fast-forwarded `apps/holon-agentic-coder/main` to `a2db73ae53`, rebuilt Holon images (`holon 0.1.0`), and pruned
+  worktree `flow-hac-stage2-plan-prettier` plus `I-1796269935-hac-stage2-plan-prettier/*` branches.

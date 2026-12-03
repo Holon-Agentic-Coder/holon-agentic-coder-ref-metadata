@@ -1,0 +1,52 @@
+---
+# holon-agentic-coder-ref-metadata-0686
+title: "HAC: stub check_image_source_commit in test_preflight_cooldown and auto-clear FIND-CI in-loop on green CI"
+status: todo
+type: bug
+priority: high
+tags:
+  - holon-agentic-coder
+  - flow
+  - review
+  - tests
+created_at: 2026-12-03T15:57:49Z
+updated_at: 2026-12-03T17:09:45Z
+---
+
+## Problem
+
+In Stage 4 of `holon-agentic-coder`, two bugs combined to halt
+[PR #513](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/513) (`hac-turn-tool-call-telemetry`, Bean
+`0680`) on `no-convergence` at iteration 7 despite `18/18` green GitHub CI checks and `3/3` `APPROVED (0/0/0)` reviewer
+votes:
+
+1. `apps/sandbox-executor/tests/test_preflight_cooldown.py::test_preflight_gate_exempts_host_local_pi_from_active_cooldown`
+   does not stub `check_image_source_commit` (added to `preflight.py` in `#482`), causing the test to fail inside role
+   containers where no host Docker daemon socket is reachable.
+2. `flow/review/carried_findings.py:_clear_stale_ci_finding` (`#508`) only runs at checkpoint resume pre-pass and only
+   clears pure `FIND-CI-*` entries without clearing mixed `Local tests failed ... Failed CI checks:` findings in-loop
+   when GitHub CI subsequently passes `18/18`.
+
+## Evidence
+
+- `PR #513` iteration 5 (after merging `#482` via `origin/main` at `5e3fab5f`) saw `unit (macos-latest, shard 2 of 2)`
+  cancelled and ran container local tests, introducing `FIND-CI-005` (`test_preflight_cooldown.py:198`
+  out-of-touch-set).
+- Iterations 6 and 7 both passed `18/18` GitHub CI checks and received `3/3 APPROVED (0/0/0)`, yet halted on
+  `rejected: no-convergence` because `FIND-CI-005` remained `open`.
+
+## Proposed Change
+
+1. Stub `check_image_source_commit` cleanly in `apps/sandbox-executor/tests/test_preflight_cooldown.py`.
+2. Auto-clear stale sole `FIND-CI-*` carried findings in-loop once GitHub CI on the same head passes `100%` (matching
+   Stage 4's CI-supersedes-local-test authority).
+
+## Acceptance Criteria
+
+- [ ] `test_preflight_cooldown.py::test_preflight_gate_exempts_host_local_pi_from_active_cooldown` passes hermetic
+      without a host Docker daemon socket.
+- [ ] In-loop Stage 4 clears a sole carried `FIND-CI-*` finding (including mixed local-test + CI findings) when GitHub
+      CI on the same head passes completely.
+- [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
+
+## Resolution
