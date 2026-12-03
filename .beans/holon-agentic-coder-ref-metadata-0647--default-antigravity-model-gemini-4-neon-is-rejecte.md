@@ -8,7 +8,7 @@ tags:
   - harness
   - holon-agentic-coder
 created_at: 2026-12-01T00:31:21Z
-updated_at: 2026-12-02T23:24:35Z
+updated_at: 2026-12-03T03:46:27Z
 ---
 
 ## Notes
@@ -56,3 +56,11 @@ Proposed fix:
   `uv run pytest`.
 
 ## Resolution
+
+- **Superseded Attempt (`PR #481`, `CF-0095`):** Closed `PR #481` after Stage 4 exhausted 25 iterations because
+  `agent_defaults.py:44` (`RUNNER_CAPABILITIES` eager import-time `agy` call) and `cli/commands/models.py` were outside
+  `intent.scope`, leaving carried findings unresolvable.
+- **Re-cut (`2026-12-03`, `antigravity-agent` / `gemini-4-neon`):** Updated
+  `todo/intent-0647-hac-antigravity-model-discovery.json` from `542ff14a8` adding `agent_defaults.py` and
+  `cli/commands/models.py` (plus `os.killpg` stubbing in `test_runner_specs.py`) and relaunched
+  `flow-hac-antigravity-model-discovery`.
