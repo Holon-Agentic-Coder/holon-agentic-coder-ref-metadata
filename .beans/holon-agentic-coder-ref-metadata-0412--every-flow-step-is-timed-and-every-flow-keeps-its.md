@@ -11,7 +11,7 @@ tags:
   - timing
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-12-03T13:35:03Z
+updated_at: 2026-12-03T21:57:34Z
 ---
 
 ## Why
@@ -323,3 +323,13 @@ Instrumentation gaps from section 4 of `todo/flow-time-audit-2026-11-26.md`:
   `10.3 min`). Without `todo/flow-*.log`, `post_verify` vs host push lock vs `target_sync` vs `gh pr create` cannot be
   separated.
 - `duration_seconds_median` across `ACT-CAL` rose to `859.65s`, while `tokens_median` stays `null` (`0682`).
+
+### Update (2026-12-03T21:50:23Z fifth-merge audit, `24` HAC PRs `#504`–`#536`)
+
+- **Consecutive `0/24` `todo/flow-*.log` miss (`0/56` across six batches):** **`0/24`** flows in the `#504–#536` wave
+  retained `todo/flow-*.log` on disk (only `.subagent/flow_hac-pytest-migrate-unittest-b5.log` remained in
+  `.subagent/`), so pre-flight, Stage 1 turn, `execute -> PR open` inner split (`0.63 min` med, `2.98 min` max on
+  `#504`), per-reviewer latencies, resolver inner splits (`#504`, `#512`, `#513`, `#533`), and container `ci_wait` vs
+  LLM time remain `NOT_MEASURED`.
+- `duration_seconds_median` across `ACT-CAL` (`451` rows) rose to `1006.85s` (`16.78 min`), while `tokens_median` stays
+  `null` (`0682`) and `tool_call_failure_rate` remains `NOT_MEASURED` (`0680` AC 2).

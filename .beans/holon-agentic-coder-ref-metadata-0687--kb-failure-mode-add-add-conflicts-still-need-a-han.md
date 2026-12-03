@@ -5,7 +5,7 @@ status: todo
 type: bug
 priority: normal
 created_at: 2026-12-03T16:18:09Z
-updated_at: 2026-12-03T16:18:37Z
+updated_at: 2026-12-03T21:57:34Z
 tags:
   - flow
   - knowledge-base
@@ -31,3 +31,6 @@ it, so one KB promotion on main fans out into N conflict passes across every in-
   `updated_ts` wins for scalars; with a test using the exact #510 shape.
 - Or stop committing per-flow failure-mode entries in flow PRs (promote on main only), as Bean 0371 did for ledgers.
 - Related: Bean 0517, Bean 0506 (KB-failure clutter), Bean 0244.
+- **Audit update (`2026-12-03T21:50:23Z`, `holon-agentic-coder@37380da37`):** Across the `#504–#536` wave, `8` PRs
+  (`#510`, `#512`, `#514`–`#516`, `#519`, `#521`, `#522`) ran `Merge remote-tracking branch 'origin/main'` after Stage
+  4/5, stretching Stage 5 `finalCI` spans to `25.33m–119.75m` (`#510` `119.75m`, `#519` `79.03m`, `#512` `62.37m`).

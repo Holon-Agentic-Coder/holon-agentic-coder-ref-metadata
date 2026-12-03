@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: high
 created_at: 2026-12-03T13:34:09Z
-updated_at: 2026-12-03T13:35:03Z
+updated_at: 2026-12-03T21:57:34Z
 ---
 
 ## Notes
@@ -26,6 +26,12 @@ the top two repeat categories (`intent-scope`: `31` rows, `brief`: `20` rows):
   before halting on `no-convergence` because the intent required `DEFAULT_MAX_WRAPPER_COUNT < 266` while expanding
   `check_shallow_wrappers.py` from `src/` (`298`) to `src/ + scripts/` (`351`), making the 3-file touch-set floor
   (`332`) mathematically unreachable.
+- **`CF-0103` (`intent-scope`, Bean `0684` Slice 1, `2026-12-03T14:15:14Z`):** Aborted Stage 2
+  (`plan_touch_set_out_of_scope` after `4.4 min`) because `agent_defaults.py` participates in pre-existing SCC
+  `{agent_defaults, runners, local_llm, claude_credential}` in `tests/test_import_cycle_ratchet.py`
+  (`BASELINE_CYCLE_EDGE_COUNTS`) via `local_llm.py:92` importing `normalise_agent_id`; splitting `agent_capabilities.py`
+  without extracting `agent_id.py` and updating `local_llm.py` + `test_dry_normalization_numstat.py` would fail the
+  import-cycle ratchet.
 
 ### Proposed Change
 
@@ -35,9 +41,11 @@ the top two repeat categories (`intent-scope`: `31` rows, `brief`: `20` rows):
    - Check each existing `.py` file in `intent.scope` against `holon-config/hygiene/module_budgets.json`
      (`default_max_lines` or file override); when remaining headroom is `< 40` lines and no `(new)` sibling helper
      module is declared in `intent.scope`, emit a clear pre-flight refusal/warning (`CF-0101`).
+   - Check whether any scoped module is listed in `tests/test_import_cycle_ratchet.py` (`BASELINE_CYCLE_EDGE_COUNTS`)
+     and warn/refuse if incoming cycle callers are unaddressed when adding `(new)` sibling extractions (`CF-0103`).
 2. Update `.agents/skills/holon_flow/SKILL.md` / intent-drafting guidance to require computing exact post-expansion
    baselines on `origin/main` before putting numeric ratchet thresholds in an intent goal (`CF-0102`).
-3. Add hermetic unit tests in `tests/` covering the pre-flight bean-ID and budget-headroom checks.
+3. Add hermetic unit tests in `tests/` covering the pre-flight bean-ID, budget-headroom, and cycle-edge checks.
 
 ### Expected Gain & Cost
 

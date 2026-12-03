@@ -9,7 +9,7 @@ tags:
   - resilience
   - error-handling
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T21:19:19Z
+updated_at: 2026-12-03T21:57:34Z
 ---
 
 ## Problem
@@ -98,3 +98,7 @@ modules call `sys.exit(1)` instead of raising domain exceptions, `GitHubAdapter`
   `52.72`, ΔEV `+9.01`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree `flow-hac-fix-silent-except-pass`,
   local/remote branches, and state file pruned; library `sys.exit(1)` removal in `agent_runner.py` stays deferred to
   Slice 5.
+- **Audit update (`2026-12-03T21:50:23Z`, `holon-agentic-coder@37380da37`):** `silent_except_pass` dropped `8 -> 2`,
+  leaving only `apps/sandbox-executor/src/sandbox_executor/turns.py:199` (`process_name` `/proc/<pid>/comm` `OSError`
+  fallback to `ps`) and `scripts/pre_commit_check.py:89` (`get_git_files` `except Exception: pass`); include both in
+  Slice 5 alongside library `sys.exit(1)` removals so `silent_except_pass == 0`.

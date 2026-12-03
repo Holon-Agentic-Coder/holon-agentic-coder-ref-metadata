@@ -1,0 +1,50 @@
+---
+# holon-agentic-coder-ref-metadata-0690
+title:
+  "HAC: decompose ledger_sync index_row, children _run_one_child, and ci_merge_push_gate _relation_check to CC <= 15"
+status: todo
+type: task
+priority: normal
+tags:
+  - holon-agentic-coder
+  - complexity
+  - ecosystem-audit
+  - refactor
+created_at: 2026-12-03T21:56:34Z
+updated_at: 2026-12-03T21:56:34Z
+---
+
+## Notes
+
+### Evidence (2026-12-03 fifth-merge audit, `holon-agentic-coder@37380da37`)
+
+With Bean `0677` completed (`#507`, `#514`), only 4 functions across all `451` non-test Python files (`65,431L`) still
+have cyclomatic complexity `CC >= 20`:
+
+1. `apps/sandbox-executor/src/sandbox_executor/entrypoint/planner.py:main` (`CC = 51`, tracked in `0531`).
+2. `apps/sandbox-executor/src/sandbox_executor/knowledge/ledger_sync.py:index_row` (`CC = 23`, line `119`).
+3. `apps/sandbox-executor/src/sandbox_executor/flow/stages/children.py:_run_one_child` (`CC = 20`, line `186`).
+4. `scripts/ci_merge_push_gate.py:_relation_check` (`CC = 20`, line `198`).
+
+### Proposed Change
+
+Decompose `knowledge/ledger_sync.py:index_row`, `flow/stages/children.py:_run_one_child`, and
+`scripts/ci_merge_push_gate.py:_relation_check` into small, cohesive single-purpose helpers so every function in those
+three modules has `CC <= 15` and nesting `<= 4`, removing any complexity `# noqa` suppressions where no longer needed
+and keeping module line counts within `holon-config/hygiene/module_budgets.json`.
+
+### Expected Gain & Cost
+
+- Drops all non-planner functions in `holon-agentic-coder` below `CC = 20`, advancing Aspect 3
+  (`Complexity & Control Flow`) toward `9.5+ / 10`.
+- Cost: 1–2 small disjoint decomposition slices via Holon flow.
+
+## Acceptance Criteria
+
+- [ ] `knowledge/ledger_sync.py:index_row`, `flow/stages/children.py:_run_one_child`, and
+      `scripts/ci_merge_push_gate.py:_relation_check` each have `CC <= 15` and nesting `<= 4`.
+- [ ] All modified modules stay within `holon-config/hygiene/module_budgets.json` without introducing new `# noqa`
+      comments.
+- [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
+
+## Resolution

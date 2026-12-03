@@ -10,7 +10,7 @@ tags:
   - clean-code
   - testing
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-11-26T13:35:00Z
+updated_at: 2026-12-03T21:57:34Z
 ---
 
 ## Problem
@@ -55,3 +55,7 @@ explanations from subtle safety/platform invariants.
 - Related existing beans: Bean `0379` (`__init__.py` logic), Bean `0405` (test cleanup), Bean `0489` (module budget
   step-down), Bean `0153` (self-doc).
 - Source: 2026-11 ecosystem architecture & source-code review (`docs/ecosystem-audit-report-2026-11.md`).
+- **Audit update (`2026-12-03T21:50:23Z`, `holon-agentic-coder@37380da37`):** `ecosystem_audit.py` reports `1` orphaned
+  override (`apps/sandbox-executor/src/sandbox_executor/calibration.py`), `2` stale overrides
+  (`apps/sandbox-executor/src/sandbox_executor/flow/__init__.py` `27/522L`, `scripts/ci_timing_noise.py` `312/434L`
+  after `#522`), and `14` shrinkable overrides in `holon-config/hygiene/module_budgets.json`.

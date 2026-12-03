@@ -9,7 +9,7 @@ tags:
   - ci
   - ledger
 created_at: 2026-11-27T15:53:29Z
-updated_at: 2026-12-03T13:35:03Z
+updated_at: 2026-12-03T21:57:34Z
 ---
 
 ## Notes
@@ -54,5 +54,11 @@ updated_at: 2026-12-03T13:35:03Z
 - [ ] `HOLON_LEDGER_BOT_TOKEN` is configured on `Holon-Agentic-Coder/holon-agentic-coder` and `promote-ledger.yml`
       succeeds without emitting the missing-token warning.
 - [ ] `holon-knowledge/ledger/pending/` contains `0` unpromoted `.jsonl` files on `holon-agentic-coder/main`.
+
+## Audit update (`2026-12-03T21:50:23Z`, `holon-agentic-coder@37380da37`)
+
+- Pending fragments climbed further to **`591` files / `7,641` rows** (`+72` files / `+750` rows vs `ca57b27f07`,
+  **`+168` files vs latched baseline `423`**) — now the **sole remaining baseline latch regression** across all 16
+  latched metrics in `ecosystem_audit.py` (`10` improved, `5` unchanged, `1` regressed).
 
 ## Resolution

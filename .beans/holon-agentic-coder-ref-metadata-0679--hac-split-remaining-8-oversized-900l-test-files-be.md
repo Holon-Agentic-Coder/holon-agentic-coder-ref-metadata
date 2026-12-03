@@ -10,7 +10,7 @@ tags:
   - tests
   - modularity
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T21:19:19Z
+updated_at: 2026-12-03T21:57:34Z
 ---
 
 ## Problem
@@ -77,4 +77,9 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
   `4d689192a29c3ba22f56f03255bfe911c2ef1bcf`, consensus `APPROVED` 3/3 on `63322b62`, `18/18` CI `SUCCESS`, calibration
   at `plans/I-1796312988-hac-split-ci-wait-rerun-tests/P-1796313023-ANA-G4N_calibration.md`, Predicted EV `53.24`,
   Actual EV `65.44`, ΔEV `+12.20`). Worktree `flow-hac-split-ci-wait-rerun-tests`, local/remote branches, and state file
-  pruned. Only `test_turn_supervisor.py` (`917L`) and `test_planner.py` (`934L`) remain `>900L`.
+  pruned.
+- **Audit update (`2026-12-03T21:50:23Z`, `holon-agentic-coder@37380da37`):** `PR #513` (`1cd11e860`, Bean `0680`
+  Slice 1) added `111` lines to `apps/sandbox-executor/tests/test_turns.py`, growing it to **`966L`** (`>900L`).
+  Currently `tests.files_over_900 == 3`: `tests/test_turns.py` (`966L`), `tests/test_planner.py` (`940L`), and
+  `tests/test_turn_supervisor.py` (`917L`). Include `tests/test_turns.py` (`966L`) in this split wave so
+  `tests.files_over_900 == 0`.
