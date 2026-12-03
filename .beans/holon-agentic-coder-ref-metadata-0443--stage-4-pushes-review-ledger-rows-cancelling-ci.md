@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-25T03:08:00Z
-updated_at: 2026-12-03T01:42:05Z
+updated_at: 2026-12-03T01:47:45Z
 ---
 
 ## Problem
@@ -172,6 +172,6 @@ via the Holon flow.
 ## Flow
 
 - **Slice 1 (launched, `hac-walk-cancelled-bookkeeping`):** `todo/intent-0443-hac-walk-cancelled-bookkeeping.json`
-  (`todo/intent-coverage-0443.json`, `claude-agent` / `claude-opus-5-5`) targeting
+  (`todo/intent-coverage-0443.json`, `antigravity-agent` / `gemini-4-neon`) targeting
   `apps/holon-agentic-coder/flow-hac-walk-cancelled-bookkeeping`. Slice 2 (Stage 4 host push-batching) deferred until
   Slice 1 lands.

@@ -5,13 +5,13 @@ status: in-progress
 type: bug
 priority: high
 created_at: 2026-12-03T01:12:15Z
-updated_at: 2026-12-03T01:42:05Z
+updated_at: 2026-12-03T01:47:45Z
 ---
 
 ## Notes
 
-- Launched `holon flow` with `todo/intent-0667-hac-fix-stage3-test-flakiness.json` (`claude-agent` / `claude-opus-5-5`)
-  targeting `apps/holon-agentic-coder/flow-hac-fix-stage3-test-flakiness`.
+- Launched `holon flow` with `todo/intent-0667-hac-fix-stage3-test-flakiness.json` (`antigravity-agent` /
+  `gemini-4-neon`) targeting `apps/holon-agentic-coder/flow-hac-fix-stage3-test-flakiness`.
 
 ### Evidence (2026-12-03 fifth-merge audit, `HAC #475`, `#477`, `#478`, `#479`, `#480`)
 
