@@ -10,7 +10,7 @@ tags:
   - tests
   - modularity
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T18:16:06Z
+updated_at: 2026-12-03T19:15:14Z
 ---
 
 ## Problem
@@ -64,12 +64,14 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
   consensus `APPROVED` on `3f2014a6`, `18/18` CI `SUCCESS`, calibration at
   `plans/I-1796312694-hac-split-flow-loop-pipeline/P-1796312717-ANA-G4N_calibration.md`, Predicted EV `56.35`, Actual EV
   `70.89`, ΔEV `+14.54`). Awaiting human maintainer merge.
-- **Slice 4 (launched in Slot 5, `hac-split-ci-wait-rerun-tests`):** Launched `holon flow` with
-  `todo/intent-0679-hac-split-ci-wait-rerun-tests.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0679.json`) targeting `apps/holon-agentic-coder/main` to split `tests/test_review_ci_wait.py`
-  (`964L`, extracting loop/fast-path/settle tests into `test_review_ci_wait_loop.py` while keeping `EXEC_TARGET`,
-  `PENDING`, `FakeTime`, `_context`, `_github`) and `tests/test_calibrate_rerun.py` (`950L`, extracting warning/trigger
-  tests into `test_calibrate_rerun_warnings.py` while keeping external helper imports), keeping all 4 files `<=650L`
-  with zero `unittest` / `unittest.mock` imports. `holon intent-check` = 0 missing, 0 warnings;
-  `coverage_refusal = None`; 0 overlap across 16 active/ready intents. Only `test_turn_supervisor.py` (`917L`) and
-  `test_planner.py` (`934L`, in `0176` Batch 4) remain `>900L`.
+- **Slice 4 ([PR #526](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/526), `READY` for merge,
+  `hac-split-ci-wait-rerun-tests`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), splitting
+  `tests/test_review_ci_wait.py` (`964L`, extracting loop/fast-path/settle tests into `test_review_ci_wait_loop.py`
+  while keeping `EXEC_TARGET`, `PENDING`, `FakeTime`, `_context`, `_github`) and `tests/test_calibrate_rerun.py`
+  (`950L`, extracting warning/trigger tests into `test_calibrate_rerun_warnings.py` while keeping external helper
+  imports), keeping all 4 files `<=650L` with zero `unittest` / `unittest.mock` imports. Verified via
+  `pr_readiness.py 526` (`READY`, head `4d689192a29c3ba22f56f03255bfe911c2ef1bcf`, consensus `APPROVED` 3/3 on
+  `63322b62`, `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796312988-hac-split-ci-wait-rerun-tests/P-1796313023-ANA-G4N_calibration.md`, Predicted EV `53.24`, Actual
+  EV `65.44`, ΔEV `+12.20`, `OPEN / MERGEABLE / CLEAN`). Awaiting human maintainer merge. Only `test_turn_supervisor.py`
+  (`917L`) and `test_planner.py` (`934L`) remain `>900L`.
