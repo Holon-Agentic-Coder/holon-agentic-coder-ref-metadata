@@ -9,7 +9,7 @@ tags:
   - ecosystem-audit
   - telemetry
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T12:39:15Z
+updated_at: 2026-12-03T18:01:59Z
 ---
 
 ## Problem
@@ -42,10 +42,14 @@ aggregate them.
 
 ## Resolution
 
-- **Slice 1 (target-repo, launched in Slot 1, `hac-turn-tool-call-telemetry`):** Launched `holon flow` with
-  `todo/intent-0680-hac-turn-tool-call-telemetry.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0680.json`) targeting `apps/holon-agentic-coder/main` to parse optional `ToolCallStats`
-  (`tool_call_count`, `tool_call_failure_count`) in `turns.py` and propagate totals onto Stage 3 execution summary
-  ledger rows via `executor/run.py` and `executor/outcome.py`. `holon intent-check` = 0 missing, 0 warnings;
-  `coverage_refusal = None`; 0 overlap across all 13 active/open scopes. Harness `measure_agent_loop.py` wiring stays
-  deferred until Slice 1 merges.
+- **Slice 1 ([PR #513](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/513), `READY` for merge,
+  `hac-turn-tool-call-telemetry`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-0680-hac-turn-tool-call-telemetry.json`) parsing optional `ToolCallStats` (`tool_call_count`,
+  `tool_call_failure_count`) in `turns.py` and propagating totals onto Stage 3 execution summary ledger rows via
+  `executor/run.py` and `executor/outcome.py`. Verified via `pr_readiness.py 513` (`READY`, head
+  `e834327e24775bc212835f2b1d2b62534d4f8bcb`, consensus `APPROVED` on `86bbb8a8`, `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796302011-hac-turn-tool-call-telemetry/P-1796302043-ANA-G4N_calibration.md`, Predicted EV `52.54`, Actual EV
+  `68.00`, ΔEV `+15.46`). Awaiting human maintainer merge; harness `measure_agent_loop.py` wiring deferred until Slice 1
+  merges.
+  - Note: Iteration 5–7 halted earlier on stale `FIND-CI-005` (`test_preflight_cooldown.py` missing
+    `check_image_source_commit` stub + mixed local/CI `FIND-CI` not auto-cleared in-loop); filed as bean `0686`.

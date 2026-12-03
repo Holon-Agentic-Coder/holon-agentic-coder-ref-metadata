@@ -9,7 +9,7 @@ tags:
   - ecosystem-audit
   - typing
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T13:26:59Z
+updated_at: 2026-12-03T18:01:59Z
 ---
 
 ## Problem
@@ -47,3 +47,9 @@ Add explicit return-type annotations to all `15` functions in `apps/sandbox-exec
     `gates: consensus=ok, calibration=ok, pipeline=ok`.
   - **Status**: Worktree and branches pruned. Bean stays `in-progress` for Slice 2 (`entrypoint/planner.py`, 3
     functions, queued behind `0656` / `PR #504`).
+- **Slice 2 (launched in Slot 8, `hac-annotate-planner-100pct`):** Unblocked by `PR #504` merge (`a2db73ae53`). Launched
+  `holon flow` with `todo/intent-0678-hac-annotate-planner-100pct.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0678.json`) targeting `apps/holon-agentic-coder/main` to annotate the final 3 untyped functions
+  in `entrypoint/planner.py` (`get_file_structure`, `parse_metrics`, `main`) bringing non-test `return_typed_pct` to
+  `100.0%`, guarded by AST test `tests/test_src_return_typing.py`. `holon intent-check` = 0 missing, 0 warnings;
+  `coverage_refusal = None`; 0 overlap across 20 active/ready intents.
