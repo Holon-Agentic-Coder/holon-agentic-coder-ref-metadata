@@ -10,7 +10,7 @@ tags:
   - complexity
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-11-27T23:48:13Z
+updated_at: 2026-12-03T03:18:18Z
 ---
 
 ## Problem
@@ -81,3 +81,8 @@ Bidirectional import cycles link `flow` ↔ `entrypoint` (11 imports each way) a
     `calibrate=success` (`plans/I-1795801599-hac-turns-run-turn-decompose/P-1795801622-ANA-G4N_calibration.md`), `16/16`
     CI checks `SUCCESS`, `gates: consensus=ok, calibration=ok, pipeline=ok`. Bean stays `in-progress` for remaining
     slices (`flow <-> entrypoint`, `flow/github -> launcher`, pure `FlowContext`, `planner.py:main`, `ExecutionRun`).
+- **Slice 3 (launched, `hac-flow-github-launcher-acyclic`):** Launched `holon flow` with
+  `todo/intent-0531-hac-flow-github-launcher-acyclic.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0531.json`) targeting `apps/holon-agentic-coder/flow-hac-flow-github-launcher-acyclic` to
+  extract `github_token.py`, break `flow/github -> launcher`, and add an AST import-boundary test in
+  `tests/flow/github/test_token_scopes.py`.

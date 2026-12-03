@@ -10,7 +10,7 @@ tags:
   - docker
   - secrets
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T02:47:48Z
+updated_at: 2026-12-03T03:18:18Z
 ---
 
 ## Problem
@@ -95,9 +95,14 @@ bean stays `in-progress` for the remaining scope: container resource limits (`--
 `--read-only` rootfs, `local_llm` modes, `git.py` `--` terminators, and the `Dockerfile` installer pin with SHA256
 verification (excluded in `todo/intent-coverage-0532.json`).
 
-## Flow outcome 3 (2026-12-03, launched)
+## Flow outcome 3 (2026-12-03, PR #490)
 
-- **Slice 3 (`hac-docker-resource-limits`):** Launched `holon flow` with
-  `todo/intent-0532-hac-docker-resource-limits.json` (`antigravity-agent` / `gemini-4-neon`) targeting
-  `apps/holon-agentic-coder/flow-hac-docker-resource-limits` to add default `--memory`, `--cpus`, and `--pids-limit`
-  container limits in `launcher/containers.py` and update launch characterisation/unit tests.
+- **Slice 3 ([PR #490](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/490),
+  `542ff14a8c6a245d68890e0718c39a23317bf3a4` at `2026-12-03T03:15:27Z`):** `pr_readiness.py 490 --record` = `READY`
+  (`APPROVED` on `42a37523`, `18/18` CI `SUCCESS`, calibrated at
+  `plans/I-1796266195-hac-docker-resource-limits/P-1796266219-ANA-G4N-2_calibration.md`), adding default Docker
+  `--memory`, `--cpus`, and `--pids-limit` flags in `launcher/containers.py` with tests in
+  `tests/test_container_resource_limits.py` and updated golden argvs in `test_container_launch_characterisation.py`;
+  pruned worktree `flow-hac-docker-resource-limits`. AC 1 (`--memory`, `--cpus`, `--pids-limit`, and
+  `/tmp/intent.json:ro`) is now complete; bean stays `in-progress` for remaining `local_llm` config modes, `git.py` `--`
+  terminators, and `Dockerfile` SHA256 pin.
