@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0192
 title: "Decompose run_review_loop and run_review_stage into a ReviewLoop object with named steps"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - review-loop
   - holon-agentic-coder
 created_at: 2026-10-29T12:20:00Z
-updated_at: 2026-12-03T12:24:39Z
+updated_at: 2026-12-03T13:26:59Z
 ---
 
 ## Problem
@@ -75,7 +75,7 @@ exist. Still blocked by 0191 (shared call sites).
 - [x] `flow/review/loop_state.py` extracts pure review-loop iteration state and named step transitions from
       `flow/review/loop.py:run_review_loop`, keeping fail-closed behavior and `test_review_loop.py` compatibility while
       reducing `run_review_loop` complexity and line count under module budget caps.
-- [ ] `run_review_stage` (`flow/stages/review.py`) and CLI review command (`cli/commands/review*.py`) delegates cleanly
+- [x] `run_review_stage` (`flow/stages/review.py`) and CLI review command (`cli/commands/review*.py`) delegates cleanly
       to the decomposed review-loop object (deferred Slice 2).
 - [x] Hermetic pure unit tests (`tests/flow/review/test_loop_state.py`), `uv run pytest`, and `uv run task lint` pass
       with self-explaining code.
@@ -91,9 +91,13 @@ exist. Still blocked by 0191 (shared call sites).
     `plans/I-1796266274-hac-review-loop-verdict-core/P-1796266301-ANA-G4N_calibration.md`.
   - **Status**: Worktree and branches pruned. Bean stays `in-progress` for Slice 2 (`run_review_stage` / CLI review
     command delegation).
-- **Slice 2 (launched in Slot 5, `hac-decompose-review-stage`)**: Launched `holon flow` with
-  `todo/intent-0192-hac-decompose-review-stage.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0192.json`) targeting `apps/holon-agentic-coder/main` (auto-creates
-  `flow-hac-decompose-review-stage`) to decompose `flow/stages/review.py:_run_review_stage_body` (`CC=42`) to `CC <= 15`
-  / nesting `<= 4` and drop `# noqa: C901, PLR0912, PLR0915`. `holon intent-check` = 0 missing, 0 warnings;
-  `coverage_refusal = None`; 0 overlap across all 9 active/open scopes.
+- **Slice 2 ([PR #509](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/509),
+  `hac-decompose-review-stage`):** Completed all 5 stages and merged into `main` as
+  `fff00c4f0da5ea9a8547054d61b64e7be39c77d7` at `2026-12-03T13:19:42Z`, decomposing
+  `flow/stages/review.py:_run_review_stage_body` (`CC=42`) to `CC <= 15` / nesting `<= 4` and removing
+  `# noqa: C901, PLR0912, PLR0915`.
+  - **Readiness (`pr_readiness.py 509 --record`)**: Head `90ffa24e25615bbec46d0e100bab7d7785ebe1a1`, Consensus
+    `APPROVED` (`28edaef1`), `18/18` CI `SUCCESS`, Stage 5 calibration at
+    `plans/I-1796300727-hac-decompose-review-stage/P-1796300808-ANA-G4N_calibration.md`,
+    `gates: consensus=ok, calibration=ok, pipeline=ok`.
+  - **Status**: Closed; worktree and branches pruned.

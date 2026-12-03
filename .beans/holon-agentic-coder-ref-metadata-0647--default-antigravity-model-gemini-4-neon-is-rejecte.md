@@ -1,14 +1,14 @@
 ---
 # holon-agentic-coder-ref-metadata-0647
 title: "Default antigravity model gemini-4-neon is rejected by the installed holon CLI"
-status: in-progress
+status: completed
 type: bug
 priority: normal
 tags:
   - harness
   - holon-agentic-coder
 created_at: 2026-12-01T00:31:21Z
-updated_at: 2026-12-03T04:25:21Z
+updated_at: 2026-12-03T13:26:59Z
 ---
 
 ## Notes
@@ -49,11 +49,11 @@ Proposed fix:
 
 ## Acceptance Criteria
 
-- `runners/antigravity.py` supports dynamic discovery or current `gemini-4-neon*`, `gemini-4-carbon*`, and
-  `gemini-4-hydrogen*` models so `holon doctor --agent antigravity-agent --model gemini-4-neon` succeeds without
-  rejecting the model (and avoids passing unsupported `--effort` flags).
-- Unit tests under `apps/sandbox-executor/tests/` cover Antigravity model resolution and validation under
-  `uv run pytest`.
+- [x] `runners/antigravity.py` supports dynamic discovery or current `gemini-4-neon*`, `gemini-4-carbon*`, and
+      `gemini-4-hydrogen*` models so `holon doctor --agent antigravity-agent --model gemini-4-neon` succeeds without
+      rejecting the model (and avoids passing unsupported `--effort` flags).
+- [x] Unit tests under `apps/sandbox-executor/tests/` cover Antigravity model resolution and validation under
+      `uv run pytest`.
 
 ## Resolution
 
@@ -65,5 +65,11 @@ Proposed fix:
   `cli/commands/models.py` (plus `os.killpg` stubbing in `test_runner_specs.py`) and relaunched
   `flow-hac-antigravity-model-discovery`. Stage 2 (`4.3m`) and Stage 3 (`16.2m`) succeeded and opened
   [PR #495](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/495) (head `4095ff1e`), then Stage 4 iter 1
-  resolver exited `-9` (OOM at `3.94 GiB / 4 GiB`, `CF-0098`). Checkpoint preserved; parked behind container
-  resource-limit fixes (`0673` / `0674`).
+  resolver exited `-9` (OOM at `3.94 GiB / 4 GiB`, `CF-0098`). Resumed after `0674` (`PR #498`,
+  `DEFAULT_MEMORY_LIMIT=12g`) merged; completed all 5 stages and merged into `main` as
+  `0785a9832da01687260abbef2d608e98cd4401fb` at `2026-12-03T13:16:16Z`.
+  - **Readiness (`pr_readiness.py 495 --record`)**: Head `fa896313f7670a46dc10f9662aa300db14413ac4`, Consensus
+    `APPROVED` (`5f16cb1a`), `18/18` CI `SUCCESS`, Stage 5 calibration at
+    `plans/I-1796269658-hac-antigravity-model-discovery/P-1796269681-ANA-G4N_calibration.md`,
+    `gates: consensus=ok, calibration=ok, pipeline=ok`.
+  - **Status**: Closed; worktree and branches pruned.

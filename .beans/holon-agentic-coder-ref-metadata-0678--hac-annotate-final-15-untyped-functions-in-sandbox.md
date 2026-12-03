@@ -9,7 +9,7 @@ tags:
   - ecosystem-audit
   - typing
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T11:39:43Z
+updated_at: 2026-12-03T13:26:59Z
 ---
 
 ## Problem
@@ -37,10 +37,13 @@ Add explicit return-type annotations to all `15` functions in `apps/sandbox-exec
 
 ## Resolution
 
-- **Slice 1 launched (`hac-annotate-untyped-non-planner`, Slot 8):**
-  `todo/intent-0678-hac-annotate-untyped-non-planner.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0678.json`) targeting `apps/holon-agentic-coder/flow-hac-annotate-untyped-non-planner` to
-  annotate the 12 non-planner untyped functions across `agent_runner.py`, `cli/logging.py`,
-  `entrypoint/intent_creator.py`, `flow/child_progress.py`, and `local_llm.py` (`holon intent-check` = 0 missing, 0
-  warnings; `coverage_refusal = None`; 0 overlap across all 8 slots). `entrypoint/planner.py` (3 functions) stays
-  deferred behind `0656`.
+- **Slice 1 ([PR #506](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/506), merged into `main` as
+  `18ae7d8cbf3280e4ac2caec3efdd41f6f10eb3c6` at `2026-12-03T13:18:48Z`):** Completed all 5 stages and annotated the 12
+  non-planner untyped functions across `agent_runner.py`, `cli/logging.py`, `entrypoint/intent_creator.py`,
+  `flow/child_progress.py`, and `local_llm.py`.
+  - **Readiness (`pr_readiness.py 506 --record`)**: Head `398dfcfc3f7a5ad4b4cc4a088daad86d6f5a4fd3`, Consensus
+    `APPROVED` (`6ee23a1f`), `18/18` CI `SUCCESS`, Stage 5 calibration at
+    `plans/I-1796298235-hac-annotate-untyped-non-planner/P-1796298261-ANA-G4N_calibration.md`,
+    `gates: consensus=ok, calibration=ok, pipeline=ok`.
+  - **Status**: Worktree and branches pruned. Bean stays `in-progress` for Slice 2 (`entrypoint/planner.py`, 3
+    functions, queued behind `0656` / `PR #504`).

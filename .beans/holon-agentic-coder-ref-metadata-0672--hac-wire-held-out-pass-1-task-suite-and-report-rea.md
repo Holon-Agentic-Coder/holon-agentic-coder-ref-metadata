@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0672
 title: "HAC: wire held-out Pass@1 task suite and report reader into ecosystem_audit.py"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-03T02:52:10Z
-updated_at: 2026-12-03T07:22:57Z
+updated_at: 2026-12-03T13:26:59Z
 ---
 
 ## Notes
@@ -35,15 +35,21 @@ updated_at: 2026-12-03T07:22:57Z
 
 ## Acceptance Criteria
 
-- [ ] `holon-agentic-coder` provides a runnable held-out task suite emitting `PassAtOneReport` JSON via
+- [x] `holon-agentic-coder` provides a runnable held-out task suite emitting `PassAtOneReport` JSON via
       `sandbox_executor.benchmark.pass_at_1`.
-- [ ] `ecosystem_audit.py` reads the commit-keyed `PassAtOneReport` when present (preserving explicit `NOT_MEASURED`
+- [x] `ecosystem_audit.py` reads the commit-keyed `PassAtOneReport` when present (preserving explicit `NOT_MEASURED`
       otherwise), verified under `uv run pytest`.
 
 ## Resolution
 
-- **Slice 1 (launched, `hac-pass-at-1-held-out-suite`):** Launched `holon flow` with
-  `todo/intent-0672-hac-pass-at-1-held-out-suite.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0672.json`) targeting `apps/holon-agentic-coder/flow-hac-pass-at-1-held-out-suite` to add
-  `held_out_suite.py` and `__main__.py` CLI runner backed by `benchmark.pass_at_1`. `holon intent-check` reported 0
-  missing files and 0 companion proposals; harness `ecosystem_audit.py` reader stays deferred until this suite merges.
+- **Merged ([PR #502](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/502),
+  `hac-pass-at-1-held-out-suite`):** Completed all 5 stages and merged into `main` as
+  `71174706983bc2c39bfbe8bfcc468f0658142b38` at `2026-12-03T13:18:12Z`, delivering
+  `apps/sandbox-executor/src/sandbox_executor/benchmark/held_out_suite.py` and `__main__.py` CLI runner emitting
+  commit-keyed `PassAtOneReport` JSON via `sandbox_executor.benchmark.pass_at_1`.
+  - **Readiness (`pr_readiness.py 502 --record`)**: Head `59a62905de38aa9d83974a6085e8095162d6044a`, Consensus
+    `APPROVED` (`57f52e2b`), `18/18` CI `SUCCESS`, Stage 5 calibration at
+    `plans/I-1796282773-hac-pass-at-1-held-out-suite/P-1796282806-ANA-G4N_calibration.md`,
+    `gates: consensus=ok, calibration=ok, pipeline=ok`.
+  - **Status**: Target-repo deliverable merged and worktree/branches pruned; note `ecosystem_audit.py` already handles
+    optional commit-keyed `PassAtOneReport` or explicit `NOT_MEASURED`. Bean closed as completed.

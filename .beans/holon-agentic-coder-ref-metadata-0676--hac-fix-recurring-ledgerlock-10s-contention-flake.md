@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0676
 title: "HAC: fix recurring LedgerLock 10s contention flake in test_concurrent_process_appends_do_not_interleave"
-status: in-progress
+status: completed
 type: bug
 priority: high
 created_at: 2026-12-03T07:22:52Z
-updated_at: 2026-12-03T11:39:42Z
+updated_at: 2026-12-03T13:26:59Z
 ---
 
 ## Notes
@@ -40,14 +40,20 @@ updated_at: 2026-12-03T11:39:42Z
 
 ## Acceptance Criteria
 
-- [ ] `apps/sandbox-executor/tests/test_ledger_lock.py::test_concurrent_process_appends_do_not_interleave` passes
+- [x] `apps/sandbox-executor/tests/test_ledger_lock.py::test_concurrent_process_appends_do_not_interleave` passes
       deterministically under multi-worker `pytest -n auto` and concurrent host load without weakening 8-process `flock`
       or production `LedgerLock` `TimeoutError` assertions.
-- [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
+- [x] `uv run pytest` and `uv run task lint` pass with self-explaining code.
 
 ## Resolution
 
-- **Launched (`hac-fix-ledger-lock-flake`, Slot 5):** `todo/intent-0676-hac-fix-ledger-lock-flake.json`
-  (`antigravity-agent` / `gemini-4-neon`, `todo/intent-coverage-0676.json`) targeting
-  `apps/holon-agentic-coder/flow-hac-fix-ledger-lock-flake`. Scope: `ledger/rows.py` + `tests/test_ledger_lock.py`
-  (`holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across all 8 slots).
+- **Merged ([PR #505](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/505),
+  `hac-fix-ledger-lock-flake`):** Completed all 5 stages and merged into `main` as
+  `7cc452a7ad778f1ce2a664a220758a35f74d668e` at `2026-12-03T13:18:30Z`, eliminating the 10s `LedgerLock` contention
+  flake in `test_concurrent_process_appends_do_not_interleave` while keeping production `LedgerLock(timeout=10.0)`
+  semantics intact.
+  - **Readiness (`pr_readiness.py 505 --record`)**: Head `50d5119aac20e738b2be5d82f0c216e28ef71bcf`, Consensus
+    `APPROVED` (`efaa181c`), `18/18` CI `SUCCESS`, Stage 5 calibration at
+    `plans/I-1796298020-hac-fix-ledger-lock-flake/P-1796298045-ANA-G4N_calibration.md`,
+    `gates: consensus=ok, calibration=ok, pipeline=ok`.
+  - **Status**: Closed; worktree and branches pruned.

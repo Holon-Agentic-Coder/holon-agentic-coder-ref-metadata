@@ -12,7 +12,7 @@ tags:
   - complexity
   - refactor
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T12:35:57Z
+updated_at: 2026-12-03T13:26:59Z
 ---
 
 ## Problem
@@ -46,11 +46,14 @@ keep all unit tests green in small disjoint per-module slices via Holon flow.
 
 ## Resolution
 
-- **Slice 1 ([PR #507](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/507), READY for merge):**
-  Decomposed `_run_resolver_mode`, `_run_main`, `_commit_resolution`, and `_load_resolver_findings` in
-  `entrypoint/review_loop.py` to `CC <= 15` / nesting `<= 4` and dropped `# noqa: C901, PLR0915` (`head 553f9769`,
-  `APPROVED` on `df70bd9b`, `18/18` CI `SUCCESS`, calibrated at
-  `plans/I-1796298028-hac-decompose-entrypoint-review/P-1796298053-ANA-G4N-2_calibration.md`).
+- **Slice 1 ([PR #507](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/507), merged into `main` as
+  `73540f2ce053608a521bbfdf5c3686dec973d4df` at `2026-12-03T13:19:05Z`):** Decomposed `_run_resolver_mode`, `_run_main`,
+  `_commit_resolution`, and `_load_resolver_findings` in `entrypoint/review_loop.py` to `CC <= 15` / nesting `<= 4` and
+  dropped `# noqa: C901, PLR0915`. Worktree and branches pruned.
+  - **Readiness (`pr_readiness.py 507 --record`)**: Head `553f97699b7cc63a2ce200e6e1387906c84ee8f9`, Consensus
+    `APPROVED` (`df70bd9b`), `18/18` CI `SUCCESS`, Stage 5 calibration at
+    `plans/I-1796298028-hac-decompose-entrypoint-review/P-1796298053-ANA-G4N-2_calibration.md`,
+    `gates: consensus=ok, calibration=ok, pipeline=ok`.
 - **Slice 2 (launched in Slot 7, `hac-decompose-review-hotspots-s2`):** Launched `holon flow` with
   `todo/intent-0677-hac-decompose-review-hotspots-s2.json` (`antigravity-agent` / `gemini-4-neon`,
   `todo/intent-coverage-0677.json`) targeting `apps/holon-agentic-coder/main` to decompose `local_test_finding.py`,

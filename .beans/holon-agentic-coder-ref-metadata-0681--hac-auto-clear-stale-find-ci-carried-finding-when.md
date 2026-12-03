@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0681
 title: "HAC: auto-clear stale FIND-CI carried finding when head CI is green before pre-iteration resolver"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - review-loop
   - agent-loop-economics
 created_at: 2026-12-03T08:03:21Z
-updated_at: 2026-12-03T11:39:43Z
+updated_at: 2026-12-03T13:26:59Z
 ---
 
 ## Problem
@@ -36,11 +36,11 @@ example, refusing to touch out-of-scope pre-existing `plans/**/*.md` files), `_r
 
 ## Acceptance Criteria
 
-- [ ] `_run_pre_iteration_carried_pass` clears a sole `FIND-CI-*` finding before dispatching the resolver when head CI
+- [x] `_run_pre_iteration_carried_pass` clears a sole `FIND-CI-*` finding before dispatching the resolver when head CI
       is already green (`_ci_status_is_green`).
-- [ ] When a pre-iteration resolver returns `outcome.error is None` with `FIND-CI-*` still open and head CI is green,
+- [x] When a pre-iteration resolver returns `outcome.error is None` with `FIND-CI-*` still open and head CI is green,
       `_run_pre_iteration_carried_pass` clears the stale `FIND-CI-*` instead of blocking consensus.
-- [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
+- [x] `uv run pytest` and `uv run task lint` pass with self-explaining code.
 
 ## Notes
 
@@ -51,8 +51,13 @@ example, refusing to touch out-of-scope pre-existing `plans/**/*.md` files), `_r
 
 ## Resolution
 
-- **Launched (`hac-clear-stale-find-ci-green`, Slot 6):** `todo/intent-0681-hac-clear-stale-find-ci-green.json`
-  (`antigravity-agent` / `gemini-4-neon`, `todo/intent-coverage-0681.json`) targeting
-  `apps/holon-agentic-coder/flow-hac-clear-stale-find-ci-green`. Scope: `flow/review/carried_findings.py`,
-  `tests/flow/review/test_carried_finding_clean_tree.py`, `tests/test_review_carried_findings.py` (`holon intent-check`
-  = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across all 8 slots).
+- **Merged ([PR #508](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/508),
+  `hac-clear-stale-find-ci-green`):** Completed all 5 stages and merged into `main` as
+  `66be41166781424bd7fd917cfb1ec37e275e9152` at `2026-12-03T13:19:23Z`, updating `_run_pre_iteration_carried_pass` in
+  `flow/review/carried_findings.py` to auto-clear stale sole `FIND-CI-*` carried findings whenever head CI is green
+  (`_ci_status_is_green`) before and after pre-iteration resolver passes.
+  - **Readiness (`pr_readiness.py 508 --record`)**: Head `c322edfa90be887953b92619332e9f4bc4b6e687`, Consensus
+    `APPROVED` (`4cf56578`), `15/15` CI `SUCCESS`, Stage 5 calibration at
+    `plans/I-1796298029-hac-clear-stale-find-ci-green/P-1796298053-ANA-G4N_calibration.md`,
+    `gates: consensus=ok, calibration=ok, pipeline=ok`.
+  - **Status**: Closed; worktree and branches pruned.
