@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0684
 title: "HAC: split agent_defaults.py below 350L and entrypoint/review_loop.py below 800L"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-03T13:34:09Z
-updated_at: 2026-12-03T13:35:03Z
+updated_at: 2026-12-03T14:07:08Z
 ---
 
 ## Notes
@@ -48,3 +48,12 @@ updated_at: 2026-12-03T13:35:03Z
 - [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
 
 ## Resolution
+
+- **Slice 1 (launched in Slot 4, `hac-split-agent-defaults`):** Launched `holon flow` with
+  `todo/intent-0684-hac-split-agent-defaults.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0684.json`) targeting `apps/holon-agentic-coder/main` to extract model-capability and
+  normalisation helpers into pure leaf module `apps/sandbox-executor/src/sandbox_executor/agent_capabilities.py` so
+  `agent_defaults.py` drops from `352L` to `<= 300L` (zero shallow wrappers, lazy `RUNNER_CAPABILITIES` preserved, tests
+  in `tests/test_agent_capabilities.py`). `entrypoint/review_loop.py` (`904L -> <= 650L`) stays deferred to Slice 2
+  behind `PR #514` (`0677` s2). `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap
+  across all active/open intents.
