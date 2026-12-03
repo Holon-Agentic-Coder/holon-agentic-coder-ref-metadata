@@ -12,7 +12,7 @@ tags:
   - complexity
   - refactor
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T11:39:43Z
+updated_at: 2026-12-03T12:35:57Z
 ---
 
 ## Problem
@@ -46,10 +46,13 @@ keep all unit tests green in small disjoint per-module slices via Holon flow.
 
 ## Resolution
 
-- **Slice 1 launched (`hac-decompose-entrypoint-review-loop`, Slot 7):**
-  `todo/intent-0677-hac-decompose-entrypoint-review-loop.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0677.json`) targeting `apps/holon-agentic-coder/flow-hac-decompose-entrypoint-review-loop` to
-  decompose `_run_resolver_mode`, `_run_main`, `_commit_resolution`, and `_load_resolver_findings` in
-  `entrypoint/review_loop.py` to `CC <= 15` / nesting `<= 4` and drop `# noqa: C901, PLR0915` (`holon intent-check` = 0
-  missing, 0 warnings; `coverage_refusal = None`; 0 overlap across all 8 slots). Remaining slices
-  (`local_test_finding.py`, `resolver.py`, `review_report.py`, `merged_head_gate.py`) stay queued after Slice 1.
+- **Slice 1 ([PR #507](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/507), READY for merge):**
+  Decomposed `_run_resolver_mode`, `_run_main`, `_commit_resolution`, and `_load_resolver_findings` in
+  `entrypoint/review_loop.py` to `CC <= 15` / nesting `<= 4` and dropped `# noqa: C901, PLR0915` (`head 553f9769`,
+  `APPROVED` on `df70bd9b`, `18/18` CI `SUCCESS`, calibrated at
+  `plans/I-1796298028-hac-decompose-entrypoint-review/P-1796298053-ANA-G4N-2_calibration.md`).
+- **Slice 2 (launched in Slot 7, `hac-decompose-review-hotspots-s2`):** Launched `holon flow` with
+  `todo/intent-0677-hac-decompose-review-hotspots-s2.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0677.json`) targeting `apps/holon-agentic-coder/main` to decompose `local_test_finding.py`,
+  `resolver.py`, `review_report.py`, and `merged_head_gate.py` (`CC <= 15`, nesting `<= 4`, 0 `# noqa`).
+  `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across all 12 active/open scopes.
