@@ -10,7 +10,7 @@ tags:
   - tests
   - modularity
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T19:15:14Z
+updated_at: 2026-12-03T20:59:40Z
 ---
 
 ## Problem
@@ -42,12 +42,13 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
 
 ## Resolution
 
-- **Slice 1 ([PR #510](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/510), `READY` for merge,
-  `hac-split-test-preflight-pytest`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`) splitting
-  `tests/test_preflight.py` (`999L`) into `<750L` pure-`pytest` modules. Verified via `pr_readiness.py 510` (`READY`,
-  head `85313c60a397b9ddbd7665cb23ab75969e7cd489`, consensus `APPROVED` 3/3 `0/0/0` on `aa1f9c18` carried over, `18/18`
-  CI `SUCCESS`, calibration at `plans/I-1796301134-hac-split-test-preflight-pytest/P-1796301158-ANA-G4N_calibration.md`,
-  Predicted EV `33.75`, Actual EV `43.44`, ΔEV `+9.69`). Awaiting human maintainer merge.
+- **Slice 1 ([PR #510](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/510), merged `ed6adc0f4c` at
+  `2026-12-03T20:44:38Z`, `hac-split-test-preflight-pytest`):** Completed all 5 stages (`antigravity-agent` /
+  `gemini-4-neon`) splitting `tests/test_preflight.py` (`999L`) into `<750L` pure-`pytest` modules. Verified via
+  `pr_readiness.py 510 --record` (`READY`, head `3634b0a4ca94ad23634c45d59802a1c3712813a2`, merge commit
+  `ed6adc0f4c65340e4a658a9b555bcc584cf8d378`, consensus `APPROVED` 3/3 `0/0/0` on `aa1f9c18` carried over, `18/18` CI
+  `SUCCESS`, calibration at `plans/I-1796301134-hac-split-test-preflight-pytest/P-1796301158-ANA-G4N_calibration.md`,
+  Predicted EV `33.75`, Actual EV `43.44`, ΔEV `+9.69`).
 - **Slice 2 ([PR #523](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/523), `READY` for merge,
   `hac-split-sandbox-ci-gate-tests`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), splitting
   `tests/test_host_worktree_sandbox.py` (`964L`, removing `unittest.mock` while keeping `_host_writable` /
