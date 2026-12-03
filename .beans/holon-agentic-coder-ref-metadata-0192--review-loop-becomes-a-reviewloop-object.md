@@ -10,7 +10,7 @@ tags:
   - review-loop
   - holon-agentic-coder
 created_at: 2026-10-29T12:20:00Z
-updated_at: 2026-12-03T07:14:53Z
+updated_at: 2026-12-03T12:24:39Z
 ---
 
 ## Problem
@@ -91,3 +91,9 @@ exist. Still blocked by 0191 (shared call sites).
     `plans/I-1796266274-hac-review-loop-verdict-core/P-1796266301-ANA-G4N_calibration.md`.
   - **Status**: Worktree and branches pruned. Bean stays `in-progress` for Slice 2 (`run_review_stage` / CLI review
     command delegation).
+- **Slice 2 (launched in Slot 5, `hac-decompose-review-stage`)**: Launched `holon flow` with
+  `todo/intent-0192-hac-decompose-review-stage.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0192.json`) targeting `apps/holon-agentic-coder/main` (auto-creates
+  `flow-hac-decompose-review-stage`) to decompose `flow/stages/review.py:_run_review_stage_body` (`CC=42`) to `CC <= 15`
+  / nesting `<= 4` and drop `# noqa: C901, PLR0912, PLR0915`. `holon intent-check` = 0 missing, 0 warnings;
+  `coverage_refusal = None`; 0 overlap across all 9 active/open scopes.
