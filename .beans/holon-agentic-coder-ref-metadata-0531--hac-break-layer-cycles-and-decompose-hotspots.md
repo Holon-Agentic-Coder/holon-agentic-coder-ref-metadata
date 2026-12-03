@@ -10,7 +10,7 @@ tags:
   - complexity
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T11:31:41Z
+updated_at: 2026-12-03T12:49:17Z
 ---
 
 ## Problem
@@ -100,3 +100,9 @@ Bidirectional import cycles link `flow` ↔ `entrypoint` (11 imports each way) a
     `gates: consensus=ok, calibration=ok, pipeline=ok`.
 - **Status:** Worktrees and branches for Slices 3–4 pruned. Bean stays `in-progress` for remaining cycles
   (`flow <-> entrypoint`, `review_target`, pure `FlowContext`, `ExecutionRun`, `planner.py:main`).
+- **Slice 5 (launched in Slot 3, `hac-break-calibration-scc`):** Launched `holon flow` with
+  `todo/intent-0531-hac-break-calibration-scc.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0531.json`) targeting `apps/holon-agentic-coder/main` to break the 3-module
+  `calibration <-> calibration.run <-> calibration_self_check` SCC (`calibration_self_check.py` +
+  `tests/test_import_cycle.py`). `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap
+  across all 14 active/open scopes.
