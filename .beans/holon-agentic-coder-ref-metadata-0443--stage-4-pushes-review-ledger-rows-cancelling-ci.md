@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-25T03:08:00Z
-updated_at: 2026-12-03T02:47:48Z
+updated_at: 2026-12-03T07:24:19Z
 ---
 
 ## Problem
@@ -179,3 +179,12 @@ via the Holon flow.
   `scripts/ci_bookkeeping_chain.py` and `scripts/ci_bookkeeping_gate.py` to walk past cancelled bookkeeping runs on PR
   `synchronize` checks; pruned worktree `flow-hac-walk-cancelled-bookkeeping`. Bean stays `in-progress` for Slice 2
   (Stage 4 host push-batching).
+
+## Audit evidence, 2026-12-03 (fifth-merge audit, `#490`–`#494`, `#497`)
+
+- `#488`'s `walk_cancelled` succeeded live on all `6/6` PRs (`chore(calibration)` finished in `1.90–3.05 min`). However,
+  because Slice 2 (Stage 4 push-batching) has not landed yet:
+  - `3/3` resolver passes (`#491` `fix->chore` `+3.15 m`, `#492` `+0.47 m`, `#494` `+0.37 m`) still double-pushed
+    `fix(review)` followed by `chore(review)`, cancelling **`33`** check-runs (`11/15` on each `fix(review)` head).
+  - `3/3` non-sync flows (`#490` `+27 s`, `#494` `+31 s`, `#497` `+29 s`) still double-pushed `chore(review)` before
+    `chore(calibration)`, cancelling **`12`** check-runs (`10` on `#490`, `1` on `#494`, `1` on `#497`).

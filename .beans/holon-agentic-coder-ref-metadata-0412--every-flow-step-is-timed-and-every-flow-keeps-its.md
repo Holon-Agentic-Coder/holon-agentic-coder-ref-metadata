@@ -11,7 +11,7 @@ tags:
   - timing
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-12-03T02:52:52Z
+updated_at: 2026-12-03T07:24:19Z
 ---
 
 ## Why
@@ -292,3 +292,13 @@ Instrumentation gaps from section 4 of `todo/flow-time-audit-2026-11-26.md`:
   `30.88 min` total) across the `5` concurrent Opus runs (`#483`–`#487`) vs `0.68 min` (`#488`) and `0.77 min` (`#489`)
   when only `2` Neon flows ran. Without `todo/flow-*.log`, Stage 3 push/teardown vs Stage 4 `target_sync` vs
   `gh pr create` cannot be separated.
+
+### Update (2026-12-03 fifth-merge audit, `6` HAC PRs `#490`–`#494`, `#497`)
+
+- **Consecutive `0/6` logging miss (`0/18` across three batches):** **`0/6`** flows (`#490`–`#494`, `#497`, all
+  `antigravity-agent / gemini-4-neon`) wrote `todo/flow-*.log`, leaving pre-flight, Stage 1 turn, `execute -> PR open`
+  inner split (`0.55–4.23 min`, `1.24 min` med), per-reviewer latencies, resolver inner splits (`3` runs), and container
+  `ci_wait` vs LLM time `not measured`.
+- Note: Stage 5 `ACT-CAL` `actual_metrics.duration_seconds` is now non-null across all `6/6` PRs (`588.4s` / `9.81 min`
+  median via `#485`), and `#493` (`0629` Slice 1) added `TokenUsage` + `elapsed_seconds` on `TurnResult`, though
+  `tokens` and per-stage/turn breakdowns remain `null` until `0629` Slice 2 lands.

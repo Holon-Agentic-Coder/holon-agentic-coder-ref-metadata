@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-23T12:40:00Z
-updated_at: 2026-12-03T02:52:52Z
+updated_at: 2026-12-03T07:24:19Z
 ---
 
 ## Problem
@@ -331,3 +331,9 @@ not the flow engine. The other recommendations for the whole flow are listed in 
   `target_sync` carry-over CI (`7.05–26.28 min`, `11.55 min` med; `#487` queued `~19 min` on `macos-latest`) followed by
   a second `1.92–2.55 min` `chore(calibration)` CI wait (double Stage 5 CI wait). Stage 5 total hit `10.37–29.43 min` on
   `4/7` PRs (`#483`, `#485`, `#486`, `#487`) even though calibration work took `0.41–0.58 min` (`0.43 min` med).
+- **Audit evidence (`2026-12-03`, `6` HAC PRs `#490`–`#494`, `#497`):** `#488` (`walk_cancelled`) worked 100% live on
+  all `6/6` PRs, cutting final-head `chore(calibration)` CI wait to **`1.90–3.05 min` (`2.13 min` med)** (vs
+  `9.45–12.47 min` before `#488`). However, all `3/3` target-syncing PRs (`#491` `6.95 min`, `#492` `21.13 min`, `#493`
+  `5.85 min`) still hit **`33.93 min` total** of Stage 5 `carry-over` CI wait followed by a second `1.98–3.05 min`
+  `chore(calibration)` wait (`Stage 5` total `10.33–24.26 min` vs `0.47–0.54 min` calibration work), while `#490`,
+  `#494`, `#497` still pushed `chore(review)` `27–31 s` before `chore(calibration)`.

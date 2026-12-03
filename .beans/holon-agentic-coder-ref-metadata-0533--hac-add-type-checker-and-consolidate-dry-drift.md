@@ -10,7 +10,7 @@ tags:
   - clean-code
   - dry
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-11-27T11:48:05Z
+updated_at: 2026-12-03T07:24:19Z
 ---
 
 ## Problem
@@ -60,3 +60,7 @@ legacy `os.environ` mutations plus dead shims remain.
   `apps/sandbox-executor/tests/test_dry_normalization_numstat.py` (Stage 4 approved and Stage 5 calibrated). Keeping
   `status: in-progress` for remaining slices (CI static type checker, `env_registry.py` runtime alignment, and legacy
   cleanup).
+- **Audit update (`2026-12-03`, `holon-agentic-coder@f009800b7`)**: Verified at `origin/main` that `pyproject.toml`,
+  `apps/sandbox-executor/pyproject.toml`, and `.github/workflows/*.yml` still contain **zero** `mypy` or `pyright`
+  configuration or CI invocation (`ecosystem_audit.py` matched only `.mypy_cache` inside `pyproject.toml:28`
+  `task clean`). Static type checking remains completely un-gated in CI despite `99.6%` (`3,862/3,877`) return typing.

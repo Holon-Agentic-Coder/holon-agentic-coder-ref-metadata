@@ -1,21 +1,122 @@
 # Holon Ecosystem Architecture & Source-Code Audit (2026-12)
 
-**Refreshed:** 2026-12-03T02:52:52Z (`holon-agentic-coder@0c4f9a68d`, +7 PRs `#483`–`#489` since `bb33b869c`;
-`holon-coherence@28507d433`, +1 PR `#104` since `3a23cfade`)  
+**Refreshed:** 2026-12-03T07:24:40Z (`holon-agentic-coder@f009800b7`, +6 PRs `#490`–`#494`, `#497` since `0c4f9a68d`;
+`holon-coherence@28507d433` unchanged from prior refresh)  
 **Previous snapshot:** [ecosystem-audit-report-2026-11.md](ecosystem-audit-report-2026-11.md) (2026-11-28,
 `holon-agentic-coder@27b4197e77`, `holon-coherence@bcad21c86e`)  
 **Latched HAC baseline:** `todo/ecosystem-baseline-hac.json` (`c176d4a3a`, `2026-12-02T23:18:00Z`)  
-**Remediation beans added or extended by this refresh:** `0671`, `0672` (new); `0176`, `0383`, `0412`, `0620`, `0636`
-(extended)
+**Remediation beans added or extended by this refresh:** `0675`, `0676` (new); `0176`, `0383`, `0412`, `0443`, `0533`,
+`0546`, `0636` (extended)
 
 **Method note:** all metrics below were re-measured read-only inside throwaway detached `origin/main` worktrees via
-`uv run python .agents/skills/ecosystem_audit/scripts/ecosystem_audit.py` (scanning all non-test `.py` trees:
-`apps/*/src/**` + `scripts/**` + `integration_test/**`, which explains the broader file/LOC/docstring counts relative to
-earlier `src/`-only AST snapshots). Target score is **`9.5+ / 10` per aspect (advisory only; no hard gate yet)**.
+`uv run python .agents/skills/ecosystem_audit/scripts/ecosystem_audit.py` (snapshot saved at
+`todo/ecosystem-audit-latest-hac.json` for `holon-agentic-coder@f009800b7`, scanning all non-test `.py` trees:
+`apps/*/src/**` + `scripts/**` + `integration_test/**`). Target score is **`9.5+ / 10` per aspect (advisory only; no
+hard gate yet)**.
 
 ---
 
-## 0. Refresh 2026-12-03T02:52:52Z (fifth-merge audit)
+## 0. Refresh 2026-12-03T07:24:40Z (fifth-merge audit — `holon-agentic-coder@f009800b7`)
+
+| Metric (`ecosystem_audit.py`)           | `holon-agentic-coder` (`f009800b7` vs `0c4f9a68d`)                                | `holon-coherence` (`28507d433`, prior) |
+| --------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------- |
+| Non-test Python files / LOC             | 443 / 64,431 (was 440 / 63,660; `+3` / `+771L`)                                   | 83 / 13,140                            |
+| Test files / LOC / `test_*`             | 468 / 122,504 / 5,675 (was 464 / 121,241 / 5,637)                                 | 77 / 23,942 / 1,238                    |
+| Functions / return-typed                | 3,877 / 99.6% (was 3,821 / 99.6%)                                                 | 756 / 98.7%                            |
+| Files > 200L / > 350L / > 400L          | 83 / 21 / 19 (was 81 / 21 / 18; `pipeline.py` crossed 401L)                       | 16 / 10 / 7                            |
+| Largest non-test / max CC / nesting     | `loop.py` 944L (`max_cc=19`), `env_registry.py` 911L / **CC 51** (was 222) / N=10 | `ab_testing/evaluation.py` 642L / 24   |
+| Shallow wrappers                        | **276** (7.1%; was 274 / 7.2%; `+10` vs baseline `266`)                           | 52 (6.9%)                              |
+| Module budget overrides                 | 0 over, 1 orphaned (`calibration.py`), 2 stale, 12 shrinkable                     | 0 over, 0 orphaned, 3 stale, 4 shr.    |
+| Bare / broad `except` / silent `pass`   | 0 / **147** / **8** (was 0 / 148 / 9; `#492` narrowed `flow/pipeline.py`)         | 0 / 26 / 5                             |
+| Docstrings / `# why:` / other prose     | 402 / 723 / **64** (was 402 / 723 / 114; `#494` cut `loop.py` `53 -> 3`)          | 0 / 0 / 0                              |
+| `unittest` imports / test files > 900L  | **191** (`+1` via `#492` `test_git_error.py`, `+7` vs base) / 8 (max `985L`)      | 27 / 3 (`test_mitm_addon_sse.py` 1316) |
+| Import cycles (SCCs) / hubs / unimp.    | 10 SCCs / 10 hubs / 1 (`decomposition_summary`, lazy-exported)                    | 1 SCC (`commands.*`) / 10 hubs / 2     |
+| Unpinned GitHub Actions / Dockerfiles   | 0 / 2 (`Dockerfile` uv & python:3.13-slim)                                        | 27 / 0                                 |
+| Pending ledger fragments (files/rows)   | **477 / 6,128** (`+18` files / `+155` rows vs `0c4f9a68d`; `+54` vs baseline)     | 132 / 1,389 (`16` chrono violations)   |
+| Reverts (`window=50`) / touch prec.     | 0/50 (0.0%) / **0.938** (was 0.937; recall `0.855`)                               | 0/50 (0.0%) / 0.987                    |
+| Calibration `ev_error_med` / `bug_drag` | **14.545** (was 14.625) across 409 rows / 23                                      | 0.56 across 67 rows / 0                |
+| `duration_seconds_median` / `tokens`    | **588.4s** (`9.81m`, 6 rows via `#485`) / `NOT_MEASURED` (`null` across 409 rows) | `NOT_MEASURED` / `NOT_MEASURED`        |
+
+### Baseline Latch Deltas (`holon-agentic-coder`, `c176d4a3a` -> `f009800b7`)
+
+- **Improved (6):** `codebase.src.max_cc` **`222 -> 51`** (`-171.0` via `#494` decomposing `run_review_loop` into
+  `loop_state.py`), `codebase.src.broad_except` `148 -> 147` (`-1.0` via `#492`), `codebase.src.silent_except_pass`
+  `9 -> 8` (`-1.0` via `#492`), `codebase.src.docstrings_total` `406 -> 402` (`-4.0`),
+  `codebase.src.other_prose_comments` **`114 -> 64`** (`-50.0` via `#494`), and
+  `agent_loop.knowledge.touch_set_precision_mean` `0.935 -> 0.938` (`+0.003`). Non-latched wins:
+  `duration_seconds_median` moved off `NOT_MEASURED` to `588.4s`, `ev_error_median` improved `14.735 -> 14.545`,
+  `diff_lines_median` dropped `616.5 -> 599.0`, and `#488` `walk_cancelled` cut Stage 5 `chore(calibration)` CI wait
+  across `6/6` PRs to `1.90–3.05 min` (`2.13m` med).
+- **Unchanged (7):** `files_over_350` (`21`), `return_typed_pct` (`99.6%`), `bare_except` (`0`), `import_cycle_count`
+  (`10`), `over_budget_count` (`0`), `orphaned_override_count` (`1`), `revert_commits` (`0`).
+- **Regressed (3):** `src.shallow_wrappers` `266 -> 276` (`+10` vs baseline / `+2` vs `0c4f9a68d`: `#491`
+  `scripts/check_shallow_wrappers.py` `+2`, `#494` `loop_state.py` `+1`, `preflight_cooldown.py` `-1`; `0675`),
+  `tests.unittest_imports` `184 -> 191` (`+7` vs baseline / `+1` vs `0c4f9a68d` from `#492` `test_git_error.py`;
+  `0176`), and `agent_loop.knowledge.pending_fragment_files` `423 -> 477` (`+54` vs baseline / `+18` vs `0c4f9a68d`;
+  `0636`).
+
+### 12-Aspect Advisory Scorecard (`9.5+ / 10` Target; Not Enforced)
+
+|  #  | Aspect                                                      |    `holon-agentic-coder`    |  `holon-coherence` (prior)  | Signals, Deltas & Remediation Links                                                                                                                                                       |
+| :-: | ----------------------------------------------------------- | :-------------------------: | :-------------------------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  1  | **Clean Architecture & Layer Boundaries**                   |          6.9 / 10           |          8.7 / 10           | HAC: 10 SCCs (`0531`; `PR #496` open for `flow/github -> launcher`).                                                                                                                      |
+|  2  | **Modularity, Cohesion & File Sizing**                      |          7.3 / 10           |          8.0 / 10           | HAC: 21 >350L (`pipeline.py` 401L), `loop.py` 944L + `loop_state.py` 331L, `shallow_wrappers` `274 -> 276` (`0675`), 1 orphaned + 2 stale overrides (`0585`).                             |
+|  3  | **Complexity & Control Flow**                               |       7.0 / 10 (+1.0)       |          8.0 / 10           | HAC: `#494` cut `max_cc` **`222 -> 51`** (`loop.py` `222 -> 19`, complexity `# noqa` `142 -> 139`); `planner.py:main` CC 51 (`0531`), `_run_review_stage_body` CC 49 / N=10 (`0192`).     |
+|  4  | **Clean Code & Idiomatic Python**                           |          7.5 / 10           |          8.1 / 10           | HAC: 99.6% return-typed, 91 direct env reads (`0223`), 74 `sys.exit` (`+1`), and verified **0** static typecheckers in CI (`mypy` hit was `.mypy_cache` in `task clean`; `0533`).         |
+|  5  | **Intention-Revealing & Self-Doc Code**                     |       9.0 / 10 (+0.2)       |          8.5 / 10           | HAC: `#494` cut `other_prose_comments` **`114 -> 64`** (`-50`); docstrings `402`, `# why:` `723` (`0153`).                                                                                |
+|  6  | **Extensibility & Plug-in Seams**                           |       7.5 / 10 (+0.2)       |          8.1 / 10           | HAC: `#494` extracted pure `ReviewLoopState` & transition core (`loop_state.py`); `0192` Slice 2 (`review.py`/CLI delegation) & `PR #496` (`CommandRunner`) pending.                      |
+|  7  | **Testability, Verification & Determinism**                 |          8.3 / 10           |          8.6 / 10           | HAC: `5,675` tests (`+38`), `0` >1,000L; offset by `unittest` `190 -> 191` (`0176`) & Stage 3 `test_ledger_lock` `10s` flake recurrence on `#494` (`0676`).                               |
+|  8  | **Error Handling, Resilience & Failure Modes**              |          9.0 / 10           |          8.4 / 10           | HAC: `#492` added `GitCommandError` & cut `broad_except` `148->147`, `silent_pass` `9->8` (`0534`); `#497` raised `DEFAULT_PIDS_LIMIT=4096` (`CF-0097`); `0674` (`12g`) open (`CF-0098`). |
+|  9  | **Security, Isolation, Blast Radius & Guardrail Integrity** |       8.8 / 10 (+0.1)       |          8.8 / 10           | HAC: `#490`+`#497` landed `--pids-limit=4096`, `--cpus=2`, `--memory=4g`, `touch_precision` `0.938`, `0` unpinned actions; `2` unpinned Dockerfiles (`0532`) & `0674` open.               |
+| 10  | **Observability, Provenance & Knowledge Retention**         |          8.1 / 10           |          7.9 / 10           | HAC: `#493` (`0629` Slice 1) added `TokenUsage` + `elapsed_seconds` on `TurnResult`; offset by `pending` `459 -> 477` (`0636`), `0/6` logs (`0412`), `tokens=null` (`0629` Slice 2).      |
+| 11  | **Self-Improvement Efficacy & Non-Regression**              |          8.0 / 10           |          8.5 / 10           | HAC: `0/50` reverts, `ev_err_med` `14.545`, `hot_files` `6 -> 4`; offset by `shallow_wrappers` `274 -> 276` (`0675`) & `held_out_pass_at_1 = NOT_MEASURED` (`0672`).                      |
+| 12  | **Agent Loop Efficiency & Inference Economics**             |       6.8 / 10 (+0.4)       |          6.8 / 10           | HAC: `#488` cut Stage 5 `chore(calibration)` CI to `2.13m` med (`6/6`), `dur_med=588.4s`; `0443` Slice 2 (`33` canc `fix(review)`), `0383` (`35.25m` S5 carry), `tokens` `NOT_MEASURED`.  |
+|     | **Overall (12-aspect mean / 10-aspect prior basis)**        | **8.0 / 10** (`8.0` 10-asp) | **8.3 / 10** (`8.4` 10-asp) | HAC jumped `+1.0` on Complexity (`222 -> 51`), `+0.4` Efficiency (`#488` + `dur_med`), `+0.2` Self-Doc & Extensibility, `+0.1` Security (`+0.1` overall to `8.0`).                        |
+
+### Done Well, Could Be Better & `NOT_MEASURED` Gaps (`holon-agentic-coder@f009800b7`)
+
+- **Done well:**
+  - `#494` (`0192` Slice 1) cut repo `max_cc` from `222` to `51` (`loop.py` `222 -> 19`), removed `50` non-`# why:`
+    prose comments (`114 -> 64`), extracted pure `loop_state.py` (`331L`) with `9` fast subprocess-free tests, and
+    tightened `test_complexity_gate.py` (`142 -> 139`).
+  - `#488`'s `walk_cancelled` worked 100% live across `6/6` PRs (`#490`–`#494`, `#497`), cutting Stage 5
+    `chore(calibration)` CI wait from `9.45–12.47 min` to **`1.90–3.05 min` (`2.13 min` med)** and lowering overall CI
+    check cancellations from `18.9%` (`120/634`) to **`13.7%` (`66/483`)**.
+  - `#492` introduced typed `GitCommandError(RuntimeError)` and narrowed `flow/pipeline.py` teardown catches
+    (`broad_except` `148 -> 147`, `silent_except_pass` `9 -> 8`; plus CodeQL caught a high alert on `044631337` fixed in
+    iter 1).
+  - `#490` + `#497` added default container resource limits (`--pids-limit=4096`, `--cpus=2`, `--memory=4g`), `#493`
+    landed `TokenUsage` + `elapsed_seconds` on `TurnResult`, `#485` populated `duration_seconds` (`588.4s` med) on all 6
+    newly calibrated rows, and `touch_set_precision_mean` rose to `0.938` (`0` reverts).
+- **Could be better:**
+  - Three baseline latch metrics regressed: `shallow_wrappers` (`266 -> 276`; `scripts/check_shallow_wrappers.py` is
+    un-wired in `task lint` and skips `scripts/`, `0675`), `unittest_imports` (`184 -> 191` via `#492`
+    `test_git_error.py`, `0176`), and `pending_fragment_files` (`423 -> 477` files / `6,128` rows, `0636`).
+  - `PR #494` (`03:32:59Z`) still hit `test_ledger_lock.py::test_concurrent_process_appends_do_not_interleave` (`10s`
+    `LedgerLock` contention timeout under concurrent Stage 3 containers even after `#489`, `0676`).
+  - `PR #490`'s `--pids-limit=512` and `--memory=4g` caused `CF-0097` (fixed by `#497`) and `CF-0098` (4 GiB OOM on
+    `0647` `PR #495`, `0674` `in-progress`), while `CF-0095`/`CF-0096` wasted 25 Stage 4 iterations each on un-flagged
+    import-time callers and private helper dependencies (`0546`).
+  - Stage 4 `fix(review)` -> `chore(review)` double pushes still cancelled `33` checks across `3/3` resolver passes
+    (`0443` Slice 2), `3/6` sync flows incurred `35.25 min` Stage 5 carry-over CI (`0383`), `0/6` flows kept
+    `todo/flow-*.log` (`0/18` across 3 batches, `0412`), and HAC CI still runs zero static typechecker (`0533`).
+- **Explicit `NOT_MEASURED` Instrumentation Gaps (`holon-agentic-coder@f009800b7`):**
+  - `held_out_pass_at_1`: `NOT_MEASURED` (`#484` `benchmark/pass_at_1.py` not yet wired to a held-out suite or
+    `ecosystem_audit.py` reader; `0672`).
+  - `tokens_per_verified_merge`: `NOT_MEASURED` (`tokens: null` across all `409` `ACT-CAL` rows; `#493` landed
+    `TurnResult` capture, awaiting `0629` Slice 2 `FlowContext`/ledger persistence). `duration_seconds_median` moved off
+    `NOT_MEASURED` to `588.4s`.
+  - `tool_call_failure_rate` & `context_compaction_loss`: `NOT_MEASURED` (per-turn tool/compaction telemetry not
+    persisted in checked-in ledgers; `0629`).
+  - `test_flakiness_rate`: `NOT_MEASURED` (read-only audit does not execute multi-seed suites; live `PR #494` Stage 3
+    `test_ledger_lock` flake logged under `0676`).
+  - `patch_to_verdict_latency_seconds` & wrapper/inner step timings (`pre-flight`, Stage 1 turn, `execute->PR` inner
+    split, per-reviewer, resolver inner split, container `ci_wait`): `NOT_MEASURED` in git ledgers / `0/6` missing
+    `todo/flow-*.log` (`0412`).
+
+---
+
+## 0a. Prior Refresh 2026-12-03T02:52:52Z (fifth-merge audit)
 
 | Metric (`ecosystem_audit.py`)           | `holon-agentic-coder` (`0c4f9a68d` vs `bb33b869c`)                   | `holon-coherence` (`28507d433` vs `3a23cfade`)                                  |
 | --------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -105,7 +206,7 @@ earlier `src/`-only AST snapshots). Target score is **`9.5+ / 10` per aspect (ad
 
 ---
 
-## 0a. Prior Refresh 2026-12-03T01:13:27Z (fifth-merge audit)
+## 0b. Prior Refresh 2026-12-03T01:13:27Z (fifth-merge audit)
 
 | Metric (`ecosystem_audit.py`)           | `holon-agentic-coder` (`bb33b869c` vs `c176d4a3a`)                   | `holon-coherence` (`3a23cfade`)                                                 |
 | --------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -187,7 +288,7 @@ earlier `src/`-only AST snapshots). Target score is **`9.5+ / 10` per aspect (ad
 
 ---
 
-## 0b. Prior Refresh 2026-12-02T23:01:41Z (fifth-merge audit)
+## 0c. Prior Refresh 2026-12-02T23:01:41Z (fifth-merge audit)
 
 | Metric (`src/` & repo)                 | `holon-agentic-coder` (`c176d4a3a`)                  | `holon-coherence` (`3a23cfa`)                   |
 | -------------------------------------- | ---------------------------------------------------- | ----------------------------------------------- |
@@ -228,7 +329,7 @@ earlier `src/`-only AST snapshots). Target score is **`9.5+ / 10` per aspect (ad
 
 ---
 
-## 0c. Prior Refresh 2026-12-01T07:36:03Z (session start)
+## 0d. Prior Refresh 2026-12-01T07:36:03Z (session start)
 
 > **2026-12-01T12:48:01Z session-start check:** `0` target commits landed since `07:36:03Z` (`holon-agentic-coder`
 > remains at `1ecfcee68`, `holon-coherence` at `3ef4677`), so all `src/` metrics and aspect scores below (`7.8 / 10`

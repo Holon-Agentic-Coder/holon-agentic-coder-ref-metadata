@@ -10,7 +10,7 @@ tags:
   - touch-set
   - holon-agentic-coder
 created_at: 2026-11-26T21:08:00Z
-updated_at: 2026-11-28T00:03:58Z
+updated_at: 2026-12-03T07:24:19Z
 ---
 
 ## Problem
@@ -100,3 +100,15 @@ and the prompt templates. Add this escape to the replay set (see the Proposed fi
     `scripts/ci_main_push_gate.py` (`CF-0076`).
   - Note: `PR #437` (`stage4-resolver-touch-set`) and `PR #430` (`stage2-plan-in-intent-scope`) merged at
     `23:38Z–23:41Z` (after those halts).
+
+## Audit evidence (`2026-12-03`, `CF-0095` & `CF-0096`)
+
+- **`CF-0095` (`PR #481`, bean `0647`, `hac-antigravity-model-discovery`, `2026-12-03T03:45:23Z`):** `intent-check` did
+  not warn on module-level / import-time callers (`agent_defaults.py:44` `RUNNER_CAPABILITIES` calling
+  `RunnerSpec.discovered_models()` and `cli/commands/models.py`), causing PR `#481` to exhaust all 25 Stage 4 review
+  iterations (`223.7 min` wasted) on out-of-scope carried findings.
+- **`CF-0096` (`PR #476`, bean `0656`, `hac-stage2-plan-prettier`, `2026-12-03T03:49:44Z`):** Omitted
+  `calibration_format.py` and `tests/flow/conftest.py` when reusing private `_prettier_failure`, exhausting 25 Stage 4
+  review iterations before closing and re-cutting.
+- Add AST detection in `intent-check` for module-level/import-time callers of modified `RunnerSpec`/interface methods
+  and private (`_`-prefixed) helpers defined in external modules.
