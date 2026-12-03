@@ -10,7 +10,7 @@ tags:
   - complexity
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T15:40:41Z
+updated_at: 2026-12-03T18:26:52Z
 ---
 
 ## Problem
@@ -118,12 +118,13 @@ Bidirectional import cycles link `flow` ↔ `entrypoint` (11 imports each way) a
     `plans/I-1796309315-hac-break-config-env-preflight/P-1796309337-ANA-G4N_calibration.md` (Predicted EV `43.64`,
     Actual EV `56.47`, ΔEV `+12.83`), `gates: consensus=ok, calibration=ok, pipeline=ok`. Pruned unused pre-truncation
     stub worktree `flow-hac-break-config-env-preflight-cycle`; `PR #519` awaits human merge.
-- **Slice 7 (launched in Slot 2, `hac-break-flow-stage-sccs`):** Launched `holon flow` with
-  `todo/intent-0531-hac-break-flow-stage-sccs.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0531.json`) targeting `apps/holon-agentic-coder/main` to break both 4-module `flow` stage SCCs
+- **Slice 7 (`PR #524` READY, `hac-break-flow-stage-sccs`):**
+  `https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/524` (head
+  `dc017da20f85264556e103225952bf9540b717db`, consensus `APPROVED` 3/3 on `c4c91197`, `18/18` CI `SUCCESS`, calibrated
+  `plans/I-1796311478-hac-break-flow-stage-sccs/P-1796311500-ANA-G4N_calibration.md`, Predicted EV `58.09` / Actual EV
+  `71.87`, ΔEV `+13.78`, `OPEN / MERGEABLE / CLEAN`). Broke both 4-module `flow` stage SCCs
   (`{flow.calibrate_rerun, flow.review.loop, flow.stages.calibrate, flow.stages.review}` via new leaf
   `flow/stages/branch_checkout.py`, and
   `{flow.pipeline, flow.stages.children, flow.stages.decomposition, flow.stages.execute}` via registered/injectable
-  `ChildPipelineRunner`) and directly export `format_decomposition_summary` from `flow/stages/decomposition.py`
-  (`unimported_module_count -> 0`), verified in `tests/flow/test_flow_stage_sccs_acyclic.py`. `holon intent-check` = 0
-  missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 15 active/ready intents.
+  `ChildPipelineRunner`) and directly exported `format_decomposition_summary` from `flow/stages/decomposition.py`
+  (`unimported_module_count -> 0`), verified in `tests/flow/test_flow_stage_sccs_acyclic.py`.
