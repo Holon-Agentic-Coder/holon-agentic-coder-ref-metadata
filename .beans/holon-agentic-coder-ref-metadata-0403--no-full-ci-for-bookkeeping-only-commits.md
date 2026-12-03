@@ -10,7 +10,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-24T08:30:00Z
-updated_at: 2026-12-02T23:01:41Z
+updated_at: 2026-12-03T01:03:53Z
 ---
 
 ## Problem
@@ -123,3 +123,8 @@ churn. Each head also runs six other workflows.
     gate-skipped rather than unverified/failed.
   - **Expected gain:** Bookkeeping-only pushes never request, queue for, or cancel on a `macos-latest` runner; removes
     `7.3–30.0 min` (`med 30.0 min`) Stage 5 wait stalls and `10 min–33 h` macOS queue stalls on bookkeeping heads.
+  - **2026-12-03 (`HAC PR #478` merged at `2026-12-03T01:00:44Z`, `bb33b869c`):** `pr_readiness.py --record` passed
+    (`18/18` checks `SUCCESS`, consensus `APPROVED` on `854bc3fc`, calibrated at
+    `plans/I-1796254007-hac-ubuntu-bookkeeping-gate/P-1796254031-CLA-CO5.5_calibration.md`), landing the `ubuntu-latest`
+    `gate` job upgrade for `holon-agentic-coder` workflows; `flow-hac-ubuntu-bookkeeping-gate` pruned. Coherence half
+    remains deferred while focusing exclusively on `holon-agentic-coder`, and remaining AC 6 is tracked in Bean `0443`.

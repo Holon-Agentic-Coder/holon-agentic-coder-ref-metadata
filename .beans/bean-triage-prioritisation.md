@@ -1,6 +1,6 @@
 # Holon Ecosystem Bean Triage and Prioritisation Matrix
 
-**Last Updated:** 2026-12-03 00:45:44 UTC
+**Last Updated:** 2026-12-03 01:05:41 UTC
 
 ## Executive Summary
 
@@ -21,7 +21,7 @@ reviewable changed) and `0376` (in-flow conflict resolver) have now completed, s
 - **Total Tracked Beans**: 661 (excluding template)
 - **Completed**: 459 (69.4%)
 - **Scrapped / Superseded**: 17 (2.6%)
-- **Active**: 185 (28.0%), of which 42 are in progress, 141 are todo and 2 are draft
+- **Active**: 185 (28.0%), of which 43 are in progress, 140 are todo and 2 are draft
 
 Dates below are UTC, as in `gh`, the bean timestamps and the milestones.
 
@@ -1090,7 +1090,7 @@ bean has a dated parked note. No bean was closed without evidence: the burst PRs
 | **P1**   | in-progress | Medium |             M             | 0665   | HAC: persist duration_seconds, tokens, tool_call_failure_rate and compaction telemetry in Stage 5 ACT-CAL rows                                                | CLI / Telemetry                  |                                                                                                                                                                                                                                                       |
 | **P1**   | in-progress | Medium |             M             | 0664   | HAC: wire held-out Pass@1 benchmark harness to measure net capability gain for Aspect 11                                                                      | CLI / Telemetry                  |                                                                                                                                                                                                                                                       |
 | **P1**   | in-progress |  High  |             L             | 0663   | HAC: split oversized test files above 1000 lines (test_review_loop.py 2577L, test_local_llm.py 1289L)                                                         | Architecture / Quality           |                                                                                                                                                                                                                                                       |
-| **P1**   | todo        | Medium |             M             | 0662   | HAC: SHA-pin all 34 GitHub Actions uses references across .github/workflows                                                                                   | Build / DevEx                    |                                                                                                                                                                                                                                                       |
+| **P1**   | in-progress | Medium |             M             | 0662   | HAC: SHA-pin all 34 GitHub Actions uses references across .github/workflows                                                                                   | Build / DevEx                    |                                                                                                                                                                                                                                                       |
 | **P1**   | in-progress |  High  |             M             | 0661   | Stage 4 fixed-head CI settle wait blocks resolver pushes up to 30 min on macos-latest queue stalls                                                            | Flow / Architecture              |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             L             | 0658   | gh prints an event-listen hint block on stdout, contaminating scripted reads                                                                                  | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P1**   | in-progress |  High  |             L             | 0656   | Stage 2 writes plan markdown that fails Prettier; most PRs need a hand-pushed format commit                                                                   | Architecture / Quality           |                                                                                                                                                                                                                                                       |
