@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-03T18:16:06Z
+updated_at: 2026-12-03T18:18:29Z
 ---
 
 ## Problem
@@ -129,13 +129,13 @@ after PR #230 merges.
   `418ea0c43ea511292ecaec6a88c8f049e7ed171b`, consensus `APPROVED` 3/3 on `2c068ec7`, `18/18` CI `SUCCESS`, calibration
   at `plans/I-1796309312-hac-pytest-migrate-unittest-b4/P-1796309334-ANA-G4N_calibration.md`, Predicted EV `42.04`,
   Actual EV `53.35`, ΔEV `+11.31`). Awaiting human maintainer merge.
-- **Batch 5 (launched in Slot 6, `hac-pytest-migrate-unittest-b5`):** Launched `holon flow` with
-  `todo/intent-0176-hac-pytest-migrate-unittest-b5.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0176.json`) migrating 10 standalone leaf test modules (`test_sleep_patch_guard.py`,
-  `test_calibrate_promoted_count.py`, `test_calibration_touch_set.py`, `test_calibrate_fetch_retry.py`,
-  `test_host_publish.py`, `test_plan_ev_sync.py`, `test_planner_integration.py`, `test_ci_inspection.py`,
-  `test_execute_token_scopes.py`, `test_ci_routing_loop.py`) off `unittest` / `unittest.mock` to pure `pytest`.
-  `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 17 active/ready intents.
+- **Batch 5 ([PR #525](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/525), `READY` for merge,
+  `hac-pytest-migrate-unittest-b5`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-0176-hac-pytest-migrate-unittest-b5.json`) migrating 10 standalone leaf test modules off `unittest` /
+  `unittest.mock` to pure `pytest`. Verified via `pr_readiness.py 525` (`READY`, head
+  `8a32619dbe5bfb83b39fd0003380906a1f4e092f`, consensus `APPROVED` on `b3ec2d5f`, `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796313219-hac-pytest-migrate-unittest-b5/P-1796313242-ANA-G4N_calibration.md`, Predicted EV `47.37`, Actual
+  EV `56.95`, ΔEV `+9.58`). Awaiting human maintainer merge.
 - **Batch 6 (launched in Slot 4, `hac-pytest-migrate-unittest-b6`):** Launched `holon flow` with
   `todo/intent-0176-hac-pytest-migrate-unittest-b6.json` (`antigravity-agent` / `gemini-4-neon`,
   `todo/intent-coverage-0176.json`) migrating 10 standalone leaf test modules (`test_executor_empty_diff.py`,
@@ -152,3 +152,11 @@ after PR #230 merges.
   `test_review_loop_plan_artifacts.py`, `test_calibrate_nested_refs.py`, `test_stage5_fail_closed.py`) off `unittest` /
   `unittest.mock` to pure `pytest`. `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap
   across 20 active/ready intents.
+- **Batch 8 (launched in Slot 6, `hac-pytest-migrate-unittest-b8`):** Launched `holon flow` with
+  `todo/intent-0176-hac-pytest-migrate-unittest-b8.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0176.json`) migrating 10 standalone leaf test modules (`test_preflight_retries.py`,
+  `test_calibrate_rebuild.py`, `test_review_loop_fixed_run.py`, `test_promotion_idempotence.py`,
+  `test_consensus_withdrawal.py`, `test_host_push_retry_record_branch.py`, `test_preflight_claude_keychain.py`,
+  `test_flow_proxy_opt_in.py`, `test_ref_names.py`, `test_resume_tip.py`) off `unittest` / `unittest.mock` to pure
+  `pytest`. `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 21 active/ready
+  intents.
