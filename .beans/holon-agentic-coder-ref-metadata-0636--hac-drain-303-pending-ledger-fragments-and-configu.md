@@ -9,7 +9,7 @@ tags:
   - ci
   - ledger
 created_at: 2026-11-27T15:53:29Z
-updated_at: 2026-12-03T11:42:19Z
+updated_at: 2026-12-03T13:35:03Z
 ---
 
 ## Notes
@@ -33,6 +33,9 @@ updated_at: 2026-12-03T11:42:19Z
   `0c4f9a68d`, `+54` vs baseline `423`)** / **`6,128` rows (`+155`)** (`+6` flows `#490`–`#494`, `#497`).
 - **Audit update (`2026-12-03`, `3fdece020`):** Pending fragments regressed further to **`495` files (`+18` since
   `f009800b7`, `+72` vs baseline `423`)** / **`6,689` rows (`+561`)** (`+6` flows `#482`, `#496`, `#498`–`#501`).
+- **Audit update (`2026-12-03`, `ca57b27f07`):** Pending fragments regressed further to **`519` files (`+24` since
+  `3fdece020`, `+96` vs baseline `423`)** / **`6,891` rows (`+202`)** (`+8` flows `#495`, `#502`, `#505`–`#509`,
+  `#511`), while `HOLON_LEDGER_BOT_TOKEN` remains unconfigured.
 
 ### Proposed Change
 

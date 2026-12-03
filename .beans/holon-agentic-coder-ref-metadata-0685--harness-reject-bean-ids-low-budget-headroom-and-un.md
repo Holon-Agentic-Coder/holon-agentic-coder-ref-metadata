@@ -1,0 +1,56 @@
+---
+# holon-agentic-coder-ref-metadata-0685
+title: "Harness: reject bean IDs, low budget headroom, and unverified ratchets in flow preflight"
+status: todo
+type: task
+priority: high
+created_at: 2026-12-03T13:34:09Z
+updated_at: 2026-12-03T13:35:03Z
+---
+
+## Notes
+
+### Evidence (2026-12-03 fifth-merge audit, `CF-0100`..`CF-0102`)
+
+Three coordinator failures landed in `.agents/ledger/coordinator-failures.jsonl` during the `#495..#511` batch across
+the top two repeat categories (`intent-scope`: `31` rows, `brief`: `20` rows):
+
+- **`CF-0100` (`brief`, Bean `0678` Slice 1):** `todo/intent-0678-hac-annotate-untyped-non-planner.json` passed host
+  pre-flight even though its `goal` and `rationale` mentioned `'bean 0656'`, causing Stage 1 container validation to
+  abort and forcing a worktree cleanup + relaunch.
+- **`CF-0101` (`intent-scope`, Beans `0677` Slice 2 & `0680`):** Both flows failed Stage 2
+  (`plan_touch_set_out_of_scope`, `~10 min` wasted) because `resolver.py` (`350/350L`), `review_report.py` (`803/803L`),
+  and `turns.py` (`873/892L`) had `< 40` lines of headroom against `holon-config/hygiene/module_budgets.json`, forcing
+  Stage 2 to extract cohesive sibling modules outside `intent.scope`.
+- **`CF-0102` (`brief`, Bean `0675` / `PR #503`):** Spent `76.0 min` (`3.9m` plan + `15.0m` execute + `57.1m` Stage 4)
+  before halting on `no-convergence` because the intent required `DEFAULT_MAX_WRAPPER_COUNT < 266` while expanding
+  `check_shallow_wrappers.py` from `src/` (`298`) to `src/ + scripts/` (`351`), making the 3-file touch-set floor
+  (`332`) mathematically unreachable.
+
+### Proposed Change
+
+1. Update `.agents/skills/holon_flow/scripts/run_holon_flow.py` pre-flight (for new intents, before launching Docker):
+   - Refuse intents whose `goal`, `description`, or `rationale` reference harness task IDs (`bean \d{4}`) or harness
+     paths (`.beans/`, `todo/`, `.agents/`).
+   - Check each existing `.py` file in `intent.scope` against `holon-config/hygiene/module_budgets.json`
+     (`default_max_lines` or file override); when remaining headroom is `< 40` lines and no `(new)` sibling helper
+     module is declared in `intent.scope`, emit a clear pre-flight refusal/warning (`CF-0101`).
+2. Update `.agents/skills/holon_flow/SKILL.md` / intent-drafting guidance to require computing exact post-expansion
+   baselines on `origin/main` before putting numeric ratchet thresholds in an intent goal (`CF-0102`).
+3. Add hermetic unit tests in `tests/` covering the pre-flight bean-ID and budget-headroom checks.
+
+### Expected Gain & Cost
+
+- Prevents wasted Stage 1/2 container launches (`CF-0100`, `CF-0101`) and multi-iteration Stage 4 impossible-ratchet
+  loops (`CF-0102`, `76.0 min` saved per recurrence).
+- Cost: small host-side pre-flight check + tests in `.agents/skills/holon_flow/scripts/run_holon_flow.py`.
+
+## Acceptance Criteria
+
+- [ ] `run_holon_flow.py` pre-flight refuses new intents mentioning harness bean IDs (`bean \d{4}`) or harness paths
+      before spawning Stage 1.
+- [ ] `run_holon_flow.py` pre-flight checks `wc -l` vs `module_budgets.json` for scoped source files and flags `< 40L`
+      headroom when no `(new)` sibling module is declared.
+- [ ] `uv run pytest` passes on the harness suite.
+
+## Resolution

@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-25T03:08:00Z
-updated_at: 2026-12-03T11:42:19Z
+updated_at: 2026-12-03T13:35:03Z
 ---
 
 ## Problem
@@ -198,3 +198,15 @@ via the Holon flow.
   - `4/4` clean Neon flows (`#498`–`#501`) still double-pushed `chore(review)` `25–33 s` before `chore(calibration)`,
     cancelling **`7`** check-runs (`1–3` per flow), and `53/65` (`81.5%`) CI-tested heads across the 6 PRs were
     bookkeeping/sync commits.
+
+## Audit evidence, 2026-12-03 (fifth-merge audit, `#495`, `#502`, `#505`–`#509`, `#511`)
+
+- Across all `8` PRs (`ca57b27f07`), Stage 4 double pushes cancelled **`45/603` (`7.5%`)** check-runs (`8` on
+  `macos-latest`):
+  - `PR #495` (`0647`): **`23`** cancelled checks across `2` `fix(review)` -> `chore(review)` double pushes (`11`
+    each) + `1` Stage 4->5 cancel.
+  - `PR #502` (`0672`): **`12`** cancelled checks (`11` on `fix(review)` -> `chore(review)` + `1` Stage 4->5 cancel).
+  - `PR #505`–`#509`, `#511`: `1–3` Stage 4->5 cancelled checks each (`10` total; `#505` `3`, `#509` `3`, `#506`–`#508`
+    & `#511` `1` each). Stage 5 calibration CI held `1.55–2.50 min` on 6/8 PRs (`4.85m` on `#505`, `5.82m` on `#508` due
+    to Action queue latency). Slice 2 (Stage 4 host push-batching) remains essential to eliminate the `fix->chore` and
+    `chore(review)->chore(calibration)` double pushes.

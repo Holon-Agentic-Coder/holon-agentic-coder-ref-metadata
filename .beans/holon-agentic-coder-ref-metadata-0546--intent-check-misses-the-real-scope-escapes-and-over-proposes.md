@@ -10,7 +10,7 @@ tags:
   - touch-set
   - holon-agentic-coder
 created_at: 2026-11-26T21:08:00Z
-updated_at: 2026-12-03T07:24:19Z
+updated_at: 2026-12-03T13:35:03Z
 ---
 
 ## Problem
@@ -112,3 +112,13 @@ and the prompt templates. Add this escape to the replay set (see the Proposed fi
   review iterations before closing and re-cutting.
 - Add AST detection in `intent-check` for module-level/import-time callers of modified `RunnerSpec`/interface methods
   and private (`_`-prefixed) helpers defined in external modules.
+
+## Audit evidence (`2026-12-03`, `CF-0101`)
+
+- **`CF-0101` (`0677` Slice 2 & `0680`, `2026-12-03T12:45:15Z`):** Both flows aborted in Stage 2
+  (`plan_touch_set_out_of_scope`, `~10 min` wasted) because `resolver.py` (`350/350L`), `review_report.py` (`803/803L`),
+  and `turns.py` (`873/892L`) had `< 40` lines of remaining budget headroom against
+  `holon-config/hygiene/module_budgets.json`, forcing Stage 2 to extract cohesive sibling helper modules outside
+  `intent.scope`.
+- Add a `module_budgets.json` `< 40L` headroom warning / `(new)` sibling helper proposal to `holon intent-check` (and
+  `run_holon_flow.py` pre-flight under `0685`).

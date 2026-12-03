@@ -11,7 +11,7 @@ tags:
   - timing
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-12-03T11:42:19Z
+updated_at: 2026-12-03T13:35:03Z
 ---
 
 ## Why
@@ -303,10 +303,23 @@ Instrumentation gaps from section 4 of `todo/flow-time-audit-2026-11-26.md`:
   median via `#485`), and `#493` (`0629` Slice 1) added `TokenUsage` + `elapsed_seconds` on `TurnResult`, though
   `tokens` and per-stage/turn breakdowns remain `null` until `0629` Slice 2 lands.
 
-### Update (2026-12-03 fifth-merge audit, `6` HAC PRs `#482`, `#496`, `#498`–`#501`)
+## Audit evidence, 2026-12-03 (fifth-merge audit, `6` HAC PRs `#482`, `#496`, `#498`–`#501`)
 
 - **Consecutive `0/6` logging miss (`0/24` across four batches):** **`0/6`** flows (`#482`, `#496`, `#498`–`#501`) wrote
   `todo/flow-*.log`, leaving pre-flight, Stage 1 turn, `execute -> PR open` inner split (`0.60–8.85 min`, `1.29 min`
   med), per-reviewer latencies, resolver inner splits (`#482`, `#496`), and container `ci_wait` vs LLM time
   `not measured`. `duration_seconds` is now populated across `12` `ACT-CAL` rows (`743.7s` / `12.40 min` median), while
   `tokens` remains `null` (`0682`).
+
+### Update (2026-12-03 fifth-merge audit, `8` HAC PRs `#495`, `#502`, `#505`–`#509`, `#511`)
+
+- **Consecutive `0/8` logging miss (`0/32` across five batches):** **`0/8`** flows kept `todo/flow-*.log` on disk, so
+  pre-flight, Stage 1 turn, per-reviewer latencies, resolver inner splits (`#495`, `#502`), and container `ci_wait` vs
+  LLM time stay `not measured`.
+- **Unexplained `execute -> PR open` concurrency spike (`30.31 min` across `#505`–`#508`):** While `#495` (`0.53m`),
+  `#502` (`0.75m`), `#509` (`0.67m`), and `#511` (`0.60m`) opened PRs in `< 1 min`, concurrent wave `#505`–`#508`
+  stalled `3.47m` (`#505`), `6.82m` (`#506`), `9.70m` (`#507`), and `10.32m` (`#508`) between `execute` commit and
+  `PR open` (with `Exec CI` starting `~0.1m` after PR open, proving the host push / PR creation itself blocked for up to
+  `10.3 min`). Without `todo/flow-*.log`, `post_verify` vs host push lock vs `target_sync` vs `gh pr create` cannot be
+  separated.
+- `duration_seconds_median` across `ACT-CAL` rose to `859.65s`, while `tokens_median` stays `null` (`0682`).
