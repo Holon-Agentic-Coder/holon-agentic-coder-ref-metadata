@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0691
 title: "HAC: add macos-relevance-gate to make.yml macOS gate so build (macos-latest) skips non-platform runs"
-status: todo
+status: in-progress
 type: task
 priority: high
 created_at: 2026-12-03T23:07:51Z
-updated_at: 2026-12-03T23:08:37Z
+updated_at: 2026-12-03T23:15:01Z
 ---
 
 ## Problem

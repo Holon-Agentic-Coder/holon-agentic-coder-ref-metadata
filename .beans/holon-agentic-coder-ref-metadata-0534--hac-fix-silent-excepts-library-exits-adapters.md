@@ -9,7 +9,7 @@ tags:
   - resilience
   - error-handling
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T21:57:34Z
+updated_at: 2026-12-03T23:15:01Z
 ---
 
 ## Problem
@@ -102,3 +102,11 @@ modules call `sys.exit(1)` instead of raising domain exceptions, `GitHubAdapter`
   leaving only `apps/sandbox-executor/src/sandbox_executor/turns.py:199` (`process_name` `/proc/<pid>/comm` `OSError`
   fallback to `ps`) and `scripts/pre_commit_check.py:89` (`get_git_files` `except Exception: pass`); include both in
   Slice 5 alongside library `sys.exit(1)` removals so `silent_except_pass == 0`.
+- **Slice 5 (`PR #550` — `READY` for merge):**
+  [PR #550](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/550) (`flow-hac-zero-silent-except-pass`,
+  `hac-zero-silent-except-pass`, head `f0099ac0d8d094e35897b8231b5da43302f8e939`, `MERGEABLE / CLEAN`, `18/18` CI checks
+  `SUCCESS`, consensus `APPROVED` on `62b11e2b` carried over, calibration
+  `plans/I-1796336788-hac-zero-silent-except-pass/P-1796336814-ANA-G4N_calibration.md`, Predicted EV `50.12`, Actual EV
+  `64.12`, ΔEV `+14.00`, `pr_readiness.py 550` exit `0`). Eliminates the remaining `silent_except_pass` sites in
+  `turns.py` and `scripts/pre_commit_check.py` (`silent_except_pass -> 0`); library `sys.exit(1)` removal in
+  `agent_runner.py` and `launcher/mounts.py` stays open on this bean.
