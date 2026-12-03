@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0689
 title: "HAC: walk past in-progress and pre-matrix cancelled bookkeeping runs in ci_bookkeeping_chain"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - pipeline
   - stage-5
 created_at: 2026-12-03T21:56:26Z
-updated_at: 2026-12-03T21:56:26Z
+updated_at: 2026-12-03T22:07:57Z
 ---
 
 ## Notes

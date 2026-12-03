@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-03T21:48:35Z
+updated_at: 2026-12-03T22:07:57Z
 ---
 
 ## Problem
@@ -264,10 +264,15 @@ after PR #230 merges.
   eliminating `11` `unittest` imports while preserving every externally imported helper symbol and staying `<= 900`
   lines each) off `unittest` / `unittest.mock` to pure `pytest`. `holon intent-check` = 0 missing, 0 warnings;
   `coverage_refusal = None`; 0 overlap across 32 active/ready intents.
-- **Batch 19 (launched in Slot 7, `hac-pytest-migrate-unittest-b19`):** Launched `holon flow` with
-  `todo/intent-0176-hac-pytest-migrate-unittest-b19.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0176-b19.json`) migrating 5 helper-exporting `tc=False` test modules
-  (`test_execution_notes_format.py`, `test_calibrate_sync.py`, `test_partial_salvage.py`,
-  `flow/test_sync_boundaries.py`, `flow/review/test_resolver_touch_set.py`, eliminating `7` `unittest` imports while
-  preserving every externally imported helper symbol and signature) off `unittest` / `unittest.mock` to pure `pytest`.
-  `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap across 33 active/ready intents.
+- **Batch 19 ([PR #543](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/543), `READY` for merge,
+  `hac-pytest-migrate-unittest-b19`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`, zero fallbacks),
+  migrating 5 helper-exporting `tc=False` test modules (`test_execution_notes_format.py`, `test_calibrate_sync.py`,
+  `test_partial_salvage.py`, `flow/test_sync_boundaries.py`, `flow/review/test_resolver_touch_set.py`, eliminating `7`
+  `unittest` imports while preserving every externally imported helper symbol and signature) off `unittest` /
+  `unittest.mock` to pure `pytest`. `holon intent-check` = 0 missing, 0 warnings; `coverage_refusal = None`; 0 overlap
+  across 33 active/ready intents.
+  - **Readiness (`pr_readiness.py 543`):** `READY`, `MERGEABLE / CLEAN`, head
+    `7e3e71e2562a637577746d8c6ef4e225f7fbb698`, consensus `APPROVED` 3/3 on `8f47244db402599598b99e959aeea9f9b9337c70`,
+    `18/18` CI `SUCCESS`, `11,629` tests passed, calibration at
+    `plans/I-1796331116-hac-pytest-migrate-unittest-b19/P-1796331236-ANA-G4N_calibration.md`, Predicted EV `41.74` /
+    Actual EV `55.41`, ΔEV `+13.67`. Awaiting human maintainer merge.
