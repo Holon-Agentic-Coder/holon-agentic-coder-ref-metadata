@@ -10,7 +10,7 @@ tags:
   - review-loop
   - holon-agentic-coder
 created_at: 2026-10-29T12:20:00Z
-updated_at: 2026-12-03T02:47:48Z
+updated_at: 2026-12-03T07:14:53Z
 ---
 
 ## Problem
@@ -72,18 +72,22 @@ exist. Still blocked by 0191 (shared call sites).
 
 ## Acceptance Criteria
 
-- [ ] `flow/review/loop_state.py` extracts pure review-loop iteration state and named step transitions from
+- [x] `flow/review/loop_state.py` extracts pure review-loop iteration state and named step transitions from
       `flow/review/loop.py:run_review_loop`, keeping fail-closed behavior and `test_review_loop.py` compatibility while
       reducing `run_review_loop` complexity and line count under module budget caps.
 - [ ] `run_review_stage` (`flow/stages/review.py`) and CLI review command (`cli/commands/review*.py`) delegates cleanly
       to the decomposed review-loop object (deferred Slice 2).
-- [ ] Hermetic pure unit tests (`tests/flow/review/test_loop_state.py`), `uv run pytest`, and `uv run task lint` pass
+- [x] Hermetic pure unit tests (`tests/flow/review/test_loop_state.py`), `uv run pytest`, and `uv run task lint` pass
       with self-explaining code.
 
 ## Flow
 
-- **Slice 1 (launched, `hac-review-loop-verdict-core`):** Launched `holon flow` with
-  `todo/intent-0192-hac-review-loop-verdict-core.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0192.json`) targeting `apps/holon-agentic-coder/flow-hac-review-loop-verdict-core` to extract
-  `flow/review/loop_state.py` and reduce `run_review_loop` complexity/LOC; `run_review_stage`/CLI delegation deferred to
-  Slice 2.
+- **Slice 1 ([PR #494](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/494), merged into `main` as
+  `2278e5d1e4a89921aa71bac5d8bc662bf657452a` at `2026-12-03T07:09:06Z`):** Extracted pure review-loop iteration state
+  and named step transitions into `apps/sandbox-executor/src/sandbox_executor/flow/review/loop_state.py`, decomposed
+  `flow/review/loop.py`, and added pure unit tests in `tests/flow/review/test_loop_state.py`.
+  - **Readiness (`pr_readiness.py 494 --record`)**: Head `ca871b3926b9954b0bf9d1f51379f826b9ca8abe`, Consensus
+    `APPROVED` (`d4eb1ed1`), `18/18` CI `SUCCESS`, Stage 5 calibration at
+    `plans/I-1796266274-hac-review-loop-verdict-core/P-1796266301-ANA-G4N_calibration.md`.
+  - **Status**: Worktree and branches pruned. Bean stays `in-progress` for Slice 2 (`run_review_stage` / CLI review
+    command delegation).

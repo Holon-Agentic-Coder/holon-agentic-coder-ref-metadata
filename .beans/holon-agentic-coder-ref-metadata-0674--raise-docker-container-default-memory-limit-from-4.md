@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0674
 title: "Raise Docker container DEFAULT_MEMORY_LIMIT from 4g to 12g for xdist and agy headroom"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
 blocked_by:
   - holon-agentic-coder-ref-metadata-0673
 created_at: 2026-12-03T04:24:42Z
-updated_at: 2026-12-03T04:25:21Z
+updated_at: 2026-12-03T07:14:53Z
 ---
 
 ## Problem

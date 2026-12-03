@@ -9,7 +9,7 @@ tags:
   - resilience
   - error-handling
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T02:47:48Z
+updated_at: 2026-12-03T07:14:53Z
 ---
 
 ## Problem
@@ -64,7 +64,14 @@ modules call `sys.exit(1)` instead of raising domain exceptions, `GitHubAdapter`
 - **Audit update (`2026-11-28T00:01Z`, `27b4197e7`):** `PR #444` (`ec16d88c3`, narrow broad excepts) + `PR #453`
   (`579c13e24`, `agent_runner.py`) reduced `except Exception` in `src/` from `137` (`3` silent `pass`) to **`131` (`2`
   silent `pass` at `flow/pipeline.py:392` and `launcher/containers.py:255`)**.
-- **Slice 2 (launched, `hac-git-error-pipeline-except`):** Launched `holon flow` with
-  `todo/intent-0534-hac-git-error-pipeline-except.json` (`antigravity-agent` / `gemini-4-neon`) targeting
-  `apps/holon-agentic-coder/flow-hac-git-error-pipeline-except` to introduce `GitCommandError(RuntimeError)` in `git.py`
-  and replace the silent `except Exception: pass` in `flow/pipeline.py`.
+- **Slice 2 ([PR #492](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/492), merged into `main` as
+  `fc4d1654d908fafeae8b656a2c3ddd455ba93327` at `2026-12-03T07:08:31Z`):** Introduced typed
+  `GitCommandError(RuntimeError)` in `apps/sandbox-executor/src/sandbox_executor/git.py` (with leaf helpers in
+  `git_paths.py`), replaced the silent `except Exception: pass` in `flow/pipeline.py`, and added tests in
+  `tests/test_git_error.py` and `tests/flow/test_pipeline.py`.
+  - **Readiness (`pr_readiness.py 492 --record`)**: Head `0cd94a673e0833b63683b0c01f62cb6fe9901a6c`, Consensus
+    `APPROVED` (`467f4dc5`), `18/18` CI `SUCCESS`, Stage 5 calibration at
+    `plans/I-1796266195-hac-git-error-pipeline-except/P-1796266219-ANA-G4N_calibration.md`.
+  - **Status**: Worktree and branches pruned. Bean stays `in-progress` for remaining silent catch
+    (`launcher/containers.py`), library `sys.exit(...)` removals (`agent_runner.py`, `launcher/mounts.py`), and
+    `GitHubAdapter.gh()` `parse_gh_json` / `proxy_env` fixes.

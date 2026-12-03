@@ -10,7 +10,7 @@ tags:
   - tokens
   - holon-agentic-coder
 created_at: 2026-11-27T11:52:42Z
-updated_at: 2026-12-03T02:47:48Z
+updated_at: 2026-12-03T07:14:53Z
 ---
 
 ## Notes
@@ -52,8 +52,12 @@ updated_at: 2026-12-03T02:47:48Z
 
 ## Resolution
 
-- **Slice 1 (launched, `hac-turn-token-timing-telemetry`):** Launched `holon flow` with
-  `todo/intent-0629-hac-turn-token-timing-telemetry.json` (`antigravity-agent` / `gemini-4-neon`) targeting
-  `apps/holon-agentic-coder/flow-hac-turn-token-timing-telemetry` to capture structured `TokenUsage` and monotonic
-  `elapsed_seconds` on `TurnResult` in `turns.py` (`todo/intent-coverage-0629.json`; FlowContext/calibration persistence
-  deferred to Slice 2).
+- **Slice 1 ([PR #493](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/493), merged into `main` as
+  `33cfbed7436c9ec67af19000bad36d12bba5b956` at `2026-12-03T07:08:48Z`):** Added structured `TokenUsage`
+  (`input_tokens`, `output_tokens`, `cached_tokens`, `total_tokens`) and monotonic `elapsed_seconds` capture on
+  `TurnResult` in `apps/sandbox-executor/src/sandbox_executor/turns.py` with tests in `tests/test_turns.py`.
+  - **Readiness (`pr_readiness.py 493 --record`)**: Head `ad461b2cb0b83f360564a64842111a51f212f20b`, Consensus
+    `APPROVED` (`72c6ff92`), `18/18` CI `SUCCESS`, Stage 5 calibration at
+    `plans/I-1796266195-hac-turn-token-timing-telemetry/P-1796266220-ANA-G4N_calibration.md`.
+  - **Status**: Worktree and branches pruned. Bean stays `in-progress` for Slice 2 (`FlowContext`, `executions.jsonl`,
+    `executions/E-*.md`, and Stage 5 `P-*_calibration.md` persistence).

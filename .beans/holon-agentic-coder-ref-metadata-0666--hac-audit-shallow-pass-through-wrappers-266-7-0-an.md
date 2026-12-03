@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0666
 title: "HAC: audit shallow pass-through wrappers (266 / 7.0%) and add shallow-wrapper ratchet check"
-status: in-progress
+status: completed
 type: task
 priority: normal
 tags:
@@ -10,7 +10,7 @@ tags:
   - modularity
   - anti-gaming
 created_at: 2026-12-02T23:18:01Z
-updated_at: 2026-12-03T02:47:48Z
+updated_at: 2026-12-03T07:14:53Z
 ---
 
 ## Problem
@@ -42,3 +42,16 @@ functions that lower static metrics without reducing cognitive load (Aspects 2 &
   targeting `apps/holon-agentic-coder/flow-hac-shallow-wrapper-ratchet`.
 
 ## Resolution
+
+Delivered via [PR #491](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/491) and merged into `main`
+(`02b2752020f45b21a95ad5e9d88f39442bd2e6d8`):
+
+- **Key Deliverables**: Added stdlib-only shallow pass-through wrapper ratchet hygiene script
+  (`scripts/check_shallow_wrappers.py`, wired into `task lint` / CI) and collapsed unnecessary shallow wrappers in
+  `preflight_cooldown.py`.
+- **Verification & Readiness (`pr_readiness.py 491 --record`)**: Head `e2a9948e3dd4b720d94bbe2f6fc5b50523626532`,
+  Consensus `APPROVED` (`078ef08b`), `18/18` CI `SUCCESS`, Stage 5 calibration at
+  `plans/I-1796266191-hac-shallow-wrapper-ratchet/P-1796266214-ANA-G4N_calibration.md`, tests in
+  `tests/test_shallow_wrappers.py` passing under `uv run pytest`.
+- **Holon Flow Traversal**: Full 5 stages completed on `antigravity-agent` / `gemini-4-neon`; worktree and branches
+  pruned.

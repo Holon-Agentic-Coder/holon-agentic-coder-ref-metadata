@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0673
 title: "Raise Docker container DEFAULT_PIDS_LIMIT from 512 to 4096 to prevent Stage 3 thread exhaustion"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - docker
   - flow
 created_at: 2026-12-03T04:11:05Z
-updated_at: 2026-12-03T04:11:47Z
+updated_at: 2026-12-03T07:14:53Z
 ---
 
 ## Problem
@@ -46,3 +46,16 @@ update the corresponding assertions in `apps/sandbox-executor/tests/test_contain
   `0534`, `0629`, `0666`, `0531`, `0656`).
 
 ## Resolution
+
+Delivered via [PR #497](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/497) and merged into `main`
+(`f009800b761e3f871b13b229cbedc22dfadf0a9a`):
+
+- **Key Deliverables**: Raised `DEFAULT_PIDS_LIMIT` from `512` to `4096` in
+  `apps/sandbox-executor/src/sandbox_executor/launcher/containers.py` (with `# why:` comment) and updated default
+  `--pids-limit=4096` assertions in `tests/test_container_resource_limits.py` and
+  `tests/test_container_launch_characterisation.py`.
+- **Verification & Readiness (`pr_readiness.py 497 --record`)**: Head `73f056d5ef56cef1cb0d9b394095d2a57347754e`,
+  Consensus `APPROVED` (`4d5eba77`), `18/18` CI `SUCCESS`, Stage 5 calibration at
+  `plans/I-1796271195-hac-raise-pids-limit/P-1796271217-ANA-G4N_calibration.md`.
+- **Holon Flow Traversal**: Full 5 stages completed on `antigravity-agent` / `gemini-4-neon`; rebuilt `holon` images and
+  CLI cleanly; worktree and branches pruned.
