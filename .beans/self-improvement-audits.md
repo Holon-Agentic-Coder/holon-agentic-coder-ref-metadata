@@ -5,6 +5,115 @@ first.
 
 ## Entries
 
+### 2026-12-03T01:14:04Z — Fifth-Merge Audit
+
+- **Trigger:** fifth merge (`5` target PRs merged since the `2026-12-02T23:02:17Z` entry: `holon-agentic-coder` `#475`
+  `21b6839f2`, `#477` `5e54c6a99`, `#478` `bb33b869c`, `#479` `c4cf01b9f`, `#480` `d979c47e0`; last merged `HAC #478`,
+  `COH #105` `3a23cfade`). The next count of five starts here.
+- **Evidence weighed:** `holon-knowledge/ledger/pending/{intents,plans,executions}/*.jsonl` and `plans/` +
+  `executions/E-*.md` on `origin/main`, GitHub PR/commit/check-run/workflow API records (`#475`, `#477`–`#480`, open HAC
+  `#476`/`#481`/`#482`, `main` runs `47007956239` & Coherence `46988249432`), `.subagent/flow_hac-*_state.json`, `lsof`
+  on the 7 active `run_holon_flow.py` drivers, `ecosystem_audit.py` on throwaway detached `origin/main` worktrees
+  (`holon-agentic-coder@bb33b869c` vs `todo/ecosystem-baseline-hac.json` at `c176d4a3a`; `holon-coherence@3a23cfade`),
+  and `.agents/ledger/coordinator-failures.jsonl`.
+- **Coordinator ledger check (`CF-0001`..`CF-0093`, 94 rows total):** `0` new `CF-*` rows since `2026-12-01T04:21:51Z`.
+  Previously flagged repeat categories remain guarded only until their repeat-proofing beans merge (`intent-scope`
+  `0648`, `overlap-scheduling` `0628`, `brief` `0656`, `readiness-check`/`resume-checkpoint` `0655`, `bookkeeping`
+  `0654`), while `0659` (`#475`), `0660` (`#480`), and `0403` HAC (`#478`) merged in this batch.
+- **Architecture report:** [docs/ecosystem-audit-report-2026-12.md](../docs/ecosystem-audit-report-2026-12.md) refreshed
+  at `2026-12-03T01:13:27Z`: `holon-agentic-coder` `7.7 / 10` across all `12` aspects (`7.9` 10-aspect prior basis;
+  Aspect 8 `+0.1 -> 8.9`; `438` non-test files / `63,408L`, `docstrings` `406->403`, `# why:` `710->716`,
+  `touch_precision` `0.935->0.936`, `unittest_imports` `184->187` regressed, `pending` `423->438` regressed);
+  `holon-coherence` `8.2 / 10` across all `12` aspects (`8.4` 10-aspect prior basis; `82` non-test files / `13,113L`,
+  `0 / 0 / 0` docstrings/comments, `27` unpinned actions, `test_mitm_addon_sse.py` `1,316L`, `Run Make` red on
+  `3a23cfade`).
+- **Beans created:** **`0667`** (high: `5/5` Stage 3 load flakes in `test_ledger_lock.py` + `test_process_reaper.py`),
+  **`0668`** (high: Coherence `make.yml`/`test-unit.yml` `ubuntu-latest` `macOS gate`, port `HAC #478`, `Run Make` red
+  on `main`), **`0669`** (normal: Coherence SHA-pin `27` GitHub Actions), **`0670`** (normal: Coherence split
+  `test_mitm_addon_sse.py` `1,316L`).
+- **Beans extended:** **`0412`** (`0/5` logged + `0/7` active flows writing `todo/flow-*.log`, `11.43 m` unmeasured
+  `exec -> PR` gap), **`0443`** & **`0383`** (`5/5` Stage 4->5 `27–37 s` double push cancels `chore(review)` and still
+  forces `43.67 min` of `macos-latest` unit runs on `chore(calibration)` across `4/5` PRs even after `#478`), **`0176`**
+  (`unittest_imports` regressed `184 -> 187` via `#477`), **`0636`** (`pending_fragment_files` `423 -> 438`), **`0620`**
+  (`129` Coherence pending fragments + `19` historical chrono violations in `executions.jsonl`).
+
+#### 1. Per-step timing table (`5` HAC flows of `2026-12-02T23:26Z–2026-12-03T01:00Z`, `claude-agent` / `claude-opus-5-5`)
+
+| Step                                                            | Count |   Median (min) |  Longest (min) | Class                                                  |
+| :-------------------------------------------------------------- | ----: | -------------: | -------------: | :----------------------------------------------------- |
+| Pre-flight & Stage 1 intent turn                                |     0 | `not measured` | `not measured` | `not measured` (`0/5` `todo/flow-*.log`, `0412`)       |
+| Stage 2 plan stage (intent ledger -> plan ledger)               |     5 |           2.98 |           5.75 | working                                                |
+| Stage 3 admission & sync (plan commit -> exec ledger start)     |     5 |           0.57 |           1.27 | working                                                |
+| Stage 3 executor LLM turn (exec start -> `command_execution`)   |     5 |           5.84 |          15.94 | working                                                |
+| Stage 3 executor pre-push (`command_execution` -> `execute`)    |     5 |           8.61 |          11.15 | working (inflated by `test_ledger_lock` 5/5 flakes)    |
+| Stage 3 host push + Stage 4 PR create (`execute` -> PR open)    |     5 |          11.43 |          11.67 | unsplit/`not measured` (`0/5` logs; 7 PRs at `23:58Z`) |
+| Stage 4 CI registration wait (PR open -> Exec CI first start)   |     5 |           0.10 |           0.17 | waiting on CI                                          |
+| Stage 4 review pass (iter 1, PR open -> eval end + CI wait)     |     5 |          23.17 |          27.07 | working + container `ci_wait` (Exec CI `5.92–30.38 m`) |
+| Stage 4 resolver fix (`Iter 1 eval -> fix(review)` commit)      |     2 |           4.63 |           6.00 | working (`#475`, `#478`)                               |
+| Stage 4 resolver post-commit (`fix(review)` -> `chore(review)`) |     2 |           9.15 |          17.67 | working + CI settle (`#478` `17.67 m`)                 |
+| Stage 4 review pass (iter 2, `chore(review)` -> eval end)       |     2 |          20.69 |          28.43 | working + CI wait (`#475`, `#478`)                     |
+| Stage 4 dual-post & loop end (`Last eval` -> loop end)          |     5 |           0.12 |           0.14 | working                                                |
+| Stage 5 `target_sync` & carry-over CI wait (`#478` only)        |     1 |          13.92 |          13.92 | `0.42 m` work + `13.92 m` carry-over CI (`1dacd3dba`)  |
+| Stage 5 calibration work (report, reconcile, promote)           |     5 |           0.53 |           1.21 | working (excl. `#478` `13.92 m` carry-over wait)       |
+| Stage 5 final-head CI reg wait (`chore(calibration)` -> CI)     |     5 |           0.25 |           0.32 | waiting on CI                                          |
+| Stage 5 final-head CI wait (`chore(calibration)` span)          |     5 |          10.45 |          12.47 | waiting on CI (`#478` `2.37 m`; others `9.45–12.47 m`) |
+| Stage 5 total (`Review Loop end -> final CI end`)               |     5 |          12.12 |          17.75 | work + CI (`#478` `17.75 m` incl. carry-over CI)       |
+| Final CI end -> Merge (human wait)                              |     5 |           1.47 |           5.10 | waiting on a human                                     |
+| Total wall (Intent -> Stage 5 CI end)                           |     5 |          72.15 |          92.79 | `67.11–92.79 m`                                        |
+
+**Not measured (`0412` extended, `0665`/`0629`):** wrapper `todo/flow-*.log` missing on `5/5` merged and `7/7` active
+flows, leaving pre-flight, Stage 1 turn, `execute -> PR create` (`11.43 m` med) inner split, per-reviewer latencies,
+resolver inner split, container `ci_wait` vs LLM time, and wrapper post-verify unmeasured; `duration_seconds` and
+`tokens` remain `null` across all `ACT-CAL` rows.
+
+#### 2. Per-flow churn & `Stage 4->5` double-push summary (`2026-12-02`–`2026-12-03`)
+
+| PR (bean)           | CI heads / bk heads | Total checks / cancelled (`macos`) | Review iters (full+scoped) | Non-defect churn & Stage 5 CI wait                                                                                 |
+| :------------------ | :-----------------: | :--------------------------------: | :------------------------: | :----------------------------------------------------------------------------------------------------------------- |
+| `HAC #475` (`0659`) |       `5 / 3`       |           `80 / 21 (6)`            |           `1+1`            | `3` `test_ledger_lock` + `1` `test_process_reaper` Stage 3 flakes; `+27s` `4->5` push (`9` canc); Stage 5 `10.45m` |
+| `HAC #477` (`0663`) |       `3 / 2`       |            `48 / 4 (3)`            |           `1+0`            | `4` `test_ledger_lock` Stage 3 flakes; `+29s` `4->5` push (`4` canc); Stage 5 `9.45m` (`chore(calibration)`)       |
+| `HAC #478` (`0403`) |       `7 / 5`       |           `107 / 22 (5)`           |           `1+1`            | `1` `test_ledger_lock` flake; `+14s/+4s` `4->5` push (`11` canc); `13.92m` sync carry-over; Stage 5 **`2.37m`**    |
+| `HAC #479` (`0608`) |       `3 / 2`       |            `48 / 3 (3)`            |           `1+0`            | `4` `test_ledger_lock` Stage 3 flakes; `+37s` `4->5` push (`3` canc); Stage 5 `12.47m` (`chore(calibration)`)      |
+| `HAC #480` (`0660`) |       `3 / 2`       |            `48 / 4 (3)`            |           `1+0`            | `3` `test_ledger_lock` Stage 3 flakes; `+29s` `4->5` push (`4` canc); Stage 5 `11.30m` (`chore(calibration)`)      |
+
+- **Totals across the 5 flows:** `14/21` (`66.7%`) CI-tested heads were bookkeeping/sync commits, `54/331` (`16.3%`)
+  check-runs were cancelled (`20` on `macos-latest`), `15+` Stage 3 `test_ledger_lock` flakes occurred across `5/5`
+  flows, and `43.67 min` of `macos-latest` Stage 5 CI ran on `chore(calibration)` across `4/5` PRs due to the `27–37 s`
+  Stage 4->5 double push.
+
+#### 3. Ranked suggestions
+
+1. **`0443` & `0383`** (high, extended): Eliminate the `27–37 s` Stage 4->5 `chore(review)` -> `chore(calibration)`
+   double push (or walk past cancelled bookkeeping parents in `ci_bookkeeping_chain.py`). Even after `#478` landed,
+   `5/5` PRs still cancelled `chore(review)` and `4/5` still ran `9.45–12.47 min` (`43.67 min` total) of `macos-latest`
+   unit tests on `chore(calibration)`.
+2. **`0667`** (high, new): Fix Stage 3 multi-flow load flakiness in
+   `test_ledger_lock.py::test_concurrent_process_appends_do_not_interleave` (`5/5` flows, `15+` failures) and
+   `test_process_reaper.py::test_a_halted_run_leaves_no_child_and_stops_its_container`, saving ~`3–8 min`/flow of Stage
+   3 pre-push retry churn.
+3. **`0668`** (high, new): Port `HAC #478` (`ubuntu-latest` `macOS gate` job + `runs-on` redirect) to `holon-coherence`
+   (`make.yml`, `test-unit.yml`), where `Run Make` failed on `main` (`3a23cfade`) after `make (macos-latest)` cancelled
+   at `17m28s` queueing.
+4. **`0412`** (normal, extended): Have `run_holon_flow.py` own and append `todo/flow-<slug>.log` with UTC timestamps so
+   flows (`0/5` logged here, `0/7` active) do not lose `execute -> PR create` (`11.43 m` med) and inner step
+   diagnostics.
+5. **`0636` & `0620`** (high, extended): Configure `HOLON_LEDGER_BOT_TOKEN` and drain `438` HAC (`0636`) + `129`
+   Coherence (`0620`, plus `19` historical chrono violations) pending ledger fragments.
+6. **`0176`** (high, extended): Remove all `unittest` imports (`184 -> 187` regression from `#477` split).
+7. **`0669` & `0670`** (normal, new): SHA-pin Coherence's `27` unpinned GitHub Actions (`0669`) and split
+   `tests/test_mitm_addon_sse.py` (`1,316L`, `0670`).
+
+#### 4. Examined and found in order
+
+- `HAC/main` (`bb33b869c`) is 100% green (`Test - Unit` completed `success` at `01:06:51Z`), `0/50` reverts, `0` bare
+  `except:`, and `#478`'s `ubuntu-latest` `macOS gate` skipped `macos-latest` unit legs in `10 s` (`2.37 m` Stage 5 CI)
+  once its parent CI succeeded (`1dacd3dba`).
+- `#477` cut `test_local_llm.py` (`1,289L`) below `700L`, `#479` & `#480` reduced HAC docstrings (`406->403`) and grew
+  `# why:` (`710->716`), and `touch_set_precision_mean` improved (`0.935->0.936`).
+- `unimported` modules reported by `ecosystem_audit.py` (`decomposition_summary` in HAC; `proxy.normalise`,
+  `proxy.translation` in Coherence) were checked and confirmed active (lazy-exported / package `__init__.py`
+  re-exports), not dead code.
+
 ### 2026-12-02T23:02:17Z — Fifth-Merge Audit
 
 - **Trigger:** fifth merge (`6` target PRs merged since the `2026-12-01T12:48:01Z` entry: `holon-coherence` `#105`

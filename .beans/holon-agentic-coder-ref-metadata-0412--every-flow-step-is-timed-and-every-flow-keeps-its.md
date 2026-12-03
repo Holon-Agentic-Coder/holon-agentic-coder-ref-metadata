@@ -11,7 +11,7 @@ tags:
   - timing
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-12-02T23:01:41Z
+updated_at: 2026-12-03T01:13:26Z
 ---
 
 ## Why
@@ -268,3 +268,16 @@ Instrumentation gaps from section 4 of `todo/flow-time-audit-2026-11-26.md`:
   5. Wrapper post-verify polling lines (`Verifying Pull Request & Calibration Integrity`) at the tail of
      `todo/flow-*.log` carry no UTC timestamps.
   6. Per-stage and per-turn token usage remains unrecorded (`0629`).
+
+### Update (2026-12-03 fifth-merge audit, `5` HAC PRs `#475`, `#477`, `#478`, `#479`, `#480`)
+
+- **Logging regression (`0/5` logged):** **`0/5`** newly merged flows (`#475`, `#477`–`#480`) and **`0/7`** active flows
+  (`0664`, `0647`, `0656`, `0652`, `0665`, `0663`, `0661`, verified via `lsof` showing stdout on `/dev/ttys004`) wrote
+  `todo/flow-<slug>.log`. Once `post-pr-merge` pruned the merged worktrees, all wrapper and stage logs vanished, leaving
+  only `holon-knowledge/ledger/pending/` timestamps and GitHub commit/check timestamps.
+- **Unmeasured `55.6 min` bottleneck:** `Execute commit -> PR created` jumped from `0.67 min` (`2026-12-02`) to
+  **`11.43 min` median (`7.07–11.67 min`, `55.6 min` across 5 PRs)**, with `7` parallel flows (`#476`–`#482`) all
+  creating PRs within `11 s` (`23:58:09Z–23:58:20Z`). Without `todo/flow-*.log`, container teardown vs host
+  `publish_new_child_branches` vs Stage 4 `target_sync`/checkout vs `gh pr create` cannot be separated.
+- Pre-flight, Stage 1 turn, per-reviewer latencies, resolver inner split, container `ci_wait` vs LLM time, and wrapper
+  post-verify also remain `NOT_MEASURED` (`0/5`).

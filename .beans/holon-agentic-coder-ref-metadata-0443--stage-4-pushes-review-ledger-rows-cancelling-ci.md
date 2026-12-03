@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-25T03:08:00Z
-updated_at: 2026-12-02T23:01:41Z
+updated_at: 2026-12-03T01:13:27Z
 ---
 
 ## Problem
@@ -148,3 +148,14 @@ via the Holon flow.
   **`7.30–30.03 min` (`med 30.00 min`, `157.0 min` total)** across the 7 flows, timing out at `1800 s` on `#105`,
   `#471`, `#472`, and `#474`. Batching the final Stage 4 ledger commit with Stage 5 (also Bean `0383`) or walking past
   cancelled bookkeeping parents eliminates all `7` redundant Stage 5 full runs.
+
+## Audit evidence, 2026-12-03 (fifth-merge audit, `#475`, `#477`, `#478`, `#479`, `#480`)
+
+- **`5/5` PRs still hit the `27–37 s` Stage 4->5 double push**, cancelling **`31`** check-runs on `chore(review)`
+  (`#475`: `+27 s`, `9` canc; `#477`: `+29 s`, `4` canc; `#478`: `+14 s` to `sync:` + `+4 s` to carry-over, `11` canc;
+  `#479`: `+37 s`, `3` canc; `#480`: `+29 s`, `4` canc).
+- Crucially, this proves `#478` (`0403` ubuntu `macOS gate`) alone does NOT eliminate Stage 5 macOS runs: on **`4/5` PRs
+  (`#475`, `#477`, `#479`, `#480`)**, cancelling `chore(review)` broke `ci_bookkeeping_chain.py` and forced full
+  `macos-latest` unit runs (**`9.45–12.47 min`**, **`43.67 min` total**) on `chore(calibration)`. (`#475` also had `12`
+  checks cancelled on `fix(review)` `390b802d6` `37 s` later by `chore(review)` `eca50d579`; `#478` had `11` checks
+  cancelled on `fix(review)` `c1eb71c58` `3 s` after CI started by `854bc3fc9`.)

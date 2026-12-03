@@ -9,7 +9,7 @@ tags:
   - ci
   - ledger
 created_at: 2026-11-27T08:03:26Z
-updated_at: 2026-11-28T00:03:58Z
+updated_at: 2026-12-03T01:13:27Z
 ---
 
 ## Notes
@@ -30,6 +30,10 @@ updated_at: 2026-11-28T00:03:58Z
 - **Audit update (`2026-11-28T00:01Z`, `bcad21c86e`):** Pending fragments grew another `+24` (`#86..#88, #90..#94`) to
   **105 `.jsonl` files** (**881 rows**: `35` files each under `intents/`, `plans/`, `executions/`) while
   `HOLON_LEDGER_BOT_TOKEN` remains unset (recent `promote-ledger.yml` runs on `bcad21c86` emit the warning and no-op).
+- **Audit update (`2026-12-03`, `3a23cfade`):** `ecosystem_audit.py` reports **`129` pending fragment files (`1,372`
+  rows)** and **`19` historical chronological violations** (`2026-10-30..31` rows at lines `51..68`) in
+  `holon-knowledge/ledger/executions.jsonl` (`ecosystem_audit.py` reports `chrono_bad=16` under its comparison). Also
+  normalise those historical `executions.jsonl` rows when draining.
 - **Proposed Change**: Configure `HOLON_LEDGER_BOT_TOKEN` on `Holon-Agentic-Coder/holon-coherence` (or run
   `promote-ledger.yml` via `workflow_dispatch` once configured) and drain all 27 pending fragments into canonical
   `holon-knowledge/ledger/{intents,plans,executions}.jsonl`.

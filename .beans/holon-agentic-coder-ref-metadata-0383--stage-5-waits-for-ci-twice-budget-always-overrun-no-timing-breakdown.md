@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-23T12:40:00Z
-updated_at: 2026-12-02T23:01:41Z
+updated_at: 2026-12-03T01:13:26Z
 ---
 
 ## Problem
@@ -318,3 +318,9 @@ not the flow engine. The other recommendations for the whole flow are listed in 
   `157.0 min` total)** and Stage 5 total took **`8.25–31.12 min` (`med 30.95 min`)**, hitting the `1800 s` wait budget
   on `#105`, `#471`, `#472`, and `#474` because the `24–38 s` Stage 4->5 double push invalidated `bookkeeping-gate`
   (Bean `0443`) and `macos-latest` runners were starved (Bean `0403`).
+- **Audit evidence (`2026-12-03`, `5` HAC PRs `#475`, `#477`, `#478`, `#479`, `#480`):** Even after `#478` (`0403`)
+  landed the `ubuntu-latest` `macOS gate`, **`4/5` PRs (`#475`, `#477`, `#479`, `#480`) still ran full `9.45–12.47 min`
+  (`43.67 min` total) `macos-latest` unit tests on `chore(calibration)`** because the `27–37 s` Stage 4->5 double push
+  cancelled `chore(review)` and made `ci_bookkeeping_chain.py` refuse skipping `chore(calibration)`. Only `#478` itself
+  skipped `macos-latest` in `2.37 min` (`10s` per macOS leg) — and only because its Stage 5 `target_sync` carry-over had
+  already waited `13.92 min` for `1dacd3dba` to pass all `18` checks first.

@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-11-23T08:05:48Z
+updated_at: 2026-12-03T01:13:26Z
 ---
 
 ## Problem
@@ -60,3 +60,10 @@ after PR #230 merges.
 
 > 2026-11-23: stale worktree deleted 2026-11-23; restart from current main. Backup:
 > todo/stale-worktree-backups/flow-remove-unittest-pytest-only-2026-11-23.bundle
+
+## Audit (2026-12-03, fifth-merge audit)
+
+- `ecosystem_audit.py` at `holon-agentic-coder@bb33b869c` flagged a baseline latch regression: `tests.unittest_imports`
+  increased **`184 -> 187` (`+3`)** after `HAC #477` split `test_local_llm.py` (`1,289L`) into `test_local_llm.py`,
+  `test_local_llm_config.py`, `test_local_llm_health.py`, and `test_local_llm_rewrites.py`, each preserving
+  `import unittest` and `unittest.TestCase`.
