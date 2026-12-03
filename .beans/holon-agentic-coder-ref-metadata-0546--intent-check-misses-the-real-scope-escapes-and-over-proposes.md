@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0546
 title: "holon intent-check misses the files plans actually escape into and over-proposes test files"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - touch-set
   - holon-agentic-coder
 created_at: 2026-11-26T21:08:00Z
-updated_at: 2026-12-03T13:35:03Z
+updated_at: 2026-12-03T14:57:11Z
 ---
 
 ## Problem
@@ -122,3 +122,22 @@ and the prompt templates. Add this escape to the replay set (see the Proposed fi
   `intent.scope`.
 - Add a `module_budgets.json` `< 40L` headroom warning / `(new)` sibling helper proposal to `holon intent-check` (and
   `run_holon_flow.py` pre-flight under `0685`).
+
+## Acceptance Criteria
+
+- [ ] `holon intent-check` proposes `flow/lazy_exports.py` / `flow/lazy_exports_review.py` for scoped `flow/` /
+      `flow/review/` modules and `.github/workflows/README.md` + `tests/test_ci_bookkeeping_wiring.py` for scoped
+      `.github/workflows/*.yml` files (when present in the worktree).
+- [ ] `holon intent-check` warns when any scoped Python source file has `< 40` lines of remaining headroom under
+      `holon-config/hygiene/module_budgets.json` or any scoped test file is `>= 900` lines (near the 1000-line test
+      cap).
+- [ ] Proposal ranking/capping and AST import-time caller detection are completed in a follow-up slice.
+- [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
+
+## Resolution
+
+- **Slice 1 (launched in Slot 7, `hac-intent-check-lazy-budget-warnings`):** Launched `holon flow` with
+  `todo/intent-0546-hac-intent-check-lazy-budget-warnings.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0546.json`) targeting `apps/holon-agentic-coder/main` to add `flow/lazy_exports*.py` +
+  `.github/workflows/` companion rules and `<40L` / `>=900L` headroom warnings in `intent_scope_check.py`,
+  `intent_scope_graph.py`, `tests/test_intent_scope_check.py`, and `tests/cli/test_intent_check_cli.py`.
