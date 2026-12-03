@@ -10,7 +10,7 @@ tags:
   - flow
   - quota
 created_at: 2026-12-03T17:08:10Z
-updated_at: 2026-12-03T23:26:10Z
+updated_at: 2026-12-03T23:58:26Z
 ---
 
 ## Problem
@@ -39,3 +39,13 @@ primary runs and intra-run quota step-downs.
 - [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
 
 ## Resolution
+
+- **PR Ready (`hac-antigravity-omit-effort`):**
+  [PR #556](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/556) completed all 5 stages cleanly
+  (`antigravity-agent` / `gemini-4-neon`), updating `runners/antigravity.py` and `agent_runner.py`
+  (`AntigravityAgentRunner.compose_cmd`) to omit `--effort` when unsupported by the selected or stepped-down fallback
+  model (`gemini-4-argon` and siblings) with hermetic coverage in `test_agent_runner.py`, `test_runner_specs.py`, and
+  `test_models_cli.py`. Verified via `pr_readiness.py 556` (`READY`, head `0145a063b48a22f46412e65faf956ba60be44eb8`,
+  `MERGEABLE / CLEAN`, consensus `APPROVED`, `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796340447-hac-antigravity-omit-effort/P-1796340470-ANA-G4N_calibration.md`, Predicted EV `62.92` / Actual EV
+  `74.43`, ΔEV `+11.51`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for human maintainer merge.

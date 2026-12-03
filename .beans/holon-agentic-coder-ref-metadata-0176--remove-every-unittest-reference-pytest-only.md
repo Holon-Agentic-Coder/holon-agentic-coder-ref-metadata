@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-03T23:51:50Z
+updated_at: 2026-12-03T23:58:26Z
 ---
 
 ## Problem
@@ -347,3 +347,8 @@ after PR #230 merges.
   `todo/intent-coverage-0176.json`) migrating `tests/test_review_loop.py` (`802L`, preserving all shared helpers for
   downstream review tests while staying `<= 850L`) off `unittest` / `unittest.mock` to pure `pytest` (`0` overlap across
   all active flows and open READY PRs).
+- **Batch 26 (Slot 4 backfill, `hac-pytest-migrate-unittest-b26`):** Queuing `holon flow` with
+  `todo/intent-0176-hac-pytest-migrate-unittest-b26.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0176.json`) migrating `tests/executor_fixtures.py` (`333L`) and
+  `tests/flow/decomposition_fakes.py` (`84L`) off `unittest` / `unittest.mock` to pure `pytest` (`0` overlap across all
+  active flows and open READY PRs).
