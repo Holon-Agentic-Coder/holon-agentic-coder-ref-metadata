@@ -9,7 +9,7 @@ tags:
   - resilience
   - error-handling
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T13:06:49Z
+updated_at: 2026-12-03T15:01:51Z
 ---
 
 ## Problem
@@ -75,9 +75,15 @@ modules call `sys.exit(1)` instead of raising domain exceptions, `GitHubAdapter`
   - **Status**: Worktree and branches pruned. Bean stays `in-progress` for remaining silent catch
     (`launcher/containers.py`), library `sys.exit(...)` removals (`agent_runner.py`, `launcher/mounts.py`), and
     `GitHubAdapter.gh()` `parse_gh_json` / `proxy_env` fixes.
-- **Slice 3 (`hac-containers-silent-except-gh-adapter`, Slot 5 backfill):** Launched `holon flow` via
-  `todo/intent-0534-hac-containers-silent-except-gh-adapter.json` (`todo/intent-coverage-0534.json`) on
-  `antigravity-agent` / `gemini-4-neon` to eliminate the final silent `except Exception: pass` in
-  `launcher/containers.py` with redacted warning logging and harden `flow/github/adapter.py` (`parse_gh_json` in
-  `open_or_update()` and `self.proxy_env` forwarding in `gh()`). Library `sys.exit(1)` removal in `agent_runner.py`
-  remains deferred to Slice 4 after concurrent annotation PRs merge.
+- **Slice 3 ([PR #515](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/515), READY for merge):**
+  Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-0534-hac-containers-silent-except-gh-adapter.json`, run as `hac-containers-silent-except-gh`) replacing
+  the final silent `except Exception: pass` in `launcher/containers.py` with redacted warning logging and hardening
+  `flow/github/adapter.py` (`parse_gh_json` in `open_or_update()` and `self.proxy_env` in `gh()`), with unit tests in
+  `tests/flow/github/test_adapter.py` and `tests/test_container_cleanup_logging.py`. Library `sys.exit(1)` removal in
+  `agent_runner.py` stays deferred to Slice 4. Unused truncated stub `flow-hac-containers-silent-except-gh-adapter`
+  removed.
+  - **Readiness (`pr_readiness.py 515`):** Head `8bd3d22ec5fab9066db3edf8390aa13a87be82ff`, Consensus `APPROVED`
+    (`2d654838`, 3/3 reviewers), `18/18` CI `SUCCESS`, Stage 5 calibration at
+    `plans/I-1796303284-hac-containers-silent-except-gh/P-1796303309-ANA-G4N_calibration.md`,
+    `gates: consensus=ok, calibration=ok, pipeline=ok`. Awaiting human merge.
