@@ -987,6 +987,34 @@ def _notify_outcome(intent_path: Path, exit_code: int, target_worktree: Path) ->
         pass
 
 
+ACTUAL_EV_PATTERN = re.compile(r"\b(?:Actual|Calibration) EV\s*:\s*(-?\d+(?:\.\d+)?)")
+PREDICTED_EV_PATTERN = re.compile(r"(?:\bPredicted EV\s*:|\(EV=)\s*(-?\d+(?:\.\d+)?)")
+
+
+def last_number(output: str, pattern: re.Pattern) -> float | None:
+    matches = pattern.findall(output)
+    return float(matches[-1]) if matches else None
+
+
+def parse_overlapping_local_flows(output: str) -> list[str]:
+    refusals = [line for line in output.splitlines() if OVERLAP_REFUSAL in line]
+    if not refusals:
+        return []
+    return sorted(set(re.findall(r"local flow on branch (\S+)", refusals[-1])))
+
+
+def park_action(slug: str, outcome: dict, worktree: Path | None, prs: list[int], flows: list[str]) -> str:
+    blockers = [f"PR #{number}" for number in prs] + [f"local flow {branch}" for branch in flows]
+    checkpoint = (
+        worktree / f".holon/flow/checkpoint-{slug}.json" if worktree else Path(f".holon/flow/checkpoint-{slug}.json")
+    )
+    intent = outcome.get("intent") or "<intent.json>"
+    return (
+        f"park: Stage 3 overlap refusal; wait for {', '.join(blockers) or 'the overlapping flow'} to merge or finish, "
+        f"then resume with: holon flow {intent} --checkpoint {checkpoint}"
+    )
+
+
 def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | None) -> dict:
     """The deterministic state record a resuming driver reads (``.subagent/flow_<slug>_state.json``)."""
     import re as _re
@@ -1003,12 +1031,16 @@ def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | 
     consensus = next(
         (line.strip() for line in reversed(output.splitlines()) if _re.search(r"consensus", line, _re.I)), None
     )
-    ev = None
-    for match in _re.finditer(r"\bEV\b\s*[:=]?\s*(-?\d+(?:\.\d+)?)", output):
-        ev = float(match.group(1))
+    calibration_ev = last_number(output, ACTUAL_EV_PATTERN) if "calibrate" in stages else None
+    predicted_ev = last_number(output, PREDICTED_EV_PATTERN)
     merge_state = verification.get("merge_state")
     problems = verification.get("problems", [])
-    if exit_code == 0 and merge_state == "MERGED":
+    parked = exit_code != 0 and is_overlap_refusal(output)
+    blocking_prs = parse_overlapping_prs(output) if parked else []
+    blocking_flows = parse_overlapping_local_flows(output) if parked else []
+    if parked:
+        next_action = park_action(slug, outcome, worktree, blocking_prs, blocking_flows)
+    elif exit_code == 0 and merge_state == "MERGED":
         next_action = "run post-pr-merge"
     elif exit_code == 0:
         next_action = "maintainer merges the pull request"
@@ -1018,14 +1050,17 @@ def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | 
         next_action = "diagnose the flow failure and resume from the checkpoint"
     return {
         "slug": slug,
-        "status": "completed" if exit_code == 0 else "failed",
+        "status": "completed" if exit_code == 0 else "parked" if parked else "failed",
         "exit_code": exit_code,
         "pr_number": pr.get("number"),
         "pr_url": pr.get("url"),
         "stage_reached": stages[-1] if stages else None,
         "completed_stages": stages,
         "consensus": consensus,
-        "calibration_ev": ev,
+        "calibration_ev": calibration_ev,
+        "predicted_ev": predicted_ev,
+        "blocking_prs": blocking_prs,
+        "blocking_flows": blocking_flows,
         "calibration_files": verification.get("calibration", []),
         "mergeable": verification.get("mergeable"),
         "merge_state": merge_state,
@@ -1167,6 +1202,7 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         bean=args.bean,
     )
     outcome["step_log"].close_open("stopped")
+    outcome.setdefault("intent", str(args.intent))
     if not args.dry_run:
         slug = parse_intent_file(args.intent)["slug"]
         flow_worktree = resolve_flow_worktree(args.target_worktree, slug)

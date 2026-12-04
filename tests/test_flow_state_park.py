@@ -1,0 +1,66 @@
+import json
+import sys
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+import run_holon_flow as rhf  # noqa: E402
+
+PLAN_LINE = "Stage 2 completed: planner agent produced 'plans/I-1/P-2.md' on 'I-1/P-2/_' (EV=38.42)."
+CALIBRATION_LINE = "Predicted EV: 53.71 | Actual EV: 69.81 (ΔEV: +16.10)"
+REFUSAL = (
+    "Stage 3 refused: the touch set overlaps pull request #577 (branch I-9/P-9/E-9/_) on a.py; "
+    "pull request #571 (branch I-8/P-8/E-8/_) on b.py; local flow on branch I-7/P-7/_ "
+    "(worktree /w/flow-x) on c.py; finish or merge that flow first, or rerun with --allow-overlap."
+)
+
+
+def _worktree_with_stages(tmp_path, slug, stages):
+    checkpoint = tmp_path / ".holon" / "flow" / f"checkpoint-{slug}.json"
+    checkpoint.parent.mkdir(parents=True)
+    checkpoint.write_text(json.dumps({"completed_stages": stages}))
+    return tmp_path
+
+
+def test_a_flow_stopped_after_the_plan_records_no_calibration_ev(tmp_path):
+    worktree = _worktree_with_stages(tmp_path, "demo", ["intent", "plan"])
+    state = rhf.build_flow_state("demo", 1, {"output": PLAN_LINE}, worktree)
+    assert state["calibration_ev"] is None
+    assert state["predicted_ev"] == 38.42
+
+
+def test_a_calibrated_flow_records_the_actual_ev(tmp_path):
+    stages = ["intent", "plan", "execute", "review", "calibrate"]
+    worktree = _worktree_with_stages(tmp_path, "demo", stages)
+    state = rhf.build_flow_state("demo", 0, {"output": f"{PLAN_LINE}\n{CALIBRATION_LINE}\n"}, worktree)
+    assert state["calibration_ev"] == 69.81
+    assert state["predicted_ev"] == 53.71
+
+
+def test_actual_ev_text_without_a_completed_calibrate_stage_is_ignored(tmp_path):
+    worktree = _worktree_with_stages(tmp_path, "demo", ["intent", "plan", "execute", "review"])
+    state = rhf.build_flow_state("demo", 1, {"output": CALIBRATION_LINE}, worktree)
+    assert state["calibration_ev"] is None
+
+
+def test_an_overlap_refusal_parks_the_flow_and_names_its_blockers(tmp_path):
+    worktree = _worktree_with_stages(tmp_path, "demo", ["intent", "plan"])
+    outcome = {"output": f"{PLAN_LINE}\n{REFUSAL}\n", "intent": "intent.json"}
+    state = rhf.build_flow_state("demo", 1, outcome, worktree)
+    assert state["status"] == "parked"
+    assert state["blocking_prs"] == [571, 577]
+    assert state["blocking_flows"] == ["I-7/P-7/_"]
+    assert state["next_action"].startswith("park:")
+    assert "PR #571" in state["next_action"] and "PR #577" in state["next_action"]
+    assert "local flow I-7/P-7/_" in state["next_action"]
+    assert f"--checkpoint {worktree / '.holon/flow/checkpoint-demo.json'}" in state["next_action"]
+    assert "holon flow intent.json" in state["next_action"]
+
+
+def test_a_failure_without_an_overlap_refusal_still_reads_failed(tmp_path):
+    state = rhf.build_flow_state("demo", 1, {"output": "boom"}, None)
+    assert state["status"] == "failed"
+    assert state["blocking_prs"] == [] and state["blocking_flows"] == []
+    assert state["next_action"] == "diagnose the flow failure and resume from the checkpoint"
