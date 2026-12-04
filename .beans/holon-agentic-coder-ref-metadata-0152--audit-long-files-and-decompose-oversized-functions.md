@@ -11,7 +11,7 @@ tags:
   - holon-agentic-coder
   - holon-coherence
 created_at: 2026-10-25T07:35:41Z
-updated_at: 2026-12-04T02:39:53Z
+updated_at: 2026-12-04T03:19:49Z
 ---
 
 ## Problem
@@ -141,6 +141,12 @@ audit script is flow intent 0152 (`audit-function-length-script`).
 
 > 2026-11-23: stale worktree deleted 2026-11-23; restart from current main. Backup:
 > todo/stale-worktree-backups/flow-audit-function-length-script-2026-11-23.bundle
+
+> 2026-12-04: loop.py slice (`hac-split-loop-py`) parked before launch: blocked by the in-flight
+> `hac-batch-stage4-pushes` flow (Stage 2 at 2026-12-04T03:19:49Z), whose scope holds `flow/review/loop.py`,
+> `tests/flow/review/test_loop.py`, `test_sync_points.py`, `test_conflict_gate.py`, `test_carried_finding_clean_tree.py`
+> and `flow/test_calibrate_sync_refs.py`. Launch fresh from `origin/main` with `todo/intent-0152-hac-split-loop-py.json`
+> and `--bean 0152` once that PR merges (re-run intent-check first; loop.py will have changed).
 
 ## Resolution
 

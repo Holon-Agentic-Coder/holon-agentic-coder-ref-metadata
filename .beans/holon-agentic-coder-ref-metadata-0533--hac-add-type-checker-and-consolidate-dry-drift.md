@@ -64,3 +64,7 @@ legacy `os.environ` mutations plus dead shims remain.
   `apps/sandbox-executor/pyproject.toml`, and `.github/workflows/*.yml` still contain **zero** `mypy` or `pyright`
   configuration or CI invocation (`ecosystem_audit.py` matched only `.mypy_cache` inside `pyproject.toml:28`
   `task clean`). Static type checking remains completely un-gated in CI despite `99.6%` (`3,862/3,877`) return typing.
+- **Slice hac-typecheck-ci-job (2026-12-04T03:05:15Z)**: intent-check proposed `.github/workflows/README.md` and
+  `apps/sandbox-executor/tests/test_ci_bookkeeping_wiring.py`; both left out of scope because the live
+  hac-bookkeeping-missing-run flow owns them, and the new hygiene step uses the exact bookkeeping guard the wiring test
+  already requires.
