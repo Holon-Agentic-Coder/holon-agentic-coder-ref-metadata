@@ -7,10 +7,17 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-04T04:26:43Z
-updated_at: 2026-12-04T04:26:43Z
+updated_at: 2026-12-04T05:10:00Z
 ---
 
 ## Notes
+
+- parked 2026-12-04T05:10:00Z: blocked by PR #568 (flow hac-split-review-loop-entry) on
+  apps/sandbox-executor/src/sandbox_executor/entrypoint/review_loop.py (Stage 3 admission refusal; intent + plan done,
+  plan P-1796360698-CLA-CO5.5 in checkpoint). The pre-push gate's only call site is _verify_before_push in
+  review_loop.py, so the overlap cannot be designed out. Resume from checkpoint (--checkpoint
+  apps/holon-agentic-coder/flow-hac-resolver-flaky-rerun/.holon/flow/checkpoint-hac-resolver-flaky-rerun.json) when PR
+  #568 merges.
 
 ## Resolution
 
