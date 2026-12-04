@@ -1,0 +1,30 @@
+---
+# holon-agentic-coder-ref-metadata-0709
+title: "Coherence: decompose normalize_anthropic_request (CC 24, nesting 6), the real max-CC hotspot"
+status: todo
+type: task
+priority: high
+created_at: 2026-12-04T05:24:32Z
+updated_at: 2026-12-04T05:24:32Z
+---
+
+## Notes
+
+Measured 2026-12-04T05:24:59Z by the fifth-merge audit (`docs/ecosystem-audit-report-2026-12-04T05-24-59Z.md`) at
+`holon-coherence@74d5864`: the max-CC function is
+`src/holon_coherence/proxy/normalise/anthropic.py:normalize_anthropic_request` (line 18, **CC 24, nesting 6**), not
+`ab_testing/evaluation.py` (its worst functions `_verify_paired_semantic_parity` / `_aggregate_dual_scorecard` are CC
+18). Bean 0707 and its in-flight flow `flow-coh-split-ab-evaluation` target evaluation.py, so after it merges the repo
+max CC stays 24 and Aspect 3 (Complexity) stays at 8.0. Next hotspots: `host_local.detect_host_addresses` 17,
+`commands/runner.execute_interactive_process` 16, `host_local.decide_rewrite` 16.
+
+Expected gain: coherence Aspect 3 8.0 -> ~9.0 together with 0707; cost: one small flow (one module plus its tests).
+
+## Acceptance
+
+- `normalize_anthropic_request` is split into named steps; no function in `src/holon_coherence` has CC >= 15 or
+  nesting > 4 once 0707 has also landed.
+- The existing CC ratchet (or a new one) fails when any function exceeds the new ceiling.
+- Behaviour unchanged; `uv run pytest` green.
+
+## Resolution

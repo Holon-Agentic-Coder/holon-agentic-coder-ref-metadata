@@ -10,7 +10,7 @@ tags:
   - orchestration
   - holon-agentic-coder
 created_at: 2026-11-27T11:53:10Z
-updated_at: 2026-11-27T11:54:38Z
+updated_at: 2026-12-04T05:25:15Z
 ---
 
 ## Problem
@@ -41,5 +41,9 @@ resuming a newer plan, and auto-resume from the failed stage (up to a bounded re
 - Maintainer directive (2026-11-27): until the flow engine self-recovers automatically, operators manually kick off
   resumes whenever a flow breaks until the whole 5-stage flow completes.
 - Related: Beans `0424`, `0618`, `0624`, `0625`, `0396`, `0397`.
+
+Audit 2026-12-04T05:24:59Z: driverless idle in this wave. coherence #106/#107 opened their PRs at 01:03-01:04Z and Stage
+4 only started at 03:03Z (**~2h idle**, drivers ended with the session, CF-0105); HAC #569 sat between plan (00:51Z) and
+Stage 3 (03:04Z) for **2h12m**. Engine self-resume would have saved ~6h of flow wall across 3 flows.
 
 ## Resolution

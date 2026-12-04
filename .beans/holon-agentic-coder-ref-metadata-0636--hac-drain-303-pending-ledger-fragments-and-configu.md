@@ -9,7 +9,7 @@ tags:
   - ci
   - ledger
 created_at: 2026-11-27T15:53:29Z
-updated_at: 2026-12-04T02:53:39Z
+updated_at: 2026-12-04T05:25:16Z
 ---
 
 ## Notes
@@ -48,6 +48,9 @@ updated_at: 2026-12-04T02:53:39Z
 
 - Drains 303 unpromoted fragment files (`4,357` rows) into canonical HAC ledgers and stops daily `::warning::` misses.
 - Cost: repository secret configuration + one `workflow_dispatch` run.
+
+Audit 2026-12-04T05:24:59Z: `pending_fragment_files` **690 -> 714** (`8,609` rows, `+291` vs baseline 423), still the
+only latched-metric regression on HAC; coherence 132 -> 138 files / 1,424 rows.
 
 ## Acceptance Criteria
 

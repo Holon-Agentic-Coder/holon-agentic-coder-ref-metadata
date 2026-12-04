@@ -5,6 +5,38 @@ first.
 
 ## Entries
 
+### 2026-12-04T05:26:20Z — Fifth-Merge Audit (`holon-agentic-coder` + `holon-coherence`)
+
+- **Trigger:** fifth merge; 10 target PRs since the `2026-12-04T02:54:32Z` entry: HAC `#566` `b058d067f`, `#569`
+  `94dee40a8`, `#570` `26c43928a`, `#572` `8d7073b41`, `#573` `d8afb5aa3`, `#574` `3d29f5509`, `#575` `2f8ed67c0`,
+  `#576` `6e62edc5e` (last merged `HAC #576`); coherence `#106` `c0d7d04`, `#107` `74d5864` (last merged `COH #107`).
+  The next count of five starts here.
+- **Evidence weighed:** `ecosystem_audit.py` in throwaway detached `origin/main` worktrees of both targets (JSON
+  `todo/ecosystem-audit-report-2026-12-04T05-24-59Z-hac.json` / `-coh.json`, HAC vs `todo/ecosystem-baseline-hac.json`),
+  9 `todo/flow-*.log` (no log for #566), PR commit times and 468 GitHub workflow runs, `coordinator-failures.jsonl`
+  (CF-0105..CF-0107 new).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-04T05-24-59Z.md](../docs/ecosystem-audit-report-2026-12-04T05-24-59Z.md). HAC
+  12-aspect mean **8.68** (+0.01): Clean Code 7.9 -> 8.4 (mypy CI gate #572), Extensibility 8.3 -> 8.4, Security 9.2 ->
+  9.3 (#574), Observability 7.9 -> 8.0, Self-improvement 8.9 -> 9.1 (held-out pass@1 measured, 8/8), Resilience 9.6 ->
+  9.4 (4 quota step-down halts, 3 driverless idles), Loop efficiency 7.2 -> 6.6 (median flow wall 45 -> ~114m, 21.2%
+  cancelled runs, 5/8 PRs needed review fixes). Coherence mean **8.23** (+0.03): Verification 8.6 -> 8.8 (#107), Loop
+  6.8 -> 7.0, Security 8.8 -> 8.7 (29 unpinned actions). Only HAC Verification (9.7) is at or above 9.5. Latch: 11
+  improved, 4 unchanged, 1 regressed (`pending_fragment_files` 714).
+- **Beans created:** **0709** (high: coherence max CC 24 is `normalize_anthropic_request`, not evaluation.py which 0707
+  targets), **0710** (flow log doubles every line after a wrapper resume), **0711** (coherence tests >900L), **0712**
+  (coherence silent/broad excepts), **0713** (HAC 260 shallow wrappers), **0714** (HAC EV error median 13.4), **0715**
+  (held-out benchmark saturated at 8/8, absent for coherence).
+- **Beans extended:** 0630 (~6h driverless idle across coh #106/#107 and HAC #569), 0703 (#570 post-calibration Nit cost
+  12m and 27 cancelled runs), 0413 (5/8 first-pass review defects), 0443 (89/420 cancelled), 0636 (714 pending), 0648
+  (intent-scope repeats CF-0106, CF-0107 and unlogged #573 halt — high), 0669 (29 unpinned), 0478 (review iteration 1
+  median 27m, max 52m). Not edited because another session holds uncommitted edits: 0697 (4 flows halted at 03:10-03:12Z
+  on the argon step-down) and 0707.
+- **Ranked suggestions:** 0697/0640, 0630, 0443/0478/0703/0413, 0709+0707, 0531/0543/0152/0684/0537/0713,
+  0636/0620/0682/0710, 0669/0532, 0706/0711/0712/0527/0530, 0714/0715, 0153/0608/0533/0223/0534.
+- **Examined and in order:** 0 reverts in both repos; coherence #106/#107 took 1 review iteration each with 0 CI
+  failures and 0 cancelled runs; #575 and #576 took 1 review iteration each.
+
 ### 2026-12-04T02:54:32Z — Fifth-Merge Audit (`holon-agentic-coder`)
 
 - **Trigger:** fifth merge + post-merge `/ecosystem-audit` (`21` target PRs merged in `holon-agentic-coder` since the

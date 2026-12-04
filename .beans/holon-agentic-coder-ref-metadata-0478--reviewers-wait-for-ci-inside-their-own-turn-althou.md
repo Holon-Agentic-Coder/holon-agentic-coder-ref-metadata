@@ -11,7 +11,7 @@ tags:
   - ci
   - holon-agentic-coder
 created_at: 2026-11-26T05:25:00Z
-updated_at: 2026-11-26T05:25:00Z
+updated_at: 2026-12-04T05:25:17Z
 ---
 
 ## Problem
@@ -59,3 +59,7 @@ Small: prompt change and verdict parsing in the review container; tests for the 
 
 - Related: Bean 0407 (review rerun only when the reviewable diff changes), Bean 0400 (shorter pipeline sets the
   approving iteration), Bean 0450 (`review_local` host runs).
+
+Audit 2026-12-04T05:24:59Z: Stage 4 review iteration 1 on claude-opus-5-5 took 27m (#569), 23m (#570), 45m (#572, ended
+in a flaky resolver pre-push halt), 45m (#573), 52m (#574), 14m (#575), 11m (#576); median HAC flow wall rose 45.4m ->
+~114m in this wave. Review time is now the largest working-time step.

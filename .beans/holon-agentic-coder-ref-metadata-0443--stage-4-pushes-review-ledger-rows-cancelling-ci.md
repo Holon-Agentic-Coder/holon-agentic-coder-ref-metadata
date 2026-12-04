@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-25T03:08:00Z
-updated_at: 2026-12-04T05:21:41Z
+updated_at: 2026-12-04T05:25:16Z
 ---
 
 ## Problem
@@ -75,6 +75,10 @@ via the Holon flow.
 - Target repo change through the Holon flow (`holon-agentic-coder`).
 - Related: Bean `0383` (Stage 4/5 inline commits & one push per step), Bean `0394` (Rec. 6), Bean `0403`
   (`ci_bookkeeping_gate`).
+
+Audit 2026-12-04T05:24:59Z: cancelled runs rose to **89/420 = 21.2%** across the 8 HAC PRs (#569 10, #570 27, #572 13,
+#573 23, #574 10, #576 5; 42 heads), up from 8.0%. #573 (batched Stage 4/5 pushes) and #570 (missing-run walk) merged
+last in this wave, so their effect is measured by the next audit.
 
 ## Audit evidence, 2026-11-25T04:02Z (self-improvement audit, fifth merge)
 

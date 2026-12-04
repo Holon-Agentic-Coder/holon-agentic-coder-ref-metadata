@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-03T01:12:15Z
-updated_at: 2026-12-03T01:12:15Z
+updated_at: 2026-12-04T05:25:17Z
 ---
 
 ## Notes
@@ -28,6 +28,9 @@ updated_at: 2026-12-03T01:12:15Z
 
 - Closes the supply-chain action-pinning gap in `holon-coherence` (Aspect 9 -> `9.5+ / 10`).
 - Cost: small, workflow YAML updates plus a static workflow-pinning test, delivered via Holon flow.
+
+Audit 2026-12-04T05:24:59Z: `unpinned_github_actions` is now **29** (was 27) at `holon-coherence@74d5864`; #106 added
+uses in `make.yml`. Pin all 29.
 
 ## Acceptance Criteria
 

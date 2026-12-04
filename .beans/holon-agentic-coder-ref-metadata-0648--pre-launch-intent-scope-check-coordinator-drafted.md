@@ -8,7 +8,7 @@ tags:
   - flow
   - harness
 created_at: 2026-12-01T02:25:18Z
-updated_at: 2026-12-01T07:36:04Z
+updated_at: 2026-12-04T05:25:16Z
 ---
 
 ## Notes
@@ -37,6 +37,11 @@ declared scope. Each assumption in the intent carries the command that tests it,
 - The scope check in this bean should also report size: an intent with more than about 12 scope paths or 8 criteria is a
   candidate to split into slices before launch, since Stage 2 took 12 to 29 min on these intents (median 18.3 min over
   four successful planner runs today) and Stage 4 reviews every criterion on every iteration.
+
+Audit 2026-12-04T05:24:59Z (repeat flag, high): intent-scope is the top coordinator-failure category (35 of 108 rows)
+and recurred 3 times in this wave: CF-0106 (coh #108 self-doc guard test), CF-0107 (#574 `flow/lazy_exports.py`), and an
+unlogged #573 Stage 2 halt at 03:19:55Z (`flow/review/cli.py` outside intent.scope, 4.0 min wasted) that has no CF row.
+A pre-launch scope check would have caught all three.
 
 ## Acceptance Criteria
 

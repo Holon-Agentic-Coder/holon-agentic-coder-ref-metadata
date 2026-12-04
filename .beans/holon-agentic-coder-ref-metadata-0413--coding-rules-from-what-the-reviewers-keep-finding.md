@@ -10,7 +10,7 @@ tags:
   - flow
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-11-24T13:00:00Z
+updated_at: 2026-12-04T05:25:16Z
 ---
 
 ## Why
@@ -62,3 +62,8 @@ Small: one guidance document and prompt includes in the target repository, deliv
 
 - Related: Bean 0408 (local gate), Bean 0409 (rejected findings), Bean 0410 (generated docs), Bean 0380 (module
   budgets).
+
+Audit 2026-12-04T05:24:59Z: first-pass quality fell. **5/8** HAC PRs (#569 R1-F1/R2-F1/R3-F1, #570 R2-F1/R3-F1, #572
+R3-F1, #573 R1-F1 then R1-F2, #574 R1-F1/R2-F1/R2-F2) needed a `fix(review)` commit, vs 1/21 in the previous wave; all 5
+ran the executor on claude-agent/claude-opus-5-5 after antigravity quota ran out. Feed the recurring findings to the
+executor before Stage 4.
