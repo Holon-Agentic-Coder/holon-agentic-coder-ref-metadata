@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0442
 title: "Stage 5 calibration invokes npx prettier twice instead of local binary"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -12,7 +12,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-25T03:08:00Z
-updated_at: 2026-11-25T06:05:00Z
+updated_at: 2026-12-04T00:47:04Z
 ---
 
 ## Problem
@@ -97,3 +97,20 @@ Small: single command-resolution helper in `calibration.py` + unit test, deliver
 - Stage 5 calibration work on `PR #309` (`05:57:50Z..06:00:26Z`) still spent **`2.60 min` (`156 s`)** running two host
   `npx --yes prettier` calls (`calibration_diff` / report check) before `final_head_ci` settled at `06:01:45Z`
   (`48.93 s` CI wait; `3.98 min` Stage 5 total).
+
+## Acceptance Criteria
+
+- [ ] `calibration_format._resolve_prettier_cmd(target_worktree)` resolves repo-local `node_modules/.bin/prettier`,
+      `PATH` `prettier`, newest cached `~/.npm/_npx/*/node_modules/.bin/prettier`, and `LINT_DOCS_PRETTIER` fallback
+      while keeping `_converge_report` compatible with `_run_prettier(mode, report_rel, target_worktree)` monkeypatches
+      and failing closed when neither `prettier` nor `npx` is available.
+- [ ] Pure `pytest` hermetic tests in `apps/sandbox-executor/tests/test_calibration_format.py` and isolated assertions
+      in `apps/sandbox-executor/tests/test_calibration_commit.py` pass under `uv run pytest` and `uv run task lint` with
+      self-explaining code.
+
+## Resolution
+
+- **Slot 6 backfill (`hac-local-prettier-binary`):** Queuing `holon flow` with
+  `todo/intent-0442-hac-local-prettier-binary.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0442.json`) scoped to `calibration_format.py`, `tests/test_calibration_commit.py`, and
+  `tests/test_calibration_format.py` (`0` overlap across all active flows and open READY PRs).
