@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0691
 title: "HAC: add macos-relevance-gate to make.yml macOS gate so build (macos-latest) skips non-platform runs"
-status: in-progress
+status: completed
 type: task
 priority: high
 created_at: 2026-12-03T23:07:51Z
-updated_at: 2026-12-03T23:47:34Z
+updated_at: 2026-12-04T02:39:53Z
 ---
 
 ## Problem
@@ -37,9 +37,9 @@ any `Makefile`/workflow relevance check).
 
 ## Acceptance Criteria
 
-- [ ] `.github/workflows/make.yml` `macOS gate` skips `build (macos-latest)` onto `ubuntu-latest` when neither
+- [x] `.github/workflows/make.yml` `macOS gate` skips `build (macos-latest)` onto `ubuntu-latest` when neither
       bookkeeping rules nor `macos-relevance-gate` / `Makefile` inputs require a `macos-latest` runner.
-- [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
+- [x] `uv run pytest` and `uv run task lint` pass with self-explaining code.
 
 ## Notes
 
@@ -50,12 +50,15 @@ any `Makefile`/workflow relevance check).
 
 ## Resolution
 
-- **PR Ready (`hac-make-yml-macos-relevance`):**
-  [PR #554](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/554) completed all 5 stages cleanly
-  (`antigravity-agent` / `gemini-4-neon`), wiring `./.github/actions/macos-relevance-gate` into
-  `.github/workflows/make.yml` `macOS gate` and updating `apps/sandbox-executor/tests/test_macos_relevance_wiring.py`
-  while preserving `gate` permissions and `test_ci_bookkeeping_wiring.py`. Verified via `pr_readiness.py 554` (`READY`,
-  head `881e340fa8b933deba382e78a4bb20fa8a8c8302`, `MERGEABLE / CLEAN`, consensus `APPROVED` 3/3 on `952ae7e6`, `18/18`
-  CI `SUCCESS`, calibration at `plans/I-1796339822-hac-make-yml-macos-relevance/P-1796339844-ANA-G4N_calibration.md`,
-  Predicted EV `71.12` / Actual EV `80.16`, ΔEV `+9.04`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for
-  human maintainer merge.
+- **Merged (`hac-make-yml-macos-relevance`):**
+  [PR #554](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/554) merged into `main` as
+  `5b55d367a885713b55a14055093ff3cd96b133e1` after completing all 5 stages cleanly (`antigravity-agent` /
+  `gemini-4-neon`), wiring `./.github/actions/macos-relevance-gate` into `.github/workflows/make.yml` `macOS gate` and
+  updating `apps/sandbox-executor/tests/test_macos_relevance_wiring.py` while preserving `gate` permissions and
+  `test_ci_bookkeeping_wiring.py`. Verified via `pr_readiness.py 554 --record` (`READY`, head
+  `881e340fa8b933deba382e78a4bb20fa8a8c8302`, consensus `APPROVED` on `952ae7e6`, `18/18` CI `SUCCESS`, Stage 5
+  calibration `calibrate=success` at
+  `plans/I-1796339822-hac-make-yml-macos-relevance/P-1796339844-ANA-G4N_calibration.md`, Predicted EV `71.12` / Actual
+  EV `80.16`, ΔEV `+9.04`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree
+  `flow-hac-make-yml-macos-relevance`, local/remote `I-1796339822-hac-make-yml-macos-relevance/*` branches, and state
+  file pruned.

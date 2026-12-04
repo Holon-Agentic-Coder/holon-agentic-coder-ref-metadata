@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0689
 title: "HAC: walk past in-progress and pre-matrix cancelled bookkeeping runs in ci_bookkeeping_chain"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - pipeline
   - stage-5
 created_at: 2026-12-03T21:56:26Z
-updated_at: 2026-12-03T23:43:52Z
+updated_at: 2026-12-04T02:39:53Z
 ---
 
 ## Notes
@@ -56,18 +56,21 @@ Stage 5 calibration reruns instead of skipping via `walk_cancelled=True`:
 
 ## Acceptance Criteria
 
-- [ ] `find_real_success(..., walk_cancelled=True)` walks past `in_progress`/`queued` runs and pre-matrix-expansion
+- [x] `find_real_success(..., walk_cancelled=True)` walks past `in_progress`/`queued` runs and pre-matrix-expansion
       cancelled matrix jobs (`unit (${{ matrix.os }}...)`) when intermediate commits are strictly bookkeeping-only.
-- [ ] Hermetic tests in `apps/sandbox-executor/tests/test_ci_bookkeeping_chain.py` cover both failure modes and pass
+- [x] Hermetic tests in `apps/sandbox-executor/tests/test_ci_bookkeeping_chain.py` cover both failure modes and pass
       under `uv run pytest` and `uv run task lint` with self-explaining code.
 
 ## Resolution
 
-- **PR Ready (`hac-walk-inprog-prematrix-v2`):**
-  [PR #546](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/546) completed all 5 stages cleanly
+- **Merged (`hac-walk-inprog-prematrix-v2`):**
+  [PR #546](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/546) merged into `main` as
+  `1bde662920e30631972f57598ad2d471b9d6eaab` at `2026-12-04T02:21:31Z` after completing all 5 stages cleanly
   (`antigravity-agent` / `gemini-4-neon`), updating `scripts/ci_bookkeeping_chain.py` and tests to walk past
-  `in_progress`/`queued` runs and pre-matrix cancelled jobs when bookkeeping-only. Verified via `pr_readiness.py 546`
-  (`READY`, head `3b7a9ce22b05f67490ea868b14f3e30227c0c46b`, `MERGEABLE / CLEAN`, consensus `APPROVED` on `c329ad39`
-  carried over, `18/18` CI `SUCCESS`, calibration at
+  `in_progress`/`queued` runs and pre-matrix cancelled jobs when bookkeeping-only. Verified via
+  `pr_readiness.py 546 --record` (`READY`, head `3b7a9ce22b05f67490ea868b14f3e30227c0c46b`, consensus `APPROVED` on
+  `c329ad39`, `18/18` CI `SUCCESS`, Stage 5 calibration `calibrate=success` at
   `plans/I-1796336152-hac-walk-inprog-prematrix-v2/P-1796336174-ANA-G4N_calibration.md`, Predicted EV `56.12` / Actual
-  EV `66.94`, ΔEV `+10.82`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for human maintainer merge.
+  EV `66.94`, ΔEV `+10.82`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree
+  `flow-hac-walk-inprog-prematrix-v2`, local/remote `I-1796336152-hac-walk-inprog-prematrix-v2/*` branches, and state
+  file pruned.

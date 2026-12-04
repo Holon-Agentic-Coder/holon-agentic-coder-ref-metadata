@@ -11,7 +11,7 @@ tags:
   - holon-agentic-coder
   - holon-coherence
 created_at: 2026-10-25T07:35:41Z
-updated_at: 2026-12-04T01:02:35Z
+updated_at: 2026-12-04T02:39:53Z
 ---
 
 ## Problem
@@ -90,7 +90,7 @@ Tests mirror this: `test_flow.py` 3952 lines, `test_token_reduction.py` 3725, `t
 
 ## Acceptance
 
-- [ ] `apps/sandbox-executor/src/sandbox_executor/env_registry.py` is split into a thin `<= 50`-line aggregator plus
+- [x] `apps/sandbox-executor/src/sandbox_executor/env_registry.py` is split into a thin `<= 50`-line aggregator plus
       four cohesive `<= 300`-line data modules preserving all 74 `EnvironmentVariable` entries in exact original order
       and updating `test_environment_reference._python_sources` to exclude all `env_registry_*.py` modules.
 - [ ] Remaining `> 900`-line source modules (`entrypoint/review_loop.py`, `flow/review/loop.py`) are decomposed below
@@ -144,12 +144,15 @@ audit script is flow intent 0152 (`audit-function-length-script`).
 
 ## Resolution
 
-- **Slice (`env_registry`, [PR #567](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/567) — `READY` for
-  merge, `hac-split-env-registry`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), splitting
+- **Slice (`env_registry`, [PR #567](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/567), merged into
+  `main` as `693f8178909d68f8c57b3636e03b9350bcba3cfe` at `2026-12-04T02:26:43Z`, `hac-split-env-registry`):** Completed
+  all 5 stages (`antigravity-agent` / `gemini-4-neon`), splitting
   `apps/sandbox-executor/src/sandbox_executor/env_registry.py` (`911L -> 32L`) across `env_registry_agent.py` (`213L`),
   `env_registry_runtime.py` (`200L`), `env_registry_budget_proxy.py` (`261L`), and `env_registry_workflow.py` (`266L`),
   and updating `test_environment_reference._python_sources` to exclude all `env_registry_*.py` modules. Verified via
-  `pr_readiness.py 567 --repo Holon-Agentic-Coder/holon-agentic-coder` (`READY`, head
-  `c24d09a1d74aab9cb6db658dc00b22f363f8d276`, `MERGEABLE / CLEAN`, consensus `APPROVED` 3/3 on `85873e01`, `3/3` CI
-  `SUCCESS`, calibration at `plans/I-1796344135-hac-split-env-registry/P-1796344158-ANA-G4N_calibration.md`, Predicted
-  EV `50.78` / Actual EV `60.19`, ΔEV `+9.41`). Ready for human maintainer merge.
+  `pr_readiness.py 567 --record` (`READY`, head `c24d09a1d74aab9cb6db658dc00b22f363f8d276`, consensus `APPROVED` on
+  `85873e01`, `18/18` CI `SUCCESS`, Stage 5 calibration `calibrate=success` at
+  `plans/I-1796344135-hac-split-env-registry/P-1796344158-ANA-G4N_calibration.md`, Predicted EV `50.78` / Actual EV
+  `60.19`, ΔEV `+9.41`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree `flow-hac-split-env-registry`,
+  local/remote `I-1796344135-hac-split-env-registry/*` branches, and state file pruned. Remaining:
+  `entrypoint/review_loop.py` in open `PR #568`, and `flow/review/loop.py`.

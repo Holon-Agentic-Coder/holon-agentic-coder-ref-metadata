@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0446
 title: "Stage 3 admission blocks SPLIT parent plans on union touch set before decomposition"
-status: in-progress
+status: todo
 type: bug
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - decomposition
   - holon-agentic-coder
 created_at: 2026-11-25T04:02:00Z
-updated_at: 2026-12-04T00:59:59Z
+updated_at: 2026-12-04T02:39:53Z
 ---
 
 ## Problem
@@ -76,7 +76,5 @@ Small: guard in `flow/stages/execute.py` + unit test, delivered via the Holon fl
 
 ## Resolution
 
-- **Slot 4 backfill (`hac-split-parent-skip-admission`):** Queuing `holon flow` with
-  `todo/intent-0446-hac-split-parent-skip-admission.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0446.json`) scoped to `flow/stages/execute.py` and `tests/flow/stages/test_decomposition.py`
-  (`0` overlap across all active flows and open READY PRs).
+- **2026-12-04 (`hac-split-parent-skip-admission`):** stale pre-Stage-3 plan deleted after 21 HAC PR merges
+  (`#542`..`#567`); ready to restart from `693f81789` once Docker is up (intent & coverage files kept in `todo/`).

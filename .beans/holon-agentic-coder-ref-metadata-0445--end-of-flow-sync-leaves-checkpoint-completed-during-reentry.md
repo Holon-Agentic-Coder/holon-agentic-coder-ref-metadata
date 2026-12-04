@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0445
 title: "End-of-flow sync leaves checkpoint stuck at completed during Stage 4/5 re-entry"
-status: in-progress
+status: todo
 type: bug
 priority: high
 tags:
@@ -12,7 +12,7 @@ tags:
   - stage-5
   - holon-agentic-coder
 created_at: 2026-11-25T04:02:00Z
-updated_at: 2026-12-04T00:59:59Z
+updated_at: 2026-12-04T02:39:53Z
 ---
 
 ## Problem
@@ -80,7 +80,5 @@ flow.
 
 ## Resolution
 
-- **Slot 3 backfill (`hac-eof-sync-reentry-checkpoint`):** Queuing `holon flow` with
-  `todo/intent-0445-hac-eof-sync-reentry-checkpoint.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0445.json`) scoped to `flow/end_of_flow_sync.py`, `flow/pipeline.py`, and
-  `tests/flow/test_end_of_flow_sync.py` (`0` overlap across all active flows and open READY PRs).
+- **2026-12-04 (`hac-eof-sync-reentry-checkpoint`):** stale pre-Stage-3 plan deleted after 21 HAC PR merges
+  (`#542`..`#567`); ready to restart from `693f81789` once Docker is up (intent & coverage files kept in `todo/`).

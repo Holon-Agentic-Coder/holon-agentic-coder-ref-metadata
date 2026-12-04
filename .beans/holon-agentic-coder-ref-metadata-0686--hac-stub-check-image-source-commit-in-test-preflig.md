@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0686
 title: "HAC: stub check_image_source_commit in test_preflight_cooldown and auto-clear FIND-CI in-loop on green CI"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - review
   - tests
 created_at: 2026-12-03T15:57:49Z
-updated_at: 2026-12-04T00:09:43Z
+updated_at: 2026-12-04T02:39:53Z
 ---
 
 ## Problem
@@ -43,28 +43,33 @@ votes:
 
 ## Acceptance Criteria
 
-- [ ] `test_preflight_cooldown.py::test_preflight_gate_exempts_host_local_pi_from_active_cooldown` passes hermetic
+- [x] `test_preflight_cooldown.py::test_preflight_gate_exempts_host_local_pi_from_active_cooldown` passes hermetic
       without a host Docker daemon socket.
-- [ ] In-loop Stage 4 clears a sole carried `FIND-CI-*` finding (including mixed local-test + CI findings) when GitHub
+- [x] In-loop Stage 4 clears a sole carried `FIND-CI-*` finding (including mixed local-test + CI findings) when GitHub
       CI on the same head passes completely.
-- [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
+- [x] `uv run pytest` and `uv run task lint` pass with self-explaining code.
 
 ## Resolution
 
-- **Slice 1 ([PR #551](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/551) — `READY` for merge,
-  `hac-stub-test-preflight-cooldown`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`, zero fallbacks),
-  stubbing `check_image_source_commit` in `tests/test_preflight_cooldown.py` (`408L`) so
-  `test_preflight_gate_exempts_host_local_pi_from_active_cooldown` passes hermetically without a host Docker socket (AC
-  1). Verified via `pr_readiness.py 551` (`READY`, head `9a4e91902b433a1c348e08114452948603d37e37`, `MERGEABLE / CLEAN`,
-  consensus `APPROVED` 3/3 `0` findings on `9a4e9190`, `18/18` CI `SUCCESS`, calibration at
+- **Slice 1 ([PR #551](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/551), merged into `main` as
+  `ac6b64a6d363ff5847768ce985862dfbe523ded0`, `hac-stub-test-preflight-cooldown`):** Completed all 5 stages
+  (`antigravity-agent` / `gemini-4-neon`, zero fallbacks), stubbing `check_image_source_commit` in
+  `tests/test_preflight_cooldown.py` (`408L`) so `test_preflight_gate_exempts_host_local_pi_from_active_cooldown` passes
+  hermetically without a host Docker socket (AC 1). Verified via `pr_readiness.py 551 --record` (`READY`, head
+  `9a4e91902b433a1c348e08114452948603d37e37`, consensus `APPROVED` on `be2b52ee`, `18/18` CI `SUCCESS`, Stage 5
+  calibration `calibrate=success` at
   `plans/I-1796336943-hac-stub-test-preflight-cooldown/P-1796336970-ANA-G4N_calibration.md`, Predicted EV `35.45` /
-  Actual EV `40.85`, ΔEV `+5.40`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for human maintainer merge.
-- **Slice 2 ([PR #558](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/558) — `READY` for merge,
-  `hac-inloop-clear-stale-find-ci`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), auto-clearing
-  stale sole `FIND-CI-*` carried findings (including mixed local-test + CI findings) in-loop inside
-  `flow/review/carried_findings.py` (`292L`) and `flow/review/loop.py` (`945L`, `<= 950L`) whenever GitHub CI passes
-  completely (`_ci_status_is_green`, `not ci_finding`) so Stage 4 converges (AC 2). Verified via `pr_readiness.py 558`
-  (`READY`, head `0f320b5c44f865468c9dda0c57dbd1d21e26d442`, `MERGEABLE / CLEAN`, consensus `APPROVED` on `c4de7bae`,
-  `18/18` CI `SUCCESS`, calibration at
+  Actual EV `40.85`, ΔEV `+5.40`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree
+  `flow-hac-stub-test-preflight-cooldown`, local/remote `I-1796336943-hac-stub-test-preflight-cooldown/*` branches, and
+  state file pruned.
+- **Slice 2 ([PR #558](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/558), merged into `main` as
+  `70c0647ba04a9916ac50d276e951c227e6e92461`, `hac-inloop-clear-stale-find-ci`):** Completed all 5 stages
+  (`antigravity-agent` / `gemini-4-neon`), auto-clearing stale sole `FIND-CI-*` carried findings (including mixed
+  local-test + CI findings) in-loop inside `flow/review/carried_findings.py` (`292L`) and `flow/review/loop.py` (`945L`,
+  `<= 950L`) whenever GitHub CI passes completely (`_ci_status_is_green`, `not ci_finding`) so Stage 4 converges (AC 2).
+  Verified via `pr_readiness.py 558 --record` (`READY`, head `0f320b5c44f865468c9dda0c57dbd1d21e26d442`, consensus
+  `APPROVED` on `c4de7bae`, `18/18` CI `SUCCESS`, Stage 5 calibration `calibrate=success` at
   `plans/I-1796340631-hac-inloop-clear-stale-find-ci/P-1796340656-ANA-G4N_calibration.md`, Predicted EV `60.73` / Actual
-  EV `75.33`, ΔEV `+14.60`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for human maintainer merge.
+  EV `75.33`, ΔEV `+14.60`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree
+  `flow-hac-inloop-clear-stale-find-ci`, local/remote `I-1796340631-hac-inloop-clear-stale-find-ci/*` branches, and
+  state file pruned.

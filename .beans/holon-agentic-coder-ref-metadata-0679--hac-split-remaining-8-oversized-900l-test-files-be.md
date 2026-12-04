@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0679
 title: "HAC: split remaining 8 oversized (>900L) test files below 800L and migrate them off unittest"
-status: in-progress
+status: completed
 type: task
 priority: normal
 tags:
@@ -10,7 +10,7 @@ tags:
   - tests
   - modularity
 created_at: 2026-12-03T07:29:08Z
-updated_at: 2026-12-03T23:51:50Z
+updated_at: 2026-12-04T02:39:53Z
 ---
 
 ## Problem
@@ -27,9 +27,9 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
 
 ## Acceptance Criteria
 
-- [ ] All `8` `>900L` test files in `apps/sandbox-executor/tests/` are split into `<800L` modules using pure `pytest`
+- [x] All `8` `>900L` test files in `apps/sandbox-executor/tests/` are split into `<800L` modules using pure `pytest`
       (`tests.files_over_900 == 0` in `ecosystem_audit.py` and zero new `unittest` imports).
-- [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
+- [x] `uv run pytest` and `uv run task lint` pass with self-explaining code.
 
 ## Notes
 
@@ -93,20 +93,23 @@ zero new `unittest` imports) via disjoint per-file Holon flows.
   Currently `tests.files_over_900 == 3`: `tests/test_turns.py` (`966L`), `tests/test_planner.py` (`940L`), and
   `tests/test_turn_supervisor.py` (`917L`). Include `tests/test_turns.py` (`966L`) in this split wave so
   `tests.files_over_900 == 0`.
-- **Slice 6 ([PR #553](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/553) — `READY` for merge,
-  `hac-split-test-planner`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), splitting
-  `tests/test_planner.py` (`940L -> 463L`, `<= 500L`) and extracting `tests/test_planner_main.py` (`520L`, `<= 520L`)
-  while migrating both completely off `unittest` / `unittest.mock` to pure `pytest` (`0` external importer breakage).
-  Verified via `pr_readiness.py 553` (`READY`, head `e71b9df210176e925f197987a852da3bd1530c9c`, `MERGEABLE / CLEAN`,
-  consensus `APPROVED` on `3ba5e284` carried over with final head CI `18/18` `SUCCESS`, calibration at
-  `plans/I-1796338937-hac-split-test-planner/P-1796338960-ANA-G4N_calibration.md`, Predicted EV `33.19` / Actual EV
-  `40.38`, ΔEV `+7.19`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for human maintainer merge.
-- **Slice 7 ([PR #555](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/555) — `READY` for merge,
-  `hac-split-test-turns`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), splitting the final `>900L`
-  test module `tests/test_turns.py` (`966L -> 542L`, `<= 550L`) and extracting `tests/test_turns_telemetry.py` (`474L`,
-  `<= 500L`, `TestTurnTokenAndTimingTelemetry`) while migrating both completely off `unittest` / `unittest.mock` to pure
-  `pytest` (`0` `unittest` references). Verified via `pr_readiness.py 555` (`READY`, head
-  `1b6106ad28192a0a0c0b8839c5a7e7d66fe19bd0`, `MERGEABLE / CLEAN`, consensus `APPROVED` on `94efebcb`, `18/18` CI
-  `SUCCESS`, calibration at `plans/I-1796340011-hac-split-test-turns/P-1796340033-ANA-G4N_calibration.md`, Predicted EV
-  `35.73` / Actual EV `40.78`, ΔEV `+5.05`). Together with Slice 6 (`PR #553`), `tests.files_over_900` reaches `0` once
-  merged. Ready for human maintainer merge.
+- **Slice 6 ([PR #553](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/553), merged into `main` as
+  `8ffa6e624f1e9cf7688a2ef2e218734f26cbdc2c`, `hac-split-test-planner`):** Completed all 5 stages (`antigravity-agent` /
+  `gemini-4-neon`), splitting `tests/test_planner.py` (`940L -> 463L`, `<= 500L`) and extracting
+  `tests/test_planner_main.py` (`520L`, `<= 520L`) while migrating both completely off `unittest` / `unittest.mock` to
+  pure `pytest` (`0` external importer breakage). Verified via `pr_readiness.py 553 --record` (`READY`, head
+  `e71b9df210176e925f197987a852da3bd1530c9c`, consensus `APPROVED` on `3ba5e284`, `18/18` CI `SUCCESS`, Stage 5
+  calibration `calibrate=success` at `plans/I-1796338937-hac-split-test-planner/P-1796338960-ANA-G4N_calibration.md`,
+  Predicted EV `33.19` / Actual EV `40.38`, ΔEV `+7.19`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree
+  `flow-hac-split-test-planner`, local/remote `I-1796338937-hac-split-test-planner/*` branches, and state file pruned.
+- **Slice 7 ([PR #555](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/555), merged into `main` as
+  `5574ad58d8f85058ba88b457953beae0ca68f20d`, `hac-split-test-turns`):** Completed all 5 stages (`antigravity-agent` /
+  `gemini-4-neon`), splitting the final `>900L` test module `tests/test_turns.py` (`966L -> 542L`, `<= 550L`) and
+  extracting `tests/test_turns_telemetry.py` (`474L`, `<= 500L`, `TestTurnTokenAndTimingTelemetry`) while migrating both
+  completely off `unittest` / `unittest.mock` to pure `pytest` (`0` `unittest` references). Verified via
+  `pr_readiness.py 555 --record` (`READY`, head `1b6106ad28192a0a0c0b8839c5a7e7d66fe19bd0`, consensus `APPROVED` on
+  `94efebcb`, `18/18` CI `SUCCESS`, Stage 5 calibration `calibrate=success` at
+  `plans/I-1796340011-hac-split-test-turns/P-1796340033-ANA-G4N_calibration.md`, Predicted EV `35.73` / Actual EV
+  `40.78`, ΔEV `+5.05`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree `flow-hac-split-test-turns`,
+  local/remote `I-1796340011-hac-split-test-turns/*` branches, and state file pruned. Verified `tests > 900L == 0` on
+  `main` (`693f81789`).
