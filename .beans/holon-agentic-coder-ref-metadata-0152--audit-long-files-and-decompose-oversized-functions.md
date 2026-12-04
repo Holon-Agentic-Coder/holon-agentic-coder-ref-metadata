@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0152
 title: "Audit long files and decompose oversized functions (flow.py and cli.py first)"
-status: todo
+status: in-progress
 type: task
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - holon-agentic-coder
   - holon-coherence
 created_at: 2026-10-25T07:35:41Z
-updated_at: 2026-11-23T08:05:48Z
+updated_at: 2026-12-04T00:27:20Z
 ---
 
 ## Problem
@@ -88,6 +88,15 @@ Tests mirror this: `test_flow.py` 3952 lines, `test_token_reduction.py` 3725, `t
 5. **Run each step as its own Holon flow PR** on the affected repository, landing each one while no other flow PR is
    open on the same files. Bean 0151 (touch-set admission) enforces that once it exists.
 
+## Acceptance
+
+- [ ] `apps/sandbox-executor/src/sandbox_executor/env_registry.py` is split into a thin `<= 50`-line aggregator plus
+      four cohesive `<= 300`-line data modules preserving all 74 `EnvironmentVariable` entries in exact original order
+      and updating `test_environment_reference._python_sources` to exclude all `env_registry_*.py` modules.
+- [ ] Remaining `> 900`-line source modules (`entrypoint/review_loop.py`, `flow/review/loop.py`) are decomposed below
+      `650` lines in follow-up slices.
+- [ ] `uv run pytest`, `uv run task lint`, and `scripts/check_module_budgets.py` pass with self-explaining code.
+
 ## Notes
 
 - Re-run the audit after each step and add the numbers here, so progress is measured.
@@ -132,3 +141,12 @@ audit script is flow intent 0152 (`audit-function-length-script`).
 
 > 2026-11-23: stale worktree deleted 2026-11-23; restart from current main. Backup:
 > todo/stale-worktree-backups/flow-audit-function-length-script-2026-11-23.bundle
+
+## Resolution
+
+- **Slice (`env_registry`, Slot 7 backfill, `hac-split-env-registry`):** Queuing `holon flow` with
+  `todo/intent-0152-hac-split-env-registry.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0152.json`) to split `apps/sandbox-executor/src/sandbox_executor/env_registry.py` (`911L`) into
+  a `<= 50L` aggregator plus four `<= 300L` cohesive modules (`env_registry_agent.py`, `env_registry_runtime.py`,
+  `env_registry_budget_proxy.py`, `env_registry_workflow.py`) and exclude `env_registry_*.py` in
+  `test_environment_reference._python_sources`.

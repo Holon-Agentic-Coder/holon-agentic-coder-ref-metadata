@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-03T13:34:09Z
-updated_at: 2026-12-03T22:59:46Z
+updated_at: 2026-12-04T00:27:20Z
 ---
 
 ## Notes
@@ -57,3 +57,8 @@ updated_at: 2026-12-03T22:59:46Z
   `plans/I-1796307505-hac-split-agent-defaults/P-1796307527-ANA-G4N_calibration.md`, Predicted EV `32.40`, Actual EV
   `41.19`, ΔEV `+8.79`). Worktree `flow-hac-split-agent-defaults`, local/remote branches, and state file pruned;
   `entrypoint/review_loop.py` (`904L -> <= 650L`) stays queued for Slice 2.
+- **Slice 2 (Slot 2 backfill, `hac-split-review-loop-entry`):** Queuing `holon flow` with
+  `todo/intent-0684-hac-split-review-loop-entry.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0684.json`) to extract `entrypoint/review_loop_prompt.py` and `entrypoint/review_loop_commit.py`
+  (`<= 250L` each), slim `entrypoint/review_loop.py` `904L -> <= 650L`, decompose `_validate_mounted_workspace` to
+  `CC <= 15`, and add `tests/test_review_loop_modules.py` (`0` overlap across all active flows and open READY PRs).
