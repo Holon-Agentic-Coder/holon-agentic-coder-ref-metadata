@@ -29,9 +29,13 @@ def unquote(value: str) -> str:
 
 
 def load_registry(path: Path = REGISTRY_PATH) -> list[dict]:
-    lines = path.read_text().splitlines()
+    return parse_registry(path.read_text(), path.name)
+
+
+def parse_registry(text: str, name: str = REGISTRY_PATH.name) -> list[dict]:
+    lines = text.splitlines()
     if not lines or lines[0] != "invariants:":
-        raise ValueError(f"{path.name}: first line must be 'invariants:'")
+        raise ValueError(f"{name}: first line must be 'invariants:'")
     entries: list[dict] = []
     current_list: list | None = None
     for number, line in enumerate(lines[1:], start=2):
@@ -68,10 +72,14 @@ def hard_rule_titles(agents_text: str) -> list[str]:
     return [match.group(1) for line in section.splitlines() if (match := HARD_RULE_TITLE.match(line))]
 
 
+def status_in_bean_text(text: str) -> str | None:
+    found = re.search(r"^status:\s*(\S+)", text, re.MULTILINE)
+    return found.group(1) if found else None
+
+
 def bean_status(bean_number: str, beans_directory: Path = BEANS_DIRECTORY) -> str | None:
     for path in beans_directory.glob(f"*-{bean_number}--*.md"):
-        found = re.search(r"^status:\s*(\S+)", path.read_text(), re.MULTILINE)
-        return found.group(1) if found else None
+        return status_in_bean_text(path.read_text())
     return None
 
 
@@ -161,6 +169,10 @@ def entry_problems(entry: dict, root: Path = ROOT) -> list[str]:
 
 
 def open_bean_problems(entry: dict, beans_directory: Path = BEANS_DIRECTORY) -> list[str]:
+    return open_bean_problems_by(entry, lambda bean: bean_status(bean, beans_directory))
+
+
+def open_bean_problems_by(entry: dict, status_of) -> list[str]:
     name = entry.get("id", "<no id>")
     if entry.get("status") not in {"missing", "partial"}:
         return []
@@ -169,7 +181,7 @@ def open_bean_problems(entry: dict, beans_directory: Path = BEANS_DIRECTORY) -> 
         return [f"{name}: {entry.get('status')} without an open bean"]
     problems = []
     for bean in beans:
-        status = bean_status(bean, beans_directory)
+        status = status_of(bean)
         if status is None:
             problems.append(f"{name}: bean {bean} does not exist")
         elif status in CLOSED_BEAN_STATUSES:

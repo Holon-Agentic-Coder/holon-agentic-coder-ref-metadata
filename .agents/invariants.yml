@@ -203,15 +203,16 @@ invariants:
       - "test:tests/test_intent_coverage.py::test_run_flow_refuses_an_uncovered_bean_with_exit_2"
   - id: "intent-scope-lists-files-only"
     agents_rules: []
-    status: "partial"
-    open_beans:
-      - "0565"
+    status: "enforced"
+    open_beans: []
     runs_at:
       - "flow-gate"
     checks:
       - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_intent_payload_rules.py::test_shape_violations_are_refused"
       - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_intent_scope_check.py::test_directory_entry_is_a_violation"
       - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_intent_payload_rules.py::test_hub_files_give_warnings_only"
+      - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/flow/test_intent_questions.py::test_intent_stage_refuses_bare_directory_before_resolving_branch_and_accepts_regular_file"
+      - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/flow/test_intent_questions.py::test_intent_creator_main_refuses_bare_directory_and_accepts_regular_file"
       - "test:tests/test_flow_scope_files.py::test_run_flow_refuses_a_directory_scope_before_any_stage"
       - "test:tests/test_flow_scope_files.py::test_a_trailing_slash_entry_is_a_directory"
   - id: "format-before-commit"

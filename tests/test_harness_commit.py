@@ -198,3 +198,36 @@ def test_new_bean_skeleton_is_valid_and_clock_stamped(repo):
     assert before <= datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
     _git(repo, "add", str(path))
     assert staged_validation.staged_problems(repo) == []
+
+
+def _registry_text(status, open_beans):
+    beans = "".join(f'      - "{bean}"\n' for bean in open_beans)
+    open_field = f"    open_beans:\n{beans}" if open_beans else "    open_beans: []\n"
+    return (
+        'invariants:\n  - id: "sample"\n    agents_rules: []\n'
+        f'    status: "{status}"\n{open_field}    runs_at:\n      - "ci"\n    checks:\n      - "script:x.py"\n'
+    )
+
+
+def _stage_registry_and_bean(repo, registry, bean_status):
+    (repo / staged_validation.REGISTRY_PATH).write_text(registry)
+    bean = repo / ".beans" / f"{new_bean.PREFIX}-0001--first.md"
+    bean.write_text(_bean_text(1, status=bean_status))
+    _git(repo, "add", staged_validation.REGISTRY_PATH, str(bean))
+
+
+def test_closing_a_bean_still_open_in_the_registry_is_refused(repo):
+    _stage_registry_and_bean(repo, _registry_text("partial", ["0001"]), "completed")
+    problems = staged_validation.staged_problems(repo)
+    assert "sample: bean 0001 is completed; update the entry" in problems
+
+
+def test_closing_a_bean_with_the_registry_updated_passes(repo):
+    _stage_registry_and_bean(repo, _registry_text("enforced", []), "completed")
+    assert staged_validation.staged_problems(repo) == []
+
+
+def test_a_registry_naming_a_missing_bean_is_refused_when_only_the_registry_is_staged(repo):
+    (repo / staged_validation.REGISTRY_PATH).write_text(_registry_text("missing", ["0042"]))
+    _git(repo, "add", staged_validation.REGISTRY_PATH)
+    assert staged_validation.staged_problems(repo) == ["sample: bean 0042 does not exist"]

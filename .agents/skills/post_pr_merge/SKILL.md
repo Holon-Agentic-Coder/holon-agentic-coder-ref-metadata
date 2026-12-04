@@ -122,6 +122,7 @@ Locate the bean corresponding to the merged work under `.beans/`.
    updated_at: <current_iso8601_timestamp>
    ```
 2. Add or update the `## Resolution` section:
+
    ```markdown
    ## Resolution
 
@@ -132,6 +133,10 @@ Locate the bean corresponding to the merged work under `.beans/`.
    - **Holon Flow Traversal**: Confirmation that all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration)
      completed successfully.
    ```
+
+3. If the closed bean is listed under `open_beans` in `.agents/invariants.yml`, update that entry in the same commit
+   (drop the bean, set `status: "enforced"` when nothing else is open, and add the merged PR's tests to `checks`).
+   `harness_commit.py` refuses a commit that closes a bean the registry still lists as open.
 
 ---
 
