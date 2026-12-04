@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-04T00:43:30Z
+updated_at: 2026-12-04T00:48:11Z
 ---
 
 ## Problem
@@ -351,11 +351,14 @@ after PR #230 merges.
   `1a48ff7f344db9e62c5d26ab44f790d6c3981752`, `MERGEABLE / CLEAN`, consensus `APPROVED` on `9f55403f`, `18/18` CI
   `SUCCESS`, calibration at `plans/I-1796341737-hac-pytest-migrate-unittest-b24/P-1796341760-ANA-G4N_calibration.md`,
   Predicted EV `50.12` / Actual EV `60.17`, ΔEV `+10.05`). Ready for human maintainer merge.
-- **Batch 25 (Slot 8 backfill, `hac-pytest-migrate-unittest-b25`):** Queuing `holon flow` with
-  `todo/intent-0176-hac-pytest-migrate-unittest-b25.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0176.json`) migrating `tests/test_review_loop.py` (`802L`, preserving all shared helpers for
-  downstream review tests while staying `<= 850L`) off `unittest` / `unittest.mock` to pure `pytest` (`0` overlap across
-  all active flows and open READY PRs).
+- **Batch 25 ([PR #563](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/563) — `READY` for merge,
+  `hac-pytest-migrate-unittest-b25`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`, resumed cleanly
+  after Stage 3 90s stall timeout with `HOLON_TURN_STALL_SECONDS=600`), migrating `tests/test_review_loop.py` (`846L`
+  `<= 850L`) off `unittest` / `unittest.mock` to pure `pytest` (`0` `unittest` references). Verified via
+  `pr_readiness.py 563 --repo Holon-Agentic-Coder/holon-agentic-coder` (`READY`, head
+  `7802fa5ab914b6dfd55f62d033ff56184a898bc6`, `MERGEABLE / CLEAN`, consensus `APPROVED` on `3cb2a3d0`, `18/18` CI
+  `SUCCESS`, calibration at `plans/I-1796341978-hac-pytest-migrate-unittest-b25/P-1796342007-ANA-G4N_calibration.md`,
+  Predicted EV `48.52` / Actual EV `63.50`, ΔEV `+14.98`). Ready for human maintainer merge.
 - **Batch 26 (Slot 4 backfill, `hac-pytest-migrate-unittest-b26`):** Queuing `holon flow` with
   `todo/intent-0176-hac-pytest-migrate-unittest-b26.json` (`antigravity-agent` / `gemini-4-neon`,
   `todo/intent-coverage-0176.json`) migrating `tests/executor_fixtures.py` (`333L`) and
