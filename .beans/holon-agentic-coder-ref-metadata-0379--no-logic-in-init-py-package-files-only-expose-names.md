@@ -10,7 +10,7 @@ tags:
   - hygiene
   - holon-agentic-coder
 created_at: 2026-11-23T09:30:00Z
-updated_at: 2026-12-03T23:43:52Z
+updated_at: 2026-12-04T00:22:29Z
 ---
 
 ## Rule (maintainer, 2026-11-23)
@@ -74,8 +74,13 @@ re-export, or are empty.
 
 ## Resolution
 
-- **Slice 1 (Slot 7 backfill, `hac-no-init-logic-cli-executor`):** Moving `discover()` out of `cli/commands/__init__.py`
-  into `cli/commands/discovery.py` and moving `main()` + constants (`OVER_BUDGET_EXIT_CODE`, `EXECUTOR_GIT_EMAIL`,
-  `EXECUTOR_GIT_NAME`, `EXECUTIONS_LEDGER_REL`) out of `entrypoint/executor/__init__.py` into
-  `entrypoint/executor/main.py` (with explicit `as` re-exports in both `__init__.py` files so callers keep working
-  unchanged), plus adding `tests/test_no_init_logic.py` AST guard.
+- **Slice 1 ([PR #559](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/559) — `READY` for merge,
+  `hac-no-init-logic-cli-executor`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), moving
+  `discover()` out of `cli/commands/__init__.py` into `cli/commands/discovery.py` and moving `main()` + constants
+  (`OVER_BUDGET_EXIT_CODE`, `EXECUTOR_GIT_EMAIL`, `EXECUTOR_GIT_NAME`, `EXECUTIONS_LEDGER_REL`) out of
+  `entrypoint/executor/__init__.py` into `entrypoint/executor/main.py` (with explicit `as` re-exports in both
+  `__init__.py` files), plus adding the `tests/test_no_init_logic.py` AST hygiene guard. Verified via
+  `pr_readiness.py 559` (`READY`, head `e82a75562e279489eeaf66a447de9900fd2a4431`, `MERGEABLE / CLEAN`, consensus
+  `APPROVED` on `6fd4f3de`, `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796341530-hac-no-init-logic-cli-executor/P-1796341557-ANA-G4N_calibration.md`, Predicted EV `25.64` / Actual
+  EV `33.91`, ΔEV `+8.27`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for human maintainer merge.
