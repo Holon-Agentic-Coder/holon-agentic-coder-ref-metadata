@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0446
 title: "Stage 3 admission blocks SPLIT parent plans on union touch set before decomposition"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - decomposition
   - holon-agentic-coder
 created_at: 2026-11-25T04:02:00Z
-updated_at: 2026-11-25T05:45:00Z
+updated_at: 2026-12-04T00:59:59Z
 ---
 
 ## Problem
@@ -64,3 +64,19 @@ Small: guard in `flow/stages/execute.py` + unit test, delivered via the Holon fl
   stopped until someone relaunches it by hand.
 - Proposed change 3 (scope lists files) has no home in the harness today. The rule exists only in Claude Code's private
   memory, so the Antigravity session that wrote the 0407 intent could not see it (Bean 0459).
+
+## Acceptance Criteria
+
+- [ ] `ExecuteStage.admit_and_refresh_plan` skips `admission_stage_failure` when
+      `precheck.decision == DECISION_DECOMPOSED` and `_sub_intent_depth_error(context)` is `None` while still calling
+      `plan_refresh_stage_failure` and keeping `flow/stages/execute.py <= 430` lines.
+- [ ] Hermetic unit tests in `apps/sandbox-executor/tests/flow/stages/test_decomposition.py` verify decomposed parent
+      admission bypass and non-decomposed admission, and `uv run pytest`, `uv run task lint`, and
+      `scripts/check_module_budgets.py` pass with self-explaining code.
+
+## Resolution
+
+- **Slot 4 backfill (`hac-split-parent-skip-admission`):** Queuing `holon flow` with
+  `todo/intent-0446-hac-split-parent-skip-admission.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0446.json`) scoped to `flow/stages/execute.py` and `tests/flow/stages/test_decomposition.py`
+  (`0` overlap across all active flows and open READY PRs).

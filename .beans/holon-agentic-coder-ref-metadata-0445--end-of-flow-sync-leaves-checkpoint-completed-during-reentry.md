@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0445
 title: "End-of-flow sync leaves checkpoint stuck at completed during Stage 4/5 re-entry"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -12,7 +12,7 @@ tags:
   - stage-5
   - holon-agentic-coder
 created_at: 2026-11-25T04:02:00Z
-updated_at: 2026-11-25T04:02:00Z
+updated_at: 2026-12-04T00:59:59Z
 ---
 
 ## Problem
@@ -68,3 +68,19 @@ flow.
   at `current_stage: "completed"` (`calibrate.end_time: "2026-11-25T04:14:18Z"`) throughout the entire **`49.6+ min`**
   Round 2 Stage 4 re-entry (`04:14:18Z..05:04:00Z+`, Iters 1–3, `27.02 min` + `4.47 min` resolver turns, `2`
   `review_local` runs, live Iter 3).
+
+## Acceptance Criteria
+
+- [ ] During `finish_flow` Stage 4/5 re-entry, the saved checkpoint on disk immediately transitions to
+      `current_stage == "review"` (with flushed end-of-flow sync logs) before re-entered Stage 4 runs and
+      `current_stage == "calibrate"` before re-entered Stage 5 runs, keeping `flow/pipeline.py <= 431` lines.
+- [ ] Hermetic unit tests in `apps/sandbox-executor/tests/flow/test_end_of_flow_sync.py` verify the checkpoint
+      transition and `uv run pytest`, `uv run task lint`, and `scripts/check_module_budgets.py` pass with
+      self-explaining code.
+
+## Resolution
+
+- **Slot 3 backfill (`hac-eof-sync-reentry-checkpoint`):** Queuing `holon flow` with
+  `todo/intent-0445-hac-eof-sync-reentry-checkpoint.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0445.json`) scoped to `flow/end_of_flow_sync.py`, `flow/pipeline.py`, and
+  `tests/flow/test_end_of_flow_sync.py` (`0` overlap across all active flows and open READY PRs).

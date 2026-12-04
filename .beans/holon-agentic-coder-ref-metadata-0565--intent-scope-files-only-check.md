@@ -10,7 +10,7 @@ tags:
   - overlap
   - holon-agentic-coder
 created_at: 2026-11-26T23:09:56Z
-updated_at: 2026-12-04T00:09:43Z
+updated_at: 2026-12-04T00:59:59Z
 ---
 
 ## Instruction (maintainer, 2026-11-27 local)
@@ -46,7 +46,13 @@ Intent scope lists files. Directories and globs widen the touch set and block ev
 - Remaining: Stage 1 does not refuse an existing directory entry, because `validate_intent_questions` has no worktree
   and the code leaves that case to `intent-check`. The acceptance item "Stage 1 refuses such an intent the same way" is
   therefore partly delivered. Kept open for that item.
-- **Slice 2 (Slot 3 backfill, `hac-stage1-refuse-dir-scope`):** Forwarding `worktree` from
-  `IntentStage.validation_error()` (`flow/stages/intent.py`) and `entrypoint/intent_creator.py:main()` through
-  `validate_intent_questions(..., worktree=...)` (`flow/intent_questions.py`) into `check_intent_payload` with hermetic
-  tests in `tests/flow/test_intent_questions.py` so Stage 1 refuses bare existing directory scope entries.
+- **Slice 2 ([PR #565](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/565) — `READY` for merge,
+  `hac-stage1-refuse-dir-scope`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), forwarding
+  `worktree` from `IntentStage.validation_error()` (`flow/stages/intent.py`) and `entrypoint/intent_creator.py:main()`
+  through `validate_intent_questions(..., worktree=...)` (`flow/intent_questions.py`) into `check_intent_payload` with
+  hermetic tests in `tests/flow/test_intent_questions.py` so Stage 1 refuses bare existing directory scope entries.
+  Verified via `pr_readiness.py 565 --repo Holon-Agentic-Coder/holon-agentic-coder` (`READY`, head
+  `6cc9f58dbeeb88a53c98812ca9e55796b246bf63`, `MERGEABLE / CLEAN`, consensus `APPROVED` 3/3 `0/0/0` at iteration 1,
+  `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796343046-hac-stage1-refuse-dir-scope/P-1796343071-ANA-G4N_calibration.md`, Predicted EV `35.87` / Actual EV
+  `41.77`, ΔEV `+5.90`). Ready for human maintainer merge.
