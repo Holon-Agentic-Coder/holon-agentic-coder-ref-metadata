@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0670
 title: "Coherence: split oversized test file tests/test_mitm_addon_sse.py above 1000 lines"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-03T01:12:16Z
-updated_at: 2026-12-03T01:12:16Z
+updated_at: 2026-12-04T00:52:24Z
 ---
 
 ## Notes
@@ -35,3 +35,8 @@ updated_at: 2026-12-03T01:12:16Z
 - [ ] `uv run pytest` and `uv run task lint` pass cleanly with self-explaining code.
 
 ## Resolution
+
+- **Slot 1 backfill (`coh-split-test-mitm-addon-sse`):** Queuing `holon flow` on `holon-coherence` with
+  `todo/intent-0670-coh-split-test-mitm-addon-sse.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0670.json`) splitting `tests/test_mitm_addon_sse.py` (`1,316L -> <= 650L`) across
+  `tests/test_mitm_addon_lifecycle.py` (`<= 550L`) and `tests/test_mitm_addon_wire_and_edge.py` (`<= 350L`).

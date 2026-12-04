@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-04T00:48:11Z
+updated_at: 2026-12-04T00:52:24Z
 ---
 
 ## Problem
@@ -330,11 +330,15 @@ after PR #230 merges.
   consensus `APPROVED` 3/3 on `ff4de4c0`, `18/18` CI `SUCCESS`, calibration at
   `plans/I-1796340919-hac-pytest-migrate-unittest-b21/P-1796340942-ANA-G4N_calibration.md`, Predicted EV `49.80` /
   Actual EV `60.68`, ΔEV `+10.88`). Ready for human maintainer merge.
-- **Batch 22 (Slot 1 backfill, `hac-pytest-migrate-unittest-b22`):** Queuing `holon flow` with
-  `todo/intent-0176-hac-pytest-migrate-unittest-b22.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0176.json`) migrating 4 disjoint helper/conftest/test files (`tests/conftest.py` `493L`,
-  `tests/flow/github/test_ci.py` `390L`, `tests/flow/sleep_patch.py` `23L`, `tests/cli/_helpers.py` `68L`) off
-  `unittest` / `unittest.mock` to pure `pytest` (`0` overlap across all active flows and open READY PRs).
+- **Batch 22 ([PR #560](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/560) — `READY` for merge,
+  `hac-pytest-migrate-unittest-b22`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), migrating 4
+  disjoint helper/conftest/test files (`tests/conftest.py`, `tests/flow/github/test_ci.py`, `tests/flow/sleep_patch.py`,
+  `tests/cli/_helpers.py`) off `unittest` / `unittest.mock` to pure `pytest` (`0` `unittest` references). Verified via
+  `pr_readiness.py 560 --repo Holon-Agentic-Coder/holon-agentic-coder` (`READY`, head
+  `b2cb46d40e15bcb5677694c70edb684292613a1c`, `MERGEABLE / CLEAN`, consensus `APPROVED` 3/3 `0/0/0` at iteration 2,
+  `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796341495-hac-pytest-migrate-unittest-b22/P-1796341545-ANA-G4N_calibration.md`, Predicted EV `41.13` /
+  Actual EV `50.52`, ΔEV `+9.39`). Ready for human maintainer merge.
 - **Batch 23 ([PR #561](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/561) — `READY` for merge,
   `hac-pytest-migrate-unittest-b23`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), migrating 3
   disjoint flow test/helper modules (`tests/flow/lookup_patch.py` `104L`, `tests/flow/timed_dispatch.py` `61L`,
@@ -359,8 +363,11 @@ after PR #230 merges.
   `7802fa5ab914b6dfd55f62d033ff56184a898bc6`, `MERGEABLE / CLEAN`, consensus `APPROVED` on `3cb2a3d0`, `18/18` CI
   `SUCCESS`, calibration at `plans/I-1796341978-hac-pytest-migrate-unittest-b25/P-1796342007-ANA-G4N_calibration.md`,
   Predicted EV `48.52` / Actual EV `63.50`, ΔEV `+14.98`). Ready for human maintainer merge.
-- **Batch 26 (Slot 4 backfill, `hac-pytest-migrate-unittest-b26`):** Queuing `holon flow` with
-  `todo/intent-0176-hac-pytest-migrate-unittest-b26.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0176.json`) migrating `tests/executor_fixtures.py` (`333L`) and
-  `tests/flow/decomposition_fakes.py` (`84L`) off `unittest` / `unittest.mock` to pure `pytest` (`0` overlap across all
-  active flows and open READY PRs).
+- **Batch 26 ([PR #564](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/564) — `READY` for merge,
+  `hac-pytest-migrate-unittest-b26`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), migrating
+  `tests/executor_fixtures.py` and `tests/flow/decomposition_fakes.py` off `unittest` / `unittest.mock` to pure `pytest`
+  (`0` `unittest` references). Verified via `pr_readiness.py 564 --repo Holon-Agentic-Coder/holon-agentic-coder`
+  (`READY`, head `70a5287ef560d777625a30408273df292f9fe23d`, `MERGEABLE / CLEAN`, consensus `APPROVED` on `ac6a4c18`,
+  `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796342375-hac-pytest-migrate-unittest-b26/P-1796342405-ANA-G4N_calibration.md`, Predicted EV `40.21` /
+  Actual EV `48.00`, ΔEV `+7.79`). Ready for human maintainer merge.

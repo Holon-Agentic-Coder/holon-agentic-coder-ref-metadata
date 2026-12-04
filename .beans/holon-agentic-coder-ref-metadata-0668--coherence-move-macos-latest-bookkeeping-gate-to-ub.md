@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0668
 title: "Coherence: move macos-latest bookkeeping gate to ubuntu-latest gate job in make.yml and test-unit.yml"
-status: todo
+status: in-progress
 type: feature
 priority: high
 created_at: 2026-12-03T01:12:15Z
-updated_at: 2026-12-03T01:12:15Z
+updated_at: 2026-12-04T00:52:24Z
 ---
 
 ## Notes
@@ -46,3 +46,9 @@ updated_at: 2026-12-03T01:12:15Z
       `uv run pytest` and `uv run task lint`.
 
 ## Resolution
+
+- **Slot 8 backfill (`coh-macos-bookkeeping-gate`):** Queuing `holon flow` on `holon-coherence` with
+  `todo/intent-0668-coh-macos-bookkeeping-gate.json` (`antigravity-agent` / `gemini-4-neon`,
+  `todo/intent-coverage-0668.json`) moving the `macos-latest` bookkeeping gate into an `ubuntu-latest` `gate` job in
+  `.github/workflows/make.yml` and `.github/workflows/test-unit.yml`, updating `.github/workflows/README.md`, and
+  extending `tests/test_ci_bookkeeping_gate.py`.
