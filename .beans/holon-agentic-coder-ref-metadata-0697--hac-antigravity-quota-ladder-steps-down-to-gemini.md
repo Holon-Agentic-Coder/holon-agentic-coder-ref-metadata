@@ -39,3 +39,13 @@ text (AGENTS.md, holon-flow.md, SKILL.md) to match.
 
 - [ ] A neon quota step-down never dispatches a model that `agy` does not recognise; unknown rungs are skipped.
 - [ ] Hermetic tests cover the ladder against the discovered model list; `uv run pytest` and `uv run task lint` pass.
+
+## Flow notes
+
+- parked 2026-12-04T05:17:44Z: Stage 3 admission refused `hac-agy-ladder-known-models` (plan P-1796361186-CLA-CO5.5, EV
+  38.42) on touch-set overlap: PR #577 (hac-library-sys-exit) on `runners/antigravity.py`; PR #571
+  (hac-antigravity-token-usage) on `tests/test_agent_runner.py`; local flow hac-break-remaining-sccs on
+  `entrypoint/executor/outcome.py`, `tests/test_executor_empty_diff.py`, `tests/test_executor_outcome.py`. Resume from
+  checkpoint
+  `apps/holon-agentic-coder/flow-hac-agy-ladder-known-models/.holon/flow/checkpoint-hac-agy-ladder-known-models.json`
+  (`--checkpoint`, no `--bean`) when those three merge or release the files.
