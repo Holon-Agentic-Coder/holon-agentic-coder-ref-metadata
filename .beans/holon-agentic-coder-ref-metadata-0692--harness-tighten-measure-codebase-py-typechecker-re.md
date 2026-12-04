@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0692
 title: "Harness: tighten measure_codebase.py typechecker regex so .mypy_cache does not false-match mypy"
-status: todo
+status: completed
 type: bug
 priority: normal
 created_at: 2026-12-03T23:07:51Z
-updated_at: 2026-12-03T23:08:37Z
+updated_at: 2026-12-04T03:04:09Z
 ---
 
 ## Problem
@@ -27,9 +27,9 @@ causing `ecosystem_audit.py` to falsely report `static_typecheckers_configured: 
 
 ## Acceptance Criteria
 
-- [ ] `ecosystem_audit.py` reports `static_typecheckers_configured == []` on `holon-agentic-coder` while `[tool.mypy]` /
+- [x] `ecosystem_audit.py` reports `static_typecheckers_configured == []` on `holon-agentic-coder` while `[tool.mypy]` /
       `[tool.pyright]` and CI `mypy`/`pyright` invocations continue to be detected.
-- [ ] `uv run pytest tests/test_ecosystem_audit.py` passes.
+- [x] `uv run pytest tests/test_ecosystem_audit.py` passes.
 
 ## Notes
 
@@ -37,3 +37,10 @@ causing `ecosystem_audit.py` to falsely report `static_typecheckers_configured: 
   note).
 
 ## Resolution
+
+- `measure_codebase.py`: `_MYPY_TOOL_RE` / `_PYRIGHT_TOOL_RE` now match `[tool.mypy]` / `[tool.(based)pyright]` or a
+  bare tool name not preceded by `.`, `-` or a word character and not followed by `-` or a word character, so
+  `.mypy_cache` / `.pyright_cache` no longer match; workflows use the same regexes instead of substring checks.
+- `tests/test_ecosystem_audit.py::test_typecheckers_ignore_mypy_cache_paths_and_detect_real_configuration` covers a
+  cache-only repo (`[]`) and a configured repo (`["mypy", "pyright"]`); `holon-agentic-coder` at `693f81789` now reports
+  `static_typecheckers_configured == []`.

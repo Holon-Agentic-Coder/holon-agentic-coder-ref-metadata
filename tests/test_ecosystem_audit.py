@@ -441,3 +441,29 @@ def test_ecosystem_audit_scripts_are_self_explaining() -> None:
             c = tok.string.strip().lower()
             allowed = c.startswith("# why:") or any(c.startswith(p) for p in ast_metrics.TOOL_COMMENT_PREFIXES)
             assert allowed, f"disallowed comment {tok.string!r} in {path}"
+
+
+def test_typecheckers_ignore_mypy_cache_paths_and_detect_real_configuration(tmp_path: Path) -> None:
+    clean_task = '[tool.poe.tasks]\nclean = "find . -name .mypy_cache -o -name .pyright_cache | xargs rm -rf"\n'
+    cache_only = tmp_path / "cache_only"
+    _init_repo(
+        cache_only,
+        {
+            "pyproject.toml": clean_task,
+            ".github/workflows/ci.yml": "jobs:\n  test:\n    steps:\n      - run: rm -rf .mypy_cache\n",
+        },
+    )
+    assert measure_codebase.audit_tooling_and_supply_chain(cache_only)["static_typecheckers_configured"] == []
+
+    configured = tmp_path / "configured"
+    _init_repo(
+        configured,
+        {
+            "pyproject.toml": clean_task + "\n[tool.mypy]\nstrict = true\n",
+            ".github/workflows/ci.yml": "jobs:\n  types:\n    steps:\n      - run: uv run basedpyright src\n",
+        },
+    )
+    assert measure_codebase.audit_tooling_and_supply_chain(configured)["static_typecheckers_configured"] == [
+        "mypy",
+        "pyright",
+    ]

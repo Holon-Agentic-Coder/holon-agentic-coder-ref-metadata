@@ -16,8 +16,8 @@ from ast_metrics import (
 _PINNED_SHA_RE = re.compile(r"@[0-9a-fA-F]{40}(?:\s|$|#)")
 _DOCKER_FROM_RE = re.compile(r"^\s*FROM(?:\s+--platform=\S+)?\s+(\S+)(?:\s+AS\s+(\S+))?", re.IGNORECASE)
 _USES_RE = re.compile(r"^\s*(?:-\s*)?uses:\s*['\"]?([^'\"\s#]+)")
-_MYPY_TOOL_RE = re.compile(r"\[tool\.mypy\b|mypy")
-_PYRIGHT_TOOL_RE = re.compile(r"\[tool\.pyright\b|pyright|basedpyright")
+_MYPY_TOOL_RE = re.compile(r"\[tool\.mypy\b|(?<![\w.-])mypy(?![\w-])")
+_PYRIGHT_TOOL_RE = re.compile(r"\[tool\.(?:based)?pyright\b|(?<![\w.-])(?:based)?pyright(?![\w-])")
 
 
 def find_module_budgets(repo_root: Path) -> Path | None:
@@ -151,9 +151,9 @@ def audit_tooling_and_supply_chain(repo_root: Path) -> dict[str, Any]:
     for wf in workflow_files:
         rel = wf.relative_to(repo_root).as_posix()
         text = wf.read_text(encoding="utf-8", errors="replace")
-        if "mypy" in text:
+        if _MYPY_TOOL_RE.search(text):
             typecheckers.add("mypy")
-        if "pyright" in text or "basedpyright" in text:
+        if _PYRIGHT_TOOL_RE.search(text):
             typecheckers.add("pyright")
         for line_no, line in enumerate(text.splitlines(), start=1):
             match = _USES_RE.match(line)
