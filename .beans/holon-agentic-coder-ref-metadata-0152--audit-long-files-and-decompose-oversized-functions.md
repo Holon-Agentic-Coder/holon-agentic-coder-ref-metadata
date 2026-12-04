@@ -11,7 +11,7 @@ tags:
   - holon-agentic-coder
   - holon-coherence
 created_at: 2026-10-25T07:35:41Z
-updated_at: 2026-12-04T00:27:20Z
+updated_at: 2026-12-04T01:02:35Z
 ---
 
 ## Problem
@@ -144,9 +144,12 @@ audit script is flow intent 0152 (`audit-function-length-script`).
 
 ## Resolution
 
-- **Slice (`env_registry`, Slot 7 backfill, `hac-split-env-registry`):** Queuing `holon flow` with
-  `todo/intent-0152-hac-split-env-registry.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0152.json`) to split `apps/sandbox-executor/src/sandbox_executor/env_registry.py` (`911L`) into
-  a `<= 50L` aggregator plus four `<= 300L` cohesive modules (`env_registry_agent.py`, `env_registry_runtime.py`,
-  `env_registry_budget_proxy.py`, `env_registry_workflow.py`) and exclude `env_registry_*.py` in
-  `test_environment_reference._python_sources`.
+- **Slice (`env_registry`, [PR #567](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/567) — `READY` for
+  merge, `hac-split-env-registry`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), splitting
+  `apps/sandbox-executor/src/sandbox_executor/env_registry.py` (`911L -> 32L`) across `env_registry_agent.py` (`213L`),
+  `env_registry_runtime.py` (`200L`), `env_registry_budget_proxy.py` (`261L`), and `env_registry_workflow.py` (`266L`),
+  and updating `test_environment_reference._python_sources` to exclude all `env_registry_*.py` modules. Verified via
+  `pr_readiness.py 567 --repo Holon-Agentic-Coder/holon-agentic-coder` (`READY`, head
+  `c24d09a1d74aab9cb6db658dc00b22f363f8d276`, `MERGEABLE / CLEAN`, consensus `APPROVED` 3/3 on `85873e01`, `3/3` CI
+  `SUCCESS`, calibration at `plans/I-1796344135-hac-split-env-registry/P-1796344158-ANA-G4N_calibration.md`, Predicted
+  EV `50.78` / Actual EV `60.19`, ΔEV `+9.41`). Ready for human maintainer merge.
