@@ -10,7 +10,7 @@ tags:
   - admission
   - holon-agentic-coder
 created_at: 2026-11-26T21:10:00Z
-updated_at: 2026-12-04T05:16:35Z
+updated_at: 2026-12-04T05:28:54Z
 ---
 
 ## Problem
@@ -71,3 +71,5 @@ current table byte for byte.
   checkpoint `apps/holon-agentic-coder/flow-hac-derive-lazy-exports/.holon/flow/checkpoint-hac-derive-lazy-exports.json`
   (with --checkpoint, --no-wait-on-overlap) when PR #574 merges. Intent: todo/intent-0543-hac-derive-lazy-exports.json;
   log: todo/flow-hac-derive-lazy-exports.log.
+- resumed 2026-12-04T05:28:49Z: blocker PR #574 merged 2026-12-04T05:19:31Z; flow resumed from checkpoint (claude-agent
+  claude-opus-5-5, --no-wait-on-overlap).
