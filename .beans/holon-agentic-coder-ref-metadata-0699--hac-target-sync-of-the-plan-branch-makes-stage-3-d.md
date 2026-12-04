@@ -1,16 +1,26 @@
 ---
 # holon-agentic-coder-ref-metadata-0699
 title: "HAC: target sync of the plan branch makes Stage 3 discard adopted partial execution work"
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T03:13:48Z
-updated_at: 2026-12-04T03:13:48Z
+updated_at: 2026-12-04T05:21:41Z
 ---
 
 ## Notes
 
 ## Resolution
+
+Delivered via [PR #576](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/576) and merged into `main`
+(`6e62edc5e`):
+
+- **Key Deliverables**: Stage 3 resume treats clean `sync: merge target origin/main` merges as engine-owned
+  (`entrypoint/partial_resume.py`, `flow/target_sync_merge.py`), so an adopted partial execution branch survives clean
+  target syncs; tests in `tests/test_resume_sync_merge.py`.
+- **Verification**: `pr_readiness.py 576 --record`: READY: PR #576 (Holon-Agentic-Coder/holon-agentic-coder) — head
+  `861ae3d5` (gates: consensus=ok, calibration=ok, pipeline=ok)
+- **Holon Flow Traversal**: all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed.
 
 ## Problem
 

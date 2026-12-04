@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0176
 title: "Remove every unittest reference from holon-agentic-coder; the suite is pytest only"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-04T02:53:38Z
+updated_at: 2026-12-04T05:21:41Z
 ---
 
 ## Problem
@@ -396,3 +396,16 @@ after PR #230 merges.
   `serve_on_loopback(case: unittest.TestCase, ...)` at line 22 now has **zero callers** after `#542` migrated
   `test_local_llm_health.py` to `LoopbackHTTPServer`) + the tracked-file `unittest` hygiene guard remain
   (`tests.unittest_imports`: `33 -> 1`, `-183` vs baseline `184`).
+
+## Resolution
+
+Delivered via [PR #575](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/575) and merged into `main`
+(`2f8ed67c0`):
+
+- **Key Deliverables**: Deleted the dead `serve_on_loopback` helper and the last `unittest` import from
+  `tests/loopback_http.py`, and added a case-insensitive forbidden-token rule to `tests/test_repository_hygiene.py`
+  (historical ledgers/plans/executions excluded). `git grep unittest` outside historical records on `main` now returns
+  nothing, so the bean is complete.
+- **Verification**: `pr_readiness.py 575 --record`: READY: PR #575 (Holon-Agentic-Coder/holon-agentic-coder) — head
+  `d9a01765` (gates: consensus=ok, calibration=ok, pipeline=ok)
+- **Holon Flow Traversal**: all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed.

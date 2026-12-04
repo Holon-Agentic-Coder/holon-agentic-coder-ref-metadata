@@ -10,7 +10,7 @@ tags:
   - clean-code
   - dry
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T07:24:19Z
+updated_at: 2026-12-04T05:21:41Z
 ---
 
 ## Problem
@@ -68,3 +68,10 @@ legacy `os.environ` mutations plus dead shims remain.
   `apps/sandbox-executor/tests/test_ci_bookkeeping_wiring.py`; both left out of scope because the live
   hac-bookkeeping-missing-run flow owns them, and the new hygiene step uses the exact bookkeeping guard the wiring test
   already requires.
+- **Progress ([PR #572](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/572), merged into `main` as
+  `8d7073b41`)**: Slice `hac-typecheck-ci-job`: mypy is a pinned dev dependency, configured in the root `pyproject.toml`
+  over `sandbox_executor` with a shrink-only `ignore_errors` baseline of 56 modules, run from `task lint` and as a named
+  step of the hygiene CI job, pinned by `tests/test_typecheck_gate.py`. Bean stays `in-progress`: remaining are
+  `env_registry.py` runtime alignment (`HOLON_AGENT_EFFORT`), process-global `os.environ` mutations
+  (`agent_runner.py:342,425`, `flow/stages/plan_support.py`), and the legacy `_support_legacy_repo_dir` /
+  `sys.version_info >= (3, 12)` cleanup (both still on `main`), plus shrinking the mypy baseline.

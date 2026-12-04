@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-25T03:08:00Z
-updated_at: 2026-12-04T02:53:38Z
+updated_at: 2026-12-04T05:21:41Z
 ---
 
 ## Problem
@@ -243,3 +243,11 @@ via the Holon flow.
     `test-unit`/`make`/`hygiene` runs on `chore(review)` for `#560`, `#562`, `#563`, `#565`, `#567`
     (`RULE_PREVIOUS_RUN_MISSING`, forcing **`84.42m`** of full `18/18` Stage 5 CI across those 5 PRs; tracked with Bean
     `0693`). Slice 2 (Stage 4 push-batching) remains essential.
+- **Progress ([PR #573](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/573), merged into `main` as
+  `d8afb5aa3`)**: Slice 2a `hac-batch-stage4-pushes`: approved Stage 4 exit ledger rows stay local and ride the Stage 5
+  calibration push (`flow/review/ledger_commit.py`, `loop.py`, `conflict_gate.py`, `stages/review.py`,
+  `calibrate_sync.py`, `stages/calibrate.py`); tests in `tests/flow/test_stage4_stage5_single_push.py`. Note: the PR
+  merged before its Stage 5 calibration landed (`pr_readiness.py 573 --record`: calibration missing, CI pending 4/18 at
+  record time) while the flow driver still held its run lock; worktree `flow-hac-batch-stage4-pushes` and its branches
+  were left in place. Bean stays `in-progress`: the resolver `fix(review)` -> `chore(review)` iteration-boundary double
+  push was explicitly out of scope and remains.

@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0693
 title: "HAC: ci_bookkeeping_chain walks past coalesced missing-run bookkeeping commits under walk_cancelled"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - pipeline
   - stage-5
 created_at: 2026-12-04T02:52:27Z
-updated_at: 2026-12-04T02:53:39Z
+updated_at: 2026-12-04T05:21:41Z
 ---
 
 ## Problem
@@ -73,3 +73,13 @@ commit(s) and created `0` `test-unit`/`make`/`hygiene` workflow runs:
 - Target repository: `holon-agentic-coder` (`693f81789`). Related: Beans `0443` (Stage 4 push-batching), `0689`.
 
 ## Resolution
+
+Delivered via [PR #570](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/570) and merged into `main`
+(`26c43928a`):
+
+- **Key Deliverables**: `scripts/ci_bookkeeping_chain.py` walks past coalesced bookkeeping commits on which GitHub
+  created no core workflow run (instead of failing closed with `RULE_PREVIOUS_RUN_MISSING`); hermetic tests in
+  `tests/test_ci_bookkeeping_missing_run.py` and the macOS gate test.
+- **Verification**: `pr_readiness.py 570 --record`: READY: PR #570 (Holon-Agentic-Coder/holon-agentic-coder) — head
+  `c65a02ce` (gates: consensus=ok, calibration=ok, pipeline=ok)
+- **Holon Flow Traversal**: all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed.

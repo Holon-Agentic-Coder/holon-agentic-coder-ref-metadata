@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0442
 title: "Stage 5 calibration invokes npx prettier twice instead of local binary"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -12,7 +12,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-25T03:08:00Z
-updated_at: 2026-12-04T00:47:04Z
+updated_at: 2026-12-04T05:21:41Z
 ---
 
 ## Problem
@@ -109,6 +109,16 @@ Small: single command-resolution helper in `calibration.py` + unit test, deliver
       self-explaining code.
 
 ## Resolution
+
+Delivered via [PR #569](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/569) and merged into `main`
+(`94dee40a8`):
+
+- **Key Deliverables**: Resolve a local or cached `prettier` binary (repository `node_modules/.bin`, `PATH`, cached
+  `~/.npm/_npx`) before the `npx --yes prettier` fallback in `calibration_format.py`; hermetic coverage in
+  `tests/test_calibration_format.py`.
+- **Verification**: `pr_readiness.py 569 --record`: READY: PR #569 (Holon-Agentic-Coder/holon-agentic-coder) — head
+  `cee5cf30` (gates: consensus=ok, calibration=ok, pipeline=ok)
+- **Holon Flow Traversal**: all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed.
 
 - **Slot 6 backfill (`hac-local-prettier-binary`):** Queuing `holon flow` with
   `todo/intent-0442-hac-local-prettier-binary.json` (`antigravity-agent` / `gemini-4-neon`,

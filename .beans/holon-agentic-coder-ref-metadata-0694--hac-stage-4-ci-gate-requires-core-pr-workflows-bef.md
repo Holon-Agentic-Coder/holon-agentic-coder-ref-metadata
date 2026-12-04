@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0694
 title: "HAC: Stage 4 CI gate requires core PR workflows before accepting CodeQL-only all_passed"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - stage-4
   - review
 created_at: 2026-12-04T02:52:27Z
-updated_at: 2026-12-04T02:53:39Z
+updated_at: 2026-12-04T05:21:41Z
 ---
 
 ## Problem
@@ -59,3 +59,14 @@ unqueued; Stage 4 then records `all_passed=True` on `total=3` CodeQL-only checks
 - Target repository: `holon-agentic-coder` (`693f81789`).
 
 ## Resolution
+
+Delivered via [PR #574](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/574) and merged into `main`
+(`3d29f5509`):
+
+- **Key Deliverables**: Stage 4 CI registration (`flow/github/ci.py`, `ci_policy.py`, `ci_final_head.py`) waits for the
+  core PR workflows instead of accepting a CodeQL-only check list as `all_passed`; tests in
+  `tests/flow/github/test_ci.py`, `test_ci_policy.py`, `test_ci_final_head_registration.py`,
+  `tests/test_review_ci_wait.py`.
+- **Verification**: `pr_readiness.py 574 --record`: READY: PR #574 (Holon-Agentic-Coder/holon-agentic-coder) — head
+  `fa9f8f35` (gates: consensus=ok, calibration=ok, pipeline=ok)
+- **Holon Flow Traversal**: all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed.
