@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-04T00:27:20Z
+updated_at: 2026-12-04T00:43:30Z
 ---
 
 ## Problem
@@ -343,11 +343,14 @@ after PR #230 merges.
   `f339bf208316f6643abe5c890895a710edd4104b`, `MERGEABLE / CLEAN`, consensus `APPROVED` `1de611f7`, `18/18` CI
   `SUCCESS`, calibration at `plans/I-1796341680-hac-pytest-migrate-unittest-b23/P-1796341705-ANA-G4N_calibration.md`,
   Predicted EV `39.06` / Actual EV `48.93`, ΔEV `+9.87`). Ready for human maintainer merge.
-- **Batch 24 (Slot 6 backfill, `hac-pytest-migrate-unittest-b24`):** Queuing `holon flow` with
-  `todo/intent-0176-hac-pytest-migrate-unittest-b24.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0176.json`) migrating 3 disjoint helper & test modules (`tests/flow/helpers.py` `598L`,
-  `tests/review_loop_stubs.py` `147L`, `tests/test_review_dispatch.py` `525L`) off `unittest` / `unittest.mock` to pure
-  `pytest` (`0` overlap across all active flows and open READY PRs).
+- **Batch 24 ([PR #562](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/562) — `READY` for merge,
+  `hac-pytest-migrate-unittest-b24`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), migrating 3
+  disjoint helper & test modules (`tests/flow/helpers.py`, `tests/review_loop_stubs.py`,
+  `tests/test_review_dispatch.py`) off `unittest` / `unittest.mock` to pure `pytest` (`0` `unittest` references).
+  Verified via `pr_readiness.py 562 --repo Holon-Agentic-Coder/holon-agentic-coder` (`READY`, head
+  `1a48ff7f344db9e62c5d26ab44f790d6c3981752`, `MERGEABLE / CLEAN`, consensus `APPROVED` on `9f55403f`, `18/18` CI
+  `SUCCESS`, calibration at `plans/I-1796341737-hac-pytest-migrate-unittest-b24/P-1796341760-ANA-G4N_calibration.md`,
+  Predicted EV `50.12` / Actual EV `60.17`, ΔEV `+10.05`). Ready for human maintainer merge.
 - **Batch 25 (Slot 8 backfill, `hac-pytest-migrate-unittest-b25`):** Queuing `holon flow` with
   `todo/intent-0176-hac-pytest-migrate-unittest-b25.json` (`antigravity-agent` / `gemini-4-neon`,
   `todo/intent-coverage-0176.json`) migrating `tests/test_review_loop.py` (`802L`, preserving all shared helpers for
