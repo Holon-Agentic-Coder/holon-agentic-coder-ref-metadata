@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0706
 title: "Coherence: remove all 27 unittest imports; the suite is pytest only"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:17:02Z
-updated_at: 2026-12-04T05:17:02Z
+updated_at: 2026-12-04T05:45:37Z
 ---
 
 ## Notes
@@ -19,5 +19,22 @@ holding coherence Verification at 8.6.
   fixtures and `monkeypatch`/`pytest-mock`.
 - A hygiene test fails on any `unittest` reference in tracked files (ledgers, `plans/`, `executions/` excluded).
 - Test count does not drop; `uv run pytest` is green.
+
+## Progress
+
+- Progress (`2026-12-04`): [PR #110](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/110)
+  (`coh-pytest-only`, intent `I-1796361580`, merge commit `63993a5b`, head `4f0975bb`, review `APPROVED` on `6763c4cf`,
+  Stage 5 calibration `plans/I-1796361580-coh-pytest-only/P-1796361615-CLA-CO5.5_calibration.md`, 12/12 CI `SUCCESS`)
+  merged into `main`: 12 test modules (proxy unit tests and small root-level tests) migrated off `unittest.mock` to pure
+  pytest, plus the ratcheting guard `tests/test_no_unittest_references.py` (shrink-only allowlist; provenance paths
+  excluded). Bean stays `in-progress`. Remaining:
+  - Migrate the 16 allowlisted files: `docs/methods/openbrain_memory.md`, `tests/commands/conftest.py`,
+    `tests/commands/test_ab_test.py`, `tests/commands/test_agents.py`, `tests/commands/test_ca.py`,
+    `tests/commands/test_docker_ops.py`, `tests/commands/test_endpoints.py`, `tests/commands/test_metrics.py`,
+    `tests/commands/test_runner.py`, `tests/commands/test_start.py`, `tests/commands/test_start_web.py`,
+    `tests/commands/test_web_token.py`, `tests/test_cli.py`, `tests/test_coherence.py`, `tests/test_mitm_addon.py`,
+    `tests/test_proxy_lifecycle.py`; shrink the allowlist to empty as each lands.
+  - Consolidate the duplicated `_Recorder` test helper (now defined in `tests/test_build_image.py`,
+    `tests/test_pre_commit_check.py` and `tests/commands/test_stop.py`) into one shared fixture.
 
 ## Resolution

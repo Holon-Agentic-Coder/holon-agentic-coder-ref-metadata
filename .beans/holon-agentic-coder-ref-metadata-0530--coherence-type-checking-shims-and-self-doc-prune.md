@@ -10,7 +10,7 @@ tags:
   - clean-code
   - hygiene
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-01T06:58:01Z
+updated_at: 2026-12-04T05:45:37Z
 ---
 
 ## Problem
@@ -92,3 +92,16 @@ package root, and misleading names mask metric/parity semantics.
   parked `I-1796084001` attempt (PR #100 closed; its branches deleted). Bean remains `in-progress`: `mypy` over
   `tests/`, removal of `_compat.py` per-request `sys.modules` probing and legacy re-export shims/`payload_cleaner.py`
   wrappers, `ringer_orchestrator.py`/`openbrain_memory.py` still at package root, and unified CLI arg parsing.
+
+- Progress (`2026-12-04`): [PR #109](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/109)
+  (`coh-typecheck-ci`, intent `I-1796361649`, merge commit `9e6d6d79`, head `db995735`, review `APPROVED` on `04313f88`,
+  Stage 5 calibration `plans/I-1796361649-coh-typecheck-ci/P-1796361684-CLA-CO5.5_calibration.md`, 12/12 CI `SUCCESS`)
+  merged into `main`: `[tool.mypy]` now checks `src` and `tests` (`mypy_path = "src"`, `explicit_package_bases`,
+  `files`), with one shrink-only `ignore_errors` override baseline of the 26 erroring `tests`/`scripts` modules, a
+  `typecheck` task, and `tests/test_typecheck_gate.py` guarding the ratchet. Bean stays `in-progress`. Remaining:
+  - A dedicated `mypy` CI step (separate from the `lint` task) now that
+    [PR #108](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/108) released `.github/workflows/`.
+  - Shrink the 26-module `ignore_errors` baseline to zero.
+  - Retire `proxy/steps/_compat.py` per-request `sys.modules` probing, legacy re-export shims and `payload_cleaner.py`
+    wrappers.
+  - Package-root cleanup (`ringer_orchestrator.py`, `openbrain_memory.py`) and unified CLI arg parsing.

@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0669
 title: "Coherence: SHA-pin all 27 GitHub Actions uses references across .github/workflows"
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-03T01:12:15Z
-updated_at: 2026-12-04T05:25:17Z
+updated_at: 2026-12-04T05:45:36Z
 ---
 
 ## Notes
@@ -40,3 +40,12 @@ uses in `make.yml`. Pin all 29.
       `uv run task lint` pass.
 
 ## Resolution
+
+Delivered via [PR #108](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/108) (`coh-sha-pin-actions`, intent
+`I-1796354517`) and merged into `main` (`19e9e5c9`); head `7b1d62d3`, review `APPROVED` on `5f11a536`, Stage 5
+calibration `plans/I-1796354517-coh-sha-pin-actions/P-1796354540-CLA-CO5.5_calibration.md`, 12/12 CI checks `SUCCESS`:
+
+- **Key Architectural Deliverables**: every third-party `uses:` in `.github/workflows/*.yml` and
+  `.github/actions/docker-pull/action.yml` pinned to a 40-hex commit SHA with a trailing `# why: <tag>` comment.
+- **Verification & Tests**: new `tests/test_workflow_action_pins.py` fails on any unpinned third-party `uses:`.
+- **Holon Flow Traversal**: all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed.
