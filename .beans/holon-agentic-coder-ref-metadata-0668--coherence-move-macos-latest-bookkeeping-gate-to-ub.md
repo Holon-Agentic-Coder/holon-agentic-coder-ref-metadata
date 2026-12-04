@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0668
 title: "Coherence: move macos-latest bookkeeping gate to ubuntu-latest gate job in make.yml and test-unit.yml"
-status: in-progress
+status: completed
 type: feature
 priority: high
 created_at: 2026-12-03T01:12:15Z
-updated_at: 2026-12-04T00:52:24Z
+updated_at: 2026-12-04T03:13:52Z
 ---
 
 ## Notes
@@ -39,10 +39,10 @@ updated_at: 2026-12-04T00:52:24Z
 
 ## Acceptance Criteria
 
-- [ ] `.github/workflows/make.yml` and `.github/workflows/test-unit.yml` in `holon-coherence` decide bookkeeping skip in
+- [x] `.github/workflows/make.yml` and `.github/workflows/test-unit.yml` in `holon-coherence` decide bookkeeping skip in
       an `ubuntu-latest` gate job (`needs: gate`) and redirect skipped `macos-latest` legs so `macos-latest` runners are
       never requested on gate-skipped pushes while keeping required status check names intact.
-- [ ] `scripts/ci_bookkeeping_chain.py` and workflow wiring tests verify job-level gate skips and pass under
+- [x] `scripts/ci_bookkeeping_chain.py` and workflow wiring tests verify job-level gate skips and pass under
       `uv run pytest` and `uv run task lint`.
 
 ## Resolution
@@ -52,3 +52,16 @@ updated_at: 2026-12-04T00:52:24Z
   `todo/intent-coverage-0668.json`) moving the `macos-latest` bookkeeping gate into an `ubuntu-latest` `gate` job in
   `.github/workflows/make.yml` and `.github/workflows/test-unit.yml`, updating `.github/workflows/README.md`, and
   extending `tests/test_ci_bookkeeping_gate.py`.
+
+Delivered via [PR #106](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/106) and merged into `main`
+(`c0d7d04`):
+
+- **Key Architectural Deliverables**: `.github/workflows/make.yml` and `.github/workflows/test-unit.yml` now decide
+  bookkeeping skip in an `ubuntu-latest` gate job and redirect gate-skipped `macos-latest` legs (`macOS gate`) so macOS
+  runners are not requested while required check names stay intact; `.github/workflows/README.md` documents it.
+- **Verification & Tests**: `tests/test_ci_bookkeeping_gate.py` extended; readiness record: head `217b3489`, review
+  `APPROVED`, calibrate=success, all 12 merge-time checks `SUCCESS` (incl. `macOS gate`, `make`/`unit` on both OSes).
+- **Holon Flow Traversal**: all 5 stages completed (Intent -> Plan -> Execute -> Review Loop -> Calibration;
+  `plans/I-1796345636-coh-macos-bookkeeping-gate/P-1796345658-ANA-G4N_calibration.md`).
+- **Post-merge**: `holon-coherence` image rebuilt and CLI reinstalled; flow worktree, local and remote intent branches
+  removed.
