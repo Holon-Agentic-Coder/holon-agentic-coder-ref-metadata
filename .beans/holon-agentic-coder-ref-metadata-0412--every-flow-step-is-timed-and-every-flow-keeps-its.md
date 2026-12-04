@@ -11,7 +11,7 @@ tags:
   - timing
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-12-04T02:53:38Z
+updated_at: 2026-12-04T03:20:27Z
 ---
 
 ## Why
@@ -350,3 +350,25 @@ Instrumentation gaps from section 4 of `todo/flow-time-audit-2026-11-26.md`:
   split, per-reviewer latencies, and container `ci_wait` vs LLM time `NOT_MEASURED`.
 - `duration_seconds_median` across `ACT-CAL` (`485` rows) improved to **`933.45s` (`15.56 min`)**, while `tokens_median`
   stays `null` (`0682`) and `tool_call_failure_rate` stays `NOT_MEASURED` (`0680` AC 2).
+
+## Harness slice delivered (2026-12-04T03:20:26Z)
+
+- Proposed change 1 is done in `.agents/skills/holon_flow/scripts/run_holon_flow.py`: the wrapper appends to
+  `todo/flow-<slug>.log` itself on every launch and resume (UTC-stamped `===== LAUNCH`/`===== RESUME` header, every
+  wrapper and engine line UTC-stamped, ANSI stripped), however it is launched; a redirect into the same file is detected
+  and not duplicated. Dry runs write no log.
+- Wrapper step timings (pre-flight and its worktree/prerequisites/auth-env parts, each `holon-run`, each engine stage
+  from the engine's Entering/Exited lines, overlap wait, limit wait, verify) are logged as `step start`/`step end` lines
+  and written to `.subagent/flow_<slug>_state.json` as `steps` with `log_path`. Tests:
+  `tests/test_flow_log_ownership.py`.
+- The overlap wait the wrapper performs is now one timed `overlap-wait` step (part of proposed change 3).
+
+## Remaining slice (target-repo engine change)
+
+- Proposed change 2: the engine logs start/end with elapsed seconds for every push, conflict probe, merge of the target,
+  each reviewer of the ensemble, resolver turns and the Stage 4 CI wait, and records them in the checkpoint's step log.
+- Proposed change 3 inside the engine: an overlap refusal recorded as a wait in the checkpoint rather than a refused
+  run.
+- Checkpoint timing consistency (`calibrate.end_time` before `publish_calibration`/`final_head_ci`) and executor
+  tool-vs-model split per turn.
+- These must go through `holon flow` against `holon-agentic-coder`.

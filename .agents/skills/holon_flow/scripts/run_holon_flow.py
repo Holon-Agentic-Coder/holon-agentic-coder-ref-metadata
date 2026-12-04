@@ -11,10 +11,14 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
+import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -96,6 +100,159 @@ def log_error(msg: str) -> None:
 
 def log_stage(msg: str) -> None:
     print(f"\n{COLOR_CYAN}{COLOR_BOLD}=== {msg} ==={COLOR_RESET}\n")
+
+
+LOG_DIR = Path(__file__).resolve().parents[4] / "todo"
+LOG_DIR_ENV = "HOLON_FLOW_LOG_DIR"
+ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+STAMPED_LINE = re.compile(r"^\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\]")
+ENGINE_STAGE_EVENT = re.compile(r"(Entering|Exited) stage: (\w+)(?: \(status=([\w-]+)\))?")
+
+
+def utc_now() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def stamp_log_line(line: str) -> str:
+    clean = ANSI_ESCAPE.sub("", line).rstrip("\r")
+    if not clean.strip() or STAMPED_LINE.match(clean):
+        return clean
+    return f"[{utc_now()}] {clean}"
+
+
+class TimestampedLogTee:
+    def __init__(self, stream, log_handle, echo: bool) -> None:
+        self._stream = stream
+        self._log = log_handle
+        self._echo = echo
+        self._pending = ""
+
+    def write(self, text: str) -> int:
+        if self._echo:
+            self._stream.write(text)
+        *lines, self._pending = (self._pending + text).split("\n")
+        for line in lines:
+            self._log.write(stamp_log_line(line) + "\n")
+        if lines:
+            self._log.flush()
+        return len(text)
+
+    def flush(self) -> None:
+        if self._echo:
+            self._stream.flush()
+        self._log.flush()
+
+    def drain(self) -> None:
+        if self._pending:
+            self._log.write(stamp_log_line(self._pending) + "\n")
+            self._pending = ""
+        self.flush()
+
+    def __getattr__(self, name: str):
+        return getattr(self._stream, name)
+
+
+def same_file(stream, path: Path) -> bool:
+    try:
+        opened, named = os.fstat(stream.fileno()), os.stat(path)
+    except (AttributeError, OSError, ValueError):
+        return False
+    return (opened.st_dev, opened.st_ino) == (named.st_dev, named.st_ino)
+
+
+class FlowLog:
+    def __init__(self, path: Path, handle, tees: list[TimestampedLogTee], originals: tuple) -> None:
+        self.path = path
+        self._handle = handle
+        self._tees = tees
+        self._originals = originals
+
+    def close(self) -> None:
+        for tee in self._tees:
+            with contextlib.suppress(OSError, ValueError):
+                tee.drain()
+        if sys.stdout is self._tees[0]:
+            sys.stdout = self._originals[0]
+        if sys.stderr is self._tees[1]:
+            sys.stderr = self._originals[1]
+        with contextlib.suppress(OSError, ValueError):
+            self._handle.close()
+
+
+def flow_log_slug(intent_path: Path) -> str | None:
+    try:
+        slug = json.loads(intent_path.read_text(encoding="utf-8")).get("slug")
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not isinstance(slug, str) or not slug.strip():
+        return None
+    return truncate_slug(slug, 32) if len(slug) > 32 else slug
+
+
+def open_flow_log(slug: str, argv: list[str], resuming: bool, log_dir: Path | None = None) -> FlowLog:
+    log_dir = log_dir or Path(os.environ.get(LOG_DIR_ENV) or LOG_DIR)
+    log_dir.mkdir(parents=True, exist_ok=True)
+    path = log_dir / f"flow-{slug}.log"
+    handle = path.open("a", encoding="utf-8")
+    kind = "RESUME" if resuming else "LAUNCH"
+    handle.write(f"[{utc_now()}] ===== {kind} run_holon_flow.py pid={os.getpid()} {shlex.join(argv)} =====\n")
+    handle.flush()
+    originals = (sys.stdout, sys.stderr)
+    tees = [TimestampedLogTee(stream, handle, echo=not same_file(stream, path)) for stream in originals]
+    sys.stdout, sys.stderr = tees
+    return FlowLog(path, handle, tees, originals)
+
+
+class StepLog:
+    def __init__(self) -> None:
+        self.steps: list[dict] = []
+        self._open: dict[str, tuple[float, dict]] = {}
+
+    def start(self, name: str) -> None:
+        if name in self._open:
+            self.end(name, "superseded")
+        record = {"step": name, "start": utc_now(), "end": None, "elapsed_seconds": None, "status": "running"}
+        self.steps.append(record)
+        self._open[name] = (time.monotonic(), record)
+        log_info(f"step start: {name}")
+
+    def end(self, name: str, status: str = "ok") -> None:
+        if name not in self._open:
+            return
+        started, record = self._open.pop(name)
+        record.update(end=utc_now(), elapsed_seconds=round(time.monotonic() - started, 1), status=status)
+        log_info(f"step end: {name} ({status}, {record['elapsed_seconds']} s)")
+
+    def end_matching(self, prefix: str, status: str) -> None:
+        for name in [name for name in self._open if name.startswith(prefix)]:
+            self.end(name, status)
+
+    def close_open(self, status: str) -> None:
+        self.end_matching("", status)
+
+    @contextlib.contextmanager
+    def step(self, name: str):
+        self.start(name)
+        try:
+            yield
+        except BaseException:
+            self.end(name, "failed")
+            raise
+        self.end(name)
+
+
+def engine_stage_tracker(steps: StepLog):
+    def on_line(line: str) -> None:
+        event = ENGINE_STAGE_EVENT.search(line)
+        if event is None:
+            return
+        name = f"stage:{event.group(2).lower()}"
+        if event.group(1) == "Entering":
+            steps.start(name)
+        else:
+            steps.end(name, event.group(3) or "ok")
+
+    return on_line
 
 
 QUOTA_SCAN_TAIL_LINES = 200
@@ -399,6 +556,7 @@ def execute_flow_process(
     cmd: list[str],
     dry_run: bool = False,
     env: dict[str, str] | None = None,
+    on_line=None,
 ) -> tuple[int, str]:
     """Execute command streaming output to stdout and capturing combined log."""
     if dry_run:
@@ -420,6 +578,8 @@ def execute_flow_process(
     for line in proc.stdout:
         print(line, end="", flush=True)
         output_lines.append(line)
+        if on_line is not None:
+            on_line(line)
 
     proc.wait()
     combined_output = "".join(output_lines)
@@ -596,6 +756,9 @@ def run_flow(
     bean: str | None = None,
 ) -> int:
     """Run holon flow with optional automatic fallback ladder on quota errors."""
+    outcome = outcome if outcome is not None else {}
+    steps = outcome.setdefault("step_log", StepLog())
+    steps.start("preflight")
     flag_refusal = forbidden_flag_refusal(
         {"skip_review": skip_review, "skip_preflight": skip_preflight, "allow_overlap": allow_overlap}
     )
@@ -611,7 +774,6 @@ def run_flow(
             f"every concurrent flow at Stage 3 admission): {', '.join(directories)}"
         )
         return 2
-    outcome = outcome if outcome is not None else {}
     effective_intent_path = intent_path
     modified = False
 
@@ -646,8 +808,10 @@ def run_flow(
             json.dump(intent_data, f, indent=2)
         effective_intent_path = temp_intent_path
 
-    target_worktree = resolve_flow_worktree(target_worktree, slug, dry_run=dry_run)
-    run_prerequisites_check(target_worktree)
+    with steps.step("preflight:worktree"):
+        target_worktree = resolve_flow_worktree(target_worktree, slug, dry_run=dry_run)
+    with steps.step("preflight:prerequisites"):
+        run_prerequisites_check(target_worktree)
 
     current_agent = agent
     current_model = model
@@ -673,17 +837,26 @@ def run_flow(
         log_stage(f"Launching Holon Flow: {slug} (Agent: {current_agent}, Model: {current_model})")
 
         try:
-            flow_env = None if dry_run else build_flow_env(current_agent)
+            with steps.step("preflight:auth-env"):
+                flow_env = None if dry_run else build_flow_env(current_agent)
         except AuthRouteMissing as exc:
             log_error(str(exc))
             return 1
+        steps.end("preflight")
 
-        returncode, output = execute_flow_process(cmd, dry_run=dry_run, env=flow_env)
+        run_step = f"holon-run:{current_agent}:{current_model}"
+        steps.start(run_step)
+        returncode, output = execute_flow_process(
+            cmd, dry_run=dry_run, env=flow_env, on_line=engine_stage_tracker(steps)
+        )
+        steps.end_matching("stage:", "interrupted")
+        steps.end(run_step, f"exit {returncode}")
         outcome.update(slug=slug, output=output, agent=current_agent, model=current_model, worktree=target_worktree)
 
         if returncode == 0:
             log_success(f"Holon flow for '{slug}' completed successfully!")
-            verification = verify_pr_and_calibration(target_worktree, slug, dry_run=dry_run)
+            with steps.step("verify"):
+                verification = verify_pr_and_calibration(target_worktree, slug, dry_run=dry_run)
             outcome["verification"] = verification
             if not verification["ok"]:
                 log_error(
@@ -705,16 +878,15 @@ def run_flow(
                 if refusal:
                     print(refusal)
                 numbers = parse_overlapping_prs(output)
-                if numbers:
-                    wait_for_overlapping_prs(numbers, target_worktree, overlap_poll_seconds)
-                else:
-                    import time
-
-                    log_warn(
-                        f"The overlap is a local flow with no pull request; re-checking admission in "
-                        f"{overlap_poll_seconds} s."
-                    )
-                    time.sleep(overlap_poll_seconds)
+                with steps.step("overlap-wait"):
+                    if numbers:
+                        wait_for_overlapping_prs(numbers, target_worktree, overlap_poll_seconds)
+                    else:
+                        log_warn(
+                            f"The overlap is a local flow with no pull request; re-checking admission in "
+                            f"{overlap_poll_seconds} s."
+                        )
+                        time.sleep(overlap_poll_seconds)
                 chk_path = target_worktree / f".holon/flow/checkpoint-{slug}.json"
                 if chk_path.exists():
                     current_checkpoint = chk_path
@@ -741,7 +913,8 @@ def run_flow(
                 if chk_path.exists():
                     current_checkpoint = chk_path
                     current_from_stage = None
-                wait_for_limit_reset(reset, slug)
+                with steps.step("limit-wait"):
+                    wait_for_limit_reset(reset, slug)
                 log_info("Usage limit window reset; resuming the flow from its checkpoint.")
                 continue
             fallback = resolve_next_model(current_agent, current_model)
@@ -860,6 +1033,8 @@ def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | 
         "model": outcome.get("model"),
         "problems": problems,
         "next_action": next_action,
+        "log_path": str(outcome["log_path"]) if outcome.get("log_path") else None,
+        "steps": outcome["step_log"].steps if outcome.get("step_log") else [],
     }
 
 
@@ -955,7 +1130,25 @@ def main() -> None:
     # Redirected to a file, stdout is block-buffered and the log stays empty until exit; flush every line instead.
     enable_line_buffering()
 
-    outcome: dict = {}
+    outcome: dict = {"step_log": StepLog()}
+    log_slug = None if args.dry_run else flow_log_slug(args.intent)
+    flow_log = None
+    if log_slug is not None:
+        try:
+            flow_log = open_flow_log(log_slug, sys.argv, resuming=bool(args.checkpoint or args.from_stage))
+            outcome["log_path"] = flow_log.path
+        except OSError as exc:
+            log_warn(f"Could not open the flow log: {exc}")
+    try:
+        exit_code = run_flow_and_record(args, outcome)
+    finally:
+        outcome["step_log"].close_open("stopped")
+        if flow_log is not None:
+            flow_log.close()
+    sys.exit(exit_code)
+
+
+def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
     exit_code = run_flow(
         intent_path=args.intent,
         target_worktree=args.target_worktree,
@@ -973,6 +1166,7 @@ def main() -> None:
         outcome=outcome,
         bean=args.bean,
     )
+    outcome["step_log"].close_open("stopped")
     if not args.dry_run:
         slug = parse_intent_file(args.intent)["slug"]
         flow_worktree = resolve_flow_worktree(args.target_worktree, slug)
@@ -981,7 +1175,7 @@ def main() -> None:
         except Exception as exc:  # noqa: BLE001 - the state file must not change the exit code
             log_warn(f"Could not write the flow state file: {exc}")
         _notify_outcome(args.intent, exit_code, flow_worktree)
-    sys.exit(exit_code)
+    return exit_code
 
 
 if __name__ == "__main__":

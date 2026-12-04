@@ -181,6 +181,11 @@ item to an unrelated criterion; exclude it. An uncovered item exits 2 and lists 
 bypass. The bean id stays on the command line and is never written into the intent. A launch without `--bean` logs a
 loud warning (it becomes mandatory); a resume from `--checkpoint` or `--from-stage` skips the check.
 
+The wrapper owns the flow log: every launch and resume appends to `todo/flow-<slug>.log` (truncated slug; directory
+override `HOLON_FLOW_LOG_DIR`) under a UTC-stamped `===== LAUNCH` or `===== RESUME` header, with every wrapper and
+engine line UTC-stamped and ANSI-free. No redirect is needed; a redirect into the same file is detected and not
+duplicated, but never truncate it with `>`. Dry runs write no log.
+
 #### Claude credentials are built in
 
 For `--agent claude-agent`, `scripts/run_holon_flow.py` builds the container credentials itself (`scripts/flow_env.py`):
@@ -341,9 +346,11 @@ while, so they carry only the intent slug and the PR number (no URL or repositor
    missing, the calibration report is absent from the PR diff, or the PR is CONFLICTING/DIRTY, and waits (bounded, 45
    min, via `gh pr checks`) for pending checks before reporting success. It writes `.subagent/flow_<slug>_state.json`
    itself at the end (status, PR number/url, stage reached, consensus, calibration EV when logged, merge state, next
-   action); the driver only reads it and may add fields. A merged PR is a clean finish. Dry runs skip all of this. A
-   "spend limit" message is a quota error: with no reset time the wrapper steps down the ladder, with a named reset it
-   waits.
+   action, `log_path`, and `steps`: wrapper step timings with UTC start/end and elapsed seconds for pre-flight and its
+   worktree, prerequisites and auth-env parts, each `holon-run`, each engine stage, overlap and limit waits, and verify;
+   the same start/end lines are in the log); the driver only reads it and may add fields. A merged PR is a clean finish.
+   Dry runs skip all of this. A "spend limit" message is a quota error: with no reset time the wrapper steps down the
+   ladder, with a named reset it waits.
 1. **Write State Artifact**: Record completion summary to `.subagent/flow_<slug>_state.json`:
 
    ```json
