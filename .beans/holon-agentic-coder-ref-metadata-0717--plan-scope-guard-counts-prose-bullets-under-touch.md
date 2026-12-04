@@ -10,6 +10,12 @@ updated_at: 2026-12-04T05:28:45Z
 
 ## Notes
 
+- parked 2026-12-04T07:07:45Z: blocked by HAC PR #579 (hac-derive-lazy-exports) on
+  apps/sandbox-executor/src/sandbox_executor/flow/stages/plan_scope_guard.py; Stage 1-2 done
+  (I-1796367793-hac-touchset-prose-bullets, plan P-1796367834-CLA-CO5.5, EV 41.27); resume from checkpoint
+  apps/holon-agentic-coder/flow-hac-touchset-prose-bullets/.holon/flow/checkpoint-hac-touchset-prose-bullets.json when
+  #579 merges.
+
 ## Resolution
 
 ## Notes
