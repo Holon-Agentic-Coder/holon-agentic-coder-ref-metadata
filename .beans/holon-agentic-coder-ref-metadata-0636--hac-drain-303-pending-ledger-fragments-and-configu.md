@@ -9,7 +9,7 @@ tags:
   - ci
   - ledger
 created_at: 2026-11-27T15:53:29Z
-updated_at: 2026-12-03T23:08:37Z
+updated_at: 2026-12-04T02:53:39Z
 ---
 
 ## Notes
@@ -62,6 +62,9 @@ updated_at: 2026-12-03T23:08:37Z
   latched metrics in `ecosystem_audit.py` (`10` improved, `5` unchanged, `1` regressed).
 - **Audit update (`holon-agentic-coder@063d0f67d`, `#518`–`#548` wave):** Pending fragments grew **`591 -> 627` files**
   (`+36`) / **`7,641 -> 7,928` rows** (`+287`), **`+204` files vs latched baseline `423`** — still the sole baseline
+  latch regression (`11` improved, `4` unchanged, `1` regressed).
+- **Audit update (`holon-agentic-coder@693f81789`, `#542`–`#567` wave):** Pending fragments grew **`627 -> 690` files**
+  (`+63`) / **`7,928 -> 8,335` rows** (`+407`), **`+267` files vs latched baseline `423`** — still the **sole** baseline
   latch regression (`11` improved, `4` unchanged, `1` regressed).
 
 ## Resolution

@@ -12,7 +12,7 @@ tags:
   - models
   - holon-agentic-coder
 created_at: 2026-11-23T12:40:00Z
-updated_at: 2026-11-23T12:40:00Z
+updated_at: 2026-12-04T02:53:38Z
 ---
 
 ## Problem
@@ -43,3 +43,7 @@ cause was noticed: the failure reads as "the reviewer ensemble did not complete"
   `Stopping agent turn: execute stall budget of 90 s exceeded after 90.5 s` after **`20.93 min`**
   (`todo/flow-ledger-fragments-and-promotion.log:1782-1820`), forcing a manual resume with
   `HOLON_TURN_STALL_SECONDS=600`.
+- **Audit evidence (2026-12-04 fifth-merge audit, `holon-agentic-coder@693f81789`):** `PR #563`
+  (`hac-pytest-migrate-unittest-b25`, `antigravity-agent / gemini-4-neon`) hit the `90s` Stage 3 stall timeout at
+  `00:01:45Z` (`4.5m` elapsed, `5ea2e66c` partial commit in `todo/flow-0176-b25.log`), forcing manual resume at
+  `00:02:48Z` (`+1.05m` idle) with `HOLON_TURN_STALL_SECONDS=600`.

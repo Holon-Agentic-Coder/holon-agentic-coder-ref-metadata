@@ -1,6 +1,6 @@
 # Holon Ecosystem Bean Triage and Prioritisation Matrix
 
-**Last Updated:** 2026-12-04 02:39:53 UTC
+**Last Updated:** 2026-12-04 02:55:23 UTC
 
 ## Executive Summary
 
@@ -18,10 +18,10 @@ after another; only flows with disjoint touch sets run together. `0407` (stop re
 reviewable changed) and `0376` (in-flow conflict resolver) have now completed, so the review-loop lane is free for
 `0255` and `0409`.
 
-- **Total Tracked Beans**: 687 (excluding template)
-- **Completed**: 484 (70.5%)
+- **Total Tracked Beans**: 690 (excluding template)
+- **Completed**: 484 (70.1%)
 - **Scrapped / Superseded**: 17 (2.5%)
-- **Active**: 186 (27.1%), of which 46 are in progress, 138 are todo and 2 are draft
+- **Active**: 189 (27.4%), of which 46 are in progress, 141 are todo and 2 are draft
 
 Dates below are UTC, as in `gh`, the bean timestamps and the milestones.
 
@@ -1085,6 +1085,9 @@ bean has a dated parked note. No bean was closed without evidence: the burst PRs
 | **P0**   | in-progress |  High  |             M             | 0590   | Generate flow intents from beans inside the flow; agents never hand-write intents                                                                             | Flow / Architecture              |                                                                                                                                                                                                                                                       |
 | **P0**   | in-progress |  High  |             L             | 0566   | Check: git safety rules enforced by tooling, not only by briefs                                                                                               | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P0**   | in-progress |  High  |             M             | 0562   | Every invariant has an explicit, automatic check (umbrella)                                                                                                   | Ledger / Observability           |                                                                                                                                                                                                                                                       |
+| **P1**   | todo        |  High  |             L             | 0695   | Harness: update invariants.yml after bean 0565 and validate invariant_registry in staged_validation                                                           | Architecture / Quality           |                                                                                                                                                                                                                                                       |
+| **P1**   | todo        |  High  |             M             | 0694   | HAC: Stage 4 CI gate requires core PR workflows before accepting CodeQL-only all_passed                                                                       | Flow / Architecture              |                                                                                                                                                                                                                                                       |
+| **P1**   | todo        |  High  |             L             | 0693   | HAC: ci_bookkeeping_chain walks past coalesced missing-run bookkeeping commits under walk_cancelled                                                           | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             L             | 0692   | Harness: tighten measure_codebase.py typechecker regex so .mypy_cache does not false-match mypy                                                               | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        | Medium |             M             | 0687   | KB failure-mode add/add conflicts still need a hand pass: resolve_known.py skips kb/failure_modes                                                             | Build / DevEx                    |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             L             | 0685   | Harness: reject bean IDs, low budget headroom, and unverified ratchets in flow preflight                                                                      | Architecture / Quality           |                                                                                                                                                                                                                                                       |

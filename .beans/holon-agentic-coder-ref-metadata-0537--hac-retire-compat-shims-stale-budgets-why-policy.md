@@ -10,7 +10,7 @@ tags:
   - clean-code
   - testing
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T23:08:37Z
+updated_at: 2026-12-04T02:53:38Z
 ---
 
 ## Problem
@@ -63,3 +63,7 @@ explanations from subtle safety/platform invariants.
   `#518` shrank `agent_defaults.py` (`294/494L`) and `#545` shrank `entrypoint/planner.py` (`181/655L`), joining
   `flow/__init__.py` (`27/522L`) and `scripts/ci_timing_noise.py` (`312/434L`); `1` orphaned (`calibration.py`) and `12`
   shrinkable overrides remain.
+- **Audit update (`holon-agentic-coder@693f81789`, `#542`–`#567` wave):** `stale_override_count` grew **`4 -> 5`** after
+  `#567` shrank `env_registry.py` (`32/931L`), joining `agent_defaults.py` (`294/494L`), `entrypoint/planner.py`
+  (`181/655L`), `flow/__init__.py` (`27/522L`), and `scripts/ci_timing_noise.py` (`312/434L`); `1` orphaned
+  (`calibration.py`) and `11` shrinkable overrides remain.

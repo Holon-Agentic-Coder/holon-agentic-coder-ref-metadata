@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-25T03:08:00Z
-updated_at: 2026-12-03T23:08:37Z
+updated_at: 2026-12-04T02:53:38Z
 ---
 
 ## Problem
@@ -229,3 +229,17 @@ via the Holon flow.
   - `#538`, `#545`, `#548` double-pushed `chore(review) (iteration 1)` $\rightarrow$ `+28–31s` `chore(calibration)`, and
     on `#538`/`#545` (where `execute`'s `Test - Unit` had also been cancelled mid-flight) left no `REAL_SUCCESS`
     ancestor, forcing full `unit (macos-latest)` Stage 5 runs (`36.9m` on `#538`, `18.4m` on `#545`).
+
+## Audit evidence (`holon-agentic-coder@693f81789`, `21` HAC PRs `#542`, `#546`–`#567`)
+
+- Across the 21-PR wave, `60/81` (`74.1%`) CI-tested heads were bookkeeping/sync commits and **`100/1,248` (`8.0%`)**
+  check-runs were cancelled (`29` on `macos-latest`):
+  - `#546`, `#547`, `#549`, `#550`, `#551` each triple-pushed `chore(review) (iteration 1)` $\rightarrow$ `+9–12s`
+    `sync: merge target origin/main` $\rightarrow$ `+3–4s` `chore(review) (stage 5 carry-over)`, cancelling `7–11`
+    checks per PR and forcing `9.1–26.5m` carry-over CI (`#542` also hit a `33.6m` Stage 5 carry-over + `13.4m` second
+    sync).
+  - `#552`–`#567` continued double-pushing `chore(review)` $\rightarrow$ `+27–32s` `chore(calibration)`, cancelling
+    `1–12` checks on `#552`–`#559`, `#561`, `#564` AND causing GitHub Actions to coalesce/drop
+    `test-unit`/`make`/`hygiene` runs on `chore(review)` for `#560`, `#562`, `#563`, `#565`, `#567`
+    (`RULE_PREVIOUS_RUN_MISSING`, forcing **`84.42m`** of full `18/18` Stage 5 CI across those 5 PRs; tracked with Bean
+    `0693`). Slice 2 (Stage 4 push-batching) remains essential.

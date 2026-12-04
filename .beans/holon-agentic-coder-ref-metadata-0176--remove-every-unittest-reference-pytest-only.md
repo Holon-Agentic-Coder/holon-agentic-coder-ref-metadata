@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-04T02:39:53Z
+updated_at: 2026-12-04T02:53:38Z
 ---
 
 ## Problem
@@ -392,5 +392,7 @@ after PR #230 merges.
   Actual EV `48.00`, ΔEV `+7.79`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree
   `flow-hac-pytest-migrate-unittest-b26`, local/remote `I-1796342375-hac-pytest-migrate-unittest-b26/*` branches, and
   state file pruned.
-- **Remaining (`main` at `693f81789`):** Only `apps/sandbox-executor/tests/loopback_http.py` + the tracked-file hygiene
-  guard remain.
+- **Remaining (`main` at `693f81789`):** Only `apps/sandbox-executor/tests/loopback_http.py` (whose
+  `serve_on_loopback(case: unittest.TestCase, ...)` at line 22 now has **zero callers** after `#542` migrated
+  `test_local_llm_health.py` to `LoopbackHTTPServer`) + the tracked-file `unittest` hygiene guard remain
+  (`tests.unittest_imports`: `33 -> 1`, `-183` vs baseline `184`).
