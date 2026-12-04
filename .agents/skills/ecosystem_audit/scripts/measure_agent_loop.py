@@ -3,20 +3,21 @@ from __future__ import annotations
 import json
 import statistics
 import subprocess
-import tempfile
 from collections import Counter
-from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from held_out_benchmark import (
+    PASS_AT_ONE_METRIC,
+    BenchmarkEntrypoint,
+    BenchmarkRunner,
+    measure_held_out_pass_at_1,
+    run_held_out_benchmark,
+)
+
 EXPECTED_LEDGER_STORES = frozenset({"intents.jsonl", "plans.jsonl", "executions.jsonl"})
 _GUARDRAIL_KEYWORDS = ("module_budgets.json", ".github/workflows/", "scripts/check_")
-BENCHMARK_PROJECT = Path("apps/sandbox-executor")
-BENCHMARK_ENTRYPOINT = BENCHMARK_PROJECT / "src" / "sandbox_executor" / "benchmark" / "__main__.py"
-BENCHMARK_TIMEOUT_SECONDS = 300
-PASS_AT_ONE_METRIC = "held_out_pass_at_1"
-BenchmarkRunner = Callable[[Path, str, Path], "str | None"]
 
 
 def _parse_iso_ts(value: Any) -> datetime | None:
@@ -293,73 +294,6 @@ def inspect_harness_ledger(harness_root: Path | None) -> dict[str, Any]:
     }
 
 
-def run_held_out_benchmark(worktree: Path, commit_sha: str, report_path: Path) -> str | None:
-    command = ["uv", "run", "--frozen", "python", "-m", "sandbox_executor.benchmark"]
-    command += ["--commit-sha", commit_sha, "--out", str(report_path)]
-    try:
-        completed = subprocess.run(
-            command,
-            cwd=worktree / BENCHMARK_PROJECT,
-            capture_output=True,
-            text=True,
-            timeout=BENCHMARK_TIMEOUT_SECONDS,
-        )
-    except subprocess.TimeoutExpired:
-        return f"sandbox_executor.benchmark timed out after {BENCHMARK_TIMEOUT_SECONDS}s"
-    except OSError as error:
-        return f"sandbox_executor.benchmark could not start: {error}"
-    if completed.returncode != 0:
-        last_line = (completed.stderr or completed.stdout).strip().splitlines()[-1:] or [""]
-        return f"sandbox_executor.benchmark exited {completed.returncode}: {last_line[0]}"
-    return None
-
-
-def _not_measured(reason: str) -> dict[str, Any]:
-    return {"status": "NOT_MEASURED", "reason": reason}
-
-
-def _same_commit(report_sha: str, commit_sha: str) -> bool:
-    report_sha, commit_sha = report_sha.lower(), commit_sha.lower()
-    return bool(report_sha) and (commit_sha.startswith(report_sha) or report_sha.startswith(commit_sha))
-
-
-def read_pass_at_one_report(report_path: Path, commit_sha: str) -> dict[str, Any]:
-    try:
-        report = json.loads(report_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
-        return _not_measured(f"unreadable PassAtOneReport: {error}")
-    if not isinstance(report, dict) or report.get("metric") != PASS_AT_ONE_METRIC:
-        return _not_measured(f"report is not a {PASS_AT_ONE_METRIC} PassAtOneReport")
-    if not _same_commit(str(report.get("commit_sha", "")), commit_sha):
-        return _not_measured(f"report commit_sha {report.get('commit_sha')!r} does not match {commit_sha}")
-    counts = {key: report.get(key) for key in ("passed", "total")}
-    counts_are_integers = all(isinstance(value, int) for value in counts.values())
-    if not counts_are_integers or not isinstance(report.get("pass_at_1"), int | float):
-        return _not_measured("report lacks integer passed/total or numeric pass_at_1")
-    return {
-        "status": "MEASURED",
-        "commit_sha": report["commit_sha"],
-        "pass_at_1": float(report["pass_at_1"]),
-        **counts,
-        "schema_version": report.get("schema_version"),
-    }
-
-
-def measure_held_out_pass_at_1(
-    worktree: Path, commit_sha: str, runner: BenchmarkRunner = run_held_out_benchmark
-) -> dict[str, Any]:
-    if not (worktree / BENCHMARK_ENTRYPOINT).is_file():
-        return _not_measured(f"no sandbox_executor.benchmark entrypoint at {BENCHMARK_ENTRYPOINT.as_posix()}")
-    with tempfile.TemporaryDirectory(prefix="held-out-pass-at-1-") as scratch:
-        report_path = Path(scratch) / "pass_at_1.json"
-        failure = runner(worktree, commit_sha, report_path)
-        if failure is not None:
-            return _not_measured(failure)
-        if not report_path.is_file():
-            return _not_measured("sandbox_executor.benchmark wrote no PassAtOneReport")
-        return read_pass_at_one_report(report_path, commit_sha)
-
-
 def measure_agent_loop(
     worktree: Path,
     git_dir: Path,
@@ -367,11 +301,12 @@ def measure_agent_loop(
     window: int = 50,
     harness_root: Path | None = None,
     benchmark_runner: BenchmarkRunner = run_held_out_benchmark,
+    benchmark_entrypoint: BenchmarkEntrypoint | None = None,
 ) -> dict[str, Any]:
     knowledge = inspect_holon_knowledge(worktree)
     git_history = inspect_git_history(git_dir, commit_sha, window=window)
     harness = inspect_harness_ledger(harness_root)
-    held_out = measure_held_out_pass_at_1(worktree, commit_sha, benchmark_runner)
+    held_out = measure_held_out_pass_at_1(worktree, commit_sha, benchmark_runner, benchmark_entrypoint)
 
     not_measured: dict[str, str] = {
         "tool_call_failure_rate": "NOT_MEASURED: per-turn tool telemetry not present in checked-in repo ledgers",

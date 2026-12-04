@@ -11,6 +11,8 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
 
+from held_out_benchmark import BenchmarkEntrypoint  # noqa: E402
+from held_out_history import collect_history, render_history  # noqa: E402
 from measure_agent_loop import measure_agent_loop  # noqa: E402
 from measure_codebase import measure_codebase  # noqa: E402
 from worktree import RepoTarget, build_repo_target, discover_repos, temporary_worktree  # noqa: E402
@@ -159,7 +161,12 @@ def build_aspect_summary(repo_result: dict[str, Any]) -> list[dict[str, str]]:
     ]
 
 
-def audit_target(target: RepoTarget, window: int = 50, harness_root: Path | None = None) -> dict[str, Any]:
+def audit_target(
+    target: RepoTarget,
+    window: int = 50,
+    harness_root: Path | None = None,
+    benchmark_entrypoint: BenchmarkEntrypoint | None = None,
+) -> dict[str, Any]:
     with temporary_worktree(target.git_dir, target.commit_sha) as wt:
         codebase = measure_codebase(wt)
         agent_loop = measure_agent_loop(
@@ -168,6 +175,7 @@ def audit_target(target: RepoTarget, window: int = 50, harness_root: Path | None
             target.commit_sha,
             window=window,
             harness_root=harness_root,
+            benchmark_entrypoint=benchmark_entrypoint,
         )
     repo_result: dict[str, Any] = {
         "name": target.name,
@@ -223,6 +231,23 @@ def compare_snapshots(baseline: dict[str, Any], current: dict[str, Any]) -> dict
         "unchanged_count": unchanged,
         "skipped_not_measured": skipped,
     }
+
+
+def _held_out_cell(repo: dict[str, Any]) -> str:
+    held_out = repo["agent_loop"].get("held_out_benchmark", {})
+    if held_out.get("status") != "MEASURED":
+        return "NOT_MEASURED"
+    return f"{held_out['pass_at_1']} ({held_out['passed']}/{held_out['total']})"
+
+
+def parse_benchmark_entrypoints(specs: list[str]) -> dict[str, BenchmarkEntrypoint]:
+    entrypoints: dict[str, BenchmarkEntrypoint] = {}
+    for spec in specs:
+        name, separator, entrypoint = spec.partition("=")
+        if not separator or not name:
+            raise ValueError(f"--benchmark-entrypoint {spec!r} is not NAME=PROJECT:MODULE")
+        entrypoints[name] = BenchmarkEntrypoint.parse(entrypoint)
+    return entrypoints
 
 
 def render_markdown(report: dict[str, Any]) -> str:
@@ -303,6 +328,7 @@ def render_markdown(report: dict[str, Any]) -> str:
                 else "NOT_MEASURED"
             ),
         ),
+        ("Held-out pass@1", _held_out_cell),
         (
             "Reverts in window",
             lambda r: (
@@ -333,6 +359,8 @@ def render_markdown(report: dict[str, Any]) -> str:
                 f"- Regression `{item['repo']}` `{item['metric']}`: "
                 f"{item['baseline']} -> {item['current']} (delta {item['delta']})"
             )
+
+    lines.extend(render_history(report.get("held_out_history", [])))
 
     for repo in repos:
         lines.extend(
@@ -381,17 +409,31 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--write-baseline", type=Path, default=None)
     parser.add_argument("--baseline", type=Path, default=None)
     parser.add_argument("--fail-on-regression", action="store_true")
+    parser.add_argument("--benchmark-entrypoint", action="append", default=[])
+    parser.add_argument("--history-dir", type=Path, default=None)
     args = parser.parse_args(argv)
 
     if args.out is not None and args.out_dir is not None:
         parser.error("--out and --out-dir are mutually exclusive")
+    try:
+        benchmark_entrypoints = parse_benchmark_entrypoints(args.benchmark_entrypoint)
+    except ValueError as error:
+        parser.error(str(error))
 
     root = (args.root or Path.cwd()).resolve()
     repo_paths = [Path(p) for p in args.repo] if args.repo else discover_repos(root)
     harness_root = args.harness_root.resolve() if args.harness_root else _default_harness_root()
 
     targets = [build_repo_target(path, requested_ref=args.ref) for path in repo_paths]
-    repo_results = [audit_target(t, window=args.window, harness_root=harness_root) for t in targets]
+    repo_results = [
+        audit_target(
+            t,
+            window=args.window,
+            harness_root=harness_root,
+            benchmark_entrypoint=benchmark_entrypoints.get(t.name),
+        )
+        for t in targets
+    ]
 
     report: dict[str, Any] = {
         "schema_version": 1,
@@ -400,6 +442,10 @@ def main(argv: list[str] | None = None) -> int:
         "target_enforced": False,
         "repos": repo_results,
     }
+
+    history_dir = args.history_dir or args.out_dir
+    if history_dir is not None:
+        report["held_out_history"] = collect_history(history_dir, report)
 
     if args.baseline is not None:
         baseline_data = json.loads(args.baseline.read_text(encoding="utf-8"))

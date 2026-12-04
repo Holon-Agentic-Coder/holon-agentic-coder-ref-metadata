@@ -102,19 +102,34 @@ simply because scores are below the `9.5+` target.
 
 ### CLI Flags
 
-| Flag                   | Description                                                                                             | Default                       |
-| :--------------------- | :------------------------------------------------------------------------------------------------------ | :---------------------------- |
-| `--repo`               | Target repository path (repeatable; accepts bare/worktree/clone roots)                                  | Auto-discovered under `apps/` |
-| `--root`               | Workspace root used for `--repo` auto-discovery                                                         | Current working directory     |
-| `--ref`                | Git ref to resolve in each repository                                                                   | `origin/main`, `main`, `HEAD` |
-| `--window`             | Recent commits scanned for reverts, hot files, and guardrail edits                                      | `50`                          |
-| `--harness-root`       | Optional harness root for `.agents/ledger/coordinator-failures.jsonl`                                   | Auto-detected if present      |
-| `--json`               | Emit machine-readable JSON instead of Markdown                                                          | `false`                       |
-| `--out`                | Write rendered Markdown or JSON output to file (mutually exclusive with `--out-dir`)                    | `stdout`                      |
-| `--out-dir`            | Write a new UTC-timestamped `ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.{md,json}` file into directory | `none`                        |
-| `--write-baseline`     | Write current JSON snapshot as a latched baseline                                                       | `none`                        |
-| `--baseline`           | Compare current metrics against a latched JSON baseline                                                 | `none`                        |
-| `--fail-on-regression` | Exit `1` if `--baseline` detects a latched metric regression                                            | `false`                       |
+| Flag                     | Description                                                                                             | Default                       |
+| :----------------------- | :------------------------------------------------------------------------------------------------------ | :---------------------------- |
+| `--repo`                 | Target repository path (repeatable; accepts bare/worktree/clone roots)                                  | Auto-discovered under `apps/` |
+| `--root`                 | Workspace root used for `--repo` auto-discovery                                                         | Current working directory     |
+| `--ref`                  | Git ref to resolve in each repository                                                                   | `origin/main`, `main`, `HEAD` |
+| `--window`               | Recent commits scanned for reverts, hot files, and guardrail edits                                      | `50`                          |
+| `--harness-root`         | Optional harness root for `.agents/ledger/coordinator-failures.jsonl`                                   | Auto-detected if present      |
+| `--json`                 | Emit machine-readable JSON instead of Markdown                                                          | `false`                       |
+| `--out`                  | Write rendered Markdown or JSON output to file (mutually exclusive with `--out-dir`)                    | `stdout`                      |
+| `--out-dir`              | Write a new UTC-timestamped `ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.{md,json}` file into directory | `none`                        |
+| `--write-baseline`       | Write current JSON snapshot as a latched baseline                                                       | `none`                        |
+| `--baseline`             | Compare current metrics against a latched JSON baseline                                                 | `none`                        |
+| `--fail-on-regression`   | Exit `1` if `--baseline` detects a latched metric regression                                            | `false`                       |
+| `--benchmark-entrypoint` | `NAME=PROJECT:MODULE` held-out benchmark for repo `NAME` (repeatable); overrides discovery              | Discovered per repo           |
+| `--history-dir`          | Directory of earlier timestamped reports for the held-out pass@1 per-audit trend                        | `--out-dir`                   |
+
+### Held-out pass@1 per Repository and per Audit
+
+Each repository reports `held_out_pass_at_1` from its own benchmark entrypoint: a module run as
+`uv run --frozen python -m <MODULE> --commit-sha <sha> --out <report.json>` inside `PROJECT`, writing a
+`PassAtOneReport` (`metric`, `commit_sha`, `pass_at_1`, `passed`, `total`). The script discovers it at
+`src/<pkg>/benchmark/__main__.py` or `apps/*/src/<pkg>/benchmark/__main__.py` in a project with `pyproject.toml`;
+`--benchmark-entrypoint` picks one when there are several. No entrypoint, an ambiguous one, a failed run or a report for
+another commit is `NOT_MEASURED` with the reason.
+
+Every report carries a `Held-out pass@1` snapshot row. With `--out-dir` (or `--history-dir`) the Markdown report adds a
+`Held-out pass@1 per Audit` table plotting every earlier report in that directory; export the series as CSV with
+`uv run python .agents/skills/ecosystem_audit/scripts/held_out_history.py <report-dir>`.
 
 ### 3. Qualitative Review & Bean Synthesis (When Called from Audits)
 
