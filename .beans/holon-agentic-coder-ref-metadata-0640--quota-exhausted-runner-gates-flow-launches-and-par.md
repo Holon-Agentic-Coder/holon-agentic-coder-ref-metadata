@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0640
 title: "Quota-exhausted runner gates flow launches and parks flows with a resume time"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-11-30T23:14:42Z
-updated_at: 2026-11-30T23:14:42Z
+updated_at: 2026-12-04T07:01:45Z
 ---
 
 ## Notes
@@ -28,6 +28,15 @@ check.
 
 - Removes the manual diagnose step for 7 flows per quota event and the wasted launches behind CF-0083.
 - Cost: small, in the wrapper state writer and the slot keeper.
+
+### Harness Slice (2026-12-04)
+
+Delivered ahead of the engine change (HAC PR #583, open): `run_holon_flow.py` reads the checkpoint's top-level
+`status: parked_quota`, `resume_after`, `reset_at` and `stage` and writes state `status: parked_quota` with
+`next_action` "resume at <resume_after>: ... holon flow <intent> --checkpoint <path>"; `slot_keeper.py` holds a
+quota-parked resume entry (`parked_quota:until:<time>`, no slot) until `resume_after`, then launches it from its
+checkpoint. Both tolerate checkpoints without the fields. Invariant `quota-stopped-flows-park-with-resume-time` is in
+`.agents/invariants.yml` as partial until #583 merges. Close this bean only after #583 merges.
 
 ## Acceptance Criteria
 

@@ -64,3 +64,65 @@ def test_a_failure_without_an_overlap_refusal_still_reads_failed(tmp_path):
     assert state["status"] == "failed"
     assert state["blocking_prs"] == [] and state["blocking_flows"] == []
     assert state["next_action"] == "diagnose the flow failure and resume from the checkpoint"
+
+
+def _parked_quota_worktree(tmp_path, slug, **fields):
+    checkpoint = tmp_path / ".holon" / "flow" / f"checkpoint-{slug}.json"
+    checkpoint.parent.mkdir(parents=True)
+    checkpoint.write_text(json.dumps({"completed_stages": ["intent"], "current_stage": "plan", **fields}))
+    return tmp_path
+
+
+def test_a_quota_parked_checkpoint_records_parked_quota_and_the_resume_command(tmp_path):
+    worktree = _parked_quota_worktree(
+        tmp_path,
+        "demo",
+        status="parked_quota",
+        stage="plan",
+        reset_at="2026-12-04T09:30:00Z",
+        resume_after="2026-12-04T09:31:00Z",
+    )
+    state = rhf.build_flow_state("demo", 1, {"output": "quota exhausted", "intent": "intent.json"}, worktree)
+    assert state["status"] == "parked_quota"
+    assert state["resume_after"] == "2026-12-04T09:31:00Z"
+    assert state["reset_at"] == "2026-12-04T09:30:00Z"
+    assert state["parked_stage"] == "plan"
+    assert state["completed_stages"] == ["intent"]
+    assert state["next_action"].startswith("resume at 2026-12-04T09:31:00Z:")
+    checkpoint = worktree / ".holon/flow/checkpoint-demo.json"
+    assert state["next_action"].endswith(f"holon flow intent.json --checkpoint {checkpoint}")
+
+
+def test_quota_park_wins_over_an_overlap_refusal_in_the_same_output(tmp_path):
+    worktree = _parked_quota_worktree(
+        tmp_path, "demo", status="parked_quota", stage="execute", resume_after="2026-12-04T09:31:00Z"
+    )
+    state = rhf.build_flow_state("demo", 1, {"output": REFUSAL}, worktree)
+    assert state["status"] == "parked_quota"
+    assert state["blocking_prs"] == []
+
+
+def test_a_checkpoint_without_quota_fields_keeps_the_failed_state(tmp_path):
+    worktree = _parked_quota_worktree(tmp_path, "demo")
+    state = rhf.build_flow_state("demo", 1, {"output": "boom"}, worktree)
+    assert state["status"] == "failed"
+    assert state["resume_after"] is None
+    assert state["next_action"] == "diagnose the flow failure and resume from the checkpoint"
+
+
+def test_a_successful_resume_ignores_stale_quota_fields(tmp_path):
+    worktree = _parked_quota_worktree(
+        tmp_path, "demo", status="parked_quota", stage="plan", resume_after="2026-12-04T09:31:00Z"
+    )
+    state = rhf.build_flow_state("demo", 0, {"output": ""}, worktree)
+    assert state["status"] == "completed"
+    assert state["resume_after"] is None
+
+
+def test_an_unreadable_checkpoint_is_tolerated(tmp_path):
+    checkpoint = tmp_path / ".holon" / "flow" / "checkpoint-demo.json"
+    checkpoint.parent.mkdir(parents=True)
+    checkpoint.write_text("[not json")
+    state = rhf.build_flow_state("demo", 1, {"output": ""}, tmp_path)
+    assert state["status"] == "failed"
+    assert state["completed_stages"] == []

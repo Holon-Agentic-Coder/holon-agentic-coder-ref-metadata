@@ -334,3 +334,19 @@ invariants:
     runs_at:
       - "on-demand"
     checks: []
+  - id: "quota-stopped-flows-park-with-resume-time"
+    agents_rules: []
+    status: "partial"
+    open_beans:
+      - "0640"
+    runs_at:
+      - "ci"
+      - "flow-gate"
+    checks:
+      - "script:.agents/skills/holon_flow/scripts/run_holon_flow.py"
+      - "script:.agents/scripts/slot_keeper.py"
+      - "workflow:.github/workflows/test-hygiene.yml#hygiene"
+      - "test:tests/test_flow_state_park.py::test_a_quota_parked_checkpoint_records_parked_quota_and_the_resume_command"
+      - "test:tests/test_flow_state_park.py::test_a_checkpoint_without_quota_fields_keeps_the_failed_state"
+      - "test:tests/test_slot_keeper.py::test_a_quota_parked_resume_waits_until_resume_after_and_holds_no_slot"
+      - "test:tests/test_slot_keeper.py::test_a_quota_parked_resume_launches_from_its_checkpoint_once_resume_after_passes"

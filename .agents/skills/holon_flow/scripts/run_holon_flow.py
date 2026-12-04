@@ -1015,6 +1015,40 @@ def park_action(slug: str, outcome: dict, worktree: Path | None, prs: list[int],
     )
 
 
+def read_checkpoint(worktree: Path | None, slug: str) -> dict:
+    if worktree is None:
+        return {}
+    with contextlib.suppress(OSError, ValueError):
+        data = json.loads((worktree / f".holon/flow/checkpoint-{slug}.json").read_text())
+        return data if isinstance(data, dict) else {}
+    return {}
+
+
+def quota_park_of(checkpoint: dict) -> dict | None:
+    if checkpoint.get("status") != "parked_quota" or not checkpoint.get("resume_after"):
+        return None
+    return {key: checkpoint.get(key) for key in ("resume_after", "reset_at", "stage")}
+
+
+def quota_park_action(slug: str, outcome: dict, worktree: Path | None, park: dict) -> str:
+    checkpoint = (
+        worktree / f".holon/flow/checkpoint-{slug}.json" if worktree else Path(f".holon/flow/checkpoint-{slug}.json")
+    )
+    intent = outcome.get("intent") or "<intent.json>"
+    return (
+        f"resume at {park['resume_after']}: runner quota exhausted at stage {park.get('stage') or 'unknown'}; "
+        f"resume with: holon flow {intent} --checkpoint {checkpoint}"
+    )
+
+
+def flow_status(exit_code: int, quota_park: dict | None, parked: bool) -> str:
+    if exit_code == 0:
+        return "completed"
+    if quota_park:
+        return "parked_quota"
+    return "parked" if parked else "failed"
+
+
 def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | None) -> dict:
     """The deterministic state record a resuming driver reads (``.subagent/flow_<slug>_state.json``)."""
     import re as _re
@@ -1022,12 +1056,9 @@ def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | 
     output = outcome.get("output") or ""
     verification = outcome.get("verification") or {}
     pr = verification.get("pr") or {}
-    stages: list[str] = []
-    if worktree is not None:
-        with contextlib.suppress(OSError, ValueError):
-            stages = json.loads((worktree / f".holon/flow/checkpoint-{slug}.json").read_text()).get(
-                "completed_stages", []
-            )
+    checkpoint = read_checkpoint(worktree, slug)
+    stages: list[str] = list(checkpoint.get("completed_stages", []))
+    quota_park = quota_park_of(checkpoint) if exit_code != 0 else None
     consensus = next(
         (line.strip() for line in reversed(output.splitlines()) if _re.search(r"consensus", line, _re.I)), None
     )
@@ -1035,10 +1066,12 @@ def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | 
     predicted_ev = last_number(output, PREDICTED_EV_PATTERN)
     merge_state = verification.get("merge_state")
     problems = verification.get("problems", [])
-    parked = exit_code != 0 and is_overlap_refusal(output)
+    parked = exit_code != 0 and quota_park is None and is_overlap_refusal(output)
     blocking_prs = parse_overlapping_prs(output) if parked else []
     blocking_flows = parse_overlapping_local_flows(output) if parked else []
-    if parked:
+    if quota_park:
+        next_action = quota_park_action(slug, outcome, worktree, quota_park)
+    elif parked:
         next_action = park_action(slug, outcome, worktree, blocking_prs, blocking_flows)
     elif exit_code == 0 and merge_state == "MERGED":
         next_action = "run post-pr-merge"
@@ -1050,7 +1083,7 @@ def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | 
         next_action = "diagnose the flow failure and resume from the checkpoint"
     return {
         "slug": slug,
-        "status": "completed" if exit_code == 0 else "parked" if parked else "failed",
+        "status": flow_status(exit_code, quota_park, parked),
         "exit_code": exit_code,
         "pr_number": pr.get("number"),
         "pr_url": pr.get("url"),
@@ -1060,6 +1093,9 @@ def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | 
         "calibration_ev": calibration_ev,
         "predicted_ev": predicted_ev,
         "blocking_prs": blocking_prs,
+        "resume_after": quota_park["resume_after"] if quota_park else None,
+        "reset_at": quota_park["reset_at"] if quota_park else None,
+        "parked_stage": quota_park["stage"] if quota_park else None,
         "blocking_flows": blocking_flows,
         "calibration_files": verification.get("calibration", []),
         "mergeable": verification.get("mergeable"),

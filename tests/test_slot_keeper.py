@@ -141,6 +141,44 @@ def test_resume_launches_with_checkpoint_and_never_when_already_live(tmp_path):
     assert harness.launches == []
 
 
+def _quota_parked_resume(harness, tmp_path, resume_after):
+    (tmp_path / "todo").mkdir(exist_ok=True)
+    (tmp_path / "todo" / "checkpoint.json").write_text(
+        json.dumps({"status": "parked_quota", "stage": "plan", "resume_after": resume_after})
+    )
+    return harness.entry("0010", "p10", ["src/p.py"], kind="resume", checkpoint="todo/checkpoint.json")
+
+
+def test_a_quota_parked_resume_waits_until_resume_after_and_holds_no_slot(tmp_path):
+    harness = Harness(tmp_path)
+    later = slot_keeper.stamp(NOW + timedelta(minutes=30))
+    resume = _quota_parked_resume(harness, tmp_path, later)
+    fresh = harness.entry("0001", "n1", ["src/other.py"])
+    result, remaining = slot_keeper.run_pass(harness.environment, [fresh, resume])
+    assert result.held == [("0010", f"parked_quota:until:{later}")]
+    assert result.launched == ["0001"]
+    assert remaining == [resume]
+
+
+def test_a_quota_parked_resume_launches_from_its_checkpoint_once_resume_after_passes(tmp_path):
+    harness = Harness(tmp_path)
+    resume = _quota_parked_resume(harness, tmp_path, slot_keeper.stamp(NOW - timedelta(minutes=1)))
+    result, remaining = slot_keeper.run_pass(harness.environment, [resume])
+    argv = harness.launches[0][0]
+    assert result.launched == ["0010"]
+    assert argv[argv.index("--checkpoint") + 1] == "todo/checkpoint.json"
+    assert remaining == []
+
+
+def test_a_checkpoint_without_quota_fields_or_unreadable_does_not_hold(tmp_path):
+    harness = Harness(tmp_path)
+    (tmp_path / "todo").mkdir(exist_ok=True)
+    (tmp_path / "todo" / "checkpoint.json").write_text("{not json")
+    resume = harness.entry("0010", "p10", ["src/p.py"], kind="resume", checkpoint="todo/checkpoint.json")
+    result, _ = slot_keeper.run_pass(harness.environment, [resume])
+    assert result.launched == ["0010"]
+
+
 def test_new_launch_passes_bean_agent_and_model(tmp_path):
     harness = Harness(tmp_path)
     slot_keeper.run_pass(harness.environment, [harness.entry("0042", "n42", ["src/a.py"])])

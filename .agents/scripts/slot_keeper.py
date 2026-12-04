@@ -270,6 +270,29 @@ def pull_request_holders(pr_files: dict[int, list[str]], entry: Entry) -> list[H
     return [Holder(f"pr:{number}", frozenset(files)) for number, files in pr_files.items() if number != entry.own_pr]
 
 
+def checkpoint_path(root: Path, entry: Entry) -> Path | None:
+    if entry.kind != "resume" or not entry.checkpoint:
+        return None
+    path = Path(entry.checkpoint)
+    return path if path.is_absolute() else root / path
+
+
+def quota_resume_after(root: Path, entry: Entry) -> datetime | None:
+    path = checkpoint_path(root, entry)
+    if path is None or not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or data.get("status") != "parked_quota":
+        return None
+    try:
+        return datetime.strptime(str(data.get("resume_after")), STAMP_FORMAT).replace(tzinfo=UTC)
+    except ValueError:
+        return None
+
+
 def hold_reason(
     environment: Environment,
     entry: Entry,
@@ -280,6 +303,9 @@ def hold_reason(
 ) -> str | None:
     if entry.intent_path in live_keys or entry.checkpoint in live_keys:
         return "already-live"
+    resume_after = quota_resume_after(environment.root, entry)
+    if resume_after is not None and environment.now() < resume_after:
+        return f"parked_quota:until:{stamp(resume_after)}"
     if len(live_keys) + launched_count >= environment.cap:
         return "cap"
     blocker = open_blocker(environment.root, entry)
