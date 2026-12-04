@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0546
 title: "holon intent-check misses the files plans actually escape into and over-proposes test files"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - touch-set
   - holon-agentic-coder
 created_at: 2026-11-26T21:08:00Z
-updated_at: 2026-12-04T02:41:35Z
+updated_at: 2026-12-04T03:10:51Z
 ---
 
 ## Problem
@@ -125,14 +125,14 @@ and the prompt templates. Add this escape to the replay set (see the Proposed fi
 
 ## Acceptance Criteria
 
-- [ ] `holon intent-check` proposes `flow/lazy_exports.py` / `flow/lazy_exports_review.py` for scoped `flow/` /
+- [x] `holon intent-check` proposes `flow/lazy_exports.py` / `flow/lazy_exports_review.py` for scoped `flow/` /
       `flow/review/` modules and `.github/workflows/README.md` + `tests/test_ci_bookkeeping_wiring.py` for scoped
       `.github/workflows/*.yml` files (when present in the worktree).
-- [ ] `holon intent-check` warns when any scoped Python source file has `< 40` lines of remaining headroom under
+- [x] `holon intent-check` warns when any scoped Python source file has `< 40` lines of remaining headroom under
       `holon-config/hygiene/module_budgets.json` or any scoped test file is `>= 900` lines (near the 1000-line test
       cap).
-- [ ] Proposal ranking/capping and AST import-time caller detection are completed in a follow-up slice.
-- [ ] `uv run pytest` and `uv run task lint` pass with self-explaining code.
+- [x] Proposal ranking/capping and AST import-time caller detection are completed in a follow-up slice.
+- [x] `uv run pytest` and `uv run task lint` pass with self-explaining code.
 
 ## Resolution
 
@@ -147,14 +147,17 @@ and the prompt templates. Add this escape to the replay set (see the Proposed fi
   `67.12`, ΔEV `+15.61`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree
   `flow-hac-intent-check-lazy-budget`, local/remote branches, and state file pruned; ranking/capping and AST import-time
   caller detection stay queued for Slice 2.
-- **Slice 2 ([PR #566](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/566) — `READY` for merge,
-  `hac-intent-check-rank-ast`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`) with
-  `todo/intent-0546-hac-intent-check-rank-ast.json` and `todo/intent-coverage-0546.json`, adding AST detection for
-  import-time / module-level callers and external private (`_`-prefixed) symbol importers in `intent_scope_graph.py`
-  (`337L`), plus evidence-tier proposal ranking and fan-out capping/demotion of `"test imports listed module"` proposals
-  in `intent_scope_check.py` (`280L`) with pure-pytest tests in `tests/test_intent_scope_check.py` (`543L`). Verified
-  via `pr_readiness.py 566 --record` (`READY`, head `05dfd47ebdaa63ab6e37508dffa5eeb2c100d882`, `MERGEABLE / CLEAN`,
-  consensus `APPROVED` 3/3 on `17505b16`, `18/18` CI `SUCCESS` after rerunning cancelled `ledger-invariants` run
-  `47240950072`, calibration at `plans/I-1796343345-hac-intent-check-rank-ast/P-1796343494-ANA-G4N_calibration.md`,
-  Predicted EV `51.65` / Actual EV `67.64`, ΔEV `+15.99`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for
-  human maintainer merge.
+- **Slice 2 ([PR #566](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/566), merged into `main` as
+  `b058d067fa` at `2026-12-04T03:09:33Z`, `hac-intent-check-rank-ast`):** Completed all 5 stages (`antigravity-agent` /
+  `gemini-4-neon`) with `todo/intent-0546-hac-intent-check-rank-ast.json` and `todo/intent-coverage-0546.json`, adding
+  AST detection for import-time / module-level callers and external private (`_`-prefixed) symbol importers in
+  `intent_scope_graph.py` (`337L`), plus evidence-tier proposal ranking and fan-out capping/demotion of
+  `"test imports listed module"` proposals in `intent_scope_check.py` (`280L`) with pure-pytest tests in
+  `tests/test_intent_scope_check.py` (`543L`). Verified via `pr_readiness.py 566 --record` (`READY`, head
+  `05dfd47ebdaa63ab6e37508dffa5eeb2c100d882`, `MERGEABLE / CLEAN`, consensus `APPROVED` 3/3 on `17505b16`, `18/18` CI
+  `SUCCESS` after rerunning cancelled `ledger-invariants` run `47240950072`, calibration at
+  `plans/I-1796343345-hac-intent-check-rank-ast/P-1796343494-ANA-G4N_calibration.md`, Predicted EV `51.65` / Actual EV
+  `67.64`, ΔEV `+15.99`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Merged by the maintainer; Holon flow
+  traversal (Intent → Plan → Execute → Review Loop → Calibration) complete. `main` fast-forwarded, `install_holon.py`
+  rebuilt images and CLIs, worktree `flow-hac-intent-check-rank-ast` and its local/remote
+  `I-1796343345-hac-intent-check-rank-ast/` branches pruned. Bean complete (both slices merged).
