@@ -467,3 +467,92 @@ def test_typecheckers_ignore_mypy_cache_paths_and_detect_real_configuration(tmp_
         "mypy",
         "pyright",
     ]
+
+
+def _benchmark_worktree(tmp_path: Path) -> Path:
+    worktree = tmp_path / "with_benchmark"
+    entrypoint = worktree / measure_agent_loop.BENCHMARK_ENTRYPOINT
+    entrypoint.parent.mkdir(parents=True)
+    entrypoint.write_text("", encoding="utf-8")
+    return worktree
+
+
+def _report_writer(report: dict[str, object]):
+    def write_report(worktree: Path, commit_sha: str, report_path: Path) -> str | None:
+        report_path.write_text(json.dumps(report), encoding="utf-8")
+        return None
+
+    return write_report
+
+
+def test_held_out_pass_at_1_reads_the_pass_at_one_report_for_the_audited_commit(tmp_path: Path) -> None:
+    sha = "693f8178909d68f8c57b3636e03b9350bcba3cfe"
+    report = {
+        "commit_sha": sha,
+        "created_at": "2026-12-04T03:05:38+00:00",
+        "metric": "held_out_pass_at_1",
+        "pass_at_1": 0.875,
+        "passed": 7,
+        "total": 8,
+        "results": [],
+        "schema_version": 1,
+    }
+    measured = measure_agent_loop.measure_held_out_pass_at_1(_benchmark_worktree(tmp_path), sha, _report_writer(report))
+    assert measured == {
+        "status": "MEASURED",
+        "commit_sha": sha,
+        "pass_at_1": 0.875,
+        "passed": 7,
+        "total": 8,
+        "schema_version": 1,
+    }
+
+
+@pytest.mark.parametrize(
+    ("report", "reason"),
+    [
+        ({"metric": "held_out_pass_at_1", "commit_sha": "0000000", "pass_at_1": 1.0, "passed": 1, "total": 1}, "match"),
+        ({"metric": "other", "commit_sha": "693f817", "pass_at_1": 1.0, "passed": 1, "total": 1}, "PassAtOneReport"),
+        ({"metric": "held_out_pass_at_1", "commit_sha": "693f817", "pass_at_1": 1.0}, "integer"),
+    ],
+)
+def test_held_out_pass_at_1_refuses_a_report_for_another_commit_or_shape(
+    tmp_path: Path, report: dict[str, object], reason: str
+) -> None:
+    measured = measure_agent_loop.measure_held_out_pass_at_1(
+        _benchmark_worktree(tmp_path), "693f8178909d", _report_writer(report)
+    )
+    assert measured["status"] == "NOT_MEASURED"
+    assert reason in measured["reason"]
+
+
+def test_held_out_pass_at_1_is_not_measured_without_a_benchmark_or_when_the_runner_fails(tmp_path: Path) -> None:
+    def must_not_run(worktree: Path, commit_sha: str, report_path: Path) -> str | None:
+        raise AssertionError("runner called without a benchmark entrypoint")
+
+    absent = measure_agent_loop.measure_held_out_pass_at_1(tmp_path, "693f817", must_not_run)
+    assert absent["status"] == "NOT_MEASURED"
+    assert "no sandbox_executor.benchmark entrypoint" in absent["reason"]
+
+    def failing_runner(worktree: Path, commit_sha: str, report_path: Path) -> str | None:
+        return "sandbox_executor.benchmark exited 2: boom"
+
+    failed = measure_agent_loop.measure_held_out_pass_at_1(_benchmark_worktree(tmp_path), "693f817", failing_runner)
+    assert failed == {"status": "NOT_MEASURED", "reason": "sandbox_executor.benchmark exited 2: boom"}
+
+
+def test_measure_agent_loop_reports_pass_at_1_and_drops_the_gap_when_measured(tmp_path: Path) -> None:
+    repo = tmp_path / "bench_repo"
+    sha = _init_repo(repo, {str(measure_agent_loop.BENCHMARK_ENTRYPOINT): ""})
+    report = {"metric": "held_out_pass_at_1", "commit_sha": sha, "pass_at_1": 1.0, "passed": 8, "total": 8}
+    res = measure_agent_loop.measure_agent_loop(
+        repo, repo / ".git", sha, window=5, benchmark_runner=_report_writer(report)
+    )
+    assert res["held_out_benchmark"]["pass_at_1"] == 1.0
+    assert "held_out_pass_at_1" not in res["not_measured"]
+
+    plain = tmp_path / "plain_repo"
+    plain_sha = _init_repo(plain, {"src/app.py": "x = 1\n"})
+    plain_res = measure_agent_loop.measure_agent_loop(plain, plain / ".git", plain_sha, window=5)
+    assert plain_res["held_out_benchmark"]["status"] == "NOT_MEASURED"
+    assert plain_res["not_measured"]["held_out_pass_at_1"].startswith("NOT_MEASURED: no sandbox_executor.benchmark")

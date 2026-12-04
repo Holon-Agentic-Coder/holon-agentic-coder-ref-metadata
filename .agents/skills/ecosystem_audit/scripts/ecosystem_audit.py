@@ -34,6 +34,7 @@ LATCH_METRICS: tuple[tuple[str, str, str], ...] = (
     ("agent_loop.knowledge.pending_fragment_files", "agent_loop.knowledge.pending_fragment_files", "lower"),
     ("agent_loop.knowledge.touch_set_precision_mean", "agent_loop.knowledge.touch_set_precision_mean", "higher"),
     ("agent_loop.git_history.revert_commits", "agent_loop.git_history.revert_commits", "lower"),
+    ("agent_loop.held_out_benchmark.pass_at_1", "agent_loop.held_out_benchmark.pass_at_1", "higher"),
 )
 
 ASPECT_TITLES: tuple[str, ...] = (
@@ -105,6 +106,12 @@ def build_aspect_summary(repo_result: dict[str, Any]) -> list[dict[str, str]]:
         else "tokens=NOT_MEASURED, dur=NOT_MEASURED"
     )
     touch_note = _format_num(kn.get("touch_set_precision_mean"))
+    held_out = al.get("held_out_benchmark", {})
+    pass_note = (
+        f"pass@1={_format_num(held_out['pass_at_1'])} ({held_out['passed']}/{held_out['total']})"
+        if held_out.get("status") == "MEASURED"
+        else "pass@1=NOT_MEASURED"
+    )
 
     summaries = [
         (
@@ -142,7 +149,7 @@ def build_aspect_summary(repo_result: dict[str, Any]) -> list[dict[str, str]]:
         ledger_note,
         (
             f"reverts={gh['revert_commits']}/{gh['commits_analyzed']} ({gh['revert_rate_pct']}%), "
-            f"hot_files={len(gh['hot_files'])}, {cal_note}, pass@1=NOT_MEASURED"
+            f"hot_files={len(gh['hot_files'])}, {cal_note}, {pass_note}"
         ),
         f"{eff_note}; tool_fail_rate=NOT_MEASURED; compaction_loss=NOT_MEASURED",
     ]

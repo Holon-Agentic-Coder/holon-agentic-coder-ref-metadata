@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0683
 title: "Harness: wire sandbox_executor.benchmark PassAtOneReport into ecosystem_audit.py"
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-03T13:34:09Z
-updated_at: 2026-12-03T13:35:03Z
+updated_at: 2026-12-04T03:06:56Z
 ---
 
 ## Notes
@@ -38,9 +38,20 @@ updated_at: 2026-12-03T13:35:03Z
 
 ## Acceptance Criteria
 
-- [ ] `ecosystem_audit.py` populates `held_out_pass_at_1` on `holon-agentic-coder` from `sandbox_executor.benchmark`
+- [x] `ecosystem_audit.py` populates `held_out_pass_at_1` on `holon-agentic-coder` from `sandbox_executor.benchmark`
       (`PassAtOneReport` keyed by `commit_sha`).
-- [ ] Target repositories without a deterministic benchmark suite continue to report explicit `NOT_MEASURED`.
-- [ ] `uv run pytest` passes on the harness suite.
+- [x] Target repositories without a deterministic benchmark suite continue to report explicit `NOT_MEASURED`.
+- [x] `uv run pytest` passes on the harness suite.
 
 ## Resolution
+
+- `measure_agent_loop.py`: `measure_held_out_pass_at_1` runs `uv run --frozen python -m sandbox_executor.benchmark` in
+  the audit's throwaway detached worktree (`apps/sandbox-executor`, 300 s timeout) into a temp path and reads the
+  `PassAtOneReport` JSON (`metric == held_out_pass_at_1`, `commit_sha` must match the audited commit, integer
+  `passed`/`total`, numeric `pass_at_1`). The result lands in `agent_loop.held_out_benchmark`; any absent entrypoint,
+  runner failure/timeout, missing or mismatched report keeps an explicit `NOT_MEASURED: <reason>` gap.
+- `ecosystem_audit.py`: Aspect 11 shows `pass@1=<value> (<passed>/<total>)` and `held_out_benchmark.pass_at_1` is a
+  `higher`-is-better latch metric.
+- Tests: five hermetic cases in `tests/test_ecosystem_audit.py` (measured, wrong commit/shape, absent, runner failure,
+  `measure_agent_loop` integration). Real run on `holon-agentic-coder@693f81789`: `MEASURED`, `pass_at_1 = 1.0` (8/8).
+  No target-repository change was needed.
