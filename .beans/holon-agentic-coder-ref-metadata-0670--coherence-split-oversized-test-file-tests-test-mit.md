@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0670
 title: "Coherence: split oversized test file tests/test_mitm_addon_sse.py above 1000 lines"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-03T01:12:16Z
-updated_at: 2026-12-04T00:52:24Z
+updated_at: 2026-12-04T03:16:22Z
 ---
 
 ## Notes
@@ -30,9 +30,9 @@ updated_at: 2026-12-04T00:52:24Z
 
 ## Acceptance Criteria
 
-- [ ] `tests/test_mitm_addon_sse.py` is split so zero test files in `holon-coherence/tests/` exceed `1,000` lines, with
+- [x] `tests/test_mitm_addon_sse.py` is split so zero test files in `holon-coherence/tests/` exceed `1,000` lines, with
       `pytest --collect-only` test count unchanged or higher.
-- [ ] `uv run pytest` and `uv run task lint` pass cleanly with self-explaining code.
+- [x] `uv run pytest` and `uv run task lint` pass cleanly with self-explaining code.
 
 ## Resolution
 
@@ -40,3 +40,17 @@ updated_at: 2026-12-04T00:52:24Z
   `todo/intent-0670-coh-split-test-mitm-addon-sse.json` (`antigravity-agent` / `gemini-4-neon`,
   `todo/intent-coverage-0670.json`) splitting `tests/test_mitm_addon_sse.py` (`1,316L -> <= 650L`) across
   `tests/test_mitm_addon_lifecycle.py` (`<= 550L`) and `tests/test_mitm_addon_wire_and_edge.py` (`<= 350L`).
+
+Delivered via [PR #107](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/107) and merged into `main`
+(`74d5864`):
+
+- **Key Deliverables**: `tests/test_mitm_addon_sse.py` cut to `519L`, with tests moved to
+  `tests/test_mitm_addon_lifecycle.py` (`528L`) and `tests/test_mitm_addon_wire_and_edge.py` (`309L`); no test file in
+  `holon-coherence/tests/` now exceeds `1,000L` (largest: `tests/test_mitm_addon.py` `999L`, left for follow-up).
+- **Verification & Tests**: `pr_readiness.py --record`: head `3d95f7f7`, review `APPROVED` on `abafd590`, gates
+  consensus/calibration/pipeline ok; all 10 CI jobs (unit, integration, make on ubuntu+macos, hygiene, docker-build,
+  ledger-invariants, commit-trailers, no-harness-references) `SUCCESS`.
+- **Holon Flow Traversal**: all 5 stages completed (Stage 5 calibrate=success,
+  `plans/I-1796345627-coh-split-test-mitm-addon-sse/P-1796345649-ANA-G4N_calibration.md`).
+- **Post-merge**: `holon-coherence/main` fast-forwarded, image rebuilt and CLI reinstalled; flow worktree, `flow-*` and
+  `I-1796345627-coh-split-test-mitm-addon-sse/` branches deleted locally and on origin.
