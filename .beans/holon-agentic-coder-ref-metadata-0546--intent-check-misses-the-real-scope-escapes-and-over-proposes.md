@@ -10,7 +10,7 @@ tags:
   - touch-set
   - holon-agentic-coder
 created_at: 2026-11-26T21:08:00Z
-updated_at: 2026-12-04T00:14:13Z
+updated_at: 2026-12-04T02:41:35Z
 ---
 
 ## Problem
@@ -147,9 +147,14 @@ and the prompt templates. Add this escape to the replay set (see the Proposed fi
   `67.12`, ΔEV `+15.61`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree
   `flow-hac-intent-check-lazy-budget`, local/remote branches, and state file pruned; ranking/capping and AST import-time
   caller detection stay queued for Slice 2.
-- **Slice 2 (Slot 5 backfill, `hac-intent-check-rank-ast`):** Queuing `holon flow` with
-  `todo/intent-0546-hac-intent-check-rank-ast.json` and `todo/intent-coverage-0546.json` (`antigravity-agent` /
-  `gemini-4-neon`) adding AST detection for import-time / module-level callers and external private (`_`-prefixed)
-  symbol importers in `intent_scope_graph.py`, plus evidence-based proposal ranking and fan-out capping/demotion of
-  `"test imports listed module"` proposals in `intent_scope_check.py` (with regression tests in
-  `tests/test_intent_scope_check.py`).
+- **Slice 2 ([PR #566](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/566) — `READY` for merge,
+  `hac-intent-check-rank-ast`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`) with
+  `todo/intent-0546-hac-intent-check-rank-ast.json` and `todo/intent-coverage-0546.json`, adding AST detection for
+  import-time / module-level callers and external private (`_`-prefixed) symbol importers in `intent_scope_graph.py`
+  (`337L`), plus evidence-tier proposal ranking and fan-out capping/demotion of `"test imports listed module"` proposals
+  in `intent_scope_check.py` (`280L`) with pure-pytest tests in `tests/test_intent_scope_check.py` (`543L`). Verified
+  via `pr_readiness.py 566 --record` (`READY`, head `05dfd47ebdaa63ab6e37508dffa5eeb2c100d882`, `MERGEABLE / CLEAN`,
+  consensus `APPROVED` 3/3 on `17505b16`, `18/18` CI `SUCCESS` after rerunning cancelled `ledger-invariants` run
+  `47240950072`, calibration at `plans/I-1796343345-hac-intent-check-rank-ast/P-1796343494-ANA-G4N_calibration.md`,
+  Predicted EV `51.65` / Actual EV `67.64`, ΔEV `+15.99`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for
+  human maintainer merge.
