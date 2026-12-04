@@ -9,7 +9,7 @@ tags:
   - pytest
   - holon-agentic-coder
 created_at: 2026-10-28T09:38:48Z
-updated_at: 2026-12-03T23:58:26Z
+updated_at: 2026-12-04T00:14:13Z
 ---
 
 ## Problem
@@ -321,12 +321,15 @@ after PR #230 merges.
     `APPROVED` 3/3 (score `1.0`, `1` iteration, carried over via PR-own fingerprint), `18/18` CI `SUCCESS`, calibration
     at `plans/I-1796336458-hac-pytest-migrate-unittest-b20/P-1796336480-ANA-G4N_calibration.md`, Predicted EV `40.74` /
     Actual EV `49.74`, ΔEV `+9.00`. Ready for human maintainer merge.
-- **Batch 21 (Slot 5 backfill, `hac-pytest-migrate-unittest-b21`):** Queuing `holon flow` with
-  `todo/intent-0176-hac-pytest-migrate-unittest-b21.json` (`antigravity-agent` / `gemini-4-neon`,
-  `todo/intent-coverage-0176.json`) migrating 7 disjoint helper/fixture/doc files (`tests/doctor_replay.py`,
-  `tests/env_file_capture.py`, `tests/sidecar_fixtures.py`, `tests/flow/stages/conftest.py`,
-  `tests/calibrate_scenarios.py`, `tests/hermetic_fixtures.py`, `docs/hermetic_testing.md`) off `unittest` /
-  `unittest.mock` to pure `pytest` (`0` overlap across all 7 running flows and 5 open READY PRs).
+- **Batch 21 ([PR #557](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/557) — `READY` for merge,
+  `hac-pytest-migrate-unittest-b21`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), migrating 7
+  disjoint helper/fixture/doc files (`tests/doctor_replay.py`, `tests/env_file_capture.py`, `tests/sidecar_fixtures.py`,
+  `tests/flow/stages/conftest.py`, `tests/calibrate_scenarios.py`, `tests/hermetic_fixtures.py`,
+  `docs/hermetic_testing.md`) completely off `unittest` / `unittest.mock` (`rg -n -i unittest` returned `0` matches).
+  Verified via `pr_readiness.py 557` (`READY`, head `2025bdbb97052d7a5addbeaa1dd7e532ae2c2f69`, `MERGEABLE / CLEAN`,
+  consensus `APPROVED` 3/3 on `ff4de4c0`, `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796340919-hac-pytest-migrate-unittest-b21/P-1796340942-ANA-G4N_calibration.md`, Predicted EV `49.80` /
+  Actual EV `60.68`, ΔEV `+10.88`). Ready for human maintainer merge.
 - **Batch 22 (Slot 1 backfill, `hac-pytest-migrate-unittest-b22`):** Queuing `holon flow` with
   `todo/intent-0176-hac-pytest-migrate-unittest-b22.json` (`antigravity-agent` / `gemini-4-neon`,
   `todo/intent-coverage-0176.json`) migrating 4 disjoint helper/conftest/test files (`tests/conftest.py` `493L`,

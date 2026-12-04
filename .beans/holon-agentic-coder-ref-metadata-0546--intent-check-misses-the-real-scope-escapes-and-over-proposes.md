@@ -10,7 +10,7 @@ tags:
   - touch-set
   - holon-agentic-coder
 created_at: 2026-11-26T21:08:00Z
-updated_at: 2026-12-03T21:19:19Z
+updated_at: 2026-12-04T00:14:13Z
 ---
 
 ## Problem
@@ -147,3 +147,9 @@ and the prompt templates. Add this escape to the replay set (see the Proposed fi
   `67.12`, ΔEV `+15.61`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree
   `flow-hac-intent-check-lazy-budget`, local/remote branches, and state file pruned; ranking/capping and AST import-time
   caller detection stay queued for Slice 2.
+- **Slice 2 (Slot 5 backfill, `hac-intent-check-rank-ast`):** Queuing `holon flow` with
+  `todo/intent-0546-hac-intent-check-rank-ast.json` and `todo/intent-coverage-0546.json` (`antigravity-agent` /
+  `gemini-4-neon`) adding AST detection for import-time / module-level callers and external private (`_`-prefixed)
+  symbol importers in `intent_scope_graph.py`, plus evidence-based proposal ranking and fan-out capping/demotion of
+  `"test imports listed module"` proposals in `intent_scope_check.py` (with regression tests in
+  `tests/test_intent_scope_check.py`).
