@@ -10,7 +10,7 @@ tags:
   - overlap
   - holon-agentic-coder
 created_at: 2026-11-26T23:09:56Z
-updated_at: 2026-11-27T00:57:36Z
+updated_at: 2026-12-04T00:09:43Z
 ---
 
 ## Instruction (maintainer, 2026-11-27 local)
@@ -46,3 +46,7 @@ Intent scope lists files. Directories and globs widen the touch set and block ev
 - Remaining: Stage 1 does not refuse an existing directory entry, because `validate_intent_questions` has no worktree
   and the code leaves that case to `intent-check`. The acceptance item "Stage 1 refuses such an intent the same way" is
   therefore partly delivered. Kept open for that item.
+- **Slice 2 (Slot 3 backfill, `hac-stage1-refuse-dir-scope`):** Forwarding `worktree` from
+  `IntentStage.validation_error()` (`flow/stages/intent.py`) and `entrypoint/intent_creator.py:main()` through
+  `validate_intent_questions(..., worktree=...)` (`flow/intent_questions.py`) into `check_intent_payload` with hermetic
+  tests in `tests/flow/test_intent_questions.py` so Stage 1 refuses bare existing directory scope entries.

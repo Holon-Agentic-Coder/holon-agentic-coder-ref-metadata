@@ -10,7 +10,7 @@ tags:
   - review
   - tests
 created_at: 2026-12-03T15:57:49Z
-updated_at: 2026-12-03T23:34:05Z
+updated_at: 2026-12-04T00:09:43Z
 ---
 
 ## Problem
@@ -59,7 +59,12 @@ votes:
   consensus `APPROVED` 3/3 `0` findings on `9a4e9190`, `18/18` CI `SUCCESS`, calibration at
   `plans/I-1796336943-hac-stub-test-preflight-cooldown/P-1796336970-ANA-G4N_calibration.md`, Predicted EV `35.45` /
   Actual EV `40.85`, ΔEV `+5.40`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for human maintainer merge.
-- **Slice 2 (Slot 3 backfill, `hac-inloop-clear-stale-find-ci`):** Auto-clearing stale sole `FIND-CI-*` carried findings
-  (including mixed local-test + CI findings) in-loop inside `flow/review/carried_findings.py` and `flow/review/loop.py`
-  whenever GitHub CI passes completely (`_ci_status_is_green`, `not ci_finding`) so Stage 4 converges instead of halting
-  on `no-convergence` (AC 2).
+- **Slice 2 ([PR #558](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/558) — `READY` for merge,
+  `hac-inloop-clear-stale-find-ci`):** Completed all 5 stages (`antigravity-agent` / `gemini-4-neon`), auto-clearing
+  stale sole `FIND-CI-*` carried findings (including mixed local-test + CI findings) in-loop inside
+  `flow/review/carried_findings.py` (`292L`) and `flow/review/loop.py` (`945L`, `<= 950L`) whenever GitHub CI passes
+  completely (`_ci_status_is_green`, `not ci_finding`) so Stage 4 converges (AC 2). Verified via `pr_readiness.py 558`
+  (`READY`, head `0f320b5c44f865468c9dda0c57dbd1d21e26d442`, `MERGEABLE / CLEAN`, consensus `APPROVED` on `c4de7bae`,
+  `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796340631-hac-inloop-clear-stale-find-ci/P-1796340656-ANA-G4N_calibration.md`, Predicted EV `60.73` / Actual
+  EV `75.33`, ΔEV `+14.60`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Ready for human maintainer merge.
