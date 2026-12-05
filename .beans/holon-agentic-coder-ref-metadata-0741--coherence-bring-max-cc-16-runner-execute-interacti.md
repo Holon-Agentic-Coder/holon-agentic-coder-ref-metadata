@@ -45,5 +45,17 @@ Moves coherence Complexity from 8.9 to about 9.5. Two small flows (runner, opena
   `proxy/wire_log.py` is held by the 0744 flow, so `is_flow_passive` stays under a shrink-only, symbol-keyed nesting
   allowance; follow-up after 0744 merges. Ratchet: audit-definition CC <= 15 and nesting <= 4 added to
   `tests/test_function_complexity_ratchet.py`.
+- Progress (`2026-12-05T12:16:17Z`):
+  [coherence PR #128](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/128)
+  (`coh-flatten-complexity-hotspots`, intent `I-1796472008`, head `cab756e2`) READY: review APPROVED 3/3 at iteration 1
+  (0 critical/important/nit), Stage 5 calibration
+  `plans/I-1796472008-coh-flatten-complexity-hotspots/P-1796472029-CLA-CO5.5_calibration.md` in the PR diff (EV
+  predicted -1.29, actual -0.51), 12/12 CI green, MERGEABLE/CLEAN; flow 16 min. Audit-metric re-measure on the PR head:
+  every function in `src/` and `scripts/` at CC <= 15 and nesting <= 4 except `proxy/wire_log.py` `is_flow_passive`
+  (nesting 5, symbol-keyed shrink-only allowance in `tests/test_function_complexity_ratchet.py`). New modules
+  `commands/process_signals.py` plus tests `test_process_signals.py`, `test_system_text_extraction.py`,
+  `test_nesting_refactors.py`, `test_rag_indexer.py`. No docstrings/non-why comments in the .py diff. Awaiting
+  maintainer merge. Remaining after merge: flatten `is_flow_passive` and drop its allowance once the 0744 flow (holds
+  `wire_log.py`) merges.
 
 ## Resolution
