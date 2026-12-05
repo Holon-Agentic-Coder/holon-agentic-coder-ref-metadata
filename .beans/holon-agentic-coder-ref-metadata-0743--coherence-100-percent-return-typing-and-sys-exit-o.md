@@ -9,7 +9,7 @@ tags:
   - coherence
   - clean-code
 created_at: 2026-12-05T11:50:46Z
-updated_at: 2026-12-05T13:25:05Z
+updated_at: 2026-12-05T14:00:13Z
 ---
 
 ## Notes
@@ -51,6 +51,12 @@ typing, typed settings, exits only at the CLI boundary). HAC equivalents are 053
   .holon/flow/checkpoint-coh-exit-boundary-return-typing.json, I-1796476339, plan P-1796476690, backup
   refs/backup/coh-exit-boundary-return-typing/P-1796476362) is superseded and must not be resumed; left in place for
   post-merge pruning.
+- 2026-12-05T14:00:13Z: Stage 1-3 done on the v2 flow (I-1796477117, plan P-1796477147 Touch Set excludes
+  tests/test_coherence.py, Stage 3 admitted with no overlap, E-1796477396). PR
+  https://github.com/Holon-Agentic-Coder/holon-coherence/pull/135. Stage 4 blocked: CI hygiene fails only on
+  prettier@3.8.4 --check of the flow's own plan file (engine formatted it with prettier@latest); resolver rejects plans/
+  as out of touch set; loop keeps iterating. Needs a maintainer-scoped unblock to format the plan file (the standing
+  generated-artifact approval lapsed with HAC PR #596). Engine bean 0770; CF-0139.
 
 ## Acceptance
 
