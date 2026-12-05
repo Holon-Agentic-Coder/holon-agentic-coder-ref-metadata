@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0717
 title: "Plan scope guard counts prose bullets under ## Touch Set as touch paths; planner adds unlisted new modules"
-status: in-progress
+status: todo
 type: task
 priority: normal
 created_at: 2026-12-04T05:28:45Z
-updated_at: 2026-12-05T10:23:58Z
+updated_at: 2026-12-05T11:06:35Z
 ---
 
 ## Notes
@@ -17,6 +17,15 @@ updated_at: 2026-12-05T10:23:58Z
   #579 merges.
 - resumed 2026-12-05T10:23:58Z: #579 merged 2026-12-05T09:56:12Z; no open PR overlaps the touch set; resuming Stage 3
   from checkpoint on claude-agent/claude-opus-5-5 (Stage 3 target-sync picks up the 21 newer main commits).
+- parked 2026-12-05T11:06:28Z: blocked by HAC PR #597 (hac-main-red-batch-fix) on
+  apps/sandbox-executor/tests/flow/review/test_loop_modules.py and by local flow hac-supersede-pr-admission on
+  apps/sandbox-executor/src/sandbox_executor/flow_export_map.py. The executor finished plan steps 1-5 (execution branch
+  I-1796367793-hac-touchset-prose-bullets/P-1796367834-CLA-CO5.5/E-1796466366-CLA-CO5.5/_ on origin) but also patched
+  those main-red files, so the out-of-set guard re-planned (P-1796468551-CLA-CO5.5, EV 45.92) with them in the touch set
+  (CF-0121 pattern). Resume from checkpoint
+  apps/holon-agentic-coder/flow-hac-touchset-prose-bullets/.holon/flow/checkpoint-hac-touchset-prose-bullets.json only
+  after #597 merges and hac-supersede-pr-admission releases flow_export_map.py; check that the widened touch set no
+  longer needs those files (otherwise re-cut with an intent that names them as must-not-touch).
 
 ## Resolution
 
