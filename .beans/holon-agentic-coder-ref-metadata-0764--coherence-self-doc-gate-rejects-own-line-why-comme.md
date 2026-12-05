@@ -2,14 +2,14 @@
 # holon-agentic-coder-ref-metadata-0764
 title:
   "Coherence self-doc gate rejects own-line '# why:' comments in Makefiles, Dockerfiles, shell scripts and GitHub YAML"
-status: todo
+status: in-progress
 type: bug
 priority: normal
 tags:
   - holon-coherence
   - self-doc
 created_at: 2026-12-05T13:05:57Z
-updated_at: 2026-12-05T13:07:58Z
+updated_at: 2026-12-05T14:45:22Z
 ---
 
 ## Notes
@@ -33,6 +33,9 @@ YAML block scalars), keeping every other comment rejected; move the `# why: v7` 
 
 - 2026-12-05T13:07:58Z: Verified on coherence origin/main 5b3e6ef: test_repo_self_doc.py:51/135-138 omit '# why: ' for
   own-line build, shell and GitHub YAML comments; :272/:279 assert own-line '# why: v7' as a violation.
+- 2026-12-05T14:45:22Z: in-progress: holon flow coh-own-line-why-build-yaml launched (claude-agent/opus); bug
+  re-verified on coherence origin/main 50f52d0 (lines 51/61/135-138/184-187, yaml_bad '# why: v7' asserted as
+  violation); no overlap with open PR #135 or local coh flow worktrees
 
 ## Acceptance
 
