@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T07:42:39Z
-updated_at: 2026-12-05T11:06:35Z
+updated_at: 2026-12-05T11:17:30Z
 ---
 
 ## Notes
@@ -30,5 +30,11 @@ The 2026-12-04T05:24:59Z audit: holon-coherence has 16 files > 200L, 10 > 350L a
   (claude-agent/opus, coherence base `a58dc6d`): `providers/translation.py` 440L into `translation_messages.py`,
   `translation_request.py`, `translation_response.py`, `translation_sse.py` with `translation.py` re-exporting the
   public API.
+- Progress (`2026-12-05T11:17:29Z`):
+  [coherence PR #119](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/119)
+  (`coh-split-translation-provider`, READY): 5 stages in 11 min, review 3/3 APPROVED at iteration 1 (0 findings),
+  calibrated (EV predicted -0.51, actual -0.42), CI 12/12 green, MERGEABLE/CLEAN. `translation.py` 440L to 11L facade;
+  new modules 133/74/95/151L. Awaiting maintainer merge; summary line "Consensus: CHANGES_REQUESTED" with one CI check
+  pending is already bean 0705.
 
 ## Resolution
