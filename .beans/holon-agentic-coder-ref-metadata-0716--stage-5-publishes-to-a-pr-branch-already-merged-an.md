@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:26:10Z
-updated_at: 2026-12-05T13:56:29Z
+updated_at: 2026-12-05T15:07:28Z
 ---
 
 ## Notes
@@ -21,6 +21,10 @@ updated_at: 2026-12-05T13:56:29Z
 - 2026-12-05T13:56:29Z: Flow hac-stage5-merged-pr-finish launched (claude-agent/claude-opus-5-5) on origin/main
   d2c8d6a52 (green); intent todo/intent-hac-stage5-merged-pr-finish.json covers both ACs; merged-head-gate UNKNOWN case
   (#124) left out of scope.
+- 2026-12-05T15:07:28Z: PR https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/608 consensus-approved at
+  review iteration 2 (iter 1: 5 nits, 1 applied, 4 rejected with reasons) and Stage 5 calibrated (EV predicted 39.70,
+  actual 57.64); calibration report in PR diff; MERGEABLE/CLEAN, CI green. Awaiting maintainer merge. Merged-head-gate
+  UNKNOWN variant (coherence #124) still open: needs a follow-up bean.
 
 ## Resolution
 
