@@ -8,7 +8,7 @@ tags:
   - self-explaining-code
   - holon-flow
 created_at: 2026-11-27T04:43:38Z
-updated_at: 2026-12-05T13:34:46Z
+updated_at: 2026-12-05T13:49:37Z
 ---
 
 ## Evidence (audit 2026-11-27T04:43Z, PRs #396, #393, #392, #390, #389, #385, #384, #382, #383, #380)
@@ -151,6 +151,17 @@ updated_at: 2026-12-05T13:34:46Z
   plan touch set (incl. 0743-v2). intent-check: 0 missing; advisory companions (package **init** re-exports, test
   importers, co-changes) excluded because the edit is comment-only and AST-identical. A full coherence-wide measure of
   other lost reasons is not done yet (heuristic scan found more in tests/ and other src modules).
+- 2026-12-05T13:49:37Z: Slice 9 READY: coherence PR #136
+  (https://github.com/Holon-Agentic-Coder/holon-coherence/pull/136, head b242dcab) coh-restore-why-src-batch1: 11
+  reasons restored as 14 '# why:' lines across ca_generator.py, host_local.py, commands/web_token.py,
+  proxy/steps/apply_cache.py, proxy/steps/record_metrics.py, proxy/timing.py; R4 (CA renewal window) and R12 (replayed
+  first byte) recorded as shown by the code (table in executions/E-1796477952-CLA-CO5.5.md). Verified: all six modules
+  AST-identical to origin/main 5b3e6ef, only '# why:' lines added, budgets held (ca_generator 203/203, record_metrics
+  216/216, host_local 343/357). Stage 4 consensus APPROVED 3/3 in iteration 1 with 0 findings (no Nits); Stage 5
+  calibrate=success (predicted EV -0.29, actual -0.03,
+  plans/I-1796477739-coh-restore-why-src-batch1/P-1796477761-CLA-CO5.5_calibration.md in PR diff); CI 12/12 SUCCESS;
+  MERGEABLE/CLEAN. Awaiting maintainer merge. Remaining: coherence metrics_math.py reasons (after coherence #133
+  merges), a coherence-wide measure of other lost reasons (tests/ and other src modules), and AC 3 (harness template).
 
 ## Resolution
 
