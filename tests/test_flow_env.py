@@ -192,6 +192,20 @@ def test_the_override_is_passed_only_when_the_caller_asks_for_it(monkeypatch, tm
     assert "--allow-overlap" in launched[0]
 
 
+def test_superseded_pull_requests_are_forwarded_to_holon_flow(monkeypatch, tmp_path):
+    code, launched = _overlap_run(monkeypatch, tmp_path, wait_on_overlap=False, supersedes=(592, 600))
+    assert code == 1 and len(launched) == 1
+    flags = launched[0]
+    forwarded = [flags[i + 1] for i, flag in enumerate(flags) if flag == "--supersedes"]
+    assert forwarded == ["592", "600"]
+    assert "--allow-overlap" not in launched[0]
+
+
+def test_no_supersedes_flag_without_superseded_pull_requests(monkeypatch, tmp_path):
+    code, launched = _overlap_run(monkeypatch, tmp_path, wait_on_overlap=False)
+    assert "--supersedes" not in launched[0]
+
+
 LIVE_REFUSAL = (
     "[2026-11-20T01:07:44Z] Stage 3 refused: the touch set overlaps pull request #207 (branch I-1-a/P-2-CLA-CO5.5/"
     "E-3-CLA-CO5.5/_) on flow/x.py; pull request #209 (branch I-4-b/P-5-CLA-CO5.5/E-6-CLA-CO5.5/_) on flow/y.py; "

@@ -330,6 +330,10 @@ only from the checkpoint (`--checkpoint`) once the blocker merges or releases th
 `--checkpoint`, which re-runs intent and plan and leaves duplicate `I-*` branches. Any other refusal (no touch set
 declared, discovery unavailable) also stops and is reported.
 
+A re-cut that replaces a halted flow's still-open PR passes `--supersedes <PR>` to `run_holon_flow.py` (forwarded to
+`holon flow --supersedes`) so admission ignores only that PR's overlap; see the re-cut rule in
+[coordination.md](../../coordination.md).
+
 ### Push notifications (ntfy.sh)
 
 `scripts/run_holon_flow.py` sends **one** push notification, and only when calibration is done: the flow exited cleanly

@@ -837,6 +837,7 @@ def run_flow(
     overlap_poll_seconds: int = OVERLAP_POLL_SECONDS,
     outcome: dict | None = None,
     bean: str | None = None,
+    supersedes: tuple[int, ...] = (),
 ) -> int:
     """Run holon flow with optional automatic fallback ladder on quota errors."""
     outcome = outcome if outcome is not None else {}
@@ -914,6 +915,8 @@ def run_flow(
             cmd.extend(["--checkpoint", str(current_checkpoint)])
         if current_allow_overlap:
             cmd.append("--allow-overlap")
+        for number in supersedes:
+            cmd += ["--supersedes", str(number)]
         if skip_preflight:
             cmd.append("--skip-preflight")
 
@@ -1254,6 +1257,16 @@ def main() -> None:
         help="Admit Stage 3 even when the plan's touch set overlaps a flow in flight or is undeclared.",
     )
     parser.add_argument(
+        "--supersedes",
+        type=int,
+        action="append",
+        metavar="PR",
+        help=(
+            "Open flow pull request this re-cut replaces (repeatable); forwarded to holon flow so Stage 3 admission "
+            "ignores that pull request's overlap. Needs a holon with --supersedes."
+        ),
+    )
+    parser.add_argument(
         "--bean",
         type=str,
         help="Bean id whose acceptance items the intent must cover (never written into the intent).",
@@ -1319,6 +1332,7 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         overlap_poll_seconds=args.overlap_poll_seconds,
         outcome=outcome,
         bean=args.bean,
+        supersedes=tuple(args.supersedes or ()),
     )
     outcome["step_log"].close_open("stopped")
     outcome.setdefault("intent", str(args.intent))

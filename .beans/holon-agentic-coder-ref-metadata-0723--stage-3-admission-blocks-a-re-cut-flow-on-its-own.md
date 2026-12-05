@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0723
 title: "Stage 3 admission blocks a re-cut flow on its own superseded open PR; no supersede path short of closing it"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T13:16:05Z
-updated_at: 2026-12-04T13:16:05Z
+updated_at: 2026-12-05T10:04:04Z
 ---
 
 ## Notes

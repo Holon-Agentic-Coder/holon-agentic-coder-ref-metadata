@@ -89,6 +89,12 @@ interactive session remains responsive:
   - **Resume from checkpoint**: once the blocker merges or releases the files, resume the parked flow with
     `--checkpoint` (never a fresh launch, which re-runs intent and plan and leaves duplicate `I-*` branches). Resuming
     takes the next free slot ahead of new beans.
+  - **Re-cut over a superseded open PR (bean 0723, CF-0115)**: before launching a re-cut, list the open flow PRs whose
+    files overlap the new intent's scope. The halted attempt's own PR is passed to the wrapper as
+    `run_holon_flow.py --supersedes <PR>` (repeatable; forwarded to `holon flow --supersedes`, which Stage 3 admission
+    logs and exempts from overlap) once the installed `holon` has that option; until then the maintainer decides whether
+    to close the old PR first, and the re-cut is not launched while it holds the files. Any other overlapping PR is a
+    real blocker: park as usual. Never supersede a PR another flow owns.
   - **Intent goal carries the invariant (maintainer, 2026-11-27)**: every intent written for a backfilled or new flow
     includes this sentence in its `goal`: "Code is self-explaining: no docstrings and no comments except '# why:'
     comments that record a reason the code cannot show." Before reporting a PR ready, scan its diff for docstrings and
