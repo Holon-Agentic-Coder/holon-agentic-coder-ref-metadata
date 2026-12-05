@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 REPO_MAP: dict[str, str] = {
@@ -24,6 +25,7 @@ REPO_MAP: dict[str, str] = {
     "holon-agentic-coder-ref-metadata": "Holon-Agentic-Coder/holon-agentic-coder-ref-metadata",
 }
 DEFAULT_ARCHIVE_RETENTION_DAYS = 30
+DEFAULT_TODO_RECENT_HOURS = 24.0
 RUN_LOCK_PREFIX = "holon-flow-run-"
 _SLUG_INVALID_RE = re.compile(r"[^A-Za-z0-9_-]+")
 _PATH_NAME_CHARS = r"\w.+@~\-"
@@ -659,11 +661,53 @@ def prune_archived_subagent_bundles(
     return pruned
 
 
-def _protected_todo_slugs_and_commands(root: Path) -> tuple[set[str], list[str]]:
+@dataclass(frozen=True)
+class TodoProtection:
+    slugs: set[str]
+    bean_ids: set[str]
+    referencing_texts: list[str]
+    commands: list[str]
+    recent_after: float
+
+
+def _flow_commands(commands: list[str]) -> list[str]:
+    flow_markers = ("run_holon_flow.py", "holon flow", "holon-flow", "watch_limits.py", "sandbox_executor")
+    return [
+        command
+        for command in commands
+        if "clean_workspace.py" not in command and any(marker in command for marker in flow_markers)
+    ]
+
+
+def _bean_ids_in_flow_commands(commands: list[str]) -> set[str]:
+    bean_ids: set[str] = set()
+    for command in _flow_commands(commands):
+        bean_ids.update(re.findall(r"--bean[= ]+([0-9]{4})(?![0-9])", command))
+        bean_ids.update(re.findall(r"intent-([0-9]{4})-", command))
+    return bean_ids
+
+
+def _read_text_or_empty(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def _checkpoint_texts(wt_path: Path) -> list[str]:
+    flow_dir = wt_path / ".holon" / "flow"
+    if not flow_dir.is_dir():
+        return []
+    return [_read_text_or_empty(cp) for cp in sorted(flow_dir.glob("checkpoint-*.json"))]
+
+
+def _todo_protection(root: Path, recent_hours: float) -> TodoProtection:
     commands = _list_process_commands()
     raw_slugs: set[str] = set()
+    referencing_texts: list[str] = []
     if _has_active_or_parked_checkpoint(root):
         raw_slugs.update(_worktree_slugs(root))
+        referencing_texts.extend(_checkpoint_texts(root))
     apps_root = root / "apps"
     if apps_root.is_dir():
         for repo_dir in sorted(apps_root.iterdir()):
@@ -675,6 +719,7 @@ def _protected_todo_slugs_and_commands(root: Path) -> tuple[set[str], list[str]]
                     if not _is_run_lock_held(lock_path):
                         continue
                     raw_slugs.add(lock_path.stem.removeprefix(RUN_LOCK_PREFIX))
+                    referencing_texts.append(_read_text_or_empty(lock_path))
                     data = _read_checkpoint_json(lock_path)
                     if data and isinstance(data.get("slug"), str) and data["slug"].strip():
                         raw_slugs.add(data["slug"].strip())
@@ -686,42 +731,72 @@ def _protected_todo_slugs_and_commands(root: Path) -> tuple[set[str], list[str]]
                     bare_dir, wt_dir, slugs, commands=commands
                 ):
                     raw_slugs.update(slugs)
-    return _expand_slugs(raw_slugs), commands
+                    referencing_texts.extend(_checkpoint_texts(wt_dir))
+    slugs = _expand_slugs(raw_slugs)
+    bean_ids = _bean_ids_in_flow_commands(commands)
+    todo_dir = root / "todo"
+    if todo_dir.is_dir():
+        for intent_path in todo_dir.glob("intent-[0-9][0-9][0-9][0-9]-*"):
+            if _todo_candidate_slugs(intent_path) & slugs:
+                bean_ids.add(intent_path.name.removeprefix("intent-")[:4])
+    return TodoProtection(
+        slugs=slugs,
+        bean_ids=bean_ids,
+        referencing_texts=referencing_texts,
+        commands=commands,
+        recent_after=time.time() - recent_hours * 3600,
+    )
 
 
-def _intent_candidate_slugs(intent_path: Path) -> set[str]:
+def _todo_candidate_slugs(todo_path: Path) -> set[str]:
     raw: set[str] = set()
-    stem = intent_path.stem
-    after_intent = stem.removeprefix("intent-")
-    if after_intent:
-        raw.add(after_intent)
-        if after_intent.startswith("modified-"):
-            raw.add(after_intent.removeprefix("modified-"))
-        without_bean = re.sub(r"^\d+-", "", after_intent)
+    stem = todo_path.stem
+    for prefix in ("intent-", "flow-"):
+        stem = stem.removeprefix(prefix)
+    if stem:
+        raw.add(stem)
+        if stem.startswith("modified-"):
+            raw.add(stem.removeprefix("modified-"))
+        without_bean = re.sub(r"^\d+-", "", stem)
         if without_bean:
             raw.add(without_bean)
-    data = _read_checkpoint_json(intent_path)
-    if data and isinstance(data.get("slug"), str) and data["slug"].strip():
-        raw.add(data["slug"].strip())
+    if todo_path.suffix == ".json":
+        data = _read_checkpoint_json(todo_path)
+        if data and isinstance(data.get("slug"), str) and data["slug"].strip():
+            raw.add(data["slug"].strip())
     return _expand_slugs(raw)
 
 
-def _is_protected_intent_file(intent_path: Path, protected_slugs: set[str], commands: list[str]) -> bool:
-    candidates = _intent_candidate_slugs(intent_path)
-    if candidates & protected_slugs:
+def _is_recently_modified(todo_path: Path, recent_after: float) -> bool:
+    try:
+        return todo_path.stat().st_mtime > recent_after
+    except OSError:
         return True
-    for command in commands:
+
+
+def _is_protected_todo_file(todo_path: Path, protection: TodoProtection) -> bool:
+    if _is_recently_modified(todo_path, protection.recent_after):
+        return True
+    if any(todo_path.name in text for text in protection.referencing_texts):
+        return True
+    if set(re.findall(r"(?<![0-9])[0-9]{4}(?![0-9])", todo_path.name)) & protection.bean_ids:
+        return True
+    candidates = _todo_candidate_slugs(todo_path)
+    if candidates & protection.slugs:
+        return True
+    for command in protection.commands:
         if "clean_workspace.py" in command:
             continue
-        if intent_path.name in command:
+        if re.search(rf"(?<![\w.-]){re.escape(todo_path.name)}(?![\w.-])", command):
             return True
         if any(_names_slug_in_flow_command(command, slug) for slug in candidates):
             return True
     return False
 
 
-def clean_todo_files(root: Path, dry_run: bool) -> tuple[list[str], list[str]]:
-    """Clean transient scratch files in todo/ while preserving persistent documents."""
+def clean_todo_files(
+    root: Path, dry_run: bool, recent_hours: float = DEFAULT_TODO_RECENT_HOURS
+) -> tuple[list[str], list[str]]:
     todo_dir = root / "todo"
     purged: list[str] = []
     preserved: list[str] = []
@@ -729,33 +804,83 @@ def clean_todo_files(root: Path, dry_run: bool) -> tuple[list[str], list[str]]:
     if not todo_dir.exists() or not todo_dir.is_dir():
         return purged, preserved
 
-    protected_slugs, commands = _protected_todo_slugs_and_commands(root)
+    protection = _todo_protection(root, recent_hours)
     for item in todo_dir.iterdir():
         if item.name == ".gitkeep" or item.name.startswith("bean-triage-"):
             preserved.append(item.name)
             continue
 
-        if (
-            item.is_file()
-            and item.name.startswith("intent-")
-            and _is_protected_intent_file(item, protected_slugs, commands)
-        ):
+        is_transient = item.is_file() and (item.name.startswith("intent-") or item.suffix in (".tmp", ".log", ".bak"))
+        if not is_transient or _is_protected_todo_file(item, protection):
             preserved.append(item.name)
             continue
 
-        if item.is_file() and (item.name.startswith("intent-") or item.suffix in (".tmp", ".log", ".bak")):
-            if dry_run:
-                purged.append(f"[dry-run] {item.name}")
-            else:
-                try:
-                    item.unlink()
-                    purged.append(item.name)
-                except OSError:
-                    pass
+        if dry_run:
+            purged.append(f"[dry-run] {item.name}")
         else:
-            preserved.append(item.name)
+            try:
+                item.unlink()
+                purged.append(item.name)
+            except OSError:
+                pass
 
     return purged, preserved
+
+
+def _run_lock_slugs(lock_path: Path) -> set[str]:
+    raw = {lock_path.stem.removeprefix(RUN_LOCK_PREFIX)}
+    data = _read_checkpoint_json(lock_path)
+    if data and isinstance(data.get("slug"), str) and data["slug"].strip():
+        raw.add(data["slug"].strip())
+    return _expand_slugs(raw)
+
+
+def _unlink_if_unheld(lock_path: Path, dry_run: bool) -> bool:
+    try:
+        fd = os.open(lock_path, os.O_RDWR)
+    except OSError:
+        return False
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return False
+        try:
+            if os.stat(lock_path).st_ino != os.fstat(fd).st_ino:
+                return False
+            if not dry_run:
+                # why: unlinking while we hold the flock lets a runner that opened the old inode detect the swap
+                os.unlink(lock_path)
+            return True
+        except OSError:
+            return False
+        finally:
+            with contextlib.suppress(OSError):
+                fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
+def prune_stale_run_locks(root: Path, dry_run: bool) -> tuple[list[str], list[str]]:
+    pruned: list[str] = []
+    kept: list[str] = []
+    apps_root = root / "apps"
+    if not apps_root.is_dir():
+        return pruned, kept
+    commands = _list_process_commands()
+    for repo_dir in sorted(apps_root.iterdir()):
+        bare_dir = repo_dir / ".git"
+        if not bare_dir.is_dir():
+            continue
+        for lock_path in sorted(bare_dir.glob(f"{RUN_LOCK_PREFIX}*.lock")):
+            label = format_rel(lock_path, root)
+            slugs = _run_lock_slugs(lock_path)
+            named_by_runner = any(_names_slug_in_flow_command(command, slug) for command in commands for slug in slugs)
+            if named_by_runner or not _unlink_if_unheld(lock_path, dry_run):
+                kept.append(label)
+                continue
+            pruned.append(f"[dry-run] {label}" if dry_run else label)
+    return pruned, kept
 
 
 def main() -> None:
@@ -792,6 +917,12 @@ def main() -> None:
         type=int,
         default=DEFAULT_ARCHIVE_RETENTION_DAYS,
         help="Retention period in days for archived .subagent intermediate bundles (default: 30)",
+    )
+    parser.add_argument(
+        "--todo-recent-hours",
+        type=float,
+        default=DEFAULT_TODO_RECENT_HOURS,
+        help="Keep todo/ files modified within this many hours (default: 24)",
     )
     args = parser.parse_args()
 
@@ -874,12 +1005,17 @@ def main() -> None:
     # 3. Todo cleanups
     if clean_all or args.todo_only:
         print("\n▶ Auditing todo/ scratchpad...")
-        purged_todo, preserved_todo = clean_todo_files(root, args.dry_run)
+        purged_todo, preserved_todo = clean_todo_files(root, args.dry_run, recent_hours=args.todo_recent_hours)
         if purged_todo:
             print(f"  • Cleaned {len(purged_todo)} transient file(s): {', '.join(purged_todo)}")
         else:
             print("  • Zero transient scratch files in todo/.")
         print(f"  • Preserved persistent files: {', '.join(preserved_todo)}")
+
+    if clean_all or args.git_only:
+        print("\n▶ Pruning stale flow run locks...")
+        pruned_locks, kept_locks = prune_stale_run_locks(root, args.dry_run)
+        print(f"  • Pruned {len(pruned_locks)} stale run lock(s); kept {len(kept_locks)} held or named by a runner.")
 
     print("\n═════════════════════════════════════════════════════════════════════")
     print("✅  Workspace cleanup audit completed.")

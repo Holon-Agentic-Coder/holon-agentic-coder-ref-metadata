@@ -1,9 +1,11 @@
 """Unit test suite for clean_workspace utility script."""
 
+import contextlib
 import fcntl
 import json
 import os
 import sys
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -13,6 +15,44 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import clean_workspace  # noqa: E402
+
+THREE_DAYS = 3 * 24 * 3600
+
+
+def _age(path: Path, seconds: float = THREE_DAYS) -> None:
+    old = time.time() - seconds
+    os.utime(path, (old, old))
+
+
+def _write_checkpoint(root: Path, repo: str, slug: str, payload: dict) -> Path:
+    flow_dir = root / "apps" / repo / f"flow-{slug}" / ".holon" / "flow"
+    flow_dir.mkdir(parents=True)
+    checkpoint = flow_dir / f"checkpoint-{slug}.json"
+    checkpoint.write_text(json.dumps({"intent_slug": slug, **payload}), encoding="utf-8")
+    return checkpoint
+
+
+def _aged_todo_files(root: Path, *names: str) -> dict[str, Path]:
+    todo_dir = root / "todo"
+    todo_dir.mkdir(exist_ok=True)
+    paths = {}
+    for name in names:
+        path = todo_dir / name
+        path.write_text("{}", encoding="utf-8")
+        _age(path)
+        paths[name] = path
+    return paths
+
+
+@contextlib.contextmanager
+def _held_flock(path: Path):
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    try:
+        yield
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
 
 
 class TestHelperFunctions:
@@ -250,7 +290,8 @@ class TestSubagentCleaning:
 class TestTodoCleaning:
     """Test todo/ scratchpad cleaning and invariant preservation."""
 
-    def test_clean_todo_files(self, tmp_path):
+    @patch("clean_workspace._list_process_commands", return_value=[])
+    def test_clean_todo_files(self, _mock_ps, tmp_path):
         todo_dir = tmp_path / "todo"
         todo_dir.mkdir()
 
@@ -267,6 +308,8 @@ class TestTodoCleaning:
         debug_log.touch()
         temp_file = todo_dir / "test.tmp"
         temp_file.touch()
+        for transient in (intent, debug_log, temp_file):
+            _age(transient)
 
         # 1. Dry run
         dry_purged, dry_preserved = clean_workspace.clean_todo_files(tmp_path, dry_run=True)
@@ -589,6 +632,8 @@ class TestWorktreeAndDirCleaning:
 
         done_intent = todo_dir / f"intent-0500-{done_slug}.json"
         done_intent.write_text(json.dumps({"slug": done_slug, "goal": "done"}), encoding="utf-8")
+        _age(parked_intent)
+        _age(done_intent)
 
         purged, preserved = clean_workspace.clean_todo_files(tmp_path, dry_run=False)
 
@@ -660,6 +705,125 @@ class TestWorktreeAndDirCleaning:
         assert rm_wt == [f"flow-{slug}"]
         assert del_br == [f"I-1795665991-{slug}/P-1/E-2/_"]
         assert blocked_wt.exists()
+
+
+class TestLiveFlowTodoAndRunLocks:
+    @patch("clean_workspace._list_process_commands", return_value=[])
+    def test_todo_cleanup_spares_logs_and_bean_side_files_of_an_active_checkpoint(self, _mock_ps, tmp_path):
+        _write_checkpoint(
+            tmp_path,
+            "holon-agentic-coder",
+            "hac-live-fix",
+            {"current_stage": "execute", "completed_stages": ["intent"]},
+        )
+        files = _aged_todo_files(
+            tmp_path,
+            "intent-0727-hac-live-fix.json",
+            "intent-coverage-0727.json",
+            "flow-hac-live-fix.log",
+            "flow-hac-long-gone.log",
+            "intent-coverage-0100.json",
+        )
+
+        purged, preserved = clean_workspace.clean_todo_files(tmp_path, dry_run=False)
+
+        for live in ("intent-0727-hac-live-fix.json", "intent-coverage-0727.json", "flow-hac-live-fix.log"):
+            assert files[live].exists()
+            assert live in preserved
+        assert sorted(purged) == ["flow-hac-long-gone.log", "intent-coverage-0100.json"]
+
+    @patch("clean_workspace._list_process_commands", return_value=[])
+    def test_todo_cleanup_spares_files_of_a_held_run_lock(self, _mock_ps, tmp_path):
+        bare_dir = tmp_path / "apps" / "holon-coherence" / ".git"
+        bare_dir.mkdir(parents=True)
+        files = _aged_todo_files(tmp_path, "flow-coh-held-run.log", "intent-coh-held-run.json", "flow-coh-free-run.log")
+
+        with _held_flock(bare_dir / "holon-flow-run-coh-held-run.lock"):
+            purged, _ = clean_workspace.clean_todo_files(tmp_path, dry_run=False)
+
+        assert files["flow-coh-held-run.log"].exists()
+        assert files["intent-coh-held-run.json"].exists()
+        assert purged == ["flow-coh-free-run.log"]
+
+    def test_todo_cleanup_spares_files_of_a_running_flow_process(self, tmp_path):
+        files = _aged_todo_files(
+            tmp_path,
+            "intent-0800-hac-running.json",
+            "intent-coverage-0800.json",
+            "flow-hac-running.log",
+            "flow-hac-other.log",
+        )
+        runner = (
+            f"python .agents/skills/holon_flow/scripts/run_holon_flow.py {tmp_path}/todo/intent-0800-hac-running.json "
+            f"--bean 0800 --target-worktree {tmp_path}/apps/holon-agentic-coder/flow-hac-running"
+        )
+
+        with patch("clean_workspace._list_process_commands", return_value=[runner]):
+            purged, _ = clean_workspace.clean_todo_files(tmp_path, dry_run=False)
+
+        assert files["intent-0800-hac-running.json"].exists()
+        assert files["intent-coverage-0800.json"].exists()
+        assert files["flow-hac-running.log"].exists()
+        assert purged == ["flow-hac-other.log"]
+
+    @patch("clean_workspace._list_process_commands", return_value=[])
+    def test_todo_cleanup_spares_files_a_live_checkpoint_references(self, _mock_ps, tmp_path):
+        _write_checkpoint(
+            tmp_path,
+            "holon-agentic-coder",
+            "hac-probe",
+            {"current_stage": "review", "context": {"notes": "see todo/probe-findings.tmp"}},
+        )
+        files = _aged_todo_files(tmp_path, "probe-findings.tmp", "unrelated.tmp")
+
+        purged, _ = clean_workspace.clean_todo_files(tmp_path, dry_run=False)
+
+        assert files["probe-findings.tmp"].exists()
+        assert purged == ["unrelated.tmp"]
+
+    @patch("clean_workspace._list_process_commands", return_value=[])
+    def test_todo_cleanup_spares_recently_modified_files_within_the_window(self, _mock_ps, tmp_path):
+        files = _aged_todo_files(tmp_path, "fresh.log", "stale.log")
+        _age(files["fresh.log"], seconds=3600)
+
+        purged, preserved = clean_workspace.clean_todo_files(tmp_path, dry_run=False, recent_hours=2)
+
+        assert files["fresh.log"].exists()
+        assert "fresh.log" in preserved
+        assert purged == ["stale.log"]
+
+        purged, _ = clean_workspace.clean_todo_files(tmp_path, dry_run=False, recent_hours=0.5)
+
+        assert purged == ["fresh.log"]
+
+    def test_prune_stale_run_locks_removes_only_unheld_locks_no_runner_names(self, tmp_path):
+        bare_dir = tmp_path / "apps" / "holon-agentic-coder" / ".git"
+        bare_dir.mkdir(parents=True)
+        stale = bare_dir / "holon-flow-run-hac-stale.lock"
+        held = bare_dir / "holon-flow-run-hac-held.lock"
+        named = bare_dir / "holon-flow-run-hac-starting.lock"
+        for lock in (stale, held, named):
+            lock.touch()
+        runner = "holon flow todo/intent-hac-starting.json --target-worktree apps/holon-agentic-coder/flow-hac-starting"
+
+        with (
+            patch("clean_workspace._list_process_commands", return_value=[runner]),
+            _held_flock(held),
+        ):
+            dry_pruned, _ = clean_workspace.prune_stale_run_locks(tmp_path, dry_run=True)
+            assert dry_pruned == ["[dry-run] apps/holon-agentic-coder/.git/holon-flow-run-hac-stale.lock"]
+            assert stale.exists()
+
+            pruned, kept = clean_workspace.prune_stale_run_locks(tmp_path, dry_run=False)
+
+        assert pruned == ["apps/holon-agentic-coder/.git/holon-flow-run-hac-stale.lock"]
+        assert sorted(kept) == [
+            "apps/holon-agentic-coder/.git/holon-flow-run-hac-held.lock",
+            "apps/holon-agentic-coder/.git/holon-flow-run-hac-starting.lock",
+        ]
+        assert not stale.exists()
+        assert held.exists()
+        assert named.exists()
 
 
 class TestCliMain:

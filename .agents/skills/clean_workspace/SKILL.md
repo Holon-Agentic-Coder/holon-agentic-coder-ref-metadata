@@ -105,6 +105,9 @@ scratchpad files across the Holon Agentic Coder ecosystem.
      - `todo/bean-triage-*.md`: The living triage scorecard and priority backlog (e.g.,
        `todo/bean-triage-prioritisation-2026-10-03.md`) is a persistent document and must **NEVER** be deleted.
      - User-authored design specs, notes, or persistent scratchpads explicitly marked as retained.
+     - Any intent, log or scratch file of a live or parked flow: named by an active/parked checkpoint, matching the slug
+       of a held `holon-flow-run-<slug>.lock` or a `ps` runner, sharing the bean id of a live flow's intent (for example
+       `todo/intent-coverage-<bean>.json`), or modified within `--todo-recent-hours` (default 24).
    - **PRUNABLE TRANSIENT FILES**:
      - Temporary flow intent files (e.g., `todo/intent-*.json`) whose execution and PR lifecycle has fully merged.
      - Temporary debug dumps, one-off test scripts, or ephemeral terminal captures.
@@ -400,8 +403,11 @@ python3 .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-onl
 
 ### Phase 8: Clean Transient Scratch Files in `todo/`
 
-Clean completed one-off scratch files while strictly preserving tracking documents and any `todo/intent-*.json` whose
-slug matches an active/parked worktree checkpoint or live runner. Prefer the automated guard:
+Clean completed one-off scratch files while strictly preserving tracking documents and any `todo/` intent, log or
+scratch file of an active/parked checkpoint, held run lock or live runner (by slug, bean id, checkpoint reference or
+command line), plus anything modified within `--todo-recent-hours` (default 24). A full or `--git-only` run also prunes
+stale `<repo>/.git/holon-flow-run-*.lock` files, but only when a non-blocking exclusive `flock` succeeds and no `ps`
+runner names the slug. Prefer the automated guard:
 
 ```bash
 uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --todo-only
