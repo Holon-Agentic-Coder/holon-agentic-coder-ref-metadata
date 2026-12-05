@@ -1,14 +1,14 @@
 ---
 # holon-agentic-coder-ref-metadata-0754
 title: "HAC engine: repairs_base intent field and per-intent base-CI gate for child intents"
-status: todo
+status: in-progress
 type: feature
 priority: high
 tags:
   - self-improvement
   - holon-agentic-coder
 created_at: 2026-12-05T12:32:52Z
-updated_at: 2026-12-05T12:34:04Z
+updated_at: 2026-12-05T14:00:42Z
 ---
 
 ## Notes
@@ -38,6 +38,10 @@ branch for a decomposed child intent, and a red parent branch should hold its ot
 - A red parent plan branch holds every sibling child intent except repair children; held children resume from their
   checkpoint once the branch is green.
 - Children decomposed from a repair intent inherit `repairs_base: true`.
+- 2026-12-05T14:00:42Z: slice 1 launched as flow hac-repairs-base-ci-gate (claude-agent/claude-opus-5-5): repairs_base
+  boolean field, base-CI gate before Stage 2 and 3 in PipelineEngine (new base_ci_gate.py outside the flow package).
+  Slice 2 left: child inheritance of repairs_base and sibling hold/resume (children.py held by PR #602), plan-branch CI
+  semantics, harness run_holon_flow.py setting the field.
 
 ## Acceptance
 
