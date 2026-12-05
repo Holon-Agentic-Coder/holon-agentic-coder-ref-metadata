@@ -5,13 +5,18 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T07:42:39Z
-updated_at: 2026-12-05T12:30:31Z
+updated_at: 2026-12-05T12:42:46Z
 ---
 
 ## Notes
 
 The 2026-12-04T05:24:59Z audit: holon-coherence has 16 files > 200L, 10 > 350L and 7 > 400L, holding Modularity at 8.0
 (target 9.5).
+
+Audit (self-improvement audit 2026-12-05T12:40:21Z, fifth merge), coherence `5b3e6ef`: >350 is 5 and >400 is 2 after
+#125. The largest remaining file is `scripts/ci_timing_gate.py` (486L), which the audit counts with the source tree;
+then `commands/start.py` 428 (slice in flight), `container/lifecycle.py` 396, `providers/openai.py` 395,
+`providers/gemini.py` 366. Five stale overrides remain (0637).
 
 ## Acceptance
 
@@ -91,5 +96,12 @@ The 2026-12-04T05:24:59Z audit: holon-coherence has 16 files > 200L, 10 > 350L a
   `plan_local_llm_route` and the start path stay in `start.py` (tests patch `detect_host_addresses` and the web/port
   helpers there); `tests/test_settings.py` gains the new module in `MIGRATED_MODULES`. Disjoint from open PRs #128 and
   #129 (#126, #127 merged).
+
+- Progress (`2026-12-05T12:42:46Z`):
+  [coherence PR #130](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/130) (`coh-split-start-command`,
+  READY, head `c9c5fc79`): 5 stages in 10 min, review 3/3 APPROVED at iteration 1 (0 findings), calibrated (EV predicted
+  -0.45, actual -0.06), CI 12/12 green, MERGEABLE/CLEAN. `start.py` 428L to 304L; new `local_llm_route.py` 134L;
+  `tests/test_settings.py` +1 line (`MIGRATED_MODULES`). Once merged, no holon-coherence non-test module exceeds 400
+  lines. Awaiting maintainer merge.
 
 ## Resolution
