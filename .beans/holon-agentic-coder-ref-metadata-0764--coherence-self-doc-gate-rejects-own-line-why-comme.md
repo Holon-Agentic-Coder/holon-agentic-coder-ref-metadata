@@ -9,7 +9,7 @@ tags:
   - holon-coherence
   - self-doc
 created_at: 2026-12-05T13:05:57Z
-updated_at: 2026-12-05T14:45:22Z
+updated_at: 2026-12-05T15:13:28Z
 ---
 
 ## Notes
@@ -36,6 +36,11 @@ YAML block scalars), keeping every other comment rejected; move the `# why: v7` 
 - 2026-12-05T14:45:22Z: in-progress: holon flow coh-own-line-why-build-yaml launched (claude-agent/opus); bug
   re-verified on coherence origin/main 50f52d0 (lines 51/61/135-138/184-187, yaml_bad '# why: v7' asserted as
   violation); no overlap with open PR #135 or local coh flow worktrees
+- 2026-12-05T15:13:28Z: flow coh-own-line-why-build-yaml done: PR
+  https://github.com/Holon-Agentic-Coder/holon-coherence/pull/138, consensus 3/3 APPROVED (0/0/0) in 1 review iteration,
+  calibrated (EV predicted -0.28, actual -0.01), 12/12 CI green, MERGEABLE/CLEAN; awaiting maintainer merge. Only
+  tests/test_repo_self_doc.py changed (ALLOWED_OWN_LINE_COMMENT_PREFIXES, _is_allowed_own_line_comment, per-file-type
+  tests). First launch refused on stale runner image (CF ledger).
 
 ## Acceptance
 
