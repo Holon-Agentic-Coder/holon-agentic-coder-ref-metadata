@@ -7,7 +7,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T03:12:11Z
-updated_at: 2026-12-05T13:17:39Z
+updated_at: 2026-12-05T14:11:44Z
 ---
 
 ## Problem
@@ -62,3 +62,7 @@ text (AGENTS.md, holon-flow.md, SKILL.md) to match.
 - resumed 2026-12-05T13:17:39Z: `--from-stage plan` on claude-agent/claude-opus-5-5 after #597/#598 made HAC main green
   (d2c8d6a); fresh Stage 3 from the refreshed plan tip P-1796361186. E-1796465133 (main-red edits) is not reused; the
   local stopped-rerun branch E-1796468562 is kept as `refs/backup/E-1796468562-CLA-CO5.5-stopped-rerun`.
+- approved and calibrated 2026-12-05T14:11:44Z: PR #604 (E-1796476803-CLA-CO5.5), Stage 3 21 min (13000 passed),
+  consensus 3/3 at review iteration 2 (iteration 1: 2 important + 3 nits, all resolved), calibration in PR diff (EV
+  38.42 predicted, 59.89 actual), MERGEABLE/CLEAN, CI green. Diff holds none of the former main-red files. Awaiting
+  maintainer merge.
