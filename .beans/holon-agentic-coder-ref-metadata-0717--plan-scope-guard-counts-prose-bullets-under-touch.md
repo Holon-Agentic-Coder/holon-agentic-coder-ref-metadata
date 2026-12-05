@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:28:45Z
-updated_at: 2026-12-05T13:18:25Z
+updated_at: 2026-12-05T13:55:18Z
 ---
 
 ## Notes
@@ -32,6 +32,13 @@ updated_at: 2026-12-05T13:18:25Z
   test_plan_scope_guard.py, test_plan_touch_set_format.py. Retired widened re-plan P-1796468551-CLA-CO5.5 (backup
   refs/backup/I-1796367793-hac-touchset-prose-bullets/P-1796468551-CLA-CO5.5) per CF-0134; resuming --from-stage plan to
   adopt the original file-only plan P-1796367834-CLA-CO5.5, fresh Stage 3 on claude-agent/claude-opus-5-5.
+- 2026-12-05T13:55:18Z: PR #605 (https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/605) approved 3/3
+  (0/0/0) on review iteration 1 and calibrated (EV predicted 41.27, calibrated 50.31); 18/18 CI green; MERGEABLE/CLEAN;
+  calibration report in diff. Execution E-1796476896-CLA-CO5.5 changes plan.py, plan_scope_guard.py, new
+  test_plan_touch_set_format.py, plus a one-line regeneration of the derived flow/lazy_exports.json for the new public
+  constant PLAN_TOUCH_SET_MALFORMED (git_paths.GENERATED_PATHS; intent assumption A5 predated the derived map). No edits
+  to test_loop_modules.py, flow_export_map.py, flow/review/workspace.py or test_flow_default_branch_worktree.py.
+  Awaiting maintainer merge.
 
 ## Resolution
 
