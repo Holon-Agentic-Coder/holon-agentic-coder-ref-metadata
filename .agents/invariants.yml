@@ -363,3 +363,14 @@ invariants:
       - "test:tests/test_combined_check.py::test_a_head_that_moved_since_readiness_fails_closed"
       - "test:tests/test_pr_readiness.py::test_a_batch_of_ready_prs_is_not_ready_when_the_combined_check_is_red"
       - "test:tests/test_pr_readiness.py::test_a_combined_check_that_cannot_run_fails_closed"
+  - id: "post-merge-main-ci-verified"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/main_ci_check.py"
+      - "test:tests/test_main_ci_check.py::test_a_red_merged_head_bisects_to_the_first_red_pr_and_logs_one_critical_bean"
+      - "test:tests/test_main_ci_check.py::test_a_head_still_pending_at_the_deadline_is_not_reported_green"
+      - "test:tests/test_main_ci_check.py::test_the_post_merge_skill_runs_the_check"

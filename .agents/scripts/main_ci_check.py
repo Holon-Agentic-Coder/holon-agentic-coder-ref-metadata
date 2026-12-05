@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import new_bean  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+FAIL_CONCLUSIONS = frozenset({"failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale"})
+DEFAULT_TIMEOUT_SECONDS = 900
+POLL_SECONDS = 30
+GREEN, RED, PENDING = "green", "red", "pending"
+CLOSED_STATUS = re.compile(r"^status:\s*(completed|scrapped)\s*$", re.MULTILINE)
+BREAKING_MARKER = "Breaking commit:"
+
+Api = Callable[[str], Any]
+
+
+@dataclass(frozen=True)
+class MergedPr:
+    number: int
+    sha: str
+    merged_at: str
+
+
+@dataclass(frozen=True)
+class CommitCi:
+    sha: str
+    state: str
+    failing: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class MainCiVerdict:
+    state: str
+    head: CommitCi
+    breaking: MergedPr | None = None
+    base_red: bool = False
+
+
+def gh_api(path: str) -> Any:
+    return json.loads(subprocess.check_output(["gh", "api", path], text=True))
+
+
+def merged_prs(api: Api, repo: str, numbers: Sequence[int]) -> list[MergedPr]:
+    found = []
+    for number in numbers:
+        data = api(f"repos/{repo}/pulls/{number}")
+        if not data.get("merged_at") or not data.get("merge_commit_sha"):
+            raise SystemExit(f"main_ci_check: PR #{number} on {repo} is not merged")
+        found.append(MergedPr(number, data["merge_commit_sha"], data["merged_at"]))
+    return sorted(found, key=lambda pr: pr.merged_at)
+
+
+def classify(check_runs: Sequence[dict[str, Any]]) -> tuple[str, tuple[str, ...]]:
+    failing = tuple(sorted({run["name"] for run in check_runs if (run.get("conclusion") or "") in FAIL_CONCLUSIONS}))
+    if failing:
+        return RED, failing
+    if not check_runs or any(run.get("status") != "completed" for run in check_runs):
+        return PENDING, ()
+    return GREEN, ()
+
+
+def commit_ci(api: Api, repo: str, sha: str) -> CommitCi:
+    runs = api(f"repos/{repo}/commits/{sha}/check-runs?per_page=100").get("check_runs") or []
+    state, failing = classify(runs)
+    return CommitCi(sha, state, failing)
+
+
+def settled_ci(
+    api: Api,
+    repo: str,
+    sha: str,
+    timeout: float,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> CommitCi:
+    deadline = clock() + timeout
+    while True:
+        result = commit_ci(api, repo, sha)
+        if result.state != PENDING or clock() >= deadline:
+            return result
+        sleep(POLL_SECONDS)
+
+
+def parent_sha(api: Api, repo: str, sha: str) -> str:
+    return api(f"repos/{repo}/commits/{sha}")["parents"][0]["sha"]
+
+
+def verify(api: Api, repo: str, numbers: Sequence[int], timeout: float, **waits: Any) -> MainCiVerdict:
+    sweep = merged_prs(api, repo, numbers)
+    head = settled_ci(api, repo, sweep[-1].sha, timeout, **waits)
+    if head.state != RED:
+        return MainCiVerdict(head.state, head)
+    base = settled_ci(api, repo, parent_sha(api, repo, sweep[0].sha), timeout, **waits)
+    if base.state == RED and set(head.failing) <= set(base.failing):
+        return MainCiVerdict(RED, head, base_red=True)
+    for merged in sweep:
+        if settled_ci(api, repo, merged.sha, timeout, **waits).state == RED:
+            return MainCiVerdict(RED, head, breaking=merged)
+    return MainCiVerdict(RED, head, breaking=sweep[-1])
+
+
+def existing_bean(beans_directory: Path, sha: str) -> Path | None:
+    for path in sorted(beans_directory.glob(f"{new_bean.PREFIX}-*.md")):
+        text = path.read_text(encoding="utf-8")
+        if f"{BREAKING_MARKER} {sha}" in text and not CLOSED_STATUS.search(text):
+            return path
+    return None
+
+
+def breaking_sha(verdict: MainCiVerdict) -> str:
+    return verdict.head.sha if verdict.breaking is None else verdict.breaking.sha
+
+
+def culprit_text(repo: str, verdict: MainCiVerdict) -> str:
+    if verdict.breaking is None:
+        return "main was already red before the sweep"
+    return f"PR #{verdict.breaking.number} (https://github.com/{repo}/pull/{verdict.breaking.number})"
+
+
+def bean_notes(repo: str, verdict: MainCiVerdict, numbers: Sequence[int]) -> str:
+    sweep = ", ".join(f"#{number}" for number in numbers)
+    return (
+        f"Found by the post-pr-merge main CI check on `{repo}`.\n\n"
+        f"- Merged head: `{verdict.head.sha}`\n"
+        f"- Failing jobs: {', '.join(verdict.head.failing)}\n"
+        f"- First red: {culprit_text(repo, verdict)}\n"
+        f"- Sweep: {sweep}\n"
+        f"- {BREAKING_MARKER} {breaking_sha(verdict)}\n\n"
+        f"Hold new flow launches on `{repo}` until this is fixed; fix it with a flow off current `origin/main`.\n"
+    )
+
+
+def log_bean(repo_root: Path, repo: str, verdict: MainCiVerdict, numbers: Sequence[int]) -> Path:
+    existing = existing_bean(repo_root / ".beans", breaking_sha(verdict))
+    if existing is not None:
+        return existing
+    name = repo.rsplit("/", 1)[-1]
+    culprit = "already red before the sweep" if verdict.base_red else f"red after PR #{verdict.breaking.number}"
+    title = f"{name} main {culprit}: {', '.join(verdict.head.failing)}"
+    path = new_bean.create_bean(repo_root, title.replace('"', "'"), "bug", "critical", ["main-red", "post-merge"])
+    text = path.read_text(encoding="utf-8")
+    path.write_text(
+        text.replace("## Notes\n", f"## Notes\n\n{bean_notes(repo, verdict, numbers)}", 1), encoding="utf-8"
+    )
+    return path
+
+
+def main(argv: list[str] | None = None, api: Api = gh_api, repo_root: Path = ROOT, **waits: Any) -> int:
+    parser = argparse.ArgumentParser(description="Verify main CI on the merged head of a post-merge sweep.")
+    parser.add_argument("--repo", required=True, help="owner/name of the target repository.")
+    parser.add_argument("--pr", type=int, action="append", required=True, help="Merged PR number (repeat for a sweep).")
+    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_SECONDS, help="Seconds to wait per commit.")
+    args = parser.parse_args(argv)
+    verdict = verify(api, args.repo, args.pr, args.timeout, **waits)
+    short = verdict.head.sha[:8]
+    if verdict.state == GREEN:
+        print(f"MAIN GREEN: {args.repo} `{short}`")
+        return 0
+    if verdict.state == PENDING:
+        print(
+            f"main CI not confirmed: {args.repo} `{short}` still pending after {int(args.timeout)} s; re-run the check"
+        )
+        return 2
+    bean = log_bean(repo_root, args.repo, verdict, args.pr)
+    culprit = "origin/main was already red" if verdict.base_red else f"first red at PR #{verdict.breaking.number}"
+    print(f"MAIN RED: {args.repo} `{short}` failing {', '.join(verdict.head.failing)}; {culprit}; bean {bean.name}")
+    print(f"HOLD LAUNCHES: {args.repo} until {bean.name} is fixed")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

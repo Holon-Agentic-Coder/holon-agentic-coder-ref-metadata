@@ -26,6 +26,9 @@ This skill orchestrates the end-to-end post-merge lifecycle across the Holon eco
    human maintainer merges the Pull Request on GitHub.
 2. **Deterministic Post-Merge Sequence**:
    - **Step 1: Sync Trunk (`main`)**: Fetch and fast-forward `origin/main` in the relevant `apps/<repo>/main` worktree.
+   - **Step 1b: Verify Main CI on the Merged Head (`main_ci_check.py`)**: Wait for the push-to-main workflows on the
+     last merged head; when red, bisect over the sweep to the breaking PR, log a critical bean and hold new launches on
+     that repository.
    - **Step 2: Ecosystem Image & CLI Rebuild (`install-holon` / `install-coherence`)**: Rebuild Docker images via Buildx
      Bake and reinstall CLI tools to `~/.local/bin/` so subsequent flows run against latest code.
    - **Step 3: Close Bean with Resolution**: Mark the corresponding bean in `.beans/` as `status: completed` and
@@ -74,6 +77,29 @@ git -C apps/holon-coherence/main pull --ff-only origin main
 
 Verify that `git -C apps/<repo>/main rev-parse HEAD` matches `mergeCommit.oid`. Step 4 also removes the flow's
 `flow-<slug>` worktree and its branch.
+
+---
+
+### Step 1b: Verify Main CI on the Merged Head (bean 0726)
+
+A sweep of PRs each green on its own base can still leave `main` red (2026-12-05: coherence #111 + #115, HAC #579 +
+#581). Check the push-to-main CI on the merged head before anything else builds on it. Pass every PR merged in this
+sweep, one `--pr` each:
+
+```bash
+uv run python .agents/scripts/main_ci_check.py --repo <owner>/<repo> --pr <N> [--pr <M> ...]
+```
+
+The script waits (bounded, `--timeout` seconds per commit, default 900) for the check runs on the last merged commit.
+
+- `MAIN GREEN` (exit 0): carry on.
+- `MAIN RED` (exit 1): it compares the sweep's base and each merge commit in merge order, names the first PR whose merge
+  commit is red (or says `origin/main was already red`), and logs one `critical` bug bean through `new_bean.py` with the
+  failing jobs and the breaking commit (a re-run reuses the open bean). Copy its `HOLD LAUNCHES: <repo>` line into the
+  report: the coordinator launches no new flow on that repository until the bean is fixed, and Step 6 does not backfill
+  on it. Still finish Steps 2 to 5 and commit the new bean in Step 6.
+- `main CI not confirmed` (exit 2): the head is still pending at the deadline. Never report it green; re-run the check
+  before Step 6 and report the pending state if it persists.
 
 ---
 
