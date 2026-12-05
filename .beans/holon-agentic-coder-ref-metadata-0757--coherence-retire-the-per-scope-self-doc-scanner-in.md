@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0757
 title: "Coherence: retire the per-scope self-doc scanner in test_metrics_aggregation.py that forbids why comments"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - tests
   - audit
 created_at: 2026-12-05T12:39:28Z
-updated_at: 2026-12-05T12:39:28Z
+updated_at: 2026-12-05T13:05:02Z
 ---
 
 ## Notes
@@ -28,6 +28,16 @@ Self-improvement audit 2026-12-05T12:35:30Z (fifth merge, coherence #125-#129).
   files. Then add the missing `# why:` reasons the reviewer asked for.
 - **Gain:** removes a rule contradiction that costs review iterations and blocks reason comments (Aspect 5, Self-doc,
   9.0 -> 9.5 together with 0608). **Cost:** small test-only change.
+- 2026-12-05T13:05:02Z: Flow coh-single-self-doc-gate (claude-agent/claude-opus-5-5): PR
+  https://github.com/Holon-Agentic-Coder/holon-coherence/pull/133, 1 review iteration, consensus 3/3 APPROVED (0/0/0),
+  calibrated (EV predicted -0.46, actual 0.04), 12/12 CI green, MERGEABLE/CLEAN; awaiting maintainer merge. Per-scope
+  scanner removed from tests/test_metrics_aggregation.py; new detector in tests/test_repo_self_doc.py fails on any
+  tests/ or scripts/ comment allowlist without '# why: '; read_offline_metrics except line carries its why reason.
+  History check (0608 territory): no '# why:' line was ever deleted from metrics/ab_testing files; the 0153 slice
+  (coherence #46, 5f7d6bb) deleted 9 plain comments, one a real reason: metrics_math.py 'Shortest genuine
+  token-generation window ... cannot yield a credible tok/s value' (not restored). Open gap: tests/test_repo_self_doc.py
+  itself rejects full-line '# why:' in Makefile/Dockerfile/shell and full-line YAML comments
+  (ALLOWED_BUILD_DIRECTIVE_PREFIXES omits it); left unchanged as out of scope.
 
 ## Acceptance
 
