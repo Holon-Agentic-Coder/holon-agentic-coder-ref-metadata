@@ -1,0 +1,47 @@
+---
+# holon-agentic-coder-ref-metadata-0737
+title:
+  "HAC test pollution: patching sandbox_executor.flow.run_review_loop_cli pins the lazy export and breaks
+  test_flow_default_branch_worktree review --local tests"
+status: todo
+type: bug
+priority: critical
+tags:
+  - holon-agentic-coder
+  - tests
+created_at: 2026-12-05T11:14:32Z
+updated_at: 2026-12-05T11:14:32Z
+---
+
+## Notes
+
+Found while driving the main-red batch fix (PR #597).
+
+### Evidence
+
+- PR #597 `Workspace survival (ubuntu-latest)` (stress canary) fails twice (runs 47508952099 attempt 1 and 2):
+  `tests/test_flow_default_branch_worktree.py::test_direct_entry_points_run_on_another_branch[review --local --dry-run]`
+  and `[review-loop --local --dry-run]` exit 1 with "Consensus blocked ... 0 reviewer verdict(s)": the real review loop
+  ran instead of the patched one.
+- Reproduced locally on origin/main (9935ff1), on e1339dc and on the PR head:
+  `uv run pytest apps/sandbox-executor/tests/test_preflight.py apps/sandbox-executor/tests/test_flow_default_branch_worktree.py`
+  gives 2 failed; the second file alone passes (29 passed). The bug is older than the PR. Whether it shows up depends on
+  which tests xdist puts together on one worker.
+- Cause: `cli/commands/review.py:122` does `from sandbox_executor.flow import run_review_loop_cli`. Tests that
+  monkeypatch the string target `sandbox_executor.flow.run_review_loop_cli` (test_preflight.py:621,
+  test_review_loop.py:375, cli/test_flow_cli.py:407) leave the real function set as a plain package attribute when the
+  patch is undone, so the lazy `__getattr__` is never used again. `_run_direct` in test_flow_default_branch_worktree.py
+  patches only `flow.review.cli.run_review_loop_cli`, so it is bypassed.
+
+### Fix
+
+- In `test_flow_default_branch_worktree.py` `_run_direct`, also patch `sandbox_executor.flow.run_review_loop_cli` (the
+  name the CLI imports), or delete the pinned package attribute when the patch is undone. Check other tests that patch a
+  lazy flow export by its `sandbox_executor.flow.<name>` string target.
+
+## Acceptance
+
+- `uv run pytest apps/sandbox-executor/tests/test_preflight.py apps/sandbox-executor/tests/test_flow_default_branch_worktree.py`
+  passes, and the `Workspace survival` canary is green.
+
+## Resolution
