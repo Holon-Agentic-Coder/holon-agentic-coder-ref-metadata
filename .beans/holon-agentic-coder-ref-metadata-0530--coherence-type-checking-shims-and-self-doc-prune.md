@@ -119,3 +119,12 @@ package root, and misleading names mask metric/parity semantics.
   `test_addon_pipeline_parity`, `test_ab_testing_domain`, `test_coherence`, `test_metrics_aggregation`,
   `test_mitm_addon_lifecycle`, `test_mitm_addon_sse`), delete the override and close the gate in
   `tests/test_typecheck_gate.py`. Touch set disjoint from the 0706 b3 and 0719 translation flows.
+
+- Progress (`2026-12-05T11:21:38Z`):
+  [coherence PR #121](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/121) (`coh-mypy-tests-subset`, head
+  `75c0cfb`) READY: review APPROVED 3/3 at iteration 1 (0 findings, 0 Nits), Stage 5 calibration
+  `plans/I-1796468916-coh-mypy-tests-subset/P-1796468936-CLA-CO5.5_calibration.md` in the PR diff (EV predicted -1.29,
+  actual 0.03), 12/12 CI green, MERGEABLE/CLEAN. Deletes the `ignore_errors` override (0 modules ignored) and closes the
+  gate in `tests/test_typecheck_gate.py`; fixes are annotations and `typing.cast`, no `type: ignore`. Awaiting
+  maintainer merge. Remaining after merge: `_compat.py` probing and legacy shims, package-root cleanup, unified CLI arg
+  parsing.
