@@ -3,11 +3,11 @@
 title:
   "HAC: resolver pre-push halts Stage 4 on xdist worker crashes it classifies as flaky instead of rerunning the crashed
   tests"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T04:26:43Z
-updated_at: 2026-12-04T05:10:00Z
+updated_at: 2026-12-05T10:12:06Z
 ---
 
 ## Notes
@@ -18,6 +18,8 @@ updated_at: 2026-12-04T05:10:00Z
   review_loop.py, so the overlap cannot be designed out. Resume from checkpoint (--checkpoint
   apps/holon-agentic-coder/flow-hac-resolver-flaky-rerun/.holon/flow/checkpoint-hac-resolver-flaky-rerun.json) when PR
   #568 merges.
+- resumed 2026-12-05T10:12:06Z: PR #568 merged 2026-12-05T09:55:34Z; no open PR overlaps the touch set. Resumed from
+  checkpoint on claude-agent/claude-opus-5-5 (flow hac-resolver-flaky-rerun).
 
 ## Resolution
 
