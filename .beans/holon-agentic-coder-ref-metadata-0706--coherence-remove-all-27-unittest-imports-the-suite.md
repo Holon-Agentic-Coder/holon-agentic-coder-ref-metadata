@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:17:02Z
-updated_at: 2026-12-05T11:53:53Z
+updated_at: 2026-12-05T11:57:50Z
 ---
 
 ## Notes
@@ -77,5 +77,10 @@ holding coherence Verification at 8.6.
   sweep head). Allowlist on main is now 3: `tests/commands/test_runner.py`, `tests/test_cli.py`,
   `tests/test_proxy_lifecycle.py`. Not closed: b3-final (`todo/intent-0706-coh-pytest-only-b3-final.json`) is unblocked
   and empties the allowlist.
+
+- Progress (`2026-12-05T11:57:50Z`): b3-final launched (flow `coh-pytest-only-b3-final`, claude-agent/claude-opus-5-5,
+  intent branch `I-1796471744-coh-pytest-only-b3-final/_`) on coherence main `cff1cd0` (#125; main CI green).
+  Re-measured in the flow worktree: 3 modules 152 tests, full suite 2173/2181; intent floor updated from a58dc6d to
+  cff1cd0. Bean 0711 closes when this lands.
 
 ## Resolution
