@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0725
 title: "Batch-merged PRs each green on their own base break main through path-keyed whole-tree guards"
-status: todo
+status: completed
 type: feature
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - merge
   - stage-3
 created_at: 2026-12-05T09:58:57Z
-updated_at: 2026-12-05T09:59:54Z
+updated_at: 2026-12-05T10:11:36Z
 ---
 
 ## Notes
@@ -49,3 +49,21 @@ Found by the 2026-12-05 fifth-merge self-improvement audit (pipeline / flow / ar
 - Cost: option 2 is one CI job per sweep (about 6 min); option 1 is an engine change in Stage 3 admission.
 
 ## Resolution
+
+Implemented option 2 (pre-merge combined check) in the harness readiness path.
+
+- New `.agents/scripts/combined_check.py`: fetches `origin/main` and every ready PR head (fails closed if a head moved
+  since its readiness line), builds the combined state in a scratch worktree with `git merge-tree` / `commit-tree` (no
+  hooks, no merge state, removed afterwards), runs the target's registered unit and integration suites, and on red
+  bisects over the batch order to name the first PR whose addition turns it red (or reports `origin/main itself is red`
+  or the PR that does not merge).
+- `.agents/scripts/pr_readiness.py` takes several PRs: two or more form a batch (or `--combined` for one), and the last
+  line is `BATCH READY:` only when every PR passes its own gates and the combined check is green; any error is
+  `batch not ready` with exit 1.
+- `.agents/pr-merging.md` requires the batch form before reporting two or more ready PRs on one target and before any
+  merge sweep. Registry entry `batch-readiness-combined-check` in `.agents/invariants.yml`.
+- Tests: `tests/test_combined_check.py` (real git repos: two PRs green alone, red together, second named; red base;
+  conflict; moved head; cleanup; bisect) and five batch tests in `tests/test_pr_readiness.py`, failing before, passing
+  after.
+- Options 1 (Stage 3 admission on guard files) and 3 (symbol-keyed allowances) are target-repository engine changes and
+  are not part of this harness fix.

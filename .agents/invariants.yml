@@ -350,3 +350,16 @@ invariants:
       - "test:tests/test_slot_keeper.py::test_a_quota_parked_resume_launches_from_its_checkpoint_once_resume_after_passes"
       - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_quota_gating.py::test_fresh_probe_prints_the_runner_named_reset_and_resume_time"
       - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_quota_gating.py::test_parked_stage_lifts_parked_quota_into_the_checkpoint"
+  - id: "batch-readiness-combined-check"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/combined_check.py"
+      - "script:.agents/scripts/pr_readiness.py"
+      - "test:tests/test_combined_check.py::test_two_prs_green_alone_but_red_together_name_the_second_as_breaking"
+      - "test:tests/test_combined_check.py::test_a_head_that_moved_since_readiness_fails_closed"
+      - "test:tests/test_pr_readiness.py::test_a_batch_of_ready_prs_is_not_ready_when_the_combined_check_is_red"
+      - "test:tests/test_pr_readiness.py::test_a_combined_check_that_cannot_run_fails_closed"

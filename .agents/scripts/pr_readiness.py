@@ -11,6 +11,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import combined_check  # noqa: E402
+
 DEFAULT_REPO = "Holon-Agentic-Coder/holon-agentic-coder"
 PR_URL_RE = re.compile(r"https?://github\.com/([^/]+/[^/]+)/pull/(\d+)(?:[/?#].*)?$")
 CALIBRATION_FILE_RE = re.compile(r"^plans/.+/P-[^/]+_calibration\.md$")
@@ -256,12 +260,59 @@ def fetch_pr_data(repo: str, pr_number: int) -> dict[str, Any]:
     return dict(json.loads(raw))
 
 
+def format_batch_line(reports: list[ReadinessReport], result: combined_check.CombinedResult | None) -> str:
+    numbers = " ".join(f"#{report.pr_number}" for report in reports)
+    not_ready = [f"#{report.pr_number}" for report in reports if not report.ready]
+    if result is None:
+        return f"batch not ready: {numbers}: no PR passed its own gates, combined check not run"
+    base = result.base_sha[:8]
+    merged = " ".join(f"#{number}" for number in result.merged)
+    if not result.green:
+        line = f"batch not ready: combined check red on origin/main `{base}` + {merged}: {result.reason}"
+        return f"{line}\n\n```\n{result.output_tail}\n```" if result.output_tail else line
+    if not_ready:
+        return f"batch not ready: {', '.join(not_ready)} not ready; combined check green for {merged} on `{base}`"
+    return f"BATCH READY: {numbers} combined green on origin/main `{base}`"
+
+
+def check_batch(
+    reports: list[ReadinessReport],
+    target_dir: Path,
+    suites: list[str],
+    combine: Callable[..., combined_check.CombinedResult] = combined_check.run,
+) -> tuple[bool, str]:
+    repos = {report.repo for report in reports}
+    if len(repos) != 1:
+        raise combined_check.CombinedCheckError(f"a batch covers one target repository, got {sorted(repos)}")
+    commands = combined_check.suite_commands(repos.pop(), suites)
+    candidates = [
+        combined_check.Candidate(report.pr_number, report.head_ref, report.head_sha)
+        for report in reports
+        if report.ready
+    ]
+    result = combine(target_dir, candidates, commands) if candidates else None
+    line = format_batch_line(reports, result)
+    return line.startswith("BATCH READY:"), line
+
+
 def main(
     argv: list[str] | None = None,
     fetcher: Callable[[str, int], dict[str, Any]] = fetch_pr_data,
+    combine: Callable[..., combined_check.CombinedResult] = combined_check.run,
 ) -> int:
     parser = argparse.ArgumentParser(description="Check per-head PR readiness (consensus, calibration, CI).")
-    parser.add_argument("pr", help="PR number or GitHub pull request URL.")
+    parser.add_argument("pr", nargs="+", help="PR numbers or GitHub pull request URLs; two or more form a batch.")
+    parser.add_argument(
+        "--combined",
+        action="store_true",
+        help="Also run the target's suites on origin/main with every ready PR merged in (implied for a batch).",
+    )
+    parser.add_argument(
+        "--target-dir", type=Path, default=None, help="Git checkout of the target (default apps/<repo>/main)."
+    )
+    parser.add_argument(
+        "--suite", action="append", dest="suites", default=None, help="Suite to run in the combined check (repeatable)."
+    )
     parser.add_argument("--repo", default=DEFAULT_REPO, help="GitHub owner/repo when pr is a number.")
     parser.add_argument("--checkpoint", type=Path, default=None, help="Optional flow checkpoint/state JSON path.")
     parser.add_argument("--json", action="store_true", dest="as_json", help="Emit structured JSON output.")
@@ -272,16 +323,28 @@ def main(
     )
     args = parser.parse_args(argv)
 
-    repo, pr_number = parse_pr_target(args.pr, args.repo)
     checkpoint_data = json.loads(args.checkpoint.read_text(encoding="utf-8")) if args.checkpoint else None
-    report = evaluate_pr(fetcher(repo, pr_number), repo=repo, checkpoint=checkpoint_data)
+    reports = []
+    for target in args.pr:
+        repo, pr_number = parse_pr_target(target, args.repo)
+        reports.append(evaluate_pr(fetcher(repo, pr_number), repo=repo, checkpoint=checkpoint_data))
 
-    if args.as_json:
-        print(json.dumps(asdict(report), indent=2))
-    else:
-        print(format_markdown(report))
+    for report in reports:
+        print(json.dumps(asdict(report), indent=2) if args.as_json else format_markdown(report))
 
-    return 0 if (report.ready or args.record) else 1
+    if len(reports) == 1 and not args.combined:
+        return 0 if (reports[0].ready or args.record) else 1
+
+    target_dir = args.target_dir or combined_check.default_target_dir(reports[0].repo)
+    try:
+        batch_ready, line = check_batch(
+            reports, target_dir, args.suites or list(combined_check.DEFAULT_SUITES), combine
+        )
+    except combined_check.CombinedCheckError as error:
+        batch_ready, line = False, f"batch not ready: combined check could not run: {error}"
+    print()
+    print(line)
+    return 0 if (batch_ready or args.record) else 1
 
 
 if __name__ == "__main__":

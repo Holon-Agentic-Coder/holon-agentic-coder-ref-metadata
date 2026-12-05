@@ -148,3 +148,83 @@ def test_checkpoint_must_show_completed_calibration(tmp_path, capsys):
     first_line = capsys.readouterr().out.splitlines()[0]
     assert code == 1
     assert "Stage 5 calibration missing" in first_line
+
+
+def _batch_result(green, breaking=None):
+    return pr_readiness.combined_check.CombinedResult(
+        green=green,
+        base_sha="feedface12345678",
+        merged=(455, 456),
+        reason="combined suites green" if green else "adding PR #456 turns the combined suites red",
+        breaking_pr=breaking,
+    )
+
+
+def _two_prs(repo, number):
+    data = _sample_pr(head_sha=f"{number}abcdef")
+    data["number"] = number
+    return data
+
+
+def test_a_batch_of_ready_prs_is_not_ready_when_the_combined_check_is_red(capsys, tmp_path):
+    seen = []
+
+    def combine(target_dir, candidates, commands):
+        seen.append((target_dir, [c.number for c in candidates], sorted(commands)))
+        return _batch_result(False, breaking=456)
+
+    code = pr_readiness.main(["455", "456", "--target-dir", str(tmp_path)], fetcher=_two_prs, combine=combine)
+    out = capsys.readouterr().out
+    assert code == 1
+    assert out.count("READY: PR #") == 2
+    assert "batch not ready: combined check red" in out
+    assert "PR #456" in out.splitlines()[-1]
+    assert seen == [(tmp_path, [455, 456], ["integration", "unit"])]
+
+
+def test_a_batch_is_ready_only_when_every_pr_is_ready_and_the_combined_check_is_green(capsys, tmp_path):
+    code = pr_readiness.main(
+        ["455", "456", "--target-dir", str(tmp_path)], fetcher=_two_prs, combine=lambda *a: _batch_result(True)
+    )
+    assert code == 0
+    assert capsys.readouterr().out.splitlines()[-1].startswith("BATCH READY: #455 #456")
+
+
+def test_a_combined_check_that_cannot_run_fails_closed(capsys, tmp_path):
+    def broken(*arguments):
+        raise pr_readiness.combined_check.CombinedCheckError("git fetch failed")
+
+    code = pr_readiness.main(["455", "456", "--target-dir", str(tmp_path)], fetcher=_two_prs, combine=broken)
+    assert code == 1
+    assert "batch not ready: combined check could not run: git fetch failed" in capsys.readouterr().out
+
+
+def test_a_batch_with_a_pr_not_ready_merges_only_the_ready_ones_and_stays_not_ready(capsys, tmp_path):
+    def fetch(repo, number):
+        data = _two_prs(repo, number)
+        if number == 456:
+            data["reviews"] = []
+        return data
+
+    merged = []
+
+    def combine(target_dir, candidates, commands):
+        merged.extend(c.number for c in candidates)
+        return _batch_result(True)
+
+    code = pr_readiness.main(["455", "456", "--target-dir", str(tmp_path)], fetcher=fetch, combine=combine)
+    assert code == 1
+    assert merged == [455]
+    assert "batch not ready: #456 not ready" in capsys.readouterr().out
+
+
+def test_a_single_pr_with_combined_runs_the_check(capsys, tmp_path):
+    calls = []
+
+    def combine(target_dir, candidates, commands):
+        calls.append([c.number for c in candidates])
+        return _batch_result(False, breaking=455)
+
+    code = pr_readiness.main(["455", "--combined", "--target-dir", str(tmp_path)], fetcher=_two_prs, combine=combine)
+    assert code == 1
+    assert calls == [[455]]

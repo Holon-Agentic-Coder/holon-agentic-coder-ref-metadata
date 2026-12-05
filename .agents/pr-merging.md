@@ -47,6 +47,22 @@ a PR as merge-ready if the script's first line says `not ready:` (for example `n
 > been completed and included in the PR. Please review and merge it manually at `<pr_url>` when you are ready; merging
 > before stage 5 (`holon calibrate`) has run destroys the `E-...` branch that calibration reads.
 
+**Batch readiness: combined check (bean 0725).** Each PR green on its own base does not make a batch green: on
+2026-12-05 sibling PRs broke `main` in both targets (a path-keyed ratchet allowance against a moved file; a test
+importing a module a sibling deleted). Whenever two or more PRs on one target are ready at once, and before any merge
+sweep, run the batch form of the readiness script, which merges every ready PR onto `origin/main` in a scratch worktree
+(plumbing merges, no hooks, removed afterwards) and runs the target's unit and integration suites there:
+
+```bash
+uv run python .agents/scripts/pr_readiness.py <pr> <pr> ... --repo <owner>/<target>
+```
+
+Report the batch ready only when the last line reads `BATCH READY:`. A `batch not ready:` line names the PR whose
+addition turns the suites red (bisected over the batch order), the PR that does not merge, or
+`origin/main itself is red`; fix that PR (a resume or fix flow on top of the others) before reporting any PR of the
+batch to the maintainer. The check fails closed: an unknown target, a PR head that moved since its readiness line, or
+any git failure is `batch not ready`. A single PR may run the same check with `--combined`.
+
 Branch and worktree cleanup (removal of feature branch worktrees, pruning tracking refs) must only be performed
 **after** the human confirms the merge has completed, or when the user explicitly requests cleanup.
 
