@@ -3,11 +3,11 @@
 title:
   "HAC Stage 4: important finding left open with 'requires out-of-touch-set edit' evidence loops the resolver to the
   iteration cap; no touch-set widen path"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T09:06:26Z
-updated_at: 2026-12-04T09:06:26Z
+updated_at: 2026-12-05T10:07:00Z
 ---
 
 ## Notes
