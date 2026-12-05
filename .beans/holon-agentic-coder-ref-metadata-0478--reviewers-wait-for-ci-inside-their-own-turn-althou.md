@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0478
 title: "Reviewers wait for CI inside their own turn although the engine already gates on CI"
-status: todo
+status: in-progress
 type: bug
 priority: normal
 tags:
@@ -11,7 +11,7 @@ tags:
   - ci
   - holon-agentic-coder
 created_at: 2026-11-26T05:25:00Z
-updated_at: 2026-12-04T05:25:17Z
+updated_at: 2026-12-05T10:04:04Z
 ---
 
 ## Problem
@@ -44,6 +44,17 @@ Evidence: flow time audit of 2026-11-26 (git-ignored `todo/flow-time-audit-2026-
    head).
 2. Pass the current CI state to reviewers as information only (a failing check's log excerpt is still useful context).
 3. Optionally start Stage 5 preparation (calibration report generation) while the engine waits on the final head's CI.
+
+## Acceptance
+
+- Reviewers judge the diff only: the reviewer approval rule in the review prompt (and its in-code twin) no longer asks a
+  reviewer to check CI, the reviewer turn contract tells reviewers not to run, wait on or vote on CI checks and not to
+  activate a CI role, and the engine's post-review CI gate stays the single CI authority for consensus.
+- Tests pin the new reviewer CI rule in the markdown prompt, the scaffold twin and the reviewer turn contract, and
+  `uv run pytest` and lint stay green with module budgets unchanged.
+
+Out of scope here (follow-ups if still wanted): passing the CI state to reviewers as information (point 2) and starting
+Stage 5 preparation during the final CI wait (point 3); both need engine changes in the review loop.
 
 ## Expected gain
 
