@@ -3,7 +3,7 @@
 title:
   "Coherence: proxy container runs without cap-drop, no-new-privileges or resource limits while it holds the CA private
   key"
-status: todo
+status: in-progress
 type: task
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - coherence
   - security
 created_at: 2026-12-05T11:50:46Z
-updated_at: 2026-12-05T11:50:46Z
+updated_at: 2026-12-05T11:57:06Z
 ---
 
 ## Notes
@@ -40,5 +40,15 @@ stays at 9.3 against HAC's 9.5.
 
 Moves coherence Security to about 9.5 and narrows the blast radius of a compromised proxy holding the CA key. One small
 flow.
+
+## Progress
+
+- Flow `coh-proxy-container-hardening` launched on claude-agent/opus from coherence origin/main cff1cd0 (main green).
+  Intent: `todo/intent-0742-coh-proxy-container-hardening.json`. Pre-launch probe: holon-coherence:latest started
+  healthy and proxied traffic with
+  `--cap-drop=ALL --security-opt=no-new-privileges --memory=1g --pids-limit=256 --read-only --tmpfs /tmp`, so no
+  capability is added back. `tests/test_proxy_lifecycle.py` is held by the 0706 b3-final flow, so the pinning test is a
+  new file. intent-check companions not added: `container/lifecycle.py` (call signature unchanged) and `cli.py`
+  (integration test only drives it).
 
 ## Resolution
