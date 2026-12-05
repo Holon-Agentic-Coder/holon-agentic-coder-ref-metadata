@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0747
 title: "HAC: decompose the four CC 19 functions and retire complexity noqa escapes (25)"
-status: todo
+status: in-progress
 type: task
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - hac
   - complexity
 created_at: 2026-12-05T11:50:47Z
-updated_at: 2026-12-05T11:50:47Z
+updated_at: 2026-12-05T14:20:18Z
 ---
 
 ## Notes
@@ -23,6 +23,11 @@ HAC@9935ff189: four functions at CC **19**: `flow/review/loop_finalize.py` `_fin
 `knowledge/records.py` `reconcile_records` (108), `redaction.py` `trusted_url_authority` (122), `scaffold.py`
 `_update_gitignore` (534); next `flow/stages/calibrate.py` `_calibrate_execution_branch` CC 18. Max nesting 6. **25**
 `# noqa` comments in non-test code. Complexity stays at 9.2 (bar CC <= 15, nesting <= 4, no complexity escapes).
+
+- 2026-12-05T14:20:18Z: in-progress: slice 1 flow hac-cc19-decompose-s1 (reconcile_records, trusted_url_authority,
+  _finalize_loop + complexity-gate ratchet) launched on claude-agent/opus; scaffold.py _update_gitignore deferred (open
+  PR #600 holds scaffold.py), calibrate.py _calibrate_execution_branch deferred (stage5-merged-pr-finish flow holds it);
+  CC 16-18 functions, nesting and PLR0913 escapes are later slices.
 
 ## Acceptance
 
