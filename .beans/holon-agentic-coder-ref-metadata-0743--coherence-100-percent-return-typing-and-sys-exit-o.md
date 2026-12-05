@@ -9,7 +9,7 @@ tags:
   - coherence
   - clean-code
 created_at: 2026-12-05T11:50:46Z
-updated_at: 2026-12-05T13:15:52Z
+updated_at: 2026-12-05T13:23:07Z
 ---
 
 ## Notes
@@ -34,6 +34,12 @@ typing, typed settings, exits only at the CLI boundary). HAC equivalents are 053
   Resume with run_holon_flow.py --checkpoint (agent claude-agent, model claude-opus-5-5, --no-wait-on-overlap) once
   0758's PR merges or releases tests/test_coherence.py. test_coherence.py only drives cli.main, so it was not actually
   needed in this slice's scope.
+- 2026-12-05T13:17:20Z: resumed from plan after dropping tests/test_coherence.py from intent scope (CF-0133);
+  claude-agent/opus, --no-wait-on-overlap
+- 2026-12-05T13:23:07Z: parked: re-plan P-1796476690 re-added tests/test_coherence.py because the planner reads the
+  stale I-branch intent row (scope still lists it); engine plan-scope check failed Stage 2. Old plan backed up at
+  refs/backup/coh-exit-boundary-return-typing/P-1796476362 and deleted. Needs a Stage 1 re-cut (fresh I-branch) or wait
+  for the 0758 flow (coh-lazy-package-root) to merge, then resume from checkpoint. CF-0135.
 
 ## Acceptance
 
