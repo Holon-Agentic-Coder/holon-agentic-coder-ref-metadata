@@ -1,13 +1,13 @@
 ---
 # holon-agentic-coder-ref-metadata-0730
 title: "post-merge branch pruning runs through a fail-closed script"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
   - harness
 created_at: 2026-12-05T10:21:14Z
-updated_at: 2026-12-05T10:21:20Z
+updated_at: 2026-12-05T10:24:38Z
 ---
 
 ## Notes
@@ -24,3 +24,16 @@ remaining branch of a merged intent exits non-zero. Step 4a of the post-pr-merge
 blocks reporting the post-merge complete. Invariant `post-merge-branches-pruned`.
 
 ## Resolution
+
+Delivered as a direct harness change (no Holon flow):
+
+- `.agents/scripts/post_merge_prune.py`: per merged/closed PR, derives `I-<ts>-<slug>/` from the head ref, refuses an
+  intent held by a live run-lock `flock`, a live flow process, a parked checkpoint or an open PR (guards reused from
+  `clean_workspace.py`), removes its worktrees and `flow-<slug>`, deletes local and origin branches, bundles earlier
+  attempts (same base slug, older timestamp) to `todo/stale-worktree-backups/` before deleting them, runs
+  `fetch --prune`, re-lists local refs, `ls-remote` heads and worktrees, and exits 1 on any `REMAINING` ref. `--dry-run`
+  lists the plan only. Refuses OPEN PRs outright.
+- `tests/test_post_merge_prune.py`: 10 tests against real local repos with a bare origin (failed before: module missing;
+  pass after).
+- Post-pr-merge `SKILL.md` Step 4a now calls the script; its non-zero exit blocks reporting the post-merge complete.
+- Invariant `post-merge-branches-pruned` in `.agents/invariants.yml`; CF-0119 in the coordinator failure ledger.

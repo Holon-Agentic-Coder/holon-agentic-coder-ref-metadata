@@ -192,22 +192,27 @@ git -C apps/<repo> fetch origin --prune
 
 _Note: Never touch or remove `apps/<repo>/main`._
 
-#### 4a. The merged flow's branches and earlier attempts
+#### 4a. The merged flow's branches and earlier attempts (bean 0730)
 
-The squash merge leaves the flow's own branches behind; delete them locally and on origin, scoped strictly to the merged
-intent's `I-<ts>-<slug>/` prefix (never a blanket `branch --list 'I-*'` that could hit live or parked intents):
+The squash merge leaves the flow's own branches behind. Delete them with the prune script, never by hand (the 12-PR wave
+#518 to #548 skipped the hand commands and left 95 branches behind, CF-0119). Pass every PR merged in this sweep on that
+repository, one `--pr` each:
 
 ```bash
-# Every branch of the merged intent: I-<ts>-<slug>/_, its P-.../_ and E-.../_ children and /calibrated
-# Verify PR #<N> is MERGED/CLOSED and no live lock or parked checkpoint exists for <I-ts-slug>
-git -C apps/<repo> for-each-ref --format='%(refname:short)' "refs/heads/<I-ts-slug>/" | xargs -r -n1 git -C apps/<repo> branch -D
-git -C apps/<repo> for-each-ref --format='%(refname:lstrip=3)' "refs/remotes/origin/<I-ts-slug>/" | xargs -r -n1 git -C apps/<repo> push origin --delete
+uv run python .agents/scripts/post_merge_prune.py --repo apps/<repo> --pr <N> [--pr <M> ...] [--dry-run]
 ```
 
-Earlier attempts of the same bean (the same slug without its `-vN` suffix, e.g. `flow-layered-env-config` beside the
-merged `flow-layered-env-config-v2`) are superseded by the merge: after confirming no live `holon-flow-run-<slug>.lock`
-`flock` or `ps` process holds them, remove their worktrees (`worktree remove --force` when the only leftovers are that
-attempt's own intent/plan/execution commits or ledger edits) and delete their `I-*-<slug>/` branches the same way.
+For each `MERGED`/`CLOSED` PR it takes the `I-<ts>-<slug>/` prefix from the head ref and, scoped strictly to that
+prefix, removes the intent's worktrees and `flow-<slug>`, then deletes its `_`, `P-.../_`, `E-.../_` and `calibrated`
+branches locally and on origin. Earlier attempts of the same bean (the same slug with or without a `-vN` suffix and an
+older intent timestamp) are bundled to `todo/stale-worktree-backups/` first and then deleted the same way. It refuses an
+intent held by a live `holon-flow-run-<slug>.lock` `flock`, a live flow process, a parked or active checkpoint, or an
+open PR, and leaves it in place. It finishes with `fetch --prune` and re-lists local refs, origin heads and worktrees.
+
+- `PRUNED CLEAN` (exit 0): carry on.
+- `REFUSED` / `REMAINING` (non-zero exit): a branch of a merged intent remains. The post-merge is **not complete**:
+  never report it complete. Report each `REFUSED` reason and `REMAINING` ref, resolve the cause (wait for the live run,
+  resume the parked flow, or have the maintainer close the open PR) and re-run the script until it exits 0.
 
 #### 4b. Delete stale plans (maintainer, 2026-11-23)
 
