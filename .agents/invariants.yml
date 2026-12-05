@@ -388,3 +388,18 @@ invariants:
       - "test:tests/test_post_merge_prune.py::test_a_branch_that_survives_deletion_fails_the_post_check"
       - "test:tests/test_post_merge_prune.py::test_a_held_run_lock_refuses_the_intent_and_fails_closed"
       - "test:tests/test_post_merge_prune.py::test_the_post_merge_skill_runs_the_prune_script"
+  - id: "flow-refuses-red-target-main"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "flow-gate"
+    checks:
+      - "script:.agents/skills/holon_flow/scripts/flow_main_ci.py"
+      - "script:.agents/skills/holon_flow/scripts/run_holon_flow.py"
+      - "test:tests/test_flow_main_ci.py::test_a_red_main_refuses_and_names_the_failing_jobs"
+      - "test:tests/test_flow_main_ci.py::test_a_main_still_pending_at_the_deadline_refuses"
+      - "test:tests/test_flow_main_ci.py::test_the_main_red_fix_flow_launches_on_a_red_main"
+      - "test:tests/test_flow_main_ci.py::test_the_exemption_needs_an_open_critical_bean"
+      - "test:tests/test_flow_main_ci.py::test_an_unreadable_main_ci_fails_closed"
+      - "test:tests/test_flow_main_ci.py::test_run_flow_refuses_a_red_main_before_any_work_on_launch_and_resume"

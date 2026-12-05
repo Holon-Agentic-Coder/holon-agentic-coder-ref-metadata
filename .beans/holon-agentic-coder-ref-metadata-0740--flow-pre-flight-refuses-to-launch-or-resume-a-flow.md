@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0740
 title: "Flow pre-flight refuses to launch or resume a flow on a target whose main CI is red, except the main-red fix"
-status: todo
+status: completed
 type: feature
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - harness
   - flow
 created_at: 2026-12-05T11:50:46Z
-updated_at: 2026-12-05T11:50:46Z
+updated_at: 2026-12-05T11:58:04Z
 ---
 
 ## Notes
@@ -50,3 +50,11 @@ Gain: about 256 min of executor and planner time in this one incident, five park
 call per launch and a small pre-flight function with tests.
 
 ## Resolution
+
+Done in the harness. New `.agents/skills/holon_flow/scripts/flow_main_ci.py` reads the target's `origin` GitHub repo,
+the head of `main` and its check runs through `main_ci_check.settled_ci`. `run_holon_flow.py` runs it as step
+`preflight:main-ci` before any worktree is made, for launches and resumes alike (`--checkpoint`, `--from-stage`): red
+exits 2 naming the failing jobs; pending after 600 s exits 2; unreadable CI fails closed. `--main-red-fix <bean>`
+exempts only a flow whose bean is open and `critical`. Registered as `flow-refuses-red-target-main` in
+`.agents/invariants.yml`; tests in `tests/test_flow_main_ci.py` (failed before: module missing). Live check: HAC `main`
+`9935ff18` is refused (5 failing jobs), coherence `main` passes. Documented in the holon_flow and post_pr_merge skills.

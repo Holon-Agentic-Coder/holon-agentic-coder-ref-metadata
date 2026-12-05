@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from flow_env import AuthRouteMissing, build_flow_env  # noqa: E402
 from flow_gates import budget_change_refusal, forbidden_flag_refusal  # noqa: E402
+from flow_main_ci import main_ci_refusal  # noqa: E402
 from intent_coverage import coverage_refusal  # noqa: E402
 
 # Terminal formatting
@@ -838,6 +839,7 @@ def run_flow(
     outcome: dict | None = None,
     bean: str | None = None,
     supersedes: tuple[int, ...] = (),
+    main_red_fix: str | None = None,
 ) -> int:
     """Run holon flow with optional automatic fallback ladder on quota errors."""
     outcome = outcome if outcome is not None else {}
@@ -891,6 +893,13 @@ def run_flow(
         with open(temp_intent_path, "w", encoding="utf-8") as f:
             json.dump(intent_data, f, indent=2)
         effective_intent_path = temp_intent_path
+
+    if not dry_run:
+        with steps.step("preflight:main-ci"):
+            red_main = main_ci_refusal(target_worktree, main_red_fix)
+        if red_main:
+            log_error(red_main)
+            return 2
 
     with steps.step("preflight:worktree"):
         target_worktree = resolve_flow_worktree(target_worktree, slug, dry_run=dry_run)
@@ -1267,6 +1276,15 @@ def main() -> None:
         ),
     )
     parser.add_argument(
+        "--main-red-fix",
+        type=str,
+        metavar="BEAN",
+        help=(
+            "Open critical bean whose fix this flow is; the only way to launch or resume while the target's main CI "
+            "is red."
+        ),
+    )
+    parser.add_argument(
         "--bean",
         type=str,
         help="Bean id whose acceptance items the intent must cover (never written into the intent).",
@@ -1333,6 +1351,7 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         outcome=outcome,
         bean=args.bean,
         supersedes=tuple(args.supersedes or ()),
+        main_red_fix=args.main_red_fix,
     )
     outcome["step_log"].close_open("stopped")
     outcome.setdefault("intent", str(args.intent))

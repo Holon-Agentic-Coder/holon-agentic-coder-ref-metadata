@@ -99,7 +99,8 @@ The script waits (bounded, `--timeout` seconds per commit, default 900) for the 
   commit is red (or says `origin/main was already red`), and logs one `critical` bug bean through `new_bean.py` with the
   failing jobs and the breaking commit (a re-run reuses the open bean). Copy its `HOLD LAUNCHES: <repo>` line into the
   report: the coordinator launches no new flow on that repository until the bean is fixed, and Step 6 does not backfill
-  on it. Still finish Steps 2 to 5 and commit the new bean in Step 6.
+  on it. `run_holon_flow.py` enforces the hold: it refuses every launch and resume on a red `main` except the fix flow
+  (`--main-red-fix <bean>`). Still finish Steps 2 to 5 and commit the new bean in Step 6.
 - `main CI not confirmed` (exit 2): the head is still pending at the deadline. Never report it green; re-run the check
   before Step 6 and report the pending state if it persists.
 
