@@ -8,7 +8,7 @@ tags:
   - holon-agentic-coder
   - pipeline
 created_at: 2026-12-05T10:00:59Z
-updated_at: 2026-12-05T10:05:17Z
+updated_at: 2026-12-05T11:57:54Z
 ---
 
 ## Notes
@@ -37,3 +37,12 @@ Found by the 2026-12-05 fifth-merge self-improvement audit.
 - `Test - Integration` and `Test - Unit` green on HAC `main`; `git grep lazy_exports_review` returns nothing.
 
 ## Resolution
+
+- PR https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/597 fixes all three failures from the batch merge:
+  test_loop_modules.py now reads `flow.lazy_exports.LAZY_EXPORTS`, `reviewers_sandboxed` is a function again, and
+  `lazy_exports.json` was regenerated (adds `SCOPE_EXPANSION_HEADING`). Unit and integration are green.
+- Stage 4: all three reviewers approved in iterations 1-5. The only red check is `Workspace survival (ubuntu-latest)`,
+  caused by the older test-pollution bug on main (bean 0737) whose fix is outside the touch set. On 2026-12-05 the
+  maintainer accepted that check (option a). The review loop was stopped and Stage 5 was hand-run with `holon calibrate`
+  (predicted EV 72.42, actual 80.83, ΔEV +8.41). The calibration report is in the PR diff, and the PR is MERGEABLE and
+  awaits the maintainer's merge.
