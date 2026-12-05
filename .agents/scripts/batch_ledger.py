@@ -22,9 +22,14 @@ def ledger_path(repo_root: Path) -> Path:
 
 
 def batch_row(
-    repo: str, heads: Sequence[tuple[int, str]], base_sha: str | None, ready: bool, summary: str
+    repo: str,
+    heads: Sequence[tuple[int, str]],
+    base_sha: str | None,
+    ready: bool,
+    summary: str,
+    flaky: Sequence[str] = (),
 ) -> dict[str, Any]:
-    return {
+    row = {
         "recorded_at": stamp.current_stamp(),
         "repo": repo,
         "prs": [{"number": number, "head_sha": head} for number, head in heads],
@@ -32,6 +37,7 @@ def batch_row(
         "verdict": READY if ready else NOT_READY,
         "summary": summary.splitlines()[0],
     }
+    return {**row, "flaky": list(flaky)} if flaky else row
 
 
 def append(row: Mapping[str, Any], ledger: Path = LEDGER) -> None:

@@ -366,6 +366,11 @@ invariants:
       - "test:tests/test_combined_check.py::test_a_head_that_moved_since_readiness_fails_closed"
       - "test:tests/test_pr_readiness.py::test_a_batch_of_ready_prs_is_not_ready_when_the_combined_check_is_red"
       - "test:tests/test_pr_readiness.py::test_a_combined_check_that_cannot_run_fails_closed"
+      - "test:tests/test_combined_check.py::test_a_test_that_passes_on_rerun_is_flaky_not_red"
+      - "test:tests/test_combined_check.py::test_a_test_that_fails_again_on_rerun_stays_red_and_keeps_the_summary_and_error_lines"
+      - "test:tests/test_combined_check.py::test_a_red_base_with_green_main_ci_and_an_infra_failure_is_local_only"
+      - "test:tests/test_combined_check.py::test_a_red_base_stays_red_when_main_ci_is_not_green_or_the_failure_is_an_assertion"
+      - "test:tests/test_pr_readiness.py::test_a_flaky_test_is_named_in_the_verdict_and_the_ledger_row"
   - id: "batch-readiness-verdict-recorded"
     agents_rules: []
     status: "enforced"

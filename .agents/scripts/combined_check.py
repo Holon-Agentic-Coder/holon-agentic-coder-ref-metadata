@@ -2,16 +2,31 @@
 from __future__ import annotations
 
 import os
+import re
+import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import main_ci_check  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE_BRANCH = "main"
 OUTPUT_TAIL_LINES = 40
+ERROR_LINE_LIMIT = 40
+SHORT_SUMMARY_HEADER = re.compile(r"^=+ short test summary info =+$")
+FAILED_NODE = re.compile(r"^(?:FAILED|ERROR) (.+?)(?: - .*)?$")
+INFRA_FAILURE = re.compile(
+    r"ERROR at (?:setup|teardown) of|PermissionError|ConnectionError|TimeoutError|BrokenPipeError|"
+    r"Errno \d+|docker|rmtree",
+    re.IGNORECASE,
+)
 SUITES = {
     "holon-agentic-coder": {
         "unit": 'uv sync --locked && uv run pytest -n auto -q -m "not integration_test and not stress"',
@@ -51,6 +66,55 @@ class CombinedResult:
     breaking_pr: int | None = None
     base_red: bool = False
     output_tail: str = ""
+    flaky: tuple[str, ...] = ()
+    local_only: bool = False
+
+
+@dataclass(frozen=True)
+class SuiteOutcome:
+    green: bool
+    detail: str = ""
+    flaky: tuple[str, ...] = ()
+
+
+def pytest_rerun_command(node_ids: Sequence[str]) -> str:
+    return "uv run pytest -q -rfE " + " ".join(shlex.quote(node) for node in node_ids)
+
+
+def failed_node_ids(output: str) -> tuple[str, ...] | None:
+    nodes = [match.group(1) for match in map(FAILED_NODE.match, output.splitlines()) if match]
+    if not nodes or any("::" not in node for node in nodes):
+        return None
+    return tuple(dict.fromkeys(nodes))
+
+
+def failure_summary(output: str) -> str:
+    lines = output.splitlines()
+    start = next((index for index, line in enumerate(lines) if SHORT_SUMMARY_HEADER.match(line)), len(lines))
+    errors = [line for line in lines[:start] if line.startswith("E ")][-ERROR_LINE_LIMIT:]
+    kept = errors + lines[start:]
+    return "\n".join(kept if kept else lines[-OUTPUT_TAIL_LINES:])
+
+
+def main_ci_state(repo: str, sha: str) -> str | None:
+    try:
+        return main_ci_check.commit_ci(main_ci_check.gh_api, repo, sha).state
+    except (subprocess.CalledProcessError, OSError, ValueError, KeyError):
+        return None
+
+
+def cross_check_base_red(
+    result: CombinedResult, repo: str, ci_state: Callable[[str, str], str | None] = main_ci_state
+) -> CombinedResult:
+    if not result.base_red or not INFRA_FAILURE.search(result.output_tail):
+        return result
+    if ci_state(repo, result.base_sha) != main_ci_check.GREEN:
+        return result
+    reason = (
+        f"local-only failure: push-to-main CI on `{result.base_sha[:8]}` is green and the local failure "
+        "is a teardown/infra error (local-env-red)"
+    )
+    return replace(result, base_red=False, local_only=True, reason=reason)
 
 
 def suite_commands(repo: str, names: Sequence[str] = DEFAULT_SUITES) -> dict[str, str]:
@@ -129,16 +193,40 @@ def merge_prefix(worktree: Path, base_sha: str, candidates: Sequence[Candidate])
     return None
 
 
-def run_suites(worktree: Path, commands: dict[str, str]) -> tuple[bool, str]:
+def shell(worktree: Path, command: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(command, shell=True, cwd=worktree, capture_output=True, text=True)
+
+
+def run_suites(
+    worktree: Path, commands: dict[str, str], rerun_command: Callable[[Sequence[str]], str] = pytest_rerun_command
+) -> SuiteOutcome:
+    flaky: list[str] = []
     for name, command in commands.items():
-        done = subprocess.run(command, shell=True, cwd=worktree, capture_output=True, text=True)
-        if done.returncode != 0:
-            tail = "\n".join((done.stdout + done.stderr).splitlines()[-OUTPUT_TAIL_LINES:])
-            return False, f"{name} suite failed (exit {done.returncode})\n{tail}"
-    return True, ""
+        done = shell(worktree, command)
+        if done.returncode == 0:
+            continue
+        output = done.stdout + done.stderr
+        failed = failed_node_ids(output)
+        if failed is None:
+            return SuiteOutcome(False, f"{name} suite failed (exit {done.returncode})\n{failure_summary(output)}")
+        rerun = shell(worktree, rerun_command(failed))
+        if rerun.returncode != 0:
+            summary = failure_summary(rerun.stdout + rerun.stderr)
+            return SuiteOutcome(
+                False,
+                f"{name} suite failed (exit {done.returncode}) and its {len(failed)} failed tests "
+                f"failed again on rerun\n{summary}",
+            )
+        flaky.extend(failed)
+    return SuiteOutcome(True, flaky=tuple(flaky))
 
 
-def run(repo_dir: Path, candidates: Sequence[Candidate], commands: dict[str, str]) -> CombinedResult:
+def run(
+    repo_dir: Path,
+    candidates: Sequence[Candidate],
+    commands: dict[str, str],
+    rerun_command: Callable[[Sequence[str]], str] = pytest_rerun_command,
+) -> CombinedResult:
     if not candidates:
         raise CombinedCheckError("no ready PRs to combine")
     if not commands:
@@ -158,12 +246,16 @@ def run(repo_dir: Path, candidates: Sequence[Candidate], commands: dict[str, str
                 f"PR #{conflict} does not merge onto origin/main plus the PRs before it",
                 breaking_pr=conflict,
             )
-        green, detail = run_suites(worktree, commands)
-        if green:
-            return CombinedResult(True, base_sha, numbers, "combined suites green")
+        outcome = run_suites(worktree, commands, rerun_command)
+        if outcome.green:
+            return CombinedResult(True, base_sha, numbers, "combined suites green", flaky=outcome.flaky)
+        detail = outcome.detail
 
         def prefix_is_green(count: int) -> bool:
-            return merge_prefix(worktree, base_sha, candidates[:count]) is None and run_suites(worktree, commands)[0]
+            return (
+                merge_prefix(worktree, base_sha, candidates[:count]) is None
+                and run_suites(worktree, commands, rerun_command).green
+            )
 
         first_red = first_red_prefix(len(candidates), prefix_is_green)
         if first_red == 0:

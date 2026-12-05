@@ -1,3 +1,4 @@
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -105,3 +106,100 @@ def test_an_unknown_target_or_suite_fails_closed():
     with pytest.raises(combined_check.CombinedCheckError):
         combined_check.suite_commands("owner/holon-coherence", ["nope"])
     assert set(combined_check.suite_commands("owner/holon-agentic-coder")) == {"unit", "integration"}
+
+
+FLAKY_NODE = "apps/sandbox-executor/tests/test_review_workspace_integration.py::test_container_works_in_place"
+TEARDOWN_RACE_OUTPUT = f"""============================= test session starts ==============================
+collected 412 items
+..........F.......
+=================================== FAILURES ===================================
+    def __exit__(self, exc, value, tb):
+        self.cleanup()
+  File "/usr/lib/python3.12/shutil.py", line 725, in rmtree
+E   PermissionError: [Errno 13] Permission denied: '/tmp/x/repo/.git/worktrees'
+=========================== short test summary info ============================
+FAILED {FLAKY_NODE} - PermissionError: [Errno 13] Permission denied: '/tmp/x/repo/.git/worktrees'
+======================== 1 failed, 411 passed in 92.10s ========================
+"""
+
+
+def _fake_suite(tmp_path, output, name="suite-output.txt"):
+    recorded = tmp_path / name
+    recorded.write_text(output)
+    return f"cat {shlex.quote(str(recorded))}; exit 1"
+
+
+def test_a_test_that_passes_on_rerun_is_flaky_not_red(target, tmp_path):
+    seed, checkout = target
+    candidate = _commit_file(seed, "pr-flaky", "f.py")
+    reruns = []
+
+    def rerun_passes(node_ids):
+        reruns.append(list(node_ids))
+        return "true"
+
+    commands = {"integration": _fake_suite(tmp_path, TEARDOWN_RACE_OUTPUT)}
+    result = combined_check.run(checkout, [candidate], commands, rerun_passes)
+    assert result.green
+    assert result.flaky == (FLAKY_NODE,)
+    assert reruns == [[FLAKY_NODE]]
+
+
+def test_a_test_that_fails_again_on_rerun_stays_red_and_keeps_the_summary_and_error_lines(target, tmp_path):
+    seed, checkout = target
+    candidate = _commit_file(seed, "pr-red", "r.py")
+    rerun_output = _fake_suite(tmp_path, TEARDOWN_RACE_OUTPUT, "rerun-output.txt")
+    commands = {"integration": _fake_suite(tmp_path, TEARDOWN_RACE_OUTPUT)}
+    result = combined_check.run(checkout, [candidate], commands, lambda node_ids: rerun_output)
+    assert not result.green
+    assert result.base_red
+    assert result.flaky == ()
+    assert "failed again on rerun" in result.output_tail
+    assert f"FAILED {FLAKY_NODE}" in result.output_tail
+    assert "E   PermissionError" in result.output_tail
+    assert "shutil.py" not in result.output_tail
+
+
+def test_a_failure_without_test_node_ids_is_red_without_a_rerun(target, tmp_path):
+    seed, checkout = target
+    candidate = _commit_file(seed, "pr-collect", "k.py")
+    collection_error = "=== short test summary info ===\nERROR tests/test_broken.py\n"
+    reruns = []
+    commands = {"unit": _fake_suite(tmp_path, collection_error)}
+    result = combined_check.run(checkout, [candidate], commands, lambda node_ids: reruns.append(node_ids) or "true")
+    assert not result.green
+    assert reruns == []
+
+
+def test_failure_summary_falls_back_to_the_tail_without_a_pytest_summary():
+    lines = [f"line {number}" for number in range(100)]
+    assert combined_check.failure_summary("\n".join(lines)).splitlines() == lines[-combined_check.OUTPUT_TAIL_LINES :]
+
+
+def _base_red(output_tail):
+    return combined_check.CombinedResult(
+        False, "d2c8d6a5" + "0" * 32, (600,), "origin/main itself is red", base_red=True, output_tail=output_tail
+    )
+
+
+def test_a_red_base_with_green_main_ci_and_an_infra_failure_is_local_only():
+    asked = []
+
+    def ci_green(repo, sha):
+        asked.append((repo, sha))
+        return combined_check.main_ci_check.GREEN
+
+    red = _base_red(combined_check.failure_summary(TEARDOWN_RACE_OUTPUT))
+    result = combined_check.cross_check_base_red(red, "owner/holon-agentic-coder", ci_green)
+    assert result.local_only
+    assert not result.base_red
+    assert result.reason.startswith("local-only failure: push-to-main CI on `d2c8d6a5` is green")
+    assert asked == [("owner/holon-agentic-coder", red.base_sha)]
+
+
+def test_a_red_base_stays_red_when_main_ci_is_not_green_or_the_failure_is_an_assertion():
+    infra = _base_red(combined_check.failure_summary(TEARDOWN_RACE_OUTPUT))
+    for state in (combined_check.main_ci_check.RED, combined_check.main_ci_check.PENDING, None):
+        assert combined_check.cross_check_base_red(infra, "o/r", lambda repo, sha, s=state: s) == infra
+    assertion = _base_red("E   assert 1 == 2\nFAILED tests/test_a.py::test_b - assert 1 == 2")
+    assert combined_check.cross_check_base_red(assertion, "o/r", lambda repo, sha: pytest.fail("CI asked")) == assertion

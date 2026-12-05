@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0765
 title: "combined_check reports origin/main red on a flaky Docker integration test teardown race"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - combined-check
   - flaky
 created_at: 2026-12-05T13:24:28Z
-updated_at: 2026-12-05T13:24:28Z
+updated_at: 2026-12-05T13:35:02Z
 ---
 
 ## Notes
@@ -43,3 +43,12 @@ on the same base was green (same test ran and passed).
 - Tests cover a fail-then-pass rerun and the main-CI-green cross-check with recorded fixtures.
 
 ## Resolution
+
+`combined_check.py` now reruns the failed pytest node ids once on the same tree (`run_suites` + `pytest_rerun_command`);
+tests that pass on rerun make the suite green and are listed as `flaky` in the verdict line
+(`; flaky (passed on rerun): ...`) and in a `flaky` field of the batch-readiness ledger row. Collection errors (no node
+id) are red without a rerun. `cross_check_base_red` checks a `base_red` result against the push-to-main CI check-runs
+for that SHA (`main_ci_check.commit_ci`); green CI plus a teardown/infra failure turns it into
+`local-only failure ... (local-env-red)`. The kept output is the pytest short summary plus the `E ` lines (last 40 raw
+lines only as a fallback). Tests in `tests/test_combined_check.py` and `tests/test_pr_readiness.py`; invariant
+`batch-readiness-combined-check` lists them.

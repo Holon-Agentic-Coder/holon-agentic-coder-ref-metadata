@@ -271,9 +271,12 @@ def format_batch_line(reports: list[ReadinessReport], result: combined_check.Com
     if not result.green:
         line = f"batch not ready: combined check red on origin/main `{base}` + {merged}: {result.reason}"
         return f"{line}\n\n```\n{result.output_tail}\n```" if result.output_tail else line
+    flaky = f"; flaky (passed on rerun): {', '.join(result.flaky)}" if result.flaky else ""
     if not_ready:
-        return f"batch not ready: {', '.join(not_ready)} not ready; combined check green for {merged} on `{base}`"
-    return f"BATCH READY: {numbers} combined green on origin/main `{base}`"
+        return (
+            f"batch not ready: {', '.join(not_ready)} not ready; combined check green for {merged} on `{base}`{flaky}"
+        )
+    return f"BATCH READY: {numbers} combined green on origin/main `{base}`{flaky}"
 
 
 def check_batch(
@@ -281,19 +284,25 @@ def check_batch(
     target_dir: Path,
     suites: list[str],
     combine: Callable[..., combined_check.CombinedResult] = combined_check.run,
-) -> tuple[bool, str, str | None]:
+    ci_state: Callable[[str, str], str | None] = combined_check.main_ci_state,
+) -> tuple[bool, str, combined_check.CombinedResult | None]:
     repos = {report.repo for report in reports}
     if len(repos) != 1:
         raise combined_check.CombinedCheckError(f"a batch covers one target repository, got {sorted(repos)}")
-    commands = combined_check.suite_commands(repos.pop(), suites)
+    repo = repos.pop()
+    commands = combined_check.suite_commands(repo, suites)
     candidates = [
         combined_check.Candidate(report.pr_number, report.head_ref, report.head_sha)
         for report in reports
         if report.ready
     ]
-    result = combine(target_dir, candidates, commands) if candidates else None
+    result = (
+        combined_check.cross_check_base_red(combine(target_dir, candidates, commands), repo, ci_state)
+        if candidates
+        else None
+    )
     line = format_batch_line(reports, result)
-    return line.startswith("BATCH READY:"), line, result.base_sha if result else None
+    return line.startswith("BATCH READY:"), line, result
 
 
 def main(
@@ -301,6 +310,7 @@ def main(
     fetcher: Callable[[str, int], dict[str, Any]] = fetch_pr_data,
     combine: Callable[..., combined_check.CombinedResult] = combined_check.run,
     ledger: Path | None = None,
+    ci_state: Callable[[str, str], str | None] = combined_check.main_ci_state,
 ) -> int:
     parser = argparse.ArgumentParser(description="Check per-head PR readiness (consensus, calibration, CI).")
     parser.add_argument("pr", nargs="+", help="PR numbers or GitHub pull request URLs; two or more form a batch.")
@@ -339,14 +349,17 @@ def main(
 
     target_dir = args.target_dir or combined_check.default_target_dir(reports[0].repo)
     try:
-        batch_ready, line, base_sha = check_batch(
-            reports, target_dir, args.suites or list(combined_check.DEFAULT_SUITES), combine
+        batch_ready, line, result = check_batch(
+            reports, target_dir, args.suites or list(combined_check.DEFAULT_SUITES), combine, ci_state
         )
     except combined_check.CombinedCheckError as error:
-        batch_ready, line, base_sha = False, f"batch not ready: combined check could not run: {error}", None
+        batch_ready, line, result = False, f"batch not ready: combined check could not run: {error}", None
     ledger = ledger or batch_ledger.LEDGER
     heads = [(report.pr_number, report.head_sha) for report in reports]
-    batch_ledger.append(batch_ledger.batch_row(reports[0].repo, heads, base_sha, batch_ready, line), ledger)
+    row = batch_ledger.batch_row(
+        reports[0].repo, heads, result.base_sha if result else None, batch_ready, line, result.flaky if result else ()
+    )
+    batch_ledger.append(row, ledger)
     print()
     print(f"Batch verdict recorded in {ledger}")
     print(line)

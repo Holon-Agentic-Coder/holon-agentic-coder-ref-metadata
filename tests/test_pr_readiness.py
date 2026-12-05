@@ -234,3 +234,41 @@ def test_a_single_pr_with_combined_runs_the_check(capsys, tmp_path):
     code = pr_readiness.main(["455", "--combined", "--target-dir", str(tmp_path)], fetcher=_two_prs, combine=combine)
     assert code == 1
     assert calls == [[455]]
+
+
+def test_a_flaky_test_is_named_in_the_verdict_and_the_ledger_row(capsys, tmp_path):
+    ledger = tmp_path / "batch-readiness.jsonl"
+    flaky = pr_readiness.combined_check.CombinedResult(
+        True, "feedface12345678", (455, 456), "combined suites green", flaky=("tests/test_a.py::test_b",)
+    )
+    code = pr_readiness.main(
+        ["455", "456", "--target-dir", str(tmp_path)], fetcher=_two_prs, combine=lambda *a: flaky, ledger=ledger
+    )
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert code == 0
+    assert last.endswith("; flaky (passed on rerun): tests/test_a.py::test_b")
+    row = json.loads(ledger.read_text())
+    assert row["flaky"] == ["tests/test_a.py::test_b"]
+    assert "flaky (passed on rerun)" in row["summary"]
+
+
+def test_a_red_base_with_green_main_ci_and_a_teardown_error_is_reported_local_only(capsys, tmp_path):
+    red_base = pr_readiness.combined_check.CombinedResult(
+        False,
+        "feedface12345678",
+        (455, 456),
+        "origin/main itself is red",
+        base_red=True,
+        output_tail="ERROR tests/test_a.py::test_b - PermissionError: [Errno 13] Permission denied",
+    )
+    code = pr_readiness.main(
+        ["455", "456", "--target-dir", str(tmp_path)],
+        fetcher=_two_prs,
+        combine=lambda *a: red_base,
+        ledger=tmp_path / "batch-readiness.jsonl",
+        ci_state=lambda repo, sha: "green",
+    )
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "local-only failure" in out
+    assert "origin/main itself is red" not in out
