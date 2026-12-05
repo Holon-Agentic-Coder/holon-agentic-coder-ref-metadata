@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0711
 title: "Coherence: split test_mitm_addon.py (999L) and commands/test_start.py (974L) below 900 lines"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:24:33Z
-updated_at: 2026-12-04T05:24:33Z
+updated_at: 2026-12-05T10:10:36Z
 ---
 
 ## Notes
