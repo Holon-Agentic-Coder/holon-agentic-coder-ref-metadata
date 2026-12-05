@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:17:02Z
-updated_at: 2026-12-05T10:06:01Z
+updated_at: 2026-12-05T10:27:50Z
 ---
 
 ## Notes
@@ -44,5 +44,15 @@ holding coherence Verification at 8.6.
   `tests/commands/test_runner.py`, `tests/commands/test_start.py`, `tests/test_cli.py`, `tests/test_proxy_lifecycle.py`.
   The never-started `flow-coh-pytest-only-b3` worktree (at stale `63993a5`, no commits, no checkpoint) was removed;
   relaunch from current main.
+- Progress (`2026-12-05T10:27:50Z`):
+  [coherence PR #118](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/118) (`a58dc6dd`, bean 0711) split
+  `tests/commands/test_start.py` (974L to 139L) and moved its `unittest.mock` use verbatim into three new modules, so
+  the allowlist on main now holds 8 files: `tests/commands/test_docker_ops.py`, `tests/commands/test_runner.py`,
+  `tests/commands/test_start.py`, `tests/commands/test_start_docker_diagnostics.py`,
+  `tests/commands/test_start_host_wiring.py`, `tests/commands/test_start_proxy_ready.py`, `tests/test_cli.py`,
+  `tests/test_proxy_lifecycle.py` (about 150 mock call sites in the start modules to move to `monkeypatch`). Batch b3 is
+  unblocked (no open coherence PR holds these files), but `todo/intent-0706-coh-pytest-only-b3.json` is stale: it lists
+  5 files, assumes `test_start.py` is 974L and plans a `start_fakes.py`; re-scope it to the 8 files (and
+  `tests/mitm_addon_doubles.py` only if needed) before launch. Bean 0711 closes when b3 lands.
 
 ## Resolution
