@@ -24,9 +24,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from flow_base_ci import base_ci_refusal, flow_base_branch  # noqa: E402
 from flow_env import AuthRouteMissing, build_flow_env  # noqa: E402
 from flow_gates import budget_change_refusal, forbidden_flag_refusal  # noqa: E402
-from flow_main_ci import main_ci_refusal  # noqa: E402
 from intent_coverage import coverage_refusal  # noqa: E402
 
 # Terminal formatting
@@ -839,7 +839,7 @@ def run_flow(
     outcome: dict | None = None,
     bean: str | None = None,
     supersedes: tuple[int, ...] = (),
-    main_red_fix: str | None = None,
+    repairs_base: str | None = None,
 ) -> int:
     """Run holon flow with optional automatic fallback ladder on quota errors."""
     outcome = outcome if outcome is not None else {}
@@ -895,10 +895,10 @@ def run_flow(
         effective_intent_path = temp_intent_path
 
     if not dry_run:
-        with steps.step("preflight:main-ci"):
-            red_main = main_ci_refusal(target_worktree, main_red_fix)
-        if red_main:
-            log_error(red_main)
+        with steps.step("preflight:base-ci"):
+            red_base = base_ci_refusal(target_worktree, flow_base_branch(intent_data), repairs_base)
+        if red_base:
+            log_error(red_base)
             return 2
 
     with steps.step("preflight:worktree"):
@@ -1276,14 +1276,16 @@ def main() -> None:
         ),
     )
     parser.add_argument(
-        "--main-red-fix",
+        "--repairs-base",
         type=str,
         metavar="BEAN",
         help=(
-            "Open critical bean whose fix this flow is; the only way to launch or resume while the target's main CI "
-            "is red."
+            "Open critical bean whose repair this flow is; the only way to launch or resume while the CI of the "
+            "flow's base branch (the intent's target_branch, else main) is red."
         ),
     )
+    # why: flows launched before the rename resume with the old flag, so it stays as a hidden alias.
+    parser.add_argument("--main-red-fix", dest="repairs_base", type=str, help=argparse.SUPPRESS)
     parser.add_argument(
         "--bean",
         type=str,
@@ -1351,7 +1353,7 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         outcome=outcome,
         bean=args.bean,
         supersedes=tuple(args.supersedes or ()),
-        main_red_fix=args.main_red_fix,
+        repairs_base=args.repairs_base,
     )
     outcome["step_log"].close_open("stopped")
     outcome.setdefault("intent", str(args.intent))

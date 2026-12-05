@@ -335,10 +335,13 @@ A re-cut that replaces a halted flow's still-open PR passes `--supersedes <PR>` 
 `holon flow --supersedes`) so admission ignores only that PR's overlap; see the re-cut rule in
 [coordination.md](../../coordination.md).
 
-Pre-flight refuses (exit 2, before any worktree is made) to launch or resume a flow, including `--checkpoint` and
-`--from-stage`, while the target's latest `main` CI is red, naming the failing jobs; a `main` still pending after 600 s
-is refused too, and CI it cannot read fails closed. Only the fix flow starts on a red `main`: pass
-`--main-red-fix <bean>` naming the open `critical` main-red bean. Park refused flows; resume them once `main` is green.
+Pre-flight (step `preflight:base-ci`) refuses (exit 2, before any worktree is made) to launch or resume a flow,
+including `--checkpoint` and `--from-stage`, while the latest CI of the flow's base branch is red, naming the failing
+jobs; a base still pending after 600 s is refused too, and CI it cannot read fails closed. The base is the intent's
+`target_branch` (a decomposed child's parent plan branch), else `main`; a `--target-worktree` alone does not change it.
+Only the repair flow starts on a red base: pass `--repairs-base <bean>` naming the open `critical` bean for the red base
+(`--main-red-fix` is a hidden deprecated alias kept for resumes of flows launched before the rename). Park refused
+flows; resume them once the base is green.
 
 ### Push notifications (ntfy.sh)
 

@@ -9,7 +9,7 @@ SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
-import flow_main_ci  # noqa: E402
+import flow_base_ci  # noqa: E402
 import run_holon_flow  # noqa: E402
 
 REPO = "Holon-Agentic-Coder/holon-agentic-coder"
@@ -19,9 +19,9 @@ GREEN = [{"name": "Test - Integration", "status": "completed", "conclusion": "su
 PENDING = [{"name": "Test - Integration", "status": "in_progress", "conclusion": None}]
 
 
-def fake_api(runs):
+def fake_api(runs, base="main"):
     def api(path):
-        if path == f"repos/{REPO}/commits/main":
+        if path == f"repos/{REPO}/commits/{base}":
             return {"sha": HEAD}
         if path == f"repos/{REPO}/commits/{HEAD}/check-runs?per_page=100":
             return {"check_runs": runs}
@@ -37,9 +37,15 @@ def write_bean(beans, number, status="in-progress", priority="critical"):
     return path
 
 
-def refusal(runs, tmp_path, fix_bean=None, **kwargs):
-    return flow_main_ci.main_red_refusal(
-        REPO, fix_bean, api=fake_api(runs), beans_dir=tmp_path / ".beans", sleep=lambda s: None, **kwargs
+def refusal(runs, tmp_path, repairs_bean=None, base="main", **kwargs):
+    return flow_base_ci.base_red_refusal(
+        REPO,
+        repairs_bean,
+        base,
+        api=fake_api(runs, base),
+        beans_dir=tmp_path / ".beans",
+        sleep=lambda s: None,
+        **kwargs,
     )
 
 
@@ -48,7 +54,7 @@ def test_a_red_main_refuses_and_names_the_failing_jobs(tmp_path):
     assert "is red" in message
     assert "Test - Integration" in message
     assert HEAD[:8] in message
-    assert "--main-red-fix" in message
+    assert "--repairs-base" in message
 
 
 def test_a_green_main_passes(tmp_path):
@@ -69,12 +75,36 @@ def test_a_main_that_settles_green_while_waiting_passes(tmp_path):
             return {"sha": HEAD}
         return {"check_runs": next(states)}
 
-    assert flow_main_ci.main_red_refusal(REPO, None, api=api, beans_dir=tmp_path, sleep=lambda s: None) is None
+    assert flow_base_ci.base_red_refusal(REPO, None, api=api, beans_dir=tmp_path, sleep=lambda s: None) is None
 
 
-def test_the_main_red_fix_flow_launches_on_a_red_main(tmp_path):
+def test_the_repairs_base_flow_launches_on_a_red_base(tmp_path):
     write_bean(tmp_path / ".beans", "0727")
-    assert refusal(RED, tmp_path, fix_bean="0727") is None
+    assert refusal(RED, tmp_path, repairs_bean="0727") is None
+
+
+def test_a_red_parent_plan_branch_refuses_a_child_flow(tmp_path):
+    message = refusal(RED, tmp_path, base="P-parent/_")
+    assert "P-parent/_" in message
+    assert "is red" in message
+
+
+def test_a_green_parent_plan_branch_passes_while_main_is_not_read(tmp_path):
+    assert refusal(GREEN, tmp_path, base="P-parent/_") is None
+
+
+@pytest.mark.parametrize(
+    ("intent", "base"),
+    [
+        ({}, "main"),
+        ({"target_branch": ""}, "main"),
+        ({"target_branch": "P-parent/_"}, "P-parent/_"),
+        ({"target_branch": "origin/P-parent/_"}, "P-parent/_"),
+        ({"target_branch": "refs/heads/release"}, "release"),
+    ],
+)
+def test_the_flow_base_is_the_intent_target_branch_else_main(intent, base):
+    assert flow_base_ci.flow_base_branch(intent) == base
 
 
 @pytest.mark.parametrize(
@@ -82,20 +112,20 @@ def test_the_main_red_fix_flow_launches_on_a_red_main(tmp_path):
 )
 def test_the_exemption_needs_an_open_critical_bean(tmp_path, status, priority):
     write_bean(tmp_path / ".beans", "0727", status=status, priority=priority)
-    message = refusal(RED, tmp_path, fix_bean="0727")
+    message = refusal(RED, tmp_path, repairs_bean="0727")
     assert "0727" in message
     assert "open critical" in message
 
 
 def test_the_exemption_needs_an_existing_bean(tmp_path):
-    assert "0999" in refusal(RED, tmp_path, fix_bean="0999")
+    assert "0999" in refusal(RED, tmp_path, repairs_bean="0999")
 
 
-def test_an_unreadable_main_ci_fails_closed(tmp_path):
+def test_an_unreadable_base_ci_fails_closed(tmp_path):
     def api(path):
         raise subprocess.CalledProcessError(1, ["gh", "api", path])
 
-    message = flow_main_ci.main_red_refusal(REPO, None, api=api, beans_dir=tmp_path)
+    message = flow_base_ci.base_red_refusal(REPO, None, api=api, beans_dir=tmp_path)
     assert "could not read" in message
 
 
@@ -111,50 +141,84 @@ def test_an_unreadable_main_ci_fails_closed(tmp_path):
 def test_the_github_repository_is_read_from_origin(tmp_path, url):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     subprocess.run(["git", "-C", str(tmp_path), "remote", "add", "origin", url], check=True)
-    assert flow_main_ci.github_repo(tmp_path) == REPO
+    assert flow_base_ci.github_repo(tmp_path) == REPO
 
 
 def test_a_worktree_without_a_github_origin_has_no_repository(tmp_path):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-    assert flow_main_ci.github_repo(tmp_path) is None
+    assert flow_base_ci.github_repo(tmp_path) is None
 
 
-def red_main_run(tmp_path, monkeypatch, gate=lambda worktree, fix_bean: f"main is red ({fix_bean})", **kwargs):
+def red_gate(worktree, base, bean):
+    return f"{base} is red ({bean})"
+
+
+def red_base_run(tmp_path, monkeypatch, gate=red_gate, intent=None, **kwargs):
     launched = []
-    intent = tmp_path / "intent.json"
-    intent.write_text(json.dumps({"slug": "demo", "goal": "g", "scope": ["a.py"]}))
-    monkeypatch.setattr(run_holon_flow, "main_ci_refusal", gate)
+    intent_path = tmp_path / "intent.json"
+    intent_path.write_text(json.dumps(intent or {"slug": "demo", "goal": "g", "scope": ["a.py"]}))
+    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", gate)
     monkeypatch.setattr(
         run_holon_flow, "resolve_flow_worktree", lambda *a, **k: launched.append("worktree") or tmp_path
     )
     monkeypatch.setattr(run_holon_flow, "run_prerequisites_check", lambda w: None)
     monkeypatch.setattr(run_holon_flow, "execute_flow_process", lambda *a, **k: launched.append("run") or (0, ""))
-    return run_holon_flow.run_flow(intent, tmp_path, "claude-agent", "claude-opus-5-5", **kwargs), launched
+    return run_holon_flow.run_flow(intent_path, tmp_path, "claude-agent", "claude-opus-5-5", **kwargs), launched
 
 
 @pytest.mark.parametrize(
     "kwargs",
-    [{}, {"checkpoint": Path("checkpoint-demo.json")}, {"from_stage": "review"}, {"main_red_fix": "0727"}],
+    [{}, {"checkpoint": Path("checkpoint-demo.json")}, {"from_stage": "review"}, {"repairs_base": "0727"}],
 )
-def test_run_flow_refuses_a_red_main_before_any_work_on_launch_and_resume(tmp_path, monkeypatch, kwargs):
-    code, launched = red_main_run(tmp_path, monkeypatch, **kwargs)
+def test_run_flow_refuses_a_red_base_before_any_work_on_launch_and_resume(tmp_path, monkeypatch, kwargs):
+    code, launched = red_base_run(tmp_path, monkeypatch, **kwargs)
     assert code == 2
     assert launched == []
 
 
-def test_run_flow_launches_when_the_main_ci_gate_passes(tmp_path, monkeypatch):
+def test_run_flow_launches_when_the_base_ci_gate_passes(tmp_path, monkeypatch):
     monkeypatch.setattr(run_holon_flow, "build_flow_env", lambda agent: {})
-    code, launched = red_main_run(tmp_path, monkeypatch, gate=lambda worktree, fix_bean: None)
+    code, launched = red_base_run(tmp_path, monkeypatch, gate=lambda worktree, base, bean: None)
     assert launched == ["worktree", "run"]
 
 
-def test_the_command_line_forwards_main_red_fix(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("intent", "base"),
+    [
+        ({"slug": "demo", "goal": "g"}, "main"),
+        ({"slug": "demo", "goal": "g", "target_branch": "P-parent/_"}, "P-parent/_"),
+    ],
+)
+def test_run_flow_checks_ci_on_the_intent_base_branch(tmp_path, monkeypatch, intent, base):
+    seen = []
+
+    def gate(worktree, checked, bean):
+        seen.append((checked, bean))
+        return "red"
+
+    code, launched = red_base_run(tmp_path, monkeypatch, gate=gate, intent=intent, repairs_base="0727")
+    assert code == 2
+    assert seen == [(base, "0727")]
+
+
+@pytest.mark.parametrize("flag", ["--repairs-base", "--main-red-fix"])
+def test_the_command_line_forwards_repairs_base_and_its_deprecated_alias(tmp_path, monkeypatch, flag):
     seen = {}
     intent = tmp_path / "intent.json"
     intent.write_text(json.dumps({"slug": "demo", "goal": "g"}))
     monkeypatch.setattr(run_holon_flow, "run_flow", lambda **kwargs: seen.update(kwargs) or 2)
-    argv = ["run_holon_flow.py", str(intent), "--main-red-fix", "0727", "--dry-run"]
+    argv = ["run_holon_flow.py", str(intent), flag, "0727", "--dry-run"]
     monkeypatch.setattr(sys, "argv", argv)
     with pytest.raises(SystemExit):
         run_holon_flow.main()
-    assert seen["main_red_fix"] == "0727"
+    assert seen["repairs_base"] == "0727"
+    assert "main_red_fix" not in seen
+
+
+def test_the_deprecated_alias_is_hidden_from_help(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["run_holon_flow.py", "--help"])
+    with pytest.raises(SystemExit):
+        run_holon_flow.main()
+    help_text = capsys.readouterr().out
+    assert "--repairs-base" in help_text
+    assert "--main-red-fix" not in help_text
