@@ -9,7 +9,7 @@ tags:
   - architecture
   - audit
 created_at: 2026-12-05T12:39:28Z
-updated_at: 2026-12-05T13:10:30Z
+updated_at: 2026-12-05T13:26:02Z
 ---
 
 ## Notes
@@ -32,6 +32,12 @@ Self-improvement audit 2026-12-05T12:35:30Z (fifth merge, coherence #125-#129).
 - 2026-12-05T13:10:30Z: launched holon flow coh-lazy-package-root (claude-agent/opus), worktree
   apps/holon-coherence/flow-coh-lazy-package-root off origin/main 5b3e6ef; lazy package root, four test call sites, new
   root-import test
+- 2026-12-05T13:15:07Z: plan stage refused: planner added tests/providers/test_init_no_logic.py (forbids def in every
+  **init**.py, so a PEP 562 lazy root needs a root-only allowance); recorded it as intent scope_expansion and resumed
+  from checkpoint
+- 2026-12-05T13:26:02Z: PR #134 https://github.com/Holon-Agentic-Coder/holon-coherence/pull/134: Stage 4 consensus 3/3
+  APPROVED at iteration 1 (0 critical/important/nit), Stage 5 calibrated (EV pred -0.79, actual 0.01), report in diff,
+  12/12 CI green, MERGEABLE/CLEAN; audit on PR head: 0 cycles, 0 unimported; awaiting maintainer merge
 
 ## Acceptance
 
