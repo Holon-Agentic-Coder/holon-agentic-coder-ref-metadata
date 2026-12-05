@@ -11,7 +11,7 @@ tags:
   - ci
   - holon-agentic-coder
 created_at: 2026-11-26T05:25:00Z
-updated_at: 2026-12-05T11:03:17Z
+updated_at: 2026-12-05T12:47:03Z
 ---
 
 ## Problem
@@ -83,3 +83,9 @@ passed) but also patched the known main-red (test_loop_modules.py, flow_export_m
 the touch-set guard sent it back to Stage 2, whose re-plan P-1796468048 widened the touch set to test_loop_modules.py
 and so hit #597. After #597 merges those edits should become no-ops; check the PR diff carries none of them. Both
 container exits also hung ~13 min in Docker "Dead/removing" state (bean 0733).
+
+resumed 2026-12-05T12:47:03Z: #597 and #598 merged, HAC main green at d2c8d6a. Resuming with --from-stage plan on the
+checkpoint (adopts P-1796468048; Stage 3 refreshes the plan onto origin/main, so the conditional baseline repair in its
+Step 6 should be a no-op). Runner claude-agent/claude-opus-5-5. The PR diff must carry no edits to test_loop_modules.py,
+flow_export_map.py, lazy_exports.json, flow/review/workspace.py or tests/test_flow_default_branch_worktree.py; checked
+before Stage 4.
