@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0739
 title: "Flow Stage 5 does not detect a PR merged mid-calibration and pushes onto the merged branch"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-05T11:50:39Z
-updated_at: 2026-12-05T11:58:22Z
+updated_at: 2026-12-05T14:16:04Z
 ---
 
 ## Notes
@@ -25,6 +25,10 @@ reach main.
   `I-1796470700-coh-split-ab-test-command/P-1796470720-CLA-CO5.5/E-1796470868-CLA-CO5.5/_` (head `39747cf`, holds
   `261c7cb` and `110556f`), `.../P-1796470720-CLA-CO5.5/_`, `I-1796470700-coh-split-ab-test-command/_`, and the worktree
   `apps/holon-coherence/flow-coh-split-ab-test-command` (checkpoint at stage calibrate).
+- 2026-12-05T14:16:04Z: Slice 1 flow hac-merged-pr-calib-follow-up launched (claude-agent/claude-opus-5-5) on
+  origin/main d2c8d6a52: standalone holon calibrate-follow-up command (AC2) in new files only. AC1 and AC3 deferred to
+  slice 2 (files held by flow hac-stage5-merged-pr-finish, bean 0716, which adds the PR-state read); AC4 is the harness
+  run after merge.
 
 ## Acceptance
 
