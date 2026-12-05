@@ -1,14 +1,14 @@
 ---
 # holon-agentic-coder-ref-metadata-0727
 title: "HAC main red: test_loop_modules.py imports flow.lazy_exports_review, which the derived lazy-export map removed"
-status: todo
+status: in-progress
 type: bug
 priority: critical
 tags:
   - holon-agentic-coder
   - pipeline
 created_at: 2026-12-05T10:00:59Z
-updated_at: 2026-12-05T10:00:59Z
+updated_at: 2026-12-05T10:05:17Z
 ---
 
 ## Notes
