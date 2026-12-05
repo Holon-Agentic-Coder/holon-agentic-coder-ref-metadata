@@ -42,4 +42,12 @@ The 2026-12-04T05:24:59Z audit: holon-coherence has 16 files > 200L, 10 > 350L a
   `docker_run_args.py`, with readiness polling and `ProxyLifecycle` kept in `lifecycle.py` (every name tests patch on it
   stays bound there).
 
+- Progress (`2026-12-05T11:34:51Z`):
+  [coherence PR #122](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/122) (`coh-split-container-lifecycle`,
+  READY): 5 stages in 13 min, review 3/3 APPROVED at iteration 1 (0 findings), calibrated (EV predicted -0.76, actual
+  -0.12), CI 12/12 green, MERGEABLE/CLEAN. `lifecycle.py` 604L to 396L (below 400, not below 350: readiness polling and
+  `ProxyLifecycle` stay because tests patch their globals); new `docker_probe.py` 149L, `docker_run_args.py` 139L; only
+  `tests/test_settings.py` changed among tests. Awaiting maintainer merge. Remaining > 400L on main:
+  `commands/agents.py` 451, `commands/start.py` 428, `commands/ab_test.py` 401 (`translation.py` in #119).
+
 ## Resolution
