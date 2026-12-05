@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0744
 title: "Coherence: narrow the 13 remaining broad except clauses behind a shrink-only ratchet"
-status: in-progress
+status: completed
 type: task
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - coherence
   - resilience
 created_at: 2026-12-05T11:50:46Z
-updated_at: 2026-12-05T12:21:28Z
+updated_at: 2026-12-05T12:33:39Z
 ---
 
 ## Notes
@@ -43,3 +43,14 @@ Moves coherence Resilience to about 9.5. One flow.
   BROAD_EXCEPT_ALLOWANCE keyed '<module>:<qualname>', exact, total 6. Awaiting maintainer merge.
 
 ## Resolution
+
+Delivered via [coherence PR #129](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/129) and merged into
+`main` (`5b3e6ef`, 2026-12-05T12:28:56Z; head `e24c6637`, review `APPROVED` on `053ff47b`, 12/12 CI `SUCCESS`):
+
+- **Key Architectural Deliverables**: broad `except Exception` handlers cut from 14 (12 src + 2 scripts) to 6: 8
+  narrowed to the exceptions the call raises, 6 kept at process boundaries with a `# why:` reason and logging.
+- **Verification & Tests**: shrink-only, exact ratchet `BROAD_EXCEPT_ALLOWANCE` keyed by `<module>:<qualname>` (total 6)
+  fails on any new broad catch; main CI green on `5b3e6efd`.
+- **Holon Flow Traversal**: all 5 stages done (consensus 3/3 at iteration 2, the Testing Nit applied; Stage 5
+  calibration `plans/I-1796472160-coh-broad-except-ratchet/P-1796472182-CLA-CO5.5_calibration.md`). Flow branches pruned
+  (PRUNED CLEAN).

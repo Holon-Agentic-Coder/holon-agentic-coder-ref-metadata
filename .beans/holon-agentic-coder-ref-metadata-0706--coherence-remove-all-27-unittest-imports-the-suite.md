@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0706
 title: "Coherence: remove all 27 unittest imports; the suite is pytest only"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T05:17:02Z
-updated_at: 2026-12-05T12:18:07Z
+updated_at: 2026-12-05T12:33:39Z
 ---
 
 ## Notes
@@ -92,3 +92,19 @@ holding coherence Verification at 8.6.
   2012 to 1882 lines. On merge close this bean and bean 0711.
 
 ## Resolution
+
+Delivered in four batches: [coherence PR #110](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/110)
+(`63993a5b`), [coherence PR #112](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/112) (`73d257d10e`),
+[coherence PR #120](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/120) (`eb322c1`) and the final batch
+[coherence PR #127](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/127), merged into `main` (`2695b18`,
+2026-12-05T12:28:37Z; head `1f56dc7a`, review `APPROVED` on `235f125b`, 12/12 CI `SUCCESS`):
+
+- **Key Architectural Deliverables**: `tests/commands/test_runner.py`, `tests/test_cli.py` and
+  `tests/test_proxy_lifecycle.py` moved off `unittest.mock` to pytest `monkeypatch`/fixtures;
+  `tests/test_no_unittest_references.py` `ALLOWLIST` is now an empty `frozenset()`, so no tracked file (ledgers,
+  `plans/`, `executions/` excluded) references `unittest`.
+- **Verification & Tests**: no test lost (3 modules 152/152, full suite 2173/2181 before and after); the guard fails on
+  any new `unittest` reference and on stale allowlist entries.
+- **Holon Flow Traversal**: all 5 stages done (consensus 3/3 at iteration 2, both Nits applied; Stage 5 calibration
+  `plans/I-1796471744-coh-pytest-only-b3-final/P-1796471769-CLA-CO5.5_calibration.md`). Main CI green on sweep head
+  `5b3e6efd`; flow branches pruned (PRUNED CLEAN).

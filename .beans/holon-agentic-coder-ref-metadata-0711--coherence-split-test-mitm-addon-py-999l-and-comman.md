@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0711
 title: "Coherence: split test_mitm_addon.py (999L) and commands/test_start.py (974L) below 900 lines"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T05:24:33Z
-updated_at: 2026-12-05T11:53:53Z
+updated_at: 2026-12-05T12:33:39Z
 ---
 
 ## Notes
@@ -43,3 +43,16 @@ inherit `tests/commands/test_start.py`'s unittest-allowlist entry (CF-0118).
 - Progress (`2026-12-05T11:53:52Z`): b3-start ([#120](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/120),
   `eb322c1`) moved the four start modules and `test_docker_ops.py` off unittest; still open until 0706 b3-final lands
   (allowlist 3).
+
+## Resolution
+
+Delivered via [coherence PR #118](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/118) (`a58dc6dd`: split to
+modules of at most 405 lines, 114 tests before and after) and completed by bean 0706's
+[coherence PR #120](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/120) (`eb322c1`) and
+[coherence PR #127](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/127) (`2695b18`, merged
+2026-12-05T12:28:37Z), which moved the split modules off `unittest.mock`:
+
+- **Key Architectural Deliverables**: `tests/test_mitm_addon.py` and `tests/commands/test_start.py` split into focused
+  modules (all below 650 lines); the unittest allowlist on main is empty, so every split module is pure pytest.
+- **Verification & Tests**: collected counts equal before and after each step; main CI green on `5b3e6efd`.
+- **Holon Flow Traversal**: all 5 stages done for #118, #120 and #127, each calibrated in its PR diff.

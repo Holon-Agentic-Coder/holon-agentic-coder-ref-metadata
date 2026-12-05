@@ -11,7 +11,7 @@ tags:
   - coherence
   - complexity
 created_at: 2026-12-05T11:50:46Z
-updated_at: 2026-12-05T11:57:07Z
+updated_at: 2026-12-05T12:33:39Z
 ---
 
 ## Notes
@@ -57,5 +57,15 @@ Moves coherence Complexity from 8.9 to about 9.5. Two small flows (runner, opena
   `test_nesting_refactors.py`, `test_rag_indexer.py`. No docstrings/non-why comments in the .py diff. Awaiting
   maintainer merge. Remaining after merge: flatten `is_flow_passive` and drop its allowance once the 0744 flow (holds
   `wire_log.py`) merges.
+- Progress (`2026-12-05T12:30:37Z`): follow-up flow `coh-flatten-flow-passive` (claude-agent/opus) launched on coherence
+  main `5b3e6ef` (after #129 released `wire_log.py`): flatten `is_flow_passive` (nesting 5) with characterisation tests
+  first and empty `NESTING_ALLOWANCE`; bean item 2 excluded as delivered by PR #128.
+- Progress (`2026-12-05T12:33:38Z`):
+  [coherence PR #128](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/128) merged into `main` (`b04a929`,
+  2026-12-05T12:28:56Z; head `c4b8ce7c`, review `APPROVED` on `0c8b30c0`, 12/12 CI `SUCCESS`; main CI green on sweep
+  head `5b3e6efd`; flow branches pruned). Coherence ratchet now enforces CC <= 15 and nesting <= 4 in `src/` and
+  `scripts/`, but main still carries `NESTING_ALLOWANCE = {"holon_coherence.proxy.wire_log.is_flow_passive": 5}`, so the
+  first acceptance item is not met. Not closed: the follow-up slice `coh-flatten-flow-passive` (launched on `5b3e6ef`
+  now that #129 released `wire_log.py`) flattens it and empties the allowance; close this bean when that PR merges.
 
 ## Resolution

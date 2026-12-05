@@ -3,7 +3,7 @@
 title:
   "Coherence: proxy container runs without cap-drop, no-new-privileges or resource limits while it holds the CA private
   key"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - coherence
   - security
 created_at: 2026-12-05T11:50:46Z
-updated_at: 2026-12-05T11:57:06Z
+updated_at: 2026-12-05T12:33:39Z
 ---
 
 ## Notes
@@ -58,3 +58,15 @@ flow.
   Calibration in PR diff (EV predicted -0.34, actual 0.15). Awaiting maintainer merge.
 
 ## Resolution
+
+Delivered via [coherence PR #126](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/126) and merged into
+`main` (`b41971a`, 2026-12-05T12:28:37Z; head `37b2881e`, review `APPROVED` on `8adde3fb`, 12/12 CI `SUCCESS`):
+
+- **Key Architectural Deliverables**: `container/docker_run_args.py` now starts the proxy with `--cap-drop=ALL` (no
+  capability added back), `--security-opt=no-new-privileges`, `--memory=1g`, `--pids-limit=512`, `--read-only` root,
+  plus tmpfs mounts at `/tmp` and `/home/mitmproxy/.holon` (each with a `# why:`) under the existing bind mounts.
+- **Verification & Tests**: a new unit test pins the hardening flags in the built argument list; a web-mode integration
+  test (added for review finding R3-F1) and the integration suite start the proxy green.
+- **Holon Flow Traversal**: all 5 stages done (consensus 3/3 at iteration 3; Stage 5 calibration
+  `plans/I-1796472129-coh-proxy-container-hardening/P-1796472150-CLA-CO5.5_calibration.md`). Main CI green on sweep head
+  `5b3e6efd` (#126-#129); flow branches pruned (`post_merge_prune.py` PRUNED CLEAN).
