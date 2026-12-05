@@ -9,7 +9,7 @@ tags:
   - coherence
   - resilience
 created_at: 2026-12-05T11:50:46Z
-updated_at: 2026-12-05T11:58:20Z
+updated_at: 2026-12-05T12:21:28Z
 ---
 
 ## Notes
@@ -37,5 +37,9 @@ Moves coherence Resilience to about 9.5. One flow.
 - 2026-12-05T11:58:20Z: flow `coh-broad-except-ratchet` launched (claude-agent/claude-opus-5-5) in
   apps/holon-coherence/flow-coh-broad-except-ratchet; 14 broad handlers on main (12 src + 2 scripts): narrow 8, keep 6
   boundaries, symbol-keyed exact ratchet (total 6).
+- 2026-12-05T12:21:28Z: PR https://github.com/Holon-Agentic-Coder/holon-coherence/pull/129 approved 3/3 at review
+  iteration 2 (iteration 1: one Testing Nit, applied by the resolver), calibrated (EV predicted -1.49, actual -0.1),
+  12/12 CI green, MERGEABLE/CLEAN. Broad handlers 14 -> 6 (boundaries only, each with '# why:'); ratchet
+  BROAD_EXCEPT_ALLOWANCE keyed '<module>:<qualname>', exact, total 6. Awaiting maintainer merge.
 
 ## Resolution
