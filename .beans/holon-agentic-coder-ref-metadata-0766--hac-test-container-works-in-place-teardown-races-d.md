@@ -9,7 +9,7 @@ tags:
   - flaky
   - docker
 created_at: 2026-12-05T13:24:28Z
-updated_at: 2026-12-05T13:45:00Z
+updated_at: 2026-12-05T14:12:49Z
 ---
 
 ## Notes
@@ -29,6 +29,10 @@ released by Docker Desktop's file sharing a moment after `docker run --rm` exits
   apps/sandbox-executor/tests/test_review_workspace_integration.py only
 - 2026-12-05T13:45:00Z: intent-check proposed companions agent_runner.py and git_flow.py (imported by the test) not
   added: teardown-only test fix, no production change
+- 2026-12-05T14:12:49Z: flow complete: PR #607 (holon-agentic-coder) review approved 3/3 in iteration 1 (0
+  critical/important/nit), Stage 5 calibrated (EV pred 29.48, actual 35.86), all CI green, MERGEABLE/CLEAN; diff touches
+  only the test file plus flow artifacts; host check 10/10 macOS runs passed on the PR head with no new
+  holon-it-worktree-* dirs (7 older leaks remain in TMPDIR); awaiting maintainer merge
 
 ## Acceptance
 
