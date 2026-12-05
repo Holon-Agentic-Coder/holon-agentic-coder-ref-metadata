@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T07:42:39Z
-updated_at: 2026-12-05T10:06:02Z
+updated_at: 2026-12-05T11:06:35Z
 ---
 
 ## Notes
@@ -26,5 +26,9 @@ The 2026-12-04T05:24:59Z audit: holon-coherence has 16 files > 200L, 10 > 350L a
   `anthropic_cache_control.py`, `anthropic_cache_inject.py`; evaluation.py split by #111. Remaining > 400L on main
   `ad42272`: `container/lifecycle.py` 604, `commands/agents.py` 451, `providers/translation.py` 440, `commands/start.py`
   428, `commands/ab_test.py` 401.
+- Progress (`2026-12-05T11:06:34Z`): translation slice launched as flow `coh-split-translation-provider`
+  (claude-agent/opus, coherence base `a58dc6d`): `providers/translation.py` 440L into `translation_messages.py`,
+  `translation_request.py`, `translation_response.py`, `translation_sse.py` with `translation.py` re-exporting the
+  public API.
 
 ## Resolution
