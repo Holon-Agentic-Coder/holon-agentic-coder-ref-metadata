@@ -9,7 +9,7 @@ tags:
   - coherence
   - clean-code
 created_at: 2026-12-05T11:50:46Z
-updated_at: 2026-12-05T14:00:13Z
+updated_at: 2026-12-05T14:57:31Z
 ---
 
 ## Notes
@@ -57,6 +57,13 @@ typing, typed settings, exits only at the CLI boundary). HAC equivalents are 053
   prettier@3.8.4 --check of the flow's own plan file (engine formatted it with prettier@latest); resolver rejects plans/
   as out of touch set; loop keeps iterating. Needs a maintainer-scoped unblock to format the plan file (the standing
   generated-artifact approval lapsed with HAC PR #596). Engine bean 0770; CF-0139.
+- 2026-12-05T14:57:31Z: PR #135 unit failure diagnosed: CI tests the merge with coherence main 50f52d0, where #132 added
+  src/holon_coherence/benchmark/**main**.py ending in 'raise SystemExit(main())' under a **main** guard;
+  tests/test_sys_exit_ratchet.py::test_production_sys_exit_matches_exact_allowance exempts **main** guards only for
+  scripts.*, so it reports 'holon_coherence.benchmark.**main**:<module>: 1 new sys.exit/SystemExit site(s)'. Reproduced
+  locally on a throwaway merge (1 failed, 6 passed). Fix is in the touch set (exempt module-level **main** guards in src
+  package **main** modules too, with a test), but the branch head lacks the benchmark package, so the resolver cannot
+  reproduce it until origin/main is merged into the PR branch (PR MERGEABLE, UNSTABLE).
 
 ## Acceptance
 
