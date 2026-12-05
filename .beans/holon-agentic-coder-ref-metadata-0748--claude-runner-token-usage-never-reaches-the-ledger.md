@@ -9,7 +9,7 @@ tags:
   - hac
   - observability
 created_at: 2026-12-05T11:50:47Z
-updated_at: 2026-12-05T11:50:47Z
+updated_at: 2026-12-05T14:16:10Z
 ---
 
 ## Notes
@@ -23,6 +23,14 @@ Bean 0682 (completed) made the Antigravity runner emit token usage, but flows ha
 2026-12-04 (runner switch until 2026-12-08), and `tokens_median` is still null in both repositories:
 `agent_loop.knowledge.tokens_median = null` for HAC@9935ff189 and coherence@55c0576, so "tokens per verified merge" is
 NOT_MEASURED. Loop efficiency and Observability cannot be scored on cost.
+
+- 2026-12-05T14:16:10Z: Parked before launch (no flow started): the bean's unavoidable files overlap open HAC PRs
+  awaiting maintainer merge: apps/sandbox-executor/src/sandbox_executor/agent_runner.py (PR #601, ClaudeAgentRunner argv
+  lives only there) and apps/sandbox-executor/tests/test_agent_runner.py (PR #604; pins the exact claude argv).
+  Outcome/outcome.py also overlaps #604. Both acceptance items are open and need no maintainer-only change.
+  Ready-to-launch intent: todo/intent-0748-hac-claude-runner-token-usage.json (slug hac-claude-runner-token-usage, 9
+  explicit files, Claude json output decoder + cache_write_tokens; Claude -p --output-format json shape recorded on
+  host). Launch once #601 and #604 merge (re-check open PRs and flow-* touch sets first).
 
 ## Acceptance
 
