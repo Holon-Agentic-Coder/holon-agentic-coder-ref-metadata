@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0710
 title: "Flow log doubles every line after a run_holon_flow.py resume"
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T05:24:33Z
-updated_at: 2026-12-04T05:24:33Z
+updated_at: 2026-12-05T10:05:42Z
 ---
 
 ## Notes
@@ -24,3 +24,12 @@ Doubled lines inflate logs (~2x) and double-count any step the audit times from 
 - A pytest covers launch and resume writing to the same log path.
 
 ## Resolution
+
+Cause was in the harness, not the engine: drivers launch and resume with `2>&1 | tee -a todo/flow-<slug>.log`. The
+wrapper's same-file check only caught a direct `>>` redirect, so behind a pipe it wrote its stamped copy while `tee`
+appended the raw echo. `open_flow_log` in `.agents/skills/holon_flow/scripts/run_holon_flow.py` now also treats a
+stdout/stderr pipe as reaching the log when another process holds the log open for writing (`/proc` scan on Linux,
+`lsof` elsewhere; polled up to 1 s for the pipeline's `tee` to open it) and stops echoing to that stream. Covered by
+`tests/test_flow_log_ownership.py` (teed launch and resume each write every line once, a pipe elsewhere keeps its echo,
+the `/proc` scan ignores readers, other files and its own pid); the teed tests failed before the fix. SKILL.md log note
+updated.

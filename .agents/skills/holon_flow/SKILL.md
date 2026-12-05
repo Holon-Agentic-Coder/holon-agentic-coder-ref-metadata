@@ -183,8 +183,9 @@ loud warning (it becomes mandatory); a resume from `--checkpoint` or `--from-sta
 
 The wrapper owns the flow log: every launch and resume appends to `todo/flow-<slug>.log` (truncated slug; directory
 override `HOLON_FLOW_LOG_DIR`) under a UTC-stamped `===== LAUNCH` or `===== RESUME` header, with every wrapper and
-engine line UTC-stamped and ANSI-free. No redirect is needed; a redirect into the same file is detected and not
-duplicated, but never truncate it with `>`. Dry runs write no log.
+engine line UTC-stamped and ANSI-free. No redirect is needed; a redirect or a `| tee -a` into the same file is detected
+and not duplicated (the wrapper then echoes nothing to that stream), but never truncate it with `>` or a bare `tee`. Dry
+runs write no log.
 
 #### Claude credentials are built in
 

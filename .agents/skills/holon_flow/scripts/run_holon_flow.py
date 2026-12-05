@@ -15,6 +15,7 @@ import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -160,6 +161,86 @@ def same_file(stream, path: Path) -> bool:
     return (opened.st_dev, opened.st_ino) == (named.st_dev, named.st_ino)
 
 
+TEE_DETECT_SECONDS = 1.0
+
+
+def other_writer_pids(path: Path) -> set[int]:
+    if Path("/proc/self/fd").is_dir():
+        return proc_writer_pids(path)
+    lsof = shutil.which("lsof")
+    if lsof is None:
+        return set()
+    listing = subprocess.run([lsof, "-n", "-P", "-F", "pa", "--", str(path)], capture_output=True, text=True)
+    writers, pid = set(), None
+    for field in listing.stdout.splitlines():
+        if field.startswith("p"):
+            pid = int(field[1:])
+        elif field.startswith("a") and field[1:] in ("w", "u") and pid is not None:
+            writers.add(pid)
+    return writers - {os.getpid()}
+
+
+def proc_writer_pids(path: Path, proc: Path = Path("/proc")) -> set[int]:
+    target, writers = str(path.resolve()), set()
+    for process in (entry for entry in proc.iterdir() if entry.name.isdigit()):
+        with contextlib.suppress(OSError):
+            for fd in os.listdir(process / "fd"):
+                if fd_writes_to(process, fd, target):
+                    writers.add(int(process.name))
+    return writers - {os.getpid()}
+
+
+def fd_writes_to(process: Path, fd: str, target: str) -> bool:
+    try:
+        if os.readlink(process / "fd" / fd) != target:
+            return False
+        info = (process / "fdinfo" / fd).read_text()
+        flags = next(line.split()[1] for line in info.splitlines() if line.startswith("flags:"))
+        return bool(int(flags, 8) & (os.O_WRONLY | os.O_RDWR))
+    except (OSError, ValueError, StopIteration, IndexError):
+        return False
+
+
+def is_pipe(stream) -> bool:
+    try:
+        return stat.S_ISFIFO(os.fstat(stream.fileno()).st_mode)
+    except (AttributeError, OSError, ValueError):
+        return False
+
+
+def piped_into(stream, path: Path, wait_seconds: float = TEE_DETECT_SECONDS) -> bool:
+    if not is_pipe(stream):
+        return False
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        if other_writer_pids(path):
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+
+
+def reaches_log(stream, path: Path) -> bool:
+    return same_file(stream, path) or piped_into(stream, path)
+
+
+def stream_identity(stream):
+    try:
+        opened = os.fstat(stream.fileno())
+    except (AttributeError, OSError, ValueError):
+        return id(stream)
+    return (opened.st_dev, opened.st_ino)
+
+
+def echo_flags(streams: tuple, path: Path) -> list[bool]:
+    reached: dict = {}
+    for stream in streams:
+        key = stream_identity(stream)
+        if key not in reached:
+            reached[key] = reaches_log(stream, path)
+    return [not reached[stream_identity(stream)] for stream in streams]
+
+
 class FlowLog:
     def __init__(self, path: Path, handle, tees: list[TimestampedLogTee], originals: tuple) -> None:
         self.path = path
@@ -198,7 +279,9 @@ def open_flow_log(slug: str, argv: list[str], resuming: bool, log_dir: Path | No
     handle.write(f"[{utc_now()}] ===== {kind} run_holon_flow.py pid={os.getpid()} {shlex.join(argv)} =====\n")
     handle.flush()
     originals = (sys.stdout, sys.stderr)
-    tees = [TimestampedLogTee(stream, handle, echo=not same_file(stream, path)) for stream in originals]
+    # why: a driver that redirects or pipes `| tee -a` into this same file would write every line a second time.
+    echoes = echo_flags(originals, path)
+    tees = [TimestampedLogTee(stream, handle, echo) for stream, echo in zip(originals, echoes, strict=True)]
     sys.stdout, sys.stderr = tees
     return FlowLog(path, handle, tees, originals)
 

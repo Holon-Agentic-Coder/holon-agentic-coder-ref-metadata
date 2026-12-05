@@ -1,5 +1,7 @@
 import json
+import os
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -132,6 +134,55 @@ def test_a_launch_already_redirected_into_the_log_writes_each_line_once(tmp_path
     assert len(lines) == 3
     assert re.fullmatch(STAMP + " wrapper line", lines[1])
     assert lines[2] == "[2026-12-04T00:00:00Z] engine line"
+
+
+@pytest.mark.parametrize("resuming", [False, True])
+def test_a_launch_or_resume_teed_into_the_log_writes_each_line_once(tmp_path, resuming):
+    log_path = tmp_path / "flow-demo.log"
+    log_path.write_text("[2026-12-04T00:00:00Z] earlier run\n")
+    driver = DRIVER.replace("resuming=False", f"resuming={resuming}")
+    driver = driver.format(scripts=str(SCRIPTS), log_dir=str(tmp_path))
+    subprocess.run(
+        f"{shlex.quote(sys.executable)} -c {shlex.quote(driver)} 2>&1 | tee -a {shlex.quote(str(log_path))}",
+        shell=True,
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
+    lines = log_path.read_text().splitlines()
+    assert len(lines) == 4
+    assert re.match(STAMP + (" ===== RESUME " if resuming else " ===== LAUNCH "), lines[1])
+    assert re.fullmatch(STAMP + " wrapper line", lines[2])
+    assert lines[3] == "[2026-12-04T00:00:00Z] engine line"
+
+
+def test_a_launch_piped_elsewhere_keeps_its_own_output_too(tmp_path):
+    other = tmp_path / "subagent.out"
+    driver = DRIVER.format(scripts=str(SCRIPTS), log_dir=str(tmp_path / "todo"))
+    subprocess.run(
+        f"{shlex.quote(sys.executable)} -c {shlex.quote(driver)} 2>&1 | cat > {shlex.quote(str(other))}",
+        shell=True,
+        check=True,
+    )
+    assert "wrapper line" in other.read_text()
+    assert "wrapper line" in (tmp_path / "todo" / "flow-demo.log").read_text()
+
+
+def test_proc_scan_finds_only_other_writers_of_the_log(tmp_path):
+    log_path = tmp_path / "flow-demo.log"
+    log_path.write_text("")
+    proc = tmp_path / "proc"
+    for pid, fd, target, flags in [
+        ("101", "3", log_path, "0102001"),
+        ("102", "4", log_path, "0100000"),
+        ("103", "5", tmp_path / "other.log", "0102001"),
+        (str(os.getpid()), "6", log_path, "0102001"),
+    ]:
+        (proc / pid / "fd").mkdir(parents=True)
+        (proc / pid / "fdinfo").mkdir()
+        (proc / pid / "fd" / fd).symlink_to(target)
+        (proc / pid / "fdinfo" / fd).write_text(f"pos:\t0\nflags:\t{flags}\n")
+    (proc / "self").mkdir()
+    assert rhf.proc_writer_pids(log_path, proc) == {101}
 
 
 def test_a_launch_redirected_elsewhere_keeps_its_own_output_too(tmp_path):
