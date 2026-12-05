@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T13:16:05Z
-updated_at: 2026-12-05T11:06:45Z
+updated_at: 2026-12-05T13:16:15Z
 ---
 
 ## Notes
@@ -15,6 +15,15 @@ open_flow_pull_requests + `admission_decision.py`) treats the superseded first-c
 because its head ref is on origin and the PR is OPEN, so a re-cut authorised for a touch-set omission can never pass
 Stage 3 until the old PR is closed. The brief ("do not close #592") and the re-cut rule therefore contradict each other,
 costing one intent+plan run and a parked flow.
+
+- 2026-12-05T13:02:21Z: resumed 2026-12-05T12:47Z after #597/#598 merged (HAC main green at d2c8d6a): widened re-plan
+  P-1796468542-CLA-CO5.5 removed from origin (kept locally as refs/backup/hac-supersede-pr-admission/P-1796468542) so
+  `--from-stage plan` adopted the original file-only plan P-1796465118-CLA-CO5.5, refreshed onto origin/main; Stage 3
+  admitted with no overlap.
+- 2026-12-05T13:16:15Z: flow completed 2026-12-05T13:15:51Z: PR
+  https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/602 approved 3/3 at review iteration 1 (0 findings),
+  calibrated (EV predicted 48.83, actual 61.97; report in PR diff), CI green, MERGEABLE/CLEAN; diff free of the former
+  main-red files. Awaiting maintainer merge; releases flow_export_map.py for bean 0717 (never touched).
 
 ## Acceptance
 
