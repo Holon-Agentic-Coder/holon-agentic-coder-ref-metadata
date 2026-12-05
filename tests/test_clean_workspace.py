@@ -110,135 +110,141 @@ class TestHelperFunctions:
         status = clean_workspace.get_pr_status_by_number("org/repo", "78")
         assert status == "MERGED"
 
-    def test_is_permanent_subagent_file(self):
-        # Permanent state files
-        assert clean_workspace.is_permanent_subagent_file(".gitkeep") is True
-        assert clean_workspace.is_permanent_subagent_file("coordination.json") is True
-        assert clean_workspace.is_permanent_subagent_file("repo_pr52_coordination.json") is True
-        assert clean_workspace.is_permanent_subagent_file("repo_pr52_state.json") is True
-        assert clean_workspace.is_permanent_subagent_file("repo_pr52_loop_history.md") is True
-        assert clean_workspace.is_permanent_subagent_file("repo_pr52_posted_review.md") is True
-        assert clean_workspace.is_permanent_subagent_file("repo_pr52_consensus_review_iter_1_abc.md") is True
-
-        # Ephemeral or intermediate review artifacts (not permanent)
-        assert clean_workspace.is_permanent_subagent_file("repo_pr52_dry_run_review_iter_1_abc.md") is False
-        assert clean_workspace.is_permanent_subagent_file("repo_pr52_reviewer_1_iter_1_abc.md") is False
-        assert clean_workspace.is_permanent_subagent_file("repo_pr52_diff.txt") is False
-        assert clean_workspace.is_permanent_subagent_file("repo_pr52_meta.json") is False
+    def test_only_harness_wide_files_are_permanent_in_subagent(self):
+        for name in (".gitkeep", "coordination.json", "events.jsonl"):
+            assert clean_workspace.is_permanent_subagent_file(name) is True
+        for name in (
+            "repo_pr52_coordination.json",
+            "repo_pr52_state.json",
+            "repo_pr52_loop_history.md",
+            "repo_pr52_posted_review.md",
+            "repo_pr52_consensus_review_iter_1_abc.md",
+            "repo_pr52_diff.txt",
+        ):
+            assert clean_workspace.is_permanent_subagent_file(name) is False
 
 
 class TestSubagentCleaning:
-    """Test .subagent artifact cleaning and active PR preservation."""
+    @staticmethod
+    def _aged(directory: Path, *names: str, seconds: float = THREE_DAYS, text: str = "x") -> dict[str, Path]:
+        directory.mkdir(parents=True, exist_ok=True)
+        paths = {}
+        for name in names:
+            path = directory / name
+            path.write_text(text, encoding="utf-8")
+            _age(path, seconds)
+            paths[name] = path
+        return paths
 
-    def test_clean_subagent_files_preserves_active_and_cleans_merged(self, tmp_path):
+    @staticmethod
+    def _states(**states):
+        return lambda gh_repo, pr_num: states.get(f"{gh_repo.rsplit('/', 1)[-1]}#{pr_num}")
+
+    def test_every_review_artifact_of_a_merged_pr_goes_and_open_or_recent_ones_stay(self, tmp_path):
         subagent_dir = tmp_path / ".subagent"
-        subagent_dir.mkdir(parents=True)
+        merged = self._aged(
+            subagent_dir,
+            "holon-agentic-coder_pr78_state.json",
+            "holon-agentic-coder_pr78_coordination.json",
+            "holon-agentic-coder_pr78_posted_review.md",
+            "holon-agentic-coder_pr78_loop_history.md",
+            "holon-agentic-coder_pr78_consensus_review_iter_1_0aad2fc.md",
+            "holon-coherence_pr12_resolver_iter_2.md",
+        )
+        kept = self._aged(
+            subagent_dir,
+            ".gitkeep",
+            "coordination.json",
+            "holon-agentic-coder_pr52_state.json",
+            "holon-coherence_pr124_state.json",
+            "local-llm-eval_pr3_state.json",
+        )
+        fresh = self._aged(subagent_dir, "holon-agentic-coder_pr78_review_iter_9.md", seconds=60)
+        states = self._states(**{"holon-agentic-coder#78": "MERGED", "holon-coherence#12": "CLOSED"})
+        states_open = {"holon-agentic-coder#52": "OPEN", "holon-coherence#124": "MERGED"}
 
-        # Permanent files
-        gitkeep = subagent_dir / ".gitkeep"
-        gitkeep.touch()
-        state_52 = subagent_dir / "holon-agentic-coder-ref-metadata_pr52_state.json"
-        state_52.touch()
-        coord_52 = subagent_dir / "holon-agentic-coder-ref-metadata_pr52_coordination.json"
-        coord_52.touch()
-        consensus_78 = subagent_dir / "holon-agentic-coder_pr78_consensus_review_iter_1_0aad2fc.md"
-        consensus_78.touch()
+        def pr_status(gh_repo, pr_num):
+            return states(gh_repo, pr_num) or states_open.get(f"{gh_repo.rsplit('/', 1)[-1]}#{pr_num}")
 
-        # Active PR 52 intermediate files (must be preserved)
-        active_diff_52 = subagent_dir / "holon-agentic-coder-ref-metadata_pr52_diff.txt"
-        active_diff_52.touch()
-        active_review_52 = subagent_dir / "holon-agentic-coder-ref-metadata_pr52_dry_run_review_iter_1_1993502.md"
-        active_review_52.touch()
+        scope = clean_workspace.SubagentScope(keep_prs=frozenset({("holon-coherence", "124")}))
+        dry = clean_workspace.clean_subagent_files(tmp_path, True, pr_status, scope=scope, commands=[])
+        assert len(dry) == len(merged) and all(path.exists() for path in merged.values())
 
-        # Merged PR 78 intermediate files (should be purged)
-        merged_reviewer_78 = subagent_dir / "holon-agentic-coder_pr78_reviewer_1_iter_1_0aad2fc.md"
-        merged_reviewer_78.touch()
-        merged_diff_78 = subagent_dir / "holon-agentic-coder_pr78_diff.txt"
-        merged_diff_78.touch()
+        why: list[str] = []
+        removed = clean_workspace.clean_subagent_files(tmp_path, False, pr_status, scope=scope, kept=why, commands=[])
 
-        # Unknown PR without pr pattern (should be preserved to be safe)
-        scratch_note = subagent_dir / "scratch_notes.txt"
-        scratch_note.touch()
+        assert sorted(removed) == sorted(f".subagent/{name}" for name in merged)
+        assert not any(path.exists() for path in merged.values())
+        assert all(path.exists() for path in [*kept.values(), *fresh.values()])
+        assert any("pr52" in line and "OPEN" in line for line in why)
+        assert any("pr124" in line and "held" in line for line in why)
+        assert not any("local-llm-eval" in line for line in why)
 
-        # Mock status function
-        def mock_pr_status(gh_repo: str, pr_num: str):
-            if pr_num == "52":
-                return "OPEN"
-            elif pr_num == "78":
-                return "MERGED"
-            return None
-
-        # 1. Test Dry Run
-        dry_purged = clean_workspace.clean_subagent_files(tmp_path, dry_run=True, pr_status_fn=mock_pr_status)
-        # All files still exist on disk in dry run
-        assert merged_reviewer_78.exists()
-        assert merged_diff_78.exists()
-        assert len(dry_purged) == 2
-        assert any("holon-agentic-coder_pr78_reviewer_1_iter_1_0aad2fc.md" in p for p in dry_purged)
-        assert any("holon-agentic-coder_pr78_diff.txt" in p for p in dry_purged)
-
-        # 2. Test Execution
-        purged = clean_workspace.clean_subagent_files(tmp_path, dry_run=False, pr_status_fn=mock_pr_status)
-        assert len(purged) == 2
-        # Merged PR 78 non-permanent files deleted
-        assert not merged_reviewer_78.exists()
-        assert not merged_diff_78.exists()
-
-        # Permanent and active PR files preserved
-        assert gitkeep.exists()
-        assert state_52.exists()
-        assert coord_52.exists()
-        assert consensus_78.exists()
-        assert active_diff_52.exists()
-        assert active_review_52.exists()
-        assert scratch_note.exists()
-
-    def test_clean_subagent_files_archive_mode(self, tmp_path):
+    def test_archive_mode_moves_every_merged_pr_artifact_into_its_archive(self, tmp_path):
         subagent_dir = tmp_path / ".subagent"
-        subagent_dir.mkdir(parents=True)
-
-        # Permanent files for merged PR 78
-        state_78 = subagent_dir / "holon-agentic-coder_pr78_state.json"
-        state_78.touch()
-        posted_78 = subagent_dir / "holon-agentic-coder_pr78_posted_review.md"
-        posted_78.touch()
-        consensus_78 = subagent_dir / "holon-agentic-coder_pr78_consensus_review_iter_1_0aad2fc.md"
-        consensus_78.touch()
-
-        # Intermediate files for merged PR 78 (should be relocated into holon-agentic-coder_pr78_archive/)
-        iter_rev = subagent_dir / "holon-agentic-coder_pr78_ensemble_review_iter_1_reviewer_1_0aad2fc.md"
-        iter_rev.write_text("reviewer 1 notes")
-        diff_78 = subagent_dir / "holon-agentic-coder_pr78_diff.txt"
-        diff_78.write_text("diff content")
-
-        def mock_pr_status(gh_repo: str, pr_num: str):
-            return "MERGED" if pr_num == "78" else "OPEN"
-
-        # 1. Dry-run archive
-        dry_res = clean_workspace.clean_subagent_files(
-            tmp_path, dry_run=True, pr_status_fn=mock_pr_status, archive=True
+        files = self._aged(
+            subagent_dir, "holon-agentic-coder_pr78_state.json", "holon-agentic-coder_pr78_diff.txt", text="notes"
         )
-        assert len(dry_res) == 2
-        assert iter_rev.exists()
-        assert diff_78.exists()
-        assert not (subagent_dir / "holon-agentic-coder_pr78_archive").exists()
+        status = self._states(**{"holon-agentic-coder#78": "MERGED"})
 
-        # 2. Live archive relocation
-        archived = clean_workspace.clean_subagent_files(
-            tmp_path, dry_run=False, pr_status_fn=mock_pr_status, archive=True
-        )
-        assert len(archived) == 2
+        archived = clean_workspace.clean_subagent_files(tmp_path, False, status, archive=True, commands=[])
+
         archive_dir = subagent_dir / "holon-agentic-coder_pr78_archive"
-        assert archive_dir.is_dir()
-        assert not iter_rev.exists()
-        assert not diff_78.exists()
-        assert (archive_dir / iter_rev.name).read_text() == "reviewer 1 notes"
-        assert (archive_dir / diff_78.name).read_text() == "diff content"
+        assert len(archived) == 2
+        assert not any(path.exists() for path in files.values())
+        assert all((archive_dir / name).read_text() == "notes" for name in files)
 
-        # Permanent receipts remain untouched in .subagent/
-        assert state_78.exists()
-        assert posted_78.exists()
-        assert consensus_78.exists()
+    def test_flow_state_goes_only_once_its_pr_is_finished_and_no_flow_holds_it(self, tmp_path):
+        subagent_dir = tmp_path / ".subagent"
+        url = "https://github.com/Holon-Agentic-Coder/holon-coherence/pull/{}"
+        payloads = {
+            "flow_done_state.json": {"status": "completed", "pr_url": url.format(1)},
+            "flow_open_state.json": {"status": "completed", "pr_url": url.format(2)},
+            "flow_parked_state.json": {"status": "parked", "pr_url": url.format(1)},
+            "flow_held_state.json": {"status": "completed", "pr_url": url.format(1)},
+            "flow_locked_state.json": {"status": "completed", "pr_url": url.format(1)},
+            "flow_nopr_state.json": {"status": "halted"},
+        }
+        for name, payload in payloads.items():
+            self._aged(subagent_dir, name, text=json.dumps(payload))
+        bare_dir = tmp_path / "apps" / "holon-coherence" / ".git"
+        bare_dir.mkdir(parents=True)
+        status = self._states(**{"holon-coherence#1": "MERGED", "holon-coherence#2": "OPEN"})
+        scope = clean_workspace.SubagentScope(keep_slugs=frozenset({"held"}))
+
+        with _held_flock(bare_dir / "holon-flow-run-locked.lock"):
+            removed = clean_workspace.clean_subagent_files(tmp_path, False, status, scope=scope, commands=[])
+
+        assert removed == [".subagent/flow_done_state.json"]
+        assert sorted(path.name for path in subagent_dir.iterdir()) == sorted(set(payloads) - {"flow_done_state.json"})
+
+    def test_stray_files_go_only_after_the_retention_window(self, tmp_path):
+        subagent_dir = tmp_path / ".subagent"
+        old = self._aged(subagent_dir, "install_holon_0280.log", seconds=40 * 86400)
+        young = self._aged(subagent_dir, "ci_iter10.log", "events.jsonl", seconds=40 * 86400)
+        _age(young["ci_iter10.log"], 5 * 86400)
+
+        removed = clean_workspace.clean_subagent_files(tmp_path, False, self._states(), commands=[])
+
+        assert removed == [".subagent/install_holon_0280.log"]
+        assert not old["install_holon_0280.log"].exists()
+        assert all(path.exists() for path in young.values())
+
+    def test_a_targeted_scope_touches_only_the_named_prs_and_flows(self, tmp_path):
+        subagent_dir = tmp_path / ".subagent"
+        url = "https://github.com/Holon-Agentic-Coder/holon-coherence/pull/{}"
+        self._aged(subagent_dir, "holon-coherence_pr1_state.json", "holon-coherence_pr2_state.json")
+        self._aged(subagent_dir, "install_holon_0280.log", seconds=40 * 86400)
+        self._aged(subagent_dir, "flow_one_state.json", text=json.dumps({"pr_url": url.format(1)}))
+        self._aged(subagent_dir, "flow_two_state.json", text=json.dumps({"pr_url": url.format(2)}))
+        status = self._states(**{"holon-coherence#1": "MERGED", "holon-coherence#2": "MERGED"})
+        scope = clean_workspace.SubagentScope(
+            only_prs=frozenset({("holon-coherence", "1")}), only_slugs=frozenset({"one"})
+        )
+
+        removed = clean_workspace.clean_subagent_files(tmp_path, False, status, scope=scope, commands=[])
+
+        assert sorted(removed) == [".subagent/flow_one_state.json", ".subagent/holon-coherence_pr1_state.json"]
 
     def test_prune_archived_subagent_bundles_retention(self, tmp_path):
         import os
@@ -843,3 +849,80 @@ class TestCliMain:
             _, kwargs = mock_todo.call_args
             # dry_run passed as True
             assert mock_todo.call_args[0][1] is True
+
+
+def _bean(root: Path, bean_id: str, status: str) -> None:
+    beans = root / ".beans"
+    beans.mkdir(exist_ok=True)
+    (beans / f"holon-agentic-coder-ref-metadata-{bean_id}--x.md").write_text(
+        f"---\ntitle: x\nstatus: {status}\n---\n", encoding="utf-8"
+    )
+
+
+class TestFlowTodoCleaning:
+    def test_a_merged_flow_of_a_completed_bean_loses_its_intent_coverage_logs_and_attempts(self, tmp_path):
+        _bean(tmp_path, "0800", "completed")
+        files = _aged_todo_files(
+            tmp_path,
+            "intent-0800-hac-merged.json",
+            "intent-coverage-0800.json",
+            "intent-coverage-0800-b2.json",
+            "flow-hac-merged.log",
+            "flow-hac-merged.log.attempt1",
+            "flow-hac-merged.log.attempt2",
+        )
+        others = _aged_todo_files(
+            tmp_path,
+            "intent-coverage-08001.json",
+            "flow-hac-merged-v2.log",
+            "ecosystem-audit-report-2026-12-05T09-55-08Z-hac.json",
+            "ecosystem-baseline-hac.json",
+        )
+        (tmp_path / "todo" / "stale-worktree-backups").mkdir()
+        (tmp_path / "todo" / "post-merge-backups").mkdir()
+
+        removed, kept = clean_workspace.clean_flow_todo_files(tmp_path, {"hac-merged"}, False, commands=[])
+
+        assert sorted(removed) == sorted(files)
+        assert not any(path.exists() for path in files.values())
+        assert all(path.exists() for path in others.values())
+        assert (tmp_path / "todo" / "stale-worktree-backups").is_dir()
+        assert (tmp_path / "todo" / "post-merge-backups").is_dir()
+        assert kept == []
+
+    def test_a_bean_with_more_slices_keeps_its_intent_and_coverage_but_loses_the_flow_log(self, tmp_path):
+        _bean(tmp_path, "0801", "in-progress")
+        files = _aged_todo_files(
+            tmp_path, "intent-0801-coh-slice-a.json", "intent-coverage-0801.json", "flow-coh-slice-a.log"
+        )
+
+        removed, kept = clean_workspace.clean_flow_todo_files(tmp_path, {"coh-slice-a"}, False, commands=[])
+
+        assert removed == ["flow-coh-slice-a.log"]
+        assert files["intent-0801-coh-slice-a.json"].exists()
+        assert files["intent-coverage-0801.json"].exists()
+        assert any("bean 0801 is in-progress" in line for line in kept)
+
+    def test_recent_or_live_flow_files_stay(self, tmp_path):
+        _bean(tmp_path, "0802", "completed")
+        files = _aged_todo_files(tmp_path, "intent-0802-hac-live.json", "flow-hac-live.log", "flow-hac-fresh.log")
+        _age(files["flow-hac-fresh.log"], 60)
+        command = "python .agents/skills/holon_flow/scripts/run_holon_flow.py todo/intent-0802-hac-live.json"
+
+        removed, kept = clean_workspace.clean_flow_todo_files(
+            tmp_path, {"hac-live", "hac-fresh"}, False, commands=[command]
+        )
+
+        assert removed == []
+        assert all(path.exists() for path in files.values())
+        assert len(kept) == 3
+
+    def test_the_guarded_sweep_keeps_intents_of_open_beans(self, tmp_path):
+        _bean(tmp_path, "0803", "todo")
+        _bean(tmp_path, "0804", "completed")
+        files = _aged_todo_files(tmp_path, "intent-0803-hac-next.json", "intent-0804-hac-done.json")
+
+        purged, _ = clean_workspace.clean_todo_files(tmp_path, dry_run=False, commands=[])
+
+        assert purged == ["intent-0804-hac-done.json"]
+        assert files["intent-0803-hac-next.json"].exists()

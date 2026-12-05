@@ -217,6 +217,22 @@ older intent timestamp) are bundled to `todo/stale-worktree-backups/` first and 
 intent held by a live `holon-flow-run-<slug>.lock` `flock`, a live flow process, a parked or active checkpoint, or an
 open PR, and leaves it in place. It finishes with `fetch --prune` and re-lists local refs, origin heads and worktrees.
 
+After the branches, the same run cleans the harness `todo/` and `.subagent/` for every PR whose intents were not refused
+(maintainer, 2026-12-05; bean 0756), through the guarded cleanup in `clean_workspace.py`:
+
+- the flow's own `todo/` files: `flow-<slug>.log` and its `.log.attemptN` files for the merged intent and its earlier
+  attempts, and, only when the bean is `completed` (or `scrapped`), `intent-<bean>-<slug>.json` and
+  `intent-coverage-<bean>*.json`; a bean that stays open (more slices to run) keeps both;
+- every other stale transient `todo/` file the guarded sweep already allows (skipped when any intent was refused);
+- the PR's `.subagent/<repo>_pr<N>_*` review artifacts and `.subagent/flow_<slug>_state.json`, archived into
+  `.subagent/<repo>_pr<N>_archive/`, with expired archives pruned after the retention window.
+
+It never removes a file a live or parked flow or a held run lock references, a file modified within
+`--todo-recent-hours` (default 24), a file of a bean that is not completed, audit reports and baselines, the backup
+directories (`stale-worktree-backups/`, `post-merge-backups/`) or `local-llm-eval_*` files. Copy its `TODO REMOVED`,
+`TODO KEPT`, `SUBAGENT REMOVED` and `SUBAGENT KEPT` lines into the post-merge report; a `could not remove` line fails
+the run like a `REMAINING` ref.
+
 - `PRUNED CLEAN` (exit 0): carry on.
 - `REFUSED` / `REMAINING` (non-zero exit): a branch of a merged intent remains. The post-merge is **not complete**:
   never report it complete. Report each `REFUSED` reason and `REMAINING` ref, resolve the cause (wait for the live run,

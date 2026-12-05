@@ -1,7 +1,9 @@
 import fcntl
 import json
+import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -61,7 +63,9 @@ def repos(tmp_path):
     git("branch", "flow-feat-x-v2", cwd=local)
     worktree = tmp_path / "flow-feat-x-v2"
     git("worktree", "add", "-q", str(worktree), HEAD_REF, cwd=local)
-    return {"origin": origin, "local": local, "worktree": worktree, "backups": tmp_path / "backups"}
+    harness = tmp_path / "harness"
+    (harness / "todo").mkdir(parents=True)
+    return {"origin": origin, "local": local, "worktree": worktree, "backups": tmp_path / "backups", "harness": harness}
 
 
 def local_branches(repos):
@@ -73,7 +77,19 @@ def origin_branches(repos):
 
 
 def run(repos, github, processes=(), extra=()):
-    argv = ["--repo", str(repos["local"]), "--pr", "7", "--backup-dir", str(repos["backups"]), *extra]
+    argv = [
+        "--repo",
+        str(repos["local"]),
+        "--pr",
+        "7",
+        "--backup-dir",
+        str(repos["backups"]),
+        "--harness-root",
+        str(repos["harness"]),
+        "--gh-repo",
+        "Holon-Agentic-Coder/holon-coherence",
+        *extra,
+    ]
     return post_merge_prune.main(argv, github=github, processes=list(processes))
 
 
@@ -183,3 +199,103 @@ def test_a_bare_unknown_repo_name_is_rejected(tmp_path, monkeypatch, capsys):
     code = post_merge_prune.main(["--repo", "holon-coherence", "--pr", "7"], github=FakeGitHub({}), processes=[])
     assert code == 2
     assert "apps/<repo>" in capsys.readouterr().err
+
+
+def aged(path, text="{}"):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    old = time.time() - 3 * 24 * 3600
+    os.utime(path, (old, old))
+    return path
+
+
+def bean(repos, bean_id, status):
+    beans = repos["harness"] / ".beans"
+    beans.mkdir(exist_ok=True)
+    (beans / f"holon-agentic-coder-ref-metadata-{bean_id}--x.md").write_text(f"---\nstatus: {status}\n---\n")
+
+
+def flow_files(repos):
+    todo = repos["harness"] / "todo"
+    subagent = repos["harness"] / ".subagent"
+    url = json.dumps({"status": "completed", "pr_url": "https://github.com/o/holon-coherence/pull/7"})
+    return {
+        "intent": aged(todo / "intent-0900-feat-x-v2.json"),
+        "earlier_intent": aged(todo / "intent-0900-feat-x.json"),
+        "coverage": aged(todo / "intent-coverage-0900.json"),
+        "log": aged(todo / "flow-feat-x-v2.log"),
+        "attempt": aged(todo / "flow-feat-x-v2.log.attempt1"),
+        "state": aged(subagent / "flow_feat-x-v2_state.json", url),
+        "review": aged(subagent / "holon-coherence_pr7_consensus_review_iter_1_abc.md"),
+    }
+
+
+def keepers(repos):
+    todo = repos["harness"] / "todo"
+    subagent = repos["harness"] / ".subagent"
+    (todo / "stale-worktree-backups").mkdir()
+    return {
+        "audit": aged(todo / "ecosystem-audit-report-2026-12-05T09-55-08Z-hac.json"),
+        "other_intent": aged(todo / "intent-0901-other.json"),
+        "other_review": aged(subagent / "holon-coherence_pr8_state.json"),
+        "foreign": aged(subagent / "local-llm-eval_pr7_state.json"),
+        "fresh_log": todo / "flow-feat-x.log",
+    }
+
+
+def test_a_merged_flow_of_a_completed_bean_loses_its_todo_and_subagent_files(repos, capsys):
+    bean(repos, "0900", "completed")
+    bean(repos, "0901", "todo")
+    files, kept = flow_files(repos), keepers(repos)
+    kept["fresh_log"].write_text("live")
+
+    assert run(repos, merged_pull()) == 0
+
+    out = capsys.readouterr().out
+    assert not any(path.exists() for path in files.values())
+    assert all(path.exists() for path in kept.values())
+    assert (repos["harness"] / "todo" / "stale-worktree-backups").is_dir()
+    archive = repos["harness"] / ".subagent" / "holon-coherence_pr7_archive"
+    assert (archive / "flow_feat-x-v2_state.json").exists()
+    for name in ("intent-0900-feat-x-v2.json", "intent-coverage-0900.json", "flow-feat-x-v2.log.attempt1"):
+        assert f"TODO REMOVED: {name}" in out
+    assert "TODO KEPT: flow-feat-x.log (modified within 24h)" in out
+    assert "SUBAGENT REMOVED: .subagent/holon-coherence_pr7_consensus_review_iter_1_abc.md" in out
+
+
+def test_a_bean_that_stays_open_keeps_its_intent_and_coverage(repos, capsys):
+    bean(repos, "0900", "in-progress")
+    files = flow_files(repos)
+
+    assert run(repos, merged_pull()) == 0
+
+    assert files["intent"].exists() and files["coverage"].exists()
+    assert not files["log"].exists()
+    assert "TODO KEPT: intent-coverage-0900.json (bean 0900 is in-progress)" in capsys.readouterr().out
+
+
+def test_a_refused_intent_keeps_every_todo_and_subagent_file(repos):
+    bean(repos, "0900", "completed")
+    files = flow_files(repos)
+    lock = repos["local"] / ".git" / "holon-flow-run-feat-x-v2.lock"
+    with lock.open("w") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        assert run(repos, merged_pull()) == 1
+    assert all(path.exists() for path in files.values())
+
+
+def test_dry_run_lists_todo_files_without_removing_them(repos, capsys):
+    bean(repos, "0900", "completed")
+    files = flow_files(repos)
+
+    assert run(repos, merged_pull(), extra=["--dry-run"]) == 0
+
+    assert all(path.exists() for path in files.values())
+    assert "TODO REMOVED: [dry-run] flow-feat-x-v2.log" in capsys.readouterr().out
+
+
+def test_the_post_merge_skill_cleans_todo_and_reports_it():
+    skill = (ROOT / ".agents" / "skills" / "post_pr_merge" / "SKILL.md").read_text()
+    step = skill.split("#### 4a.", 1)[1].split("#### 4b.", 1)[0]
+    assert "TODO REMOVED" in step and "SUBAGENT REMOVED" in step
+    assert "--harness-root" not in step

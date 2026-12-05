@@ -247,7 +247,36 @@ def build_parser():
     parser.add_argument("--gh-repo")
     parser.add_argument("--backup-dir", type=Path, default=DEFAULT_BACKUP_DIR)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--harness-root", type=Path, default=ROOT)
+    parser.add_argument("--todo-recent-hours", type=float, default=clean_workspace.DEFAULT_TODO_RECENT_HOURS)
     return parser
+
+
+def clean_transients(args, pr_states, slugs, processes, sweep):
+    root, dry_run, hours = args.harness_root, args.dry_run, args.todo_recent_hours
+    flow_removed, flow_kept = clean_workspace.clean_flow_todo_files(root, slugs, dry_run, hours, commands=processes)
+    swept = clean_workspace.clean_todo_files(root, dry_run, hours, commands=processes)[0] if sweep else []
+    subagent_kept = []
+    subagent_removed = clean_workspace.clean_subagent_files(
+        root,
+        dry_run,
+        lambda gh_repo, number: pr_states.get((gh_repo.rsplit("/", 1)[-1], number)),
+        archive=True,
+        recent_hours=hours,
+        scope=clean_workspace.SubagentScope(only_prs=frozenset(pr_states), only_slugs=frozenset(slugs)),
+        kept=subagent_kept,
+        commands=processes,
+    )
+    subagent_removed += clean_workspace.prune_archived_subagent_bundles(root, dry_run)
+    report = [f"TODO REMOVED: {name}" for name in flow_removed + swept]
+    report += [f"TODO KEPT: {name}" for name in flow_kept]
+    report += [f"SUBAGENT REMOVED: {name}" for name in subagent_removed]
+    report += [f"SUBAGENT KEPT: {name}" for name in subagent_kept]
+    if not flow_removed + swept:
+        report.append("TODO REMOVED: nothing")
+    for line in report:
+        print(line)
+    return not any("could not remove" in line for line in report)
 
 
 def main(argv=None, github=None, processes=None):
@@ -266,14 +295,20 @@ def main(argv=None, github=None, processes=None):
     open_heads = github.open_head_refs()
     failed = False
     targets = []
+    repo_key = (args.gh_repo or getattr(github, "gh_repo", None) or Path(repo).resolve().name).rsplit("/", 1)[-1]
+    pr_states, cleared_slugs = {}, set()
     for number in args.prs:
         prefix, problem = merged_prefix(github, number)
         if problem:
             print(f"REFUSED: {problem}")
             failed = True
             continue
-        for intent in gather_intents(repo, prefix):
-            reason = refusal(repo, intent, open_heads, processes)
+        intents = gather_intents(repo, prefix)
+        reasons = [refusal(repo, intent, open_heads, processes) for intent in intents]
+        if not any(reasons):
+            pr_states[(repo_key, str(number))] = github.pull(number)["state"]
+            cleared_slugs.update(intent.slug for intent in intents)
+        for intent, reason in zip(intents, reasons, strict=True):
             targets.append(intent)
             if reason:
                 print(f"REFUSED: {intent.prefix} (PR #{number}): {reason}")
@@ -284,14 +319,15 @@ def main(argv=None, github=None, processes=None):
                 print(f"would remove worktrees {[str(place) for place in intent.worktrees]}")
             else:
                 prune_intent(repo, intent, args.backup_dir)
+    transients_clean = clean_transients(args, pr_states, cleared_slugs, processes, sweep=not failed)
     if args.dry_run:
         print(f"DRY RUN: {len(targets)} intent(s) matched; nothing deleted")
-        return 1 if failed else 0
+        return 1 if failed or not transients_clean else 0
     left = remaining(repo, targets)
     for item in left:
         print(f"REMAINING: {item}")
-    if left or failed:
-        print("POST-MERGE PRUNE FAILED: branches of a merged intent remain; do not report the post-merge complete")
+    if left or failed or not transients_clean:
+        print("POST-MERGE PRUNE FAILED: a merged intent's branches or files remain; do not report the post-merge done")
         return 1
     print(f"PRUNED CLEAN: {len(targets)} intent(s) gone locally and on origin")
     return 0

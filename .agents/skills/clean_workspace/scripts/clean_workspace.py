@@ -29,6 +29,16 @@ DEFAULT_TODO_RECENT_HOURS = 24.0
 RUN_LOCK_PREFIX = "holon-flow-run-"
 _SLUG_INVALID_RE = re.compile(r"[^A-Za-z0-9_-]+")
 _PATH_NAME_CHARS = r"\w.+@~\-"
+PERMANENT_SUBAGENT_FILES = frozenset({".gitkeep", "coordination.json", "events.jsonl"})
+# why: local-llm-eval keeps its review artifacts here too; it is a separate project this cleanup leaves alone.
+FOREIGN_SUBAGENT_PREFIXES = ("local-llm-eval_",)
+FINISHED_PR_STATES = ("MERGED", "CLOSED")
+SUBAGENT_PR_FILE = re.compile(r"^([a-zA-Z0-9-]+)_pr(\d+)_")
+SUBAGENT_ARCHIVE_DIR = re.compile(r"^[a-zA-Z0-9-]+_pr\d+_archive$")
+FLOW_STATE_FILE = re.compile(r"^flow_(.+)_state\.json$")
+PR_URL = re.compile(r"github\.com/[^/]+/([^/]+)/pull/(\d+)")
+CLOSED_BEAN_STATUSES = ("completed", "scrapped")
+ATTEMPT_LOG = re.compile(r"\.log\.attempt\d+$")
 
 
 def format_rel(path: Path, root: Path | None) -> str:
@@ -106,18 +116,7 @@ def get_pr_status_by_number(gh_repo: str, pr_num: str) -> str | None:
 
 
 def is_permanent_subagent_file(filename: str) -> bool:
-    """Check if a file in .subagent/ is a permanent state file."""
-    if filename == ".gitkeep":
-        return True
-    if filename == "coordination.json" or filename.endswith("_coordination.json"):
-        return True
-    if filename.endswith("_state.json"):
-        return True
-    if filename.endswith("_loop_history.md"):
-        return True
-    if filename.endswith("_posted_review.md"):
-        return True
-    return "_consensus_review_" in filename
+    return filename in PERMANENT_SUBAGENT_FILES
 
 
 def get_merged_intent_trees(gh_repo: str, repo_worktree: Path) -> set[str]:
@@ -519,83 +518,139 @@ def clean_orphaned_dirs(bare_dir: Path, apps_dir: Path, dry_run: bool, root: Pat
     return purged
 
 
+@dataclass(frozen=True)
+class SubagentScope:
+    only_prs: frozenset[tuple[str, str]] | None = None
+    only_slugs: frozenset[str] | None = None
+    keep_prs: frozenset[tuple[str, str]] = frozenset()
+    keep_slugs: frozenset[str] = frozenset()
+
+    @property
+    def targeted(self) -> bool:
+        return self.only_prs is not None or self.only_slugs is not None
+
+
+def _subagent_dirs(root: Path) -> list[Path]:
+    return [
+        root / ".subagent",
+        root / "apps" / "holon-agentic-coder" / "main" / ".subagent",
+        root / "apps" / "holon-coherence" / "main" / ".subagent",
+    ]
+
+
+def _mtime(path: Path) -> float:
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return time.time()
+
+
+def _flow_state_pr(path: Path) -> tuple[str, str] | None:
+    data = _read_checkpoint_json(path)
+    if not data:
+        return None
+    match = PR_URL.search(str(data.get("pr_url") or ""))
+    return (match.group(1), match.group(2)) if match else None
+
+
+def _flow_state_is_parked(path: Path) -> bool:
+    data = _read_checkpoint_json(path) or {}
+    return data.get("status") in ("parked", "blocked", "running") or bool(data.get("parked_stage"))
+
+
+def _is_referenced(name: str, protection: "TodoProtection") -> bool:
+    if any(name in text for text in protection.referencing_texts):
+        return True
+    return any(name in command for command in protection.commands if "clean_workspace.py" not in command)
+
+
 def clean_subagent_files(
     root: Path,
     dry_run: bool,
     pr_status_fn: Callable[[str, str], str | None] | None = None,
     archive: bool = False,
+    recent_hours: float = DEFAULT_TODO_RECENT_HOURS,
+    retention_days: int = DEFAULT_ARCHIVE_RETENTION_DAYS,
+    scope: SubagentScope | None = None,
+    kept: list[str] | None = None,
+    commands: list[str] | None = None,
+    now_ts: float | None = None,
 ) -> list[str]:
-    """Prune or archive stale PR review and intermediate files in .subagent/.
-
-    When archive=True (Bean 0108), completed intermediate artifacts for closed/merged
-    PRs are relocated into `.subagent/<repo>_pr<N>_archive/<filename>` instead of
-    being unlinked immediately. Permanent audit receipts (`_state.json`,
-    `_coordination.json`, `_loop_history.md`, `_posted_review.md`, `_consensus_review_*`)
-    always remain intact in `.subagent/`.
-    """
-    if pr_status_fn is None:
-        pr_status_fn = get_pr_status_by_number
-
-    processed: list[str] = []
-    subagent_dirs = [
-        root / ".subagent",
-        root / "apps" / "holon-agentic-coder" / "main" / ".subagent",
-        root / "apps" / "holon-coherence" / "main" / ".subagent",
-    ]
+    pr_status_fn = pr_status_fn or get_pr_status_by_number
+    scope = scope or SubagentScope()
+    kept = kept if kept is not None else []
+    now_ts = time.time() if now_ts is None else now_ts
+    protection = _todo_protection(root, recent_hours, commands=commands)
     pr_cache: dict[tuple[str, str], str | None] = {}
 
-    for s_dir in subagent_dirs:
-        if not s_dir.exists() or not s_dir.is_dir():
+    def pr_state(key: tuple[str, str]) -> str | None:
+        if key not in pr_cache:
+            pr_cache[key] = pr_status_fn(REPO_MAP.get(key[0], f"Holon-Agentic-Coder/{key[0]}"), key[1])
+        return pr_cache[key]
+
+    def finished_pr_verdict(key: tuple[str, str] | None) -> str | None:
+        if key is None:
+            return "no pull request recorded"
+        if key in scope.keep_prs:
+            return f"held: {key[0]}#{key[1]}"
+        state = pr_state(key)
+        return None if state in FINISHED_PR_STATES else f"{key[0]}#{key[1]} is {state or 'unknown'}"
+
+    processed: list[str] = []
+    for s_dir in _subagent_dirs(root):
+        if not s_dir.is_dir():
             continue
         for f in sorted(s_dir.iterdir()):
-            if not f.is_file():
+            if not f.is_file() or is_permanent_subagent_file(f.name) or f.name.startswith(FOREIGN_SUBAGENT_PREFIXES):
                 continue
-            if is_permanent_subagent_file(f.name):
-                continue
-
-            # Extract repo and PR number
-            m = re.search(r"^([a-zA-Z0-9-]+)_pr(\d+)_", f.name)
-            if m:
-                repo_key = m.group(1)
-                pr_num = m.group(2)
-                gh_repo = REPO_MAP.get(repo_key, f"Holon-Agentic-Coder/{repo_key}")
-                cache_key = (gh_repo, pr_num)
-                if cache_key not in pr_cache:
-                    pr_cache[cache_key] = pr_status_fn(gh_repo, pr_num)
-                pr_state = pr_cache[cache_key]
-
-                # Protect active or unknown PR files
-                if pr_state not in ("MERGED", "CLOSED"):
+            pr_match = SUBAGENT_PR_FILE.match(f.name)
+            state_match = FLOW_STATE_FILE.match(f.name)
+            if pr_match:
+                key = (pr_match.group(1), pr_match.group(2))
+                if scope.only_prs is not None and key not in scope.only_prs:
                     continue
-            else:
-                # If file is not associated with a PR, preserve it to protect active session state
+            elif state_match:
+                slug = state_match.group(1)
+                if scope.only_slugs is not None and slug not in scope.only_slugs:
+                    continue
+                key = _flow_state_pr(f)
+            elif scope.targeted:
                 continue
-
-            rel_path = format_rel(f, root)
-            if archive:
-                archive_dir = s_dir / f"{repo_key}_pr{pr_num}_archive"
-                dest_file = archive_dir / f.name
-                rel_dest = format_rel(dest_file, root)
-                if dry_run:
-                    processed.append(f"[dry-run] {rel_path} -> {rel_dest}")
-                else:
-                    try:
-                        archive_dir.mkdir(parents=True, exist_ok=True)
-                        shutil.move(str(f), str(dest_file))
-                        processed.append(f"{rel_path} -> {rel_dest}")
-                    except OSError:
-                        # Ignore filesystem errors if file cannot be archived or moved
-                        pass
             else:
-                if dry_run:
-                    processed.append(f"[dry-run] {rel_path}")
+                key = None
+            rel_path = format_rel(f, root)
+            reason = None
+            if _mtime(f) > now_ts - recent_hours * 3600:
+                reason = f"modified within {recent_hours:g}h"
+            elif _is_referenced(f.name, protection):
+                reason = "referenced by a live flow, lock or checkpoint"
+            elif state_match and (
+                slug in scope.keep_slugs or _expand_slugs({slug}) & protection.slugs or _flow_state_is_parked(f)
+            ):
+                reason = "held, live or parked flow"
+            elif pr_match or state_match:
+                reason = finished_pr_verdict(key)
+            elif _mtime(f) > now_ts - retention_days * 86400:
+                reason = f"stray file within the {retention_days}d retention window"
+            if reason:
+                kept.append(f"{rel_path} ({reason})")
+                continue
+            destination = None
+            if archive and key is not None:
+                destination = s_dir / f"{key[0]}_pr{key[1]}_archive" / f.name
+            label = f"{rel_path} -> {format_rel(destination, root)}" if destination else rel_path
+            if dry_run:
+                processed.append(f"[dry-run] {label}")
+                continue
+            try:
+                if destination:
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(f), str(destination))
                 else:
-                    try:
-                        f.unlink()
-                        processed.append(rel_path)
-                    except OSError:
-                        # Ignore filesystem errors if file was already deleted or cannot be unlinked
-                        pass
+                    f.unlink()
+                processed.append(label)
+            except OSError as error:
+                kept.append(f"{rel_path} (could not remove: {error})")
     return processed
 
 
@@ -614,17 +669,13 @@ def prune_archived_subagent_bundles(
     cutoff_ts = now_ts - (retention_days * 86400)
 
     pruned: list[str] = []
-    subagent_dirs = [
-        root / ".subagent",
-        root / "apps" / "holon-agentic-coder" / "main" / ".subagent",
-        root / "apps" / "holon-coherence" / "main" / ".subagent",
-    ]
-
-    for s_dir in subagent_dirs:
-        if not s_dir.exists() or not s_dir.is_dir():
+    for s_dir in _subagent_dirs(root):
+        if not s_dir.is_dir():
             continue
         for item in sorted(s_dir.iterdir()):
-            if not item.is_dir() or not re.match(r"^[a-zA-Z0-9-]+_pr\d+_archive$", item.name):
+            if not item.is_dir() or not SUBAGENT_ARCHIVE_DIR.match(item.name):
+                continue
+            if item.name.startswith(FOREIGN_SUBAGENT_PREFIXES):
                 continue
 
             for archived_file in sorted(item.iterdir()):
@@ -668,6 +719,7 @@ class TodoProtection:
     referencing_texts: list[str]
     commands: list[str]
     recent_after: float
+    live_bean_ids: frozenset[str] = frozenset()
 
 
 def _flow_commands(commands: list[str]) -> list[str]:
@@ -701,8 +753,8 @@ def _checkpoint_texts(wt_path: Path) -> list[str]:
     return [_read_text_or_empty(cp) for cp in sorted(flow_dir.glob("checkpoint-*.json"))]
 
 
-def _todo_protection(root: Path, recent_hours: float) -> TodoProtection:
-    commands = _list_process_commands()
+def _todo_protection(root: Path, recent_hours: float, commands: list[str] | None = None) -> TodoProtection:
+    commands = _list_process_commands() if commands is None else commands
     raw_slugs: set[str] = set()
     referencing_texts: list[str] = []
     if _has_active_or_parked_checkpoint(root):
@@ -741,16 +793,39 @@ def _todo_protection(root: Path, recent_hours: float) -> TodoProtection:
                 bean_ids.add(intent_path.name.removeprefix("intent-")[:4])
     return TodoProtection(
         slugs=slugs,
-        bean_ids=bean_ids,
+        bean_ids=bean_ids | _open_bean_ids(root),
+        live_bean_ids=frozenset(bean_ids),
         referencing_texts=referencing_texts,
         commands=commands,
         recent_after=time.time() - recent_hours * 3600,
     )
 
 
+def bean_status(root: Path, bean_id: str) -> str | None:
+    for bean_path in sorted((root / ".beans").glob(f"*-{bean_id}--*.md")):
+        match = re.search(r"^status:\s*(\S+)", _read_text_or_empty(bean_path), re.MULTILINE)
+        if match:
+            return match.group(1).strip("'\"")
+    return None
+
+
+def _open_bean_ids(root: Path) -> set[str]:
+    open_ids: set[str] = set()
+    beans_dir = root / ".beans"
+    if not beans_dir.is_dir():
+        return open_ids
+    for bean_path in beans_dir.glob("*-[0-9][0-9][0-9][0-9]--*.md"):
+        match = re.search(r"-([0-9]{4})--", bean_path.name)
+        status = re.search(r"^status:\s*(\S+)", _read_text_or_empty(bean_path), re.MULTILINE)
+        if match and (not status or status.group(1).strip("'\"") not in CLOSED_BEAN_STATUSES):
+            open_ids.add(match.group(1))
+    return open_ids
+
+
 def _todo_candidate_slugs(todo_path: Path) -> set[str]:
     raw: set[str] = set()
-    stem = todo_path.stem
+    stem = re.sub(r"\.log(\.attempt\d+)?$", "", todo_path.name)
+    stem = stem.removesuffix(todo_path.suffix) if stem == todo_path.name else stem
     for prefix in ("intent-", "flow-"):
         stem = stem.removeprefix(prefix)
     if stem:
@@ -794,8 +869,16 @@ def _is_protected_todo_file(todo_path: Path, protection: TodoProtection) -> bool
     return False
 
 
+def _is_transient_todo_file(item: Path) -> bool:
+    if not item.is_file():
+        return False
+    if item.name.startswith("intent-") or ATTEMPT_LOG.search(item.name):
+        return True
+    return item.suffix in (".tmp", ".log", ".bak")
+
+
 def clean_todo_files(
-    root: Path, dry_run: bool, recent_hours: float = DEFAULT_TODO_RECENT_HOURS
+    root: Path, dry_run: bool, recent_hours: float = DEFAULT_TODO_RECENT_HOURS, commands: list[str] | None = None
 ) -> tuple[list[str], list[str]]:
     todo_dir = root / "todo"
     purged: list[str] = []
@@ -804,14 +887,13 @@ def clean_todo_files(
     if not todo_dir.exists() or not todo_dir.is_dir():
         return purged, preserved
 
-    protection = _todo_protection(root, recent_hours)
-    for item in todo_dir.iterdir():
+    protection = _todo_protection(root, recent_hours, commands=commands)
+    for item in sorted(todo_dir.iterdir()):
         if item.name == ".gitkeep" or item.name.startswith("bean-triage-"):
             preserved.append(item.name)
             continue
 
-        is_transient = item.is_file() and (item.name.startswith("intent-") or item.suffix in (".tmp", ".log", ".bak"))
-        if not is_transient or _is_protected_todo_file(item, protection):
+        if not _is_transient_todo_file(item) or _is_protected_todo_file(item, protection):
             preserved.append(item.name)
             continue
 
@@ -825,6 +907,75 @@ def clean_todo_files(
                 pass
 
     return purged, preserved
+
+
+def _flow_todo_candidates(todo_dir: Path, slugs: set[str]) -> tuple[list[Path], set[str]]:
+    expanded = _expand_slugs(slugs)
+    flow_files: list[Path] = []
+    bean_ids: set[str] = set()
+    for item in sorted(todo_dir.iterdir()):
+        if not item.is_file():
+            continue
+        is_log = item.name.startswith("flow-") and (item.suffix == ".log" or ATTEMPT_LOG.search(item.name))
+        is_intent = re.match(r"^intent-([0-9]{4})-", item.name) and item.suffix == ".json"
+        if (is_log or is_intent) and _todo_candidate_slugs(item) & expanded:
+            flow_files.append(item)
+            if is_intent:
+                bean_ids.add(item.name[len("intent-") : len("intent-") + 4])
+    return flow_files, bean_ids
+
+
+def clean_flow_todo_files(
+    root: Path,
+    slugs: set[str],
+    dry_run: bool,
+    recent_hours: float = DEFAULT_TODO_RECENT_HOURS,
+    commands: list[str] | None = None,
+) -> tuple[list[str], list[str]]:
+    removed: list[str] = []
+    kept: list[str] = []
+    todo_dir = root / "todo"
+    if not slugs or not todo_dir.is_dir():
+        return removed, kept
+    protection = _todo_protection(root, recent_hours, commands=commands)
+    for slug in sorted(slugs):
+        slug_removed, slug_kept = _clean_one_flow_todo(root, todo_dir, slug, dry_run, recent_hours, protection)
+        removed += slug_removed
+        kept += slug_kept
+    return removed, kept
+
+
+def _clean_one_flow_todo(
+    root: Path, todo_dir: Path, slug: str, dry_run: bool, recent_hours: float, protection: TodoProtection
+) -> tuple[list[str], list[str]]:
+    removed: list[str] = []
+    kept: list[str] = []
+    flow_files, bean_ids = _flow_todo_candidates(todo_dir, {slug})
+    live_bean = bean_ids & protection.live_bean_ids
+    coverage = [
+        item
+        for bean_id in sorted(bean_ids)
+        for item in sorted(todo_dir.glob(f"intent-coverage-{bean_id}*.json"))
+        if re.match(rf"^intent-coverage-{bean_id}(?![0-9])", item.name)
+    ]
+    for item in flow_files + coverage:
+        bean_match = re.match(r"^intent-(?:coverage-)?([0-9]{4})", item.name)
+        status = bean_status(root, bean_match.group(1)) if bean_match else None
+        if bean_match and status not in CLOSED_BEAN_STATUSES:
+            kept.append(f"{item.name} (bean {bean_match.group(1)} is {status or 'missing'})")
+        elif _is_recently_modified(item, protection.recent_after):
+            kept.append(f"{item.name} (modified within {recent_hours:g}h)")
+        elif live_bean or _is_protected_todo_file(item, protection):
+            kept.append(f"{item.name} (referenced by a live or parked flow or held lock)")
+        elif dry_run:
+            removed.append(f"[dry-run] {item.name}")
+        else:
+            try:
+                item.unlink()
+                removed.append(item.name)
+            except OSError as error:
+                kept.append(f"{item.name} (could not remove: {error})")
+    return removed, kept
 
 
 def _run_lock_slugs(lock_path: Path) -> set[str]:
@@ -919,6 +1070,19 @@ def main() -> None:
         help="Retention period in days for archived .subagent intermediate bundles (default: 30)",
     )
     parser.add_argument(
+        "--keep-pr",
+        action="append",
+        default=[],
+        metavar="REPO#N",
+        help="Keep .subagent/ artifacts of this pull request (e.g. holon-coherence#124); repeatable",
+    )
+    parser.add_argument(
+        "--keep-slug",
+        action="append",
+        default=[],
+        help="Keep .subagent/flow_<slug>_state.json of this flow; repeatable",
+    )
+    parser.add_argument(
         "--todo-recent-hours",
         type=float,
         default=DEFAULT_TODO_RECENT_HOURS,
@@ -988,12 +1152,27 @@ def main() -> None:
     # 2. Subagent cleanups
     if clean_all or args.subagent_only:
         print("\n▶ Auditing .subagent review artifacts...")
-        purged_subagent = clean_subagent_files(root, args.dry_run, archive=args.archive)
+        kept_subagent: list[str] = []
+        scope = SubagentScope(
+            keep_prs=frozenset(tuple(ref.split("#", 1)) for ref in args.keep_pr if "#" in ref),
+            keep_slugs=frozenset(args.keep_slug),
+        )
+        purged_subagent = clean_subagent_files(
+            root,
+            args.dry_run,
+            archive=args.archive,
+            recent_hours=args.todo_recent_hours,
+            retention_days=args.retention_days,
+            scope=scope,
+            kept=kept_subagent,
+        )
         if purged_subagent:
-            action_label = "Archived" if args.archive else "Cleaned"
+            action_label = "Archived or removed" if args.archive else "Cleaned"
             print(f"  • {action_label} {len(purged_subagent)} file(s): {', '.join(purged_subagent)}")
         else:
             print("  • .subagent directories are already clean.")
+        if kept_subagent:
+            print(f"  • Kept {len(kept_subagent)} file(s): {', '.join(kept_subagent)}")
 
         pruned_archives = prune_archived_subagent_bundles(root, args.dry_run, retention_days=args.retention_days)
         if pruned_archives:

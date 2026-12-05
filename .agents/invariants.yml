@@ -403,6 +403,20 @@ invariants:
       - "test:tests/test_post_merge_prune.py::test_a_branch_that_survives_deletion_fails_the_post_check"
       - "test:tests/test_post_merge_prune.py::test_a_held_run_lock_refuses_the_intent_and_fails_closed"
       - "test:tests/test_post_merge_prune.py::test_the_post_merge_skill_runs_the_prune_script"
+  - id: "post-merge-transients-cleaned"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/post_merge_prune.py"
+      - "script:.agents/skills/clean_workspace/scripts/clean_workspace.py"
+      - "test:tests/test_post_merge_prune.py::test_a_merged_flow_of_a_completed_bean_loses_its_todo_and_subagent_files"
+      - "test:tests/test_post_merge_prune.py::test_a_bean_that_stays_open_keeps_its_intent_and_coverage"
+      - "test:tests/test_post_merge_prune.py::test_a_refused_intent_keeps_every_todo_and_subagent_file"
+      - "test:tests/test_post_merge_prune.py::test_the_post_merge_skill_cleans_todo_and_reports_it"
+      - "test:tests/test_post_merge_prune.py::test_dry_run_lists_todo_files_without_removing_them"
   - id: "flow-refuses-red-base"
     agents_rules: []
     status: "enforced"

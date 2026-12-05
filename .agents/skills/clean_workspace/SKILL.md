@@ -90,13 +90,16 @@ scratchpad files across the Holon Agentic Coder ecosystem.
    - **STRICT PRESERVATION INVARIANT**:
      - `.subagent/.gitkeep`: Must **NEVER** be deleted.
      - **Active PR Files**: Any review artifacts belonging to open PRs (or unresolved loops) must **NEVER** be deleted.
-     - **Permanent State Files**: Across all PRs (even merged/closed), essential loop state files must be preserved:
-       `*_state.json`, `*_coordination.json` (and legacy `coordination.json`), `*_loop_history.md`,
-       `*_posted_review.md`, and final consensus reports (`*_consensus_review_*.md`).
-   - **PRUNABLE ARTIFACTS**:
-     - Only when an associated PR is verified as `MERGED` or `CLOSED`, non-permanent intermediate reviewer drafts and
-       ephemeral diff dumps (e.g. `*_reviewer_*_iter_*.md`, `*_diff.txt`, `*_meta.json`) may be safely pruned or moved
-       to archive directories.
+     - **Harness-wide files**: `coordination.json` and `events.jsonl` are never removed.
+     - **Recent, live and foreign files**: anything modified within `--todo-recent-hours` (default 24), referenced by a
+       live or parked flow, checkpoint or held run lock, held with `--keep-pr <repo>#<N>` / `--keep-slug <slug>`, or
+       named `local-llm-eval_*` (a separate project) stays.
+   - **PRUNABLE ARTIFACTS** (maintainer, 2026-12-05; bean 0756):
+     - Every `<repo>_pr<N>_*` artifact (state, coordination, loop history, posted review, consensus and resolver
+       iterations, diffs) once PR `<N>` is verified `MERGED` or `CLOSED`.
+     - `flow_<slug>_state.json` once the PR its `pr_url` names is `MERGED` or `CLOSED` and the flow is not parked.
+     - Stray one-off files (install logs, `ci_iter*.log`, `flow_*.log`, PR body drafts, patches) older than the
+       `--retention-days` window; they are deleted, not archived.
 
 8. **`todo/` Scratchpad Tidy & Strict Preservation Invariant**: The `todo/` directory is a local, git-ignored scratchpad
    for transient notes, flow intents, and agent drafts.
@@ -383,21 +386,21 @@ fi
 
 ### Phase 7: Clean or Archive Stale `.subagent/` Review Files
 
-Clean up or archive stale intermediate multi-agent review artifacts from merged/closed PRs while strictly preserving
-active review loops and permanent state files:
+Clean up or archive the review artifacts and flow state files of merged/closed PRs while strictly preserving open PRs,
+live or parked flows and recently modified files:
 
 ```bash
-# Relocate completed intermediate artifacts for closed/merged PRs into .subagent/<repo>_pr<N>_archive/
+# Relocate the artifacts of closed/merged PRs into .subagent/<repo>_pr<N>_archive/
 # and prune archived intermediate bundles older than 30 days:
 python3 .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-only --archive --retention-days 30
 
-# Or delete completed intermediate files immediately:
+# Or delete them immediately:
 python3 .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-only
 ```
 
 > [!CAUTION] **Strict Preservation Rule**: Never run blanket deletion commands (such as `rm -rf .subagent/*` or
-> `find .subagent -type f -delete`). Active PR review loops and permanent state files (`*_state.json`,
-> `*_coordination.json`, `*_loop_history.md`, `*_posted_review.md`, and consensus reports) must remain intact.
+> `find .subagent -type f -delete`). Open PR review loops, live or parked flow state files and `coordination.json` /
+> `events.jsonl` must remain intact.
 
 ---
 
