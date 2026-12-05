@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-05T11:50:39Z
-updated_at: 2026-12-05T14:16:04Z
+updated_at: 2026-12-05T15:08:48Z
 ---
 
 ## Notes
@@ -29,6 +29,13 @@ reach main.
   origin/main d2c8d6a52: standalone holon calibrate-follow-up command (AC2) in new files only. AC1 and AC3 deferred to
   slice 2 (files held by flow hac-stage5-merged-pr-finish, bean 0716, which adds the PR-state read); AC4 is the harness
   run after merge.
+- 2026-12-05T15:08:48Z: Dedupe (merged-head CI gate refusal "CI on merged head ... is unknown" when a PR merges just
+  before Stage 5, coherence #124 / flow coh-split-ab-test-command): covered here by AC1, not a new bean. PR #608
+  (bean 0716) fixed only the merged-PR finish path (publish + mergeability probe); slice 1 (flow
+  hac-merged-pr-calib-follow-up, plan P-1796480221) touches only new modules and adds the standalone calibrate-follow-up
+  command, so the gate in flow/stages/calibrate.py still refuses until slice 2 lands AC1. Slice 2 must make the PR-state
+  read run before the merged-head CI gate and the conflict-gate push, so a MERGED PR never reaches the 'CI unknown'
+  wait.
 
 ## Acceptance
 
