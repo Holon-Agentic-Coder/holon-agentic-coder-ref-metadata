@@ -3,14 +3,14 @@
 title:
   "HAC test pollution: patching sandbox_executor.flow.run_review_loop_cli pins the lazy export and breaks
   test_flow_default_branch_worktree review --local tests"
-status: todo
+status: in-progress
 type: bug
 priority: critical
 tags:
   - holon-agentic-coder
   - tests
 created_at: 2026-12-05T11:14:32Z
-updated_at: 2026-12-05T11:14:32Z
+updated_at: 2026-12-05T12:01:04Z
 ---
 
 ## Notes
@@ -43,5 +43,9 @@ Found while driving the main-red batch fix (PR #597).
 
 - `uv run pytest apps/sandbox-executor/tests/test_preflight.py apps/sandbox-executor/tests/test_flow_default_branch_worktree.py`
   passes, and the `Workspace survival` canary is green.
+
+- launched 2026-12-05T12:08:06Z: flow hac-review-cli-patch-pollution (claude-agent/opus, --main-red-fix 0737); fix =
+  _run_direct patches the looked-up name sandbox_executor.flow.run_review_loop_cli. Repro confirmed on 268a5962 (2
+  failed); main CI on 268a5962 red only on Test - Stress / Workspace survival with these 2 tests.
 
 ## Resolution
