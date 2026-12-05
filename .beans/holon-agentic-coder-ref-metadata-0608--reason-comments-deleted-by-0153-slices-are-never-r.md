@@ -8,7 +8,7 @@ tags:
   - self-explaining-code
   - holon-flow
 created_at: 2026-11-27T04:43:38Z
-updated_at: 2026-12-05T10:06:03Z
+updated_at: 2026-12-05T13:34:46Z
 ---
 
 ## Evidence (audit 2026-11-27T04:43Z, PRs #396, #393, #392, #390, #389, #385, #384, #382, #383, #380)
@@ -140,6 +140,17 @@ updated_at: 2026-12-05T10:06:03Z
 - Progress (`2026-12-05T10:05:49Z`): [HAC PR #593](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/593)
   (`f3ecb5fdb8`) (`hac-restore-why-comments`, READY) merged 2026-12-05: lost reason comments from earlier 0153 slices
   restored as `# why:` comments. Remaining: AC 3 (slice PR bodies report reasons kept and deleted).
+- 2026-12-05T13:34:46Z: Slice 9 launch (coh-restore-why-src-batch1, holon-coherence, claude-agent/claude-opus-5-5):
+  restores 13 reasons deleted by coherence self-doc commits 734e557/9c9310f/4469abc as '# why:' in ca_generator.py,
+  host_local.py, commands/web_token.py, proxy/steps/{apply_cache,record_metrics}.py, proxy/timing.py; comment-only,
+  inline on the zero-headroom ca_generator.py (203/203) and record_metrics.py (216/216). Deferred: metrics_math.py
+  reasons deleted by coherence #46 (5f7d6bb; MIN_STREAMING_WINDOW_SEC 'cannot yield a credible tok/s value',
+  positive_seconds None-not-0.0, decode non-streaming, tail-prefill fully cached) wait for coherence PR #133, which
+  removes the why-less allowlist in tests/test_metrics_aggregation.py that would reject a '# why:' there (CF-0081
+  pattern); launch that slice after #133 merges. Overlap check: disjoint from open PRs #130-#134 and every local flow-*
+  plan touch set (incl. 0743-v2). intent-check: 0 missing; advisory companions (package **init** re-exports, test
+  importers, co-changes) excluded because the edit is comment-only and AST-identical. A full coherence-wide measure of
+  other lost reasons is not done yet (heuristic scan found more in tests/ and other src modules).
 
 ## Resolution
 
