@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0543
 title: "Derive flow/lazy_exports.py from the flow modules instead of hand-editing a hub file"
-status: todo
+status: completed
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - admission
   - holon-agentic-coder
 created_at: 2026-11-26T21:10:00Z
-updated_at: 2026-12-04T05:28:54Z
+updated_at: 2026-12-05T10:06:01Z
 ---
 
 ## Problem
@@ -73,3 +73,9 @@ current table byte for byte.
   log: todo/flow-hac-derive-lazy-exports.log.
 - resumed 2026-12-04T05:28:49Z: blocker PR #574 merged 2026-12-04T05:19:31Z; flow resumed from checkpoint (claude-agent
   claude-opus-5-5, --no-wait-on-overlap).
+
+## Resolution
+
+Delivered via [HAC PR #579](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/579) (`9bcdb8d855`), merged
+2026-12-05: the flow package lazy-export map is derived from the flow modules with a regeneration test instead of hand
+edits. all 5 stages completed, `pr_readiness.py --record` = `READY` (consensus, calibration and CI gates ok).

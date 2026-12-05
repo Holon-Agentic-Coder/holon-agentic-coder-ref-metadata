@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:17:02Z
-updated_at: 2026-12-04T05:45:37Z
+updated_at: 2026-12-05T10:06:01Z
 ---
 
 ## Notes
@@ -36,5 +36,13 @@ holding coherence Verification at 8.6.
     `tests/test_proxy_lifecycle.py`; shrink the allowlist to empty as each lands.
   - Consolidate the duplicated `_Recorder` test helper (now defined in `tests/test_build_image.py`,
     `tests/test_pre_commit_check.py` and `tests/commands/test_stop.py`) into one shared fixture.
+- Progress (`2026-12-05T10:05:49Z`):
+  [coherence PR #112](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/112) (`73d257d10e`)
+  (`coh-pytest-only-b2`, READY) merged 2026-12-05: 10 more test modules plus `docs/methods/openbrain_memory.md` migrated
+  off unittest, shared `tests/recorder.py` Recorder replaces three `_Recorder` copies, allowlist shrunk to 5. Remaining
+  (final batch, `todo/intent-0706-coh-pytest-only-b3.json`): `tests/commands/test_docker_ops.py`,
+  `tests/commands/test_runner.py`, `tests/commands/test_start.py`, `tests/test_cli.py`, `tests/test_proxy_lifecycle.py`.
+  The never-started `flow-coh-pytest-only-b3` worktree (at stale `63993a5`, no commits, no checkpoint) was removed;
+  relaunch from current main.
 
 ## Resolution

@@ -10,7 +10,7 @@ tags:
   - docker
   - secrets
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T03:18:18Z
+updated_at: 2026-12-05T10:06:03Z
 ---
 
 ## Problem
@@ -106,3 +106,8 @@ verification (excluded in `todo/intent-coverage-0532.json`).
   pruned worktree `flow-hac-docker-resource-limits`. AC 1 (`--memory`, `--cpus`, `--pids-limit`, and
   `/tmp/intent.json:ro`) is now complete; bean stays `in-progress` for remaining `local_llm` config modes, `git.py` `--`
   terminators, and `Dockerfile` SHA256 pin.
+
+- Progress (`2026-12-05T10:05:49Z`): [HAC PR #589](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/589)
+  (`067067b4d7`) (`hac-container-hardening`, READY) merged 2026-12-05: both Dockerfile base images pinned to OCI index
+  digests with tests keeping every external FROM digest-pinned. Remaining: `local_llm` config file modes, `git.py` `--`
+  terminators, and verifying any remote installer by pinned version and SHA256 if still present.

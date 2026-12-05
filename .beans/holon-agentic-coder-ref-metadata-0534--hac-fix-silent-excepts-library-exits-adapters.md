@@ -9,7 +9,7 @@ tags:
   - resilience
   - error-handling
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-04T02:39:53Z
+updated_at: 2026-12-05T10:06:02Z
 ---
 
 ## Problem
@@ -111,3 +111,8 @@ modules call `sys.exit(1)` instead of raising domain exceptions, `GitHubAdapter`
   `silent_except_pass` sites in `turns.py` and `scripts/pre_commit_check.py` (`silent_except_pass == 0`). Worktree
   `flow-hac-zero-silent-except-pass`, local/remote `I-1796336788-hac-zero-silent-except-pass/*` branches, and state file
   pruned; library `sys.exit(1)` removal in `agent_runner.py` and `launcher/mounts.py` stays open on this bean.
+
+- Progress (`2026-12-05T10:05:49Z`): [HAC PR #577](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/577)
+  (`304878a232`) (`hac-library-sys-exit`, READY) merged 2026-12-05: 12 library `sys.exit` calls replaced by
+  `exit_errors.py` domain exceptions handled once in `cli/main.py`, guard `tests/test_library_sys_exit_guard.py`.
+  Remaining for AC 2: `agent_runner.py` lines 384 and 661 (`sys.exit(1)`), held in the guard's pending set.

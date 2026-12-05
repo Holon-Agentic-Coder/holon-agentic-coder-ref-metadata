@@ -8,7 +8,7 @@ tags:
   - self-explaining-code
   - holon-flow
 created_at: 2026-11-27T04:43:38Z
-updated_at: 2026-12-03T00:43:19Z
+updated_at: 2026-12-05T10:06:03Z
 ---
 
 ## Evidence (audit 2026-11-27T04:43Z, PRs #396, #393, #392, #390, #389, #385, #384, #382, #383, #380)
@@ -136,6 +136,10 @@ updated_at: 2026-12-03T00:43:19Z
     (`plans/I-1796253989-hac-restore-why-src-batch3/P-1796254012-CLA-CO5.5_calibration.md`), `16/16` CI checks
     `SUCCESS`.
 - Bean stays `in-progress` only for AC 3 (the `0153` intent template / PR-body rule reporting reasons kept and deleted).
+
+- Progress (`2026-12-05T10:05:49Z`): [HAC PR #593](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/593)
+  (`f3ecb5fdb8`) (`hac-restore-why-comments`, READY) merged 2026-12-05: lost reason comments from earlier 0153 slices
+  restored as `# why:` comments. Remaining: AC 3 (slice PR bodies report reasons kept and deleted).
 
 ## Resolution
 

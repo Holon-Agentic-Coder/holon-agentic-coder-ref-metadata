@@ -1,16 +1,21 @@
 ---
 # holon-agentic-coder-ref-metadata-0700
 title: "Planner prompt never names the Scope Expansion heading, so a justified extra touch-set file fails Stage 2"
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T03:21:08Z
-updated_at: 2026-12-04T03:21:08Z
+updated_at: 2026-12-05T10:06:01Z
 ---
 
 ## Notes
 
 ## Resolution
+
+Delivered via [HAC PR #586](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/586) (`e9b9d37155`), merged
+2026-12-05: planner and Stage 3 re-plan prompts name the `## Scope Expansion` heading the Stage 2 guard accepts, with a
+test tying prompt text to the guard. all 5 stages completed, `pr_readiness.py --record` = `READY` (consensus,
+calibration and CI gates ok).
 
 ## Problem
 

@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0718
 title: "HAC: task lint mypy fails on macOS: os.getxattr in git_flow.py is Linux-only"
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T06:06:46Z
-updated_at: 2026-12-04T06:06:46Z
+updated_at: 2026-12-05T10:06:01Z
 ---
 
 ## Notes
@@ -21,3 +21,7 @@ by PR #572 is therefore platform-dependent, and local lint is red on the maintai
 - A test or CI matrix entry covers the macOS mypy run.
 
 ## Resolution
+
+Delivered via [HAC PR #585](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/585) (`291776eb54`), merged
+2026-12-05: the mypy gate passes on macOS for `git_flow`'s Linux-only `os.getxattr` call. all 5 stages completed,
+`pr_readiness.py --record` = `READY` (consensus, calibration and CI gates ok).

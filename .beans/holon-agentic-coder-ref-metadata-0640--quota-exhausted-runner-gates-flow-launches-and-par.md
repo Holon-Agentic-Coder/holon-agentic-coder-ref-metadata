@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0640
 title: "Quota-exhausted runner gates flow launches and parks flows with a resume time"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-11-30T23:14:42Z
-updated_at: 2026-12-04T07:01:45Z
+updated_at: 2026-12-05T10:06:01Z
 ---
 
 ## Notes
@@ -45,3 +45,10 @@ checkpoint. Both tolerate checkpoints without the fields. Invariant `quota-stopp
 - [ ] An invariant entry with its automatic check is added to .agents/invariants.yml.
 
 ## Resolution
+
+Delivered via [HAC PR #583](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/583) (`7d0991cca9`), merged
+2026-12-05: pre-flight prints the exhausted runner and its reset time on a fresh probe, and the checkpoint writer lifts
+the latest unresolved `quota_park` into top-level `status: parked_quota`, `resume_after`, `reset_at`, `stage` (tests
+`apps/sandbox-executor/tests/test_quota_gating.py`). Harness side (run_holon_flow.py, slot_keeper.py) was already in
+place; invariant `quota-stopped-flows-park-with-resume-time` set to `enforced`. all 5 stages completed,
+`pr_readiness.py --record` = `READY` (consensus, calibration and CI gates ok).

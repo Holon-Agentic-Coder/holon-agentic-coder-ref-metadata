@@ -13,7 +13,7 @@ tags:
   - holon-agentic-coder
   - holon-coherence
 created_at: 2026-10-25T07:42:56Z
-updated_at: 2026-12-03T21:19:19Z
+updated_at: 2026-12-05T10:06:24Z
 ---
 
 ## Problem
@@ -699,3 +699,9 @@ Slice `self-doc-src-i` (10 sandbox-executor flow modules plus `tests/test_self_d
   EV `60.56`, ΔEV `+10.69`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree
   `flow-hac-self-doc-ci-timing-scripts`, local/remote branches, and state file pruned.
 - Bean stays `in-progress` for the remaining slices.
+
+- Progress (`2026-12-05T10:05:49Z`): [HAC PR #584](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/584)
+  (`d30323b466`), [HAC PR #590](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/590) (`79c4e017a0`) and
+  [HAC PR #595](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/595) (`e1339dc9e8`) merged 2026-12-05
+  (all READY): docstrings and non-why comments removed from the CI gate/bookkeeping scripts (141 + 20), repository
+  hygiene scripts (62 + 8) and calibration report modules (71 + 12). Bean stays `in-progress` for the remaining slices.

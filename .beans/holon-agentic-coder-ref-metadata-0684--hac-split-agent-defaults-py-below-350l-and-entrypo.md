@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0684
 title: "HAC: split agent_defaults.py below 350L and entrypoint/review_loop.py below 800L"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-03T13:34:09Z
-updated_at: 2026-12-04T00:27:20Z
+updated_at: 2026-12-05T10:06:01Z
 ---
 
 ## Notes
@@ -62,3 +62,8 @@ updated_at: 2026-12-04T00:27:20Z
   `todo/intent-coverage-0684.json`) to extract `entrypoint/review_loop_prompt.py` and `entrypoint/review_loop_commit.py`
   (`<= 250L` each), slim `entrypoint/review_loop.py` `904L -> <= 650L`, decompose `_validate_mounted_workspace` to
   `CC <= 15`, and add `tests/test_review_loop_modules.py` (`0` overlap across all active flows and open READY PRs).
+
+Slice 2 delivered via [HAC PR #568](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/568) (`ed8797c7ac`),
+merged 2026-12-05: `entrypoint/review_loop.py` is 615 lines (<= 650) with validation decomposed; slice 1
+(agent_defaults.py) was PR #518. all 5 stages completed, `pr_readiness.py --record` = `READY` (consensus, calibration
+and CI gates ok).

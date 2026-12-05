@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0713
 title: "HAC: inline or justify the 260 shallow wrapper functions (6.5%)"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:24:33Z
-updated_at: 2026-12-04T05:24:33Z
+updated_at: 2026-12-05T10:06:02Z
 ---
 
 ## Notes
@@ -21,5 +21,12 @@ budgets (0537).
   where they are a public seam (re-export, Protocol adapter, test seam).
 - `shallow_wrappers` drops below 3% and a ratchet pins it.
 - Sliced per package so each flow stays within module budgets; `uv run pytest` green.
+
+## Progress
+
+- Progress (`2026-12-05T10:05:49Z`): [HAC PR #588](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/588)
+  (`0c8b5e6363`) (22 wrappers) and [HAC PR #591](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/591)
+  (`49301886e6`) (11 wrappers) merged 2026-12-05 (READY), ratcheting `scripts/check_shallow_wrappers.py`. Remaining:
+  shallow_wrappers below 3%.
 
 ## Resolution

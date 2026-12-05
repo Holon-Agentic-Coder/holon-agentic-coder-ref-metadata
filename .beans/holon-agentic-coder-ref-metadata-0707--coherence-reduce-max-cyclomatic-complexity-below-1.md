@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0707
 title: "Coherence: reduce max cyclomatic complexity below 15 (ab_testing/evaluation.py CC 24)"
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T05:17:03Z
-updated_at: 2026-12-04T05:17:03Z
+updated_at: 2026-12-05T10:06:00Z
 ---
 
 ## Notes
@@ -27,3 +27,10 @@ non-test companions are co-change heuristics, not affected.
 - No behaviour change; `uv run pytest` is green.
 
 ## Resolution
+
+Delivered via [coherence PR #111](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/111) (`092b0db637`),
+merged 2026-12-05: `ab_testing/evaluation.py` split into `scorecard.py`, `turn_summary.py`, `parity.py`,
+`trace_loading.py`, `offline_replay.py` and `paired_runs.py`; `normalize_anthropic_request`, `host_local`,
+`container/image.py` and other CC >= 15 functions decomposed; ratchet `tests/test_function_complexity_ratchet.py` added.
+Post-merge `radon cc` on `main` max CC is 14. all 5 stages completed, `pr_readiness.py --record` = `READY` (consensus,
+calibration and CI gates ok).

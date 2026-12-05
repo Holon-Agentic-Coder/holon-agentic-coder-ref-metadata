@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0682
 title: "HAC: emit structured JSON token usage from AntigravityAgentRunner so Stage 3 and ACT-CAL populate tokens"
-status: todo
+status: completed
 type: feature
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - telemetry
   - tokens
 created_at: 2026-12-03T11:40:58Z
-updated_at: 2026-12-03T11:42:19Z
+updated_at: 2026-12-05T10:06:00Z
 ---
 
 ## Notes
@@ -53,3 +53,8 @@ updated_at: 2026-12-03T11:42:19Z
 - [ ] Hermetic tests pass under `uv run pytest` and `uv run task lint`.
 
 ## Resolution
+
+Delivered via [HAC PR #571](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/571) (`3996ce853d`), merged
+2026-12-05: the Antigravity runner emits structured stream-json and decodes token usage per turn into
+`TurnResult.token_usage`, with hermetic tests. all 5 stages completed, `pr_readiness.py --record` = `READY` (consensus,
+calibration and CI gates ok).

@@ -10,7 +10,7 @@ tags:
   - complexity
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T22:59:46Z
+updated_at: 2026-12-05T10:06:02Z
 ---
 
 ## Problem
@@ -141,3 +141,8 @@ Bidirectional import cycles link `flow` ↔ `entrypoint` (11 imports each way) a
   `plans/I-1796334720-hac-decompose-planner-main/P-1796334742-ANA-G4N_calibration.md`, Predicted EV `56.31`, Actual EV
   `65.73`, ΔEV `+9.42`). Worktree `flow-hac-decompose-planner-main`, local/remote branches, and state file pruned; bean
   stays `in-progress` for remaining `flow <-> entrypoint` cycle, pure `FlowContext`, and `ExecutionRun`.
+
+- Progress (`2026-12-05T10:05:49Z`): [HAC PR #580](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/580)
+  (`551195a5b9`) (`hac-break-remaining-sccs`, READY) merged 2026-12-05: launcher and entrypoint/executor package cycles
+  broken (new `entrypoint/executor/seams.py`), `tests/test_import_cycle.py` ratchet 3 -> 1. Remaining: the
+  flow/entrypoint/review SCC, pure `FlowContext`, `ExecutionRun` decomposition.

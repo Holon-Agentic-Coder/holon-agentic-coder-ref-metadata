@@ -336,9 +336,7 @@ invariants:
     checks: []
   - id: "quota-stopped-flows-park-with-resume-time"
     agents_rules: []
-    status: "partial"
-    open_beans:
-      - "0640"
+    status: "enforced"
     runs_at:
       - "ci"
       - "flow-gate"
@@ -350,3 +348,5 @@ invariants:
       - "test:tests/test_flow_state_park.py::test_a_checkpoint_without_quota_fields_keeps_the_failed_state"
       - "test:tests/test_slot_keeper.py::test_a_quota_parked_resume_waits_until_resume_after_and_holds_no_slot"
       - "test:tests/test_slot_keeper.py::test_a_quota_parked_resume_launches_from_its_checkpoint_once_resume_after_passes"
+      - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_quota_gating.py::test_fresh_probe_prints_the_runner_named_reset_and_resume_time"
+      - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_quota_gating.py::test_parked_stage_lifts_parked_quota_into_the_checkpoint"

@@ -10,7 +10,7 @@ tags:
   - extensibility
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-03T02:50:44Z
+updated_at: 2026-12-05T10:06:02Z
 ---
 
 ## Problem
@@ -111,3 +111,10 @@ multiple modules, while circular imports connect `parsers/` ↔ `providers/` and
   `flow-coherence-hybrid-cache-cycle`. Bean stays `in-progress` for `1` remaining module-level AST cycle reported by
   `ecosystem-audit` (`cycles=1` at `28507d433`) and `in_container` consolidation (deferred while focusing on
   `holon-agentic-coder`).
+
+- Progress (`2026-12-05T10:05:49Z`):
+  [coherence PR #114](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/114) (`e94576c28f`)
+  (`coh-provider-format`, READY) merged 2026-12-05: last module-level cycle (`commands/docker_ops.py` package import)
+  broken, AST/Tarjan test `tests/test_module_import_cycles.py` pins zero SCCs, `route_local_target` local-protocol
+  adaptation is registry-driven. Remaining for AC 3: `payload_cleaner.py` `_is_clean_user_message` still branches on
+  `provider == "gemini"`/`"anthropic"` (legacy wrapper, overlaps 0530 shim retirement).

@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0152
 title: "Audit long files and decompose oversized functions (flow.py and cli.py first)"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - holon-agentic-coder
   - holon-coherence
 created_at: 2026-10-25T07:35:41Z
-updated_at: 2026-12-04T03:19:49Z
+updated_at: 2026-12-05T10:06:01Z
 ---
 
 ## Problem
@@ -162,3 +162,10 @@ audit script is flow intent 0152 (`audit-function-length-script`).
   `60.19`, ΔEV `+9.41`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree `flow-hac-split-env-registry`,
   local/remote `I-1796344135-hac-split-env-registry/*` branches, and state file pruned. Remaining:
   `entrypoint/review_loop.py` in open `PR #568`, and `flow/review/loop.py`.
+
+Final slices delivered via [HAC PR #568](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/568)
+(`ed8797c7ac`) (`entrypoint/review_loop.py` 904 -> 615 lines) and
+[HAC PR #581](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/581) (`1808a58ba8`) (`flow/review/loop.py`
+split into cohesive review-loop modules; `loop.py` now 164 lines), both merged 2026-12-05; env_registry.py was PR #567.
+No remaining > 900-line source module. all 5 stages completed, `pr_readiness.py --record` = `READY` (consensus,
+calibration and CI gates ok).

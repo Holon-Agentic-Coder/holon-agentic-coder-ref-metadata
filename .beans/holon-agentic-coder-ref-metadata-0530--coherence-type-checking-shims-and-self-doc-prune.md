@@ -10,7 +10,7 @@ tags:
   - clean-code
   - hygiene
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-04T05:45:37Z
+updated_at: 2026-12-05T10:06:01Z
 ---
 
 ## Problem
@@ -105,3 +105,11 @@ package root, and misleading names mask metric/parity semantics.
   - Retire `proxy/steps/_compat.py` per-request `sys.modules` probing, legacy re-export shims and `payload_cleaner.py`
     wrappers.
   - Package-root cleanup (`ringer_orchestrator.py`, `openbrain_memory.py`) and unified CLI arg parsing.
+
+- Progress (`2026-12-05T10:05:49Z`):
+  [coherence PR #113](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/113) (`1d24d1ad6e`)
+  (`coh-mypy-ci-step`, READY) merged 2026-12-05: dedicated "Type check with mypy" CI step; `lint` task no longer runs
+  mypy; ignore baseline shrunk 26 -> 9 modules. Remaining: the 9 `ignore_errors` test modules
+  (`tests.commands.test_start`, `test_stop`, `proxy.test_addon_pipeline_parity`, `test_ab_testing_domain`,
+  `test_coherence`, `test_metrics_aggregation`, `test_mitm_addon`, `test_mitm_addon_lifecycle`, `test_mitm_addon_sse`),
+  `_compat.py` probing and legacy shims, package-root cleanup.

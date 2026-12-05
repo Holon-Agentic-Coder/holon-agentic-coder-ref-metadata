@@ -1,16 +1,22 @@
 ---
 # holon-agentic-coder-ref-metadata-0720
 title: "Planner-committed plan markdown fails CI prettier and the resolver cannot fix plans/, stalling Stage 4"
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T07:43:24Z
-updated_at: 2026-12-04T07:43:24Z
+updated_at: 2026-12-05T10:06:01Z
 ---
 
 ## Notes
 
 ## Resolution
+
+Delivered via [HAC PR #596](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/596) (`9935ff1896`), merged
+2026-12-05: the flow formats its own plan and execution markdown at the CI Prettier version and the resolver may repair
+them, so lint-md on `plans/`/`executions/` no longer stalls Stage 4. The standing generated-artifact format approval
+lapses with this merge. all 5 stages completed, `pr_readiness.py --record` = `READY` (consensus, calibration and CI
+gates ok).
 
 ## Problem
 

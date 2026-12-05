@@ -11,7 +11,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-25T03:08:00Z
-updated_at: 2026-12-04T05:25:16Z
+updated_at: 2026-12-05T10:06:02Z
 ---
 
 ## Problem
@@ -255,3 +255,11 @@ last in this wave, so their effect is measured by the next audit.
   record time) while the flow driver still held its run lock; worktree `flow-hac-batch-stage4-pushes` and its branches
   were left in place. Bean stays `in-progress`: the resolver `fix(review)` -> `chore(review)` iteration-boundary double
   push was explicitly out of scope and remains.
+
+- Progress (`2026-12-05T10:05:49Z`): Slice 2a
+  [HAC PR #573](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/573) (`d8afb5aa31`) plus its Stage 5
+  calibration [HAC PR #578](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/578) (`3c2c93af22`) merged
+  (calibration `plans/I-1796354481-hac-batch-stage4-pushes/P-1796354506-CLA-CO5.5_calibration.md`, `calibrate=success`);
+  worktree `flow-hac-batch-stage4-pushes` and all `I-*-hac-batch-stage4-pushes/` branches (incl. stale `I-1796354139`)
+  pruned 2026-12-05. Remaining (explicitly out of #573 scope): the resolver `fix(review)` -> `chore(review)`
+  iteration-boundary double push.

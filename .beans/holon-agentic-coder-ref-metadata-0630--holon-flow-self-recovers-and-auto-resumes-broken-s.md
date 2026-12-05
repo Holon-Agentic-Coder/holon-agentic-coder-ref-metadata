@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0630
 title: "Holon flow self-recovers and auto-resumes broken stages instead of halting"
-status: todo
+status: in-progress
 type: feature
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - orchestration
   - holon-agentic-coder
 created_at: 2026-11-27T11:53:10Z
-updated_at: 2026-12-04T05:25:15Z
+updated_at: 2026-12-05T10:06:02Z
 ---
 
 ## Problem
@@ -45,5 +45,13 @@ resuming a newer plan, and auto-resume from the failed stage (up to a bounded re
 Audit 2026-12-04T05:24:59Z: driverless idle in this wave. coherence #106/#107 opened their PRs at 01:03-01:04Z and Stage
 4 only started at 03:03Z (**~2h idle**, drivers ended with the session, CF-0105); HAC #569 sat between plan (00:51Z) and
 Stage 3 (03:04Z) for **2h12m**. Engine self-resume would have saved ~6h of flow wall across 3 flows.
+
+## Progress
+
+- Progress (`2026-12-05T10:05:49Z`): [HAC PR #582](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/582)
+  (`230efdffad`) (`hac-flow-self-resume`, READY) merged 2026-12-05: `holon flow-watchdog` classifies run locks and
+  resumes orphaned flows (dead driver) from checkpoint (tests `tests/test_flow_watchdog.py`). Remaining for the
+  acceptance: in-run bounded recovery from recoverable stage breakages (stranded commits, stale `execution_branch`) with
+  fail-closed diagnostics; the "Finish more than you start" invariant still has no check.
 
 ## Resolution
