@@ -3,11 +3,11 @@
 title:
   "HAC Stage 4: important finding left open with 'requires out-of-touch-set edit' evidence loops the resolver to the
   iteration cap; no touch-set widen path"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T09:06:26Z
-updated_at: 2026-12-05T13:21:38Z
+updated_at: 2026-12-05T14:48:54Z
 ---
 
 ## Notes
@@ -50,3 +50,16 @@ cap. No code path parses the out-of-touch-set evidence (only the prompt in entry
   recorded plans correction row (scope expansion) and re-dispatches the resolver, or halts at once with a resumable
   checkpoint naming the paths, instead of iterating to the cap.
 - A test drives the loop with such a disposition and asserts the widen-or-halt outcome within one iteration.
+
+## Resolution (merged)
+
+Delivered via [PR #599](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/599), merged into `main`
+(`125d876`) on 2026-12-05 in the #599-#607 sweep.
+
+- **Deliverables**: Stage 4 parses `requires out-of-touch-set edit:` evidence (new `out_of_touch_set_evidence.py`);
+  widens the touch set through a plans correction row when the paths are in intent scope, else halts at once with a
+  resumable checkpoint (`loop_resolver_step.py`); `test_loop_out_of_touch_set.py` drives the loop to the widen-or-halt
+  outcome within one iteration. Both acceptance items met.
+- **Verification**: consensus approval and Stage 5 calibration recorded in the notes above; batch readiness for the
+  sweep recorded (harness e48ccd1).
+- **Holon Flow Traversal**: all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed.

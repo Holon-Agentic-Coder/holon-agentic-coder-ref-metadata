@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0478
 title: "Reviewers wait for CI inside their own turn although the engine already gates on CI"
-status: in-progress
+status: completed
 type: bug
 priority: normal
 tags:
@@ -11,7 +11,7 @@ tags:
   - ci
   - holon-agentic-coder
 created_at: 2026-11-26T05:25:00Z
-updated_at: 2026-12-05T13:12:13Z
+updated_at: 2026-12-05T14:48:54Z
 ---
 
 ## Problem
@@ -96,3 +96,15 @@ before Stage 4.
   from plan; Stage 3 refreshed onto origin/main d2c8d6a and touched only the 5 scoped files (no main-red files).
   Consensus 3/3 at review iteration 1 (0 critical/important/nit), final head CI green, calibrated (EV predicted 52.78,
   actual 63.71), MERGEABLE/CLEAN. Awaiting maintainer merge.
+
+## Resolution (merged)
+
+Delivered via [PR #600](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/600), merged into `main`
+(`22cf877`) on 2026-12-05 in the #599-#607 sweep.
+
+- **Deliverables**: Reviewer approval rule no longer asks reviewers to check CI (review_loop.template.md, scaffold twin,
+  review_ensemble reviewer contract); engine post-review CI gate stays the single CI authority; pinned by
+  test_prompt_templates.py and test_review_ensemble.py. Acceptance met; points 2-3 out of scope.
+- **Verification**: consensus approval and Stage 5 calibration recorded in the notes above; batch readiness for the
+  sweep recorded (harness e48ccd1).
+- **Holon Flow Traversal**: all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed.

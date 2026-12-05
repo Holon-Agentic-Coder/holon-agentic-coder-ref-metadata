@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0717
 title: "Plan scope guard counts prose bullets under ## Touch Set as touch paths; planner adds unlisted new modules"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T05:28:45Z
-updated_at: 2026-12-05T13:55:18Z
+updated_at: 2026-12-05T14:48:57Z
 ---
 
 ## Notes
@@ -54,3 +54,15 @@ short path) was read as a touch path; the planner also named two new modules not
 - The planner prompt states that `## Touch Set` holds only full repository-relative paths that change, and that new
   files outside intent.scope go under `## Scope expansion`.
 - The scope guard reports a short or non-path bullet as a formatting error naming the line, not as an out-of-scope path.
+
+## Resolution (merged)
+
+Delivered via [PR #605](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/605), merged into `main`
+(`1b60f66`) on 2026-12-05 in the #599-#607 sweep.
+
+- **Deliverables**: Plan scope guard reports a short or non-path `## Touch Set` bullet as a formatting error naming the
+  line (`PLAN_TOUCH_SET_MALFORMED`), not an out-of-scope path; planner prompt states the Touch Set / Scope Expansion
+  rules; new test_plan_touch_set_format.py. Acceptance met.
+- **Verification**: consensus approval and Stage 5 calibration recorded in the notes above; batch readiness for the
+  sweep recorded (harness e48ccd1).
+- **Holon Flow Traversal**: all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed.

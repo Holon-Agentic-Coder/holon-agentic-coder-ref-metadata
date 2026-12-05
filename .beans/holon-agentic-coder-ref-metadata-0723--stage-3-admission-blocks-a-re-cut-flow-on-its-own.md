@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0723
 title: "Stage 3 admission blocks a re-cut flow on its own superseded open PR; no supersede path short of closing it"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T13:16:05Z
-updated_at: 2026-12-05T13:16:15Z
+updated_at: 2026-12-05T14:48:55Z
 ---
 
 ## Notes
@@ -42,3 +42,16 @@ costing one intent+plan run and a parked flow.
   coordination.md.
 
 ## Resolution
+
+## Resolution (merged)
+
+Delivered via [PR #602](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/602), merged into `main`
+(`779e79b`) on 2026-12-05 in the #599-#607 sweep.
+
+- **Deliverables**: `holon flow --supersedes <PR>` (repeatable, checkpointed, inherited by child intents) drops the
+  named open flow PR from Stage 3 admission blockers and logs the exemption (admission.py/admission_decision.py,
+  docs/touch_set.md). Harness side (run_holon_flow.py --supersedes passthrough, re-cut rule in coordination.md) landed
+  earlier in 54cae07. Both acceptance items met.
+- **Verification**: consensus approval and Stage 5 calibration recorded in the notes above; batch readiness for the
+  sweep recorded (harness e48ccd1).
+- **Holon Flow Traversal**: all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed.

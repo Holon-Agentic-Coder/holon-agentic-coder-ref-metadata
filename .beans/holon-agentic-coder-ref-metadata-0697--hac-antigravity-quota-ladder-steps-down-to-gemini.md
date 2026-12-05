@@ -3,11 +3,11 @@
 title:
   "HAC: antigravity quota ladder steps down to gemini-4-argon, which agy 1.5.23 rejects as unknown model; invalid-model
   exit halts Stage 3 instead of skipping to next rung"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T03:12:11Z
-updated_at: 2026-12-05T14:11:44Z
+updated_at: 2026-12-05T14:48:56Z
 ---
 
 ## Problem
@@ -66,3 +66,14 @@ text (AGENTS.md, holon-flow.md, SKILL.md) to match.
   consensus 3/3 at review iteration 2 (iteration 1: 2 important + 3 nits, all resolved), calibration in PR diff (EV
   38.42 predicted, 59.89 actual), MERGEABLE/CLEAN, CI green. Diff holds none of the former main-red files. Awaiting
   maintainer merge.
+
+## Resolution (merged)
+
+Delivered via [PR #604](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/604), merged into `main`
+(`d109cdf`) on 2026-12-05 in the #599-#607 sweep.
+
+- **Deliverables**: Antigravity ladder skips rungs agy does not recognise; an invalid-model exit after a step-down is a
+  ladder skip, not a stage failure; hermetic tests cover the ladder against the discovered model list. Acceptance met.
+- **Verification**: consensus approval and Stage 5 calibration recorded in the notes above; batch readiness for the
+  sweep recorded (harness e48ccd1).
+- **Holon Flow Traversal**: all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed.

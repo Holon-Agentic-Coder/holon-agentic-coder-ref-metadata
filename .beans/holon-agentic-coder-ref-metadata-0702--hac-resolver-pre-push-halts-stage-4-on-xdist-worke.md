@@ -3,11 +3,11 @@
 title:
   "HAC: resolver pre-push halts Stage 4 on xdist worker crashes it classifies as flaky instead of rerunning the crashed
   tests"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T04:26:43Z
-updated_at: 2026-12-05T13:42:39Z
+updated_at: 2026-12-05T14:48:55Z
 ---
 
 ## Notes
@@ -59,3 +59,14 @@ When every pre-push failure is an xdist worker crash (or is classified flaky), r
       they pass.
 - [ ] A reproducible failure on the serial rerun still halts with the failing test names; hermetic tests cover both;
       `uv run pytest` and `uv run task lint` pass.
+
+## Resolution (merged)
+
+Delivered via [PR #603](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/603), merged into `main`
+(`6f86122`) on 2026-12-05 in the #599-#607 sweep.
+
+- **Deliverables**: Resolver pre-push reruns xdist-crashed tests serially once and pushes when they pass; a reproducible
+  serial failure still halts with the test names; hermetic tests cover both. Acceptance met.
+- **Verification**: consensus approval and Stage 5 calibration recorded in the notes above; batch readiness for the
+  sweep recorded (harness e48ccd1).
+- **Holon Flow Traversal**: all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed.

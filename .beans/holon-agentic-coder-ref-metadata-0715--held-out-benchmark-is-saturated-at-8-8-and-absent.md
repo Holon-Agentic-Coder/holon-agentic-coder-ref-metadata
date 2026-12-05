@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0715
 title: "Held-out benchmark is saturated at 8/8 and absent for coherence; grow it so gains are visible"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T05:24:33Z
-updated_at: 2026-12-05T14:36:14Z
+updated_at: 2026-12-05T14:48:57Z
 ---
 
 ## Notes
@@ -50,3 +50,14 @@ holds the red files). Probe evidence for the 7 defects: `todo/probes-0715/`. CF-
 - The report plots pass@1 per audit.
 
 ## Resolution
+
+## Resolution (merged)
+
+Delivered via [PR #606](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/606), merged into `main`
+(`1cec6ac`) on 2026-12-05 in the #599-#607 sweep.
+
+- **Deliverables**: Held-out set grows to 49 tasks, pass_at_1 = 0.816327 (below 0.9), from real open defects; per-repo
+  benchmark entrypoint and pass@1-per-audit plot landed in the harness slice. All three acceptance items met.
+- **Verification**: consensus approval and Stage 5 calibration recorded in the notes above; batch readiness for the
+  sweep recorded (harness e48ccd1).
+- **Holon Flow Traversal**: all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed.

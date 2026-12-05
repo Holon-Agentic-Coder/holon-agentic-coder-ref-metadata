@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0766
 title: "HAC test_container_works_in_place teardown races Docker Desktop bind-mount release on macOS"
-status: in-progress
+status: completed
 type: bug
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - flaky
   - docker
 created_at: 2026-12-05T13:24:28Z
-updated_at: 2026-12-05T14:12:49Z
+updated_at: 2026-12-05T14:48:58Z
 ---
 
 ## Notes
@@ -42,3 +42,15 @@ released by Docker Desktop's file sharing a moment after `docker run --rm` exits
 - The intent states the self-explaining-code invariant (no docstrings or comments except `# why:`).
 
 ## Resolution
+
+## Resolution (merged)
+
+Delivered via [PR #607](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/607), merged into `main`
+(`a1223b3`) on 2026-12-05 in the #599-#607 sweep.
+
+- **Deliverables**: Test teardown removes its temp root with a bounded retry on PermissionError, so the Docker Desktop
+  bind-mount release race no longer fails a passing test or leaks the directory; 10/10 macOS runs passed on the PR head;
+  Linux CI green. Acceptance met.
+- **Verification**: consensus approval and Stage 5 calibration recorded in the notes above; batch readiness for the
+  sweep recorded (harness e48ccd1).
+- **Holon Flow Traversal**: all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration) completed.

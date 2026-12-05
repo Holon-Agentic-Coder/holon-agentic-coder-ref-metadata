@@ -10,7 +10,7 @@ tags:
   - reliability
   - holon-agentic-coder
 created_at: 2026-11-24T12:20:00Z
-updated_at: 2026-12-05T13:12:14Z
+updated_at: 2026-12-05T14:49:03Z
 ---
 
 ## Problem
@@ -51,6 +51,9 @@ captured).
   (https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/601), consensus 3/3 APPROVED at review iteration 1 (0
   critical/important/nit), calibrated (EV predicted 62.04, actual 75.82), CI 18/18 green, MERGEABLE/CLEAN. Awaiting
   maintainer merge; still open after merge: Stage 3 admission against VM MemTotal and OOMKilled as its own failure
+  reason.
+- 2026-12-05T14:49:03Z: PR #601 merged 2026-12-05T14:39:33Z (726c6ba): role containers now DEFAULT_MEMORY_LIMIT 3584m
+  plus xdist cap; bean stays open for the Stage 3 admission check against VM MemTotal and OOMKilled as its own failure
   reason.
 
 ## Notes
