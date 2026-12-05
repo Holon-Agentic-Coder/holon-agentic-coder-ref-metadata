@@ -11,7 +11,7 @@ tags:
   - ci
   - holon-agentic-coder
 created_at: 2026-11-26T05:25:00Z
-updated_at: 2026-12-05T10:04:04Z
+updated_at: 2026-12-05T11:03:17Z
 ---
 
 ## Problem
@@ -74,3 +74,12 @@ Small: prompt change and verdict parsing in the review container; tests for the 
 Audit 2026-12-04T05:24:59Z: Stage 4 review iteration 1 on claude-opus-5-5 took 27m (#569), 23m (#570), 45m (#572, ended
 in a flaky resolver pre-push halt), 45m (#573), 52m (#574), 14m (#575), 11m (#576); median HAC flow wall rose 45.4m ->
 ~114m in this wave. Review time is now the largest working-time step.
+
+parked 2026-12-05T11:03:17Z: blocked by PR #597 (main-red fix, bean 0727) on
+apps/sandbox-executor/tests/flow/review/test_loop_modules.py; resume from checkpoint when #597 merges:
+`python3 .agents/skills/holon_flow/scripts/run_holon_flow.py todo/intent-0478-hac-reviewers-skip-ci-wait.json --target-worktree apps/holon-agentic-coder/main --agent claude-agent --model claude-opus-5-5 --no-wait-on-overlap --checkpoint apps/holon-agentic-coder/flow-hac-reviewers-skip-ci-wait/.holon/flow/checkpoint-hac-reviewers-skip-ci-wait.json`.
+Stage 3 attempt 1 (E-1796465305) did the five in-scope edits (prompt, scaffold twin, reviewer_contract, two tests; 12971
+passed) but also patched the known main-red (test_loop_modules.py, flow_export_map.py, lazy_exports.json) out of scope;
+the touch-set guard sent it back to Stage 2, whose re-plan P-1796468048 widened the touch set to test_loop_modules.py
+and so hit #597. After #597 merges those edits should become no-ops; check the PR diff carries none of them. Both
+container exits also hung ~13 min in Docker "Dead/removing" state (bean 0733).
