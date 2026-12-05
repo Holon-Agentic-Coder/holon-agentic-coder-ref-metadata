@@ -9,7 +9,7 @@ tags:
   - coherence
   - clean-code
 created_at: 2026-12-05T11:50:46Z
-updated_at: 2026-12-05T13:11:37Z
+updated_at: 2026-12-05T13:15:52Z
 ---
 
 ## Notes
@@ -27,6 +27,13 @@ typing, typed settings, exits only at the CLI boundary). HAC equivalents are 053
   typing in src/ and scripts/ (10 functions) plus sys.exit moved to cli.main via a typed error for agent_flags,
   docker_ops, runner, container image and lifecycle, with return-annotation and sys.exit ratchets. Left for slice 2:
   commands/start.py's two sys.exit calls (held by PR #130), kept as the only ratchet allowance.
+- 2026-12-05T13:15:52Z: parked 2026-12-05: Stage 3 admission refused on overlap with local flow coh-lazy-package-root
+  (bean 0758, I-1796476268, no PR yet) on tests/test_coherence.py; intent and plan P-1796476362-CLA-CO5.5 done,
+  checkpoint at
+  apps/holon-coherence/flow-coh-exit-boundary-return-typing/.holon/flow/checkpoint-coh-exit-boundary-return-typing.json.
+  Resume with run_holon_flow.py --checkpoint (agent claude-agent, model claude-opus-5-5, --no-wait-on-overlap) once
+  0758's PR merges or releases tests/test_coherence.py. test_coherence.py only drives cli.main, so it was not actually
+  needed in this slice's scope.
 
 ## Acceptance
 
