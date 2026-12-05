@@ -23,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
 import harness_root_guard  # noqa: E402
+import sync_main  # noqa: E402
 
 REPO_MAP: dict[str, str] = {
     "holon-coherence": "Holon-Agentic-Coder/holon-coherence",
@@ -1153,9 +1154,11 @@ def main() -> None:
 
             # Fast forward main
             if not args.dry_run:
-                ff_code, _, _ = run_cmd(["git", "pull", "--ff-only", "origin", "main"], cwd=main_wt)
-                if ff_code == 0:
+                try:
+                    sync_main.sync_main_worktree(main_wt)
                     print("  • Fast-forwarded main to origin/main")
+                except sync_main.SyncError as error:
+                    print(f"  • main not fast-forwarded: {error}")
 
     # 2. Subagent cleanups
     if clean_all or args.subagent_only:

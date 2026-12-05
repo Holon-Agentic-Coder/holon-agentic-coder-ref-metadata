@@ -68,14 +68,15 @@ it and record it in the failure ledger instead of continuing. Do not pass `--acc
 re-baselines with it only after the violation is in the ledger.
 
 ```bash
-# For holon-agentic-coder
-git -C apps/holon-agentic-coder/main fetch origin
-git -C apps/holon-agentic-coder/main pull --ff-only origin main
-
-# For holon-coherence
-git -C apps/holon-coherence/main fetch origin
-git -C apps/holon-coherence/main pull --ff-only origin main
+uv run python .agents/scripts/sync_main.py apps/holon-agentic-coder/main
+uv run python .agents/scripts/sync_main.py apps/holon-coherence/main
 ```
+
+Never `git pull` here: concurrent fetches in the same worktree rewrite its `FETCH_HEAD` between the pull's fetch and its
+merge ("Cannot fast-forward to multiple branches"). `sync_main.py` fetches `main` into `origin/main` without writing
+`FETCH_HEAD` (retrying on ref-lock contention), then runs `git merge --ff-only origin/main`; by hand that is
+`git fetch --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main` followed by
+`git merge --ff-only origin/main`.
 
 Verify that `git -C apps/<repo>/main rev-parse HEAD` matches `mergeCommit.oid`. Step 4 also removes the flow's
 `flow-<slug>` worktree and its branch.

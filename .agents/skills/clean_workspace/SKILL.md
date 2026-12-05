@@ -368,19 +368,25 @@ In each repository's primary worktree:
 Fast-forward the `main` worktree in each repository to `origin/main`:
 
 ```bash
-# Metadata repo root
-git pull --ff-only origin main
+# Metadata repo root (only when it is on main; sync_main.py refuses any other branch)
+uv run python .agents/scripts/sync_main.py .
 
 # apps/holon-agentic-coder
 if [ -d "apps/holon-agentic-coder/main" ]; then
-  git -C apps/holon-agentic-coder/main pull --ff-only origin main
+  uv run python .agents/scripts/sync_main.py apps/holon-agentic-coder/main
 fi
 
 # apps/holon-coherence
 if [ -d "apps/holon-coherence/main" ]; then
-  git -C apps/holon-coherence/main pull --ff-only origin main
+  uv run python .agents/scripts/sync_main.py apps/holon-coherence/main
 fi
 ```
+
+Never `git pull` here: concurrent fetches in the same worktree rewrite its `FETCH_HEAD` between the pull's fetch and its
+merge ("Cannot fast-forward to multiple branches"). `sync_main.py` fetches `main` into `origin/main` without writing
+`FETCH_HEAD` (retrying on ref-lock contention), then runs `git merge --ff-only origin/main`; by hand that is
+`git fetch --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main` followed by
+`git merge --ff-only origin/main`.
 
 ---
 

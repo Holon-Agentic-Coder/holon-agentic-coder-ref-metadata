@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0595
 title: "install_holon sync races on FETCH_HEAD and fails with 'Cannot fast-forward to multiple branches'"
-status: todo
+status: completed
 type: bug
 priority: medium
 tags:
@@ -9,7 +9,7 @@ tags:
   - install
   - post-merge
 created_at: 2026-11-27T00:57:36Z
-updated_at: 2026-12-05T12:40:24Z
+updated_at: 2026-12-05T13:00:39Z
 ---
 
 ## Observed
@@ -51,3 +51,25 @@ same defect.
 - A test simulates a pre-existing temporary worktree name and a concurrent install; both complete, and no temporary
   worktree remains after success or failure.
 - Concurrent post-merge installs serialise: a second install waits on the lock rather than colliding.
+
+## Resolution
+
+- New `.agents/scripts/sync_main.py <worktree>...` fast-forwards a `main` worktree with
+  `git fetch --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main` (retried with backoff on ref-lock
+  contention: "cannot lock ref", "<ref>.lock: File exists", "unable to update local ref") then
+  `git merge --ff-only refs/remotes/origin/main`, and checks HEAD equals `origin/main`; it refuses a worktree not on
+  `main`. No step reads or writes `FETCH_HEAD`.
+- `install_holon.py`, `install_coherence.py` and `clean_workspace.py` call it instead of `git pull --ff-only`; the
+  `install-holon`, `install-coherence`, `post-pr-merge`, `clean-workspace` and `clean-branches` skills now run
+  `sync_main.py` instead of `pull --ff-only`.
+- Image builds use a unique temporary worktree (`build-images-<sha>-<pid>-<token>`), never remove another run's
+  worktree, and remove their own (plus `git worktree prune`) on every exit path. Both install scripts serialise on
+  `holon-install.lock` in the harness git common directory (`harness_lock.exclusive_lock`); a second install logs that
+  it is waiting and waits up to an hour.
+- `tests/test_sync_main.py`: reproduces "Cannot fast-forward to multiple branches" with a real `git pull --ff-only`
+  whose `FETCH_HEAD` is rewritten mid-fetch (reference-transaction hook), then shows `sync_main` succeeding in the same
+  setup and under concurrent fetch loops; retry and no-retry paths; a stale same-name build worktree plus two concurrent
+  build worktrees; cleanup on build failure; the second install waiting on the lock.
+- Finding: with git 2.56 `FETCH_HEAD` is per worktree (`.git/worktrees/<name>/FETCH_HEAD`), so flow worktrees do not
+  share it with `main`; the race is between processes fetching in the same `main` worktree (concurrent post-merge,
+  install and clean runs). The fix covers that case. Bean 0507 scrapped as a duplicate.

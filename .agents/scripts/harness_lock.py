@@ -16,7 +16,7 @@ class HarnessLockTimeout(RuntimeError):
     pass
 
 
-def lock_path(repo):
+def lock_path(repo, name=LOCK_NAME):
     common = subprocess.run(
         ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
         cwd=repo,
@@ -24,12 +24,19 @@ def lock_path(repo):
         text=True,
         check=True,
     ).stdout.strip()
-    return Path(common) / LOCK_NAME
+    return Path(common) / name
 
 
 @contextmanager
 def exclusive_harness_lock(repo, timeout=LOCK_TIMEOUT_SECONDS):
-    with open(lock_path(repo), "a") as handle:
+    with exclusive_lock(repo, LOCK_NAME, timeout):
+        yield
+
+
+@contextmanager
+def exclusive_lock(repo, name, timeout, on_wait=None):
+    with open(lock_path(repo, name), "a") as handle:
+        waited = False
         deadline = time.monotonic() + timeout
         while True:
             try:
@@ -37,7 +44,10 @@ def exclusive_harness_lock(repo, timeout=LOCK_TIMEOUT_SECONDS):
                 break
             except BlockingIOError:
                 if time.monotonic() >= deadline:
-                    raise HarnessLockTimeout(f"could not take {LOCK_NAME} within {timeout}s") from None
+                    raise HarnessLockTimeout(f"could not take {name} within {timeout}s") from None
+                if on_wait and not waited:
+                    on_wait()
+                waited = True
                 time.sleep(POLL_SECONDS)
         try:
             yield

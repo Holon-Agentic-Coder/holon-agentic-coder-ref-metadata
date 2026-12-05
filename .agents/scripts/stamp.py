@@ -31,7 +31,9 @@ TOP_LEVEL_HEADING = re.compile(r"^#{1,2}\s")
 def bean_number(bean_id):
     match = BEAN_REFERENCE.match(bean_id.strip())
     if not match:
-        raise SystemExit(f"stamp: {bean_id!r} is not a bean id (0760, or holon-agentic-coder-ref-metadata-0760[--slug])")
+        raise SystemExit(
+            f"stamp: {bean_id!r} is not a bean id (0760, or holon-agentic-coder-ref-metadata-0760[--slug])"
+        )
     return match.group(1).zfill(4)
 
 
