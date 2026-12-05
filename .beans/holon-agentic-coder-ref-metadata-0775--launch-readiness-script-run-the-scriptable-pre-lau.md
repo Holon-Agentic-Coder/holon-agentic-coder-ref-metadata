@@ -10,7 +10,7 @@ tags:
   - harness
   - coordination
 created_at: 2026-12-05T14:58:19Z
-updated_at: 2026-12-05T15:06:22Z
+updated_at: 2026-12-05T15:15:15Z
 ---
 
 ## Notes
@@ -46,6 +46,9 @@ of a brief. Each of the 8 rows cost between one driver run (~5 min) and one 29.9
 - 2026-12-05T15:06:22Z: launch_readiness counts superseded parked flows (e.g. coh-exit-boundary-return-typing,
   superseded by -ret-typing-v2) as holding files; needs a superseded marker (bean note or checkpoint field) so
   superseded flows are skipped, else they block until post-merge prune.
+- 2026-12-05T15:15:15Z: Add an image-freshness check: compare holon/agent-* image label org.holon.source-commit with the
+  installed host engine commit before any launch or resume (CF-0143, CF-0144: two launches refused today right after HAC
+  merges).
 
 ## Acceptance
 
