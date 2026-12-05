@@ -7,12 +7,21 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T09:06:26Z
-updated_at: 2026-12-05T10:07:00Z
+updated_at: 2026-12-05T11:02:17Z
 ---
 
 ## Notes
 
 ## Resolution
+
+parked 2026-12-05T11:02:17Z: flow hac-resolver-out-of-set-widen stopped at end of Stage 3 because the Docker daemon
+failed (all holon containers Dead; executor `docker run --rm` hung on removal, bean 0733). Stage 1
+I-1796465273-hac-resolver-out-of-set-widen/_, Stage 2 P-1796465295-CLA-CO5.5 (EV 35.60) pushed; Stage 3
+E-1796465614-CLA-CO5.5 committed locally in apps/holon-agentic-coder/flow-hac-resolver-out-of-set-widen (unpushed, 12998
+passed, only the known export-map main-red failures). The execution also edited tests/flow/review/test_loop_modules.py
+outside its touch set (same change as the 0727 fix; CF-0121), so the host touch-set guard may refuse on resume. Resume
+from checkpoint .holon/flow/checkpoint-hac-resolver-out-of-set-widen.json once Docker is healthy, ideally after the 0727
+fix merges.
 
 ## Notes
 
