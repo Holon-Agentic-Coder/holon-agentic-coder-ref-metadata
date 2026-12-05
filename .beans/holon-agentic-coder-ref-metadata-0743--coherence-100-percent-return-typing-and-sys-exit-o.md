@@ -9,7 +9,7 @@ tags:
   - coherence
   - clean-code
 created_at: 2026-12-05T11:50:46Z
-updated_at: 2026-12-05T13:23:07Z
+updated_at: 2026-12-05T13:25:05Z
 ---
 
 ## Notes
@@ -40,6 +40,17 @@ typing, typed settings, exits only at the CLI boundary). HAC equivalents are 053
   stale I-branch intent row (scope still lists it); engine plan-scope check failed Stage 2. Old plan backed up at
   refs/backup/coh-exit-boundary-return-typing/P-1796476362 and deleted. Needs a Stage 1 re-cut (fresh I-branch) or wait
   for the 0758 flow (coh-lazy-package-root) to merge, then resume from checkpoint. CF-0135.
+- 2026-12-05T13:25:05Z: re-cut from Stage 1 as flow coh-exit-boundary-ret-typing-v2 (slug shortened from the requested
+  -return-typing-v2, which is 34 chars, over the 32-char limit), fresh I-branch, intent
+  todo/intent-0743-coh-exit-boundary-ret-typing-v2.json: tests/test_coherence.py moved to out_of_scope plus a constraint
+  that the Touch Set must not list it (CF-0135). claude-agent/opus, --no-wait-on-overlap. Pre-launch overlap check:
+  coherence main 5b3e6ef green; open PRs #130-#134 (#134 is the coh-lazy-package-root flow) and local flow worktrees
+  (flatten-flow-passive, heldout-benchmark, lazy-package-root, single-self-doc-gate, split-start-command;
+  split-ab-test-command merged as #124) share no file with the scope. SUPERSEDED: old flow
+  coh-exit-boundary-return-typing (worktree apps/holon-coherence/flow-coh-exit-boundary-return-typing, checkpoint
+  .holon/flow/checkpoint-coh-exit-boundary-return-typing.json, I-1796476339, plan P-1796476690, backup
+  refs/backup/coh-exit-boundary-return-typing/P-1796476362) is superseded and must not be resumed; left in place for
+  post-merge pruning.
 
 ## Acceptance
 
