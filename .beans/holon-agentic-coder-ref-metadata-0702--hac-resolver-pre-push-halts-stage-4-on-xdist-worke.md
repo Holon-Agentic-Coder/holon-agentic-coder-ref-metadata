@@ -7,7 +7,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T04:26:43Z
-updated_at: 2026-12-05T10:12:06Z
+updated_at: 2026-12-05T11:05:43Z
 ---
 
 ## Notes
@@ -20,6 +20,13 @@ updated_at: 2026-12-05T10:12:06Z
   #568 merges.
 - resumed 2026-12-05T10:12:06Z: PR #568 merged 2026-12-05T09:55:34Z; no open PR overlaps the touch set. Resumed from
   checkpoint on claude-agent/claude-opus-5-5 (flow hac-resolver-flaky-rerun).
+- parked 2026-12-05T11:05:43Z: blocked by PR #597 (flow hac-main-red-batch-fix, bean 0727) on
+  apps/sandbox-executor/tests/flow/review/test_loop_modules.py. Stage 3 run 1 (E-1796465653-CLA-CO5.5, pushed, 12979
+  passed) did the planned work but also patched the known HAC main-red (test_loop_modules.py, flow_export_map.py,
+  lazy_exports.json) outside its touch set; the guard re-planned (P-1796468552-CLA-CO5.5, widened to
+  test_loop_modules.py) and admission refused on #597. Resume from checkpoint
+  (apps/holon-agentic-coder/flow-hac-resolver-flaky-rerun/.holon/flow/checkpoint-hac-resolver-flaky-rerun.json) when
+  #597 merges; the main-red edits should then reduce to no-ops against origin/main.
 
 ## Resolution
 
