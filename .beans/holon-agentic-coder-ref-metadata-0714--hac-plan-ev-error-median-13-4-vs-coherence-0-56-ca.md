@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-04T05:24:33Z
-updated_at: 2026-12-04T13:16:05Z
+updated_at: 2026-12-05T10:04:00Z
 ---
 
 ## Notes
@@ -21,6 +21,9 @@ feeding back into planning. Holds HAC Aspect 11 (Self-improvement, 9.1).
   lists test_calibration_report.py and calibration_report_golden.txt) but Stage 3 refused: blocked by open PR #592 (the
   superseded first cut) on calibration_ev.py, planner_helpers.py, plan_ev_calibration.py and its tests/fixture; resume
   from checkpoint `.holon/flow/checkpoint-hac-calibrate-plan-ev-v2.json` when the maintainer closes #592.
+- 2026-12-05T10:04:00Z: resume of first-cut flow hac-calibrate-plan-ev (PR #592) not launched: its checkpoint already
+  ended Stage 4 at the 25-iteration cap on findings needing tests/test_calibration_report.py and the golden fixture,
+  outside its touch set (bean 0722 unfixed). Path stays: maintainer closes #592, then resume the v2 checkpoint.
 
 ## Acceptance
 
