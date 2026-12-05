@@ -9,7 +9,7 @@ tags:
   - pipeline
   - ratchet
 created_at: 2026-12-05T09:58:57Z
-updated_at: 2026-12-05T09:59:23Z
+updated_at: 2026-12-05T10:10:26Z
 ---
 
 ## Notes
@@ -21,6 +21,10 @@ holon-coherence `main` is red at `5f19bae` (#115) and `ad42272` (#116): Test - U
 `SILENT_PASS_ALLOWANCE = {"src/holon_coherence/host_local.py": 1}` on a base without #111. Each PR was green on its own
 base; the combination is not. Reproduced on a fresh `flow-coh-host-addr-silent-pass` worktree off `origin/main` with
 `uv run pytest tests/test_broad_except_ratchet.py` (1 failed, 10 passed).
+
+Flow `coh-host-addr-silent-pass` (claude-agent/claude-opus-5-5): PR
+https://github.com/Holon-Agentic-Coder/holon-coherence/pull/117, consensus 3/3 APPROVED (0/0/0), calibrated (EV
+predicted -0.22, actual 0.21, delta +0.43), 12/12 CI green, MERGEABLE/CLEAN; awaiting maintainer merge.
 
 ## Acceptance
 
