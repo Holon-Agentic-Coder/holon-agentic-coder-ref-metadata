@@ -10,7 +10,7 @@ tags:
   - reliability
   - holon-agentic-coder
 created_at: 2026-11-24T12:20:00Z
-updated_at: 2026-12-05T12:35:41Z
+updated_at: 2026-12-05T13:12:14Z
 ---
 
 ## Problem
@@ -47,6 +47,11 @@ captured).
 
 - The 0403 resume at 10:54Z, with four containers running, completed Stage 3 without a further kill.
 - Related: Bean 0396 (flow runs and sessions), Bean 0418 (preserving a passing execution).
+- 2026-12-05T13:12:14Z: Flow hac-container-mem-xdist-cap completed all 5 stages on claude-agent/opus: PR #601
+  (https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/601), consensus 3/3 APPROVED at review iteration 1 (0
+  critical/important/nit), calibrated (EV predicted 62.04, actual 75.82), CI 18/18 green, MERGEABLE/CLEAN. Awaiting
+  maintainer merge; still open after merge: Stage 3 admission against VM MemTotal and OOMKilled as its own failure
+  reason.
 
 ## Notes
 
