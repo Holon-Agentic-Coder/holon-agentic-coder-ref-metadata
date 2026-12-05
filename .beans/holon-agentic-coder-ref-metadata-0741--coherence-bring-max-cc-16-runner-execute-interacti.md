@@ -11,7 +11,7 @@ tags:
   - coherence
   - complexity
 created_at: 2026-12-05T11:50:46Z
-updated_at: 2026-12-05T12:33:39Z
+updated_at: 2026-12-05T12:44:41Z
 ---
 
 ## Notes
@@ -26,6 +26,9 @@ Found by the 2026-12-05T11:47:50Z fifth-merge self-improvement audit
 `providers/_common.py` `extract_item_text` at 6). Bean 0707 (completed) cleared `evaluation.py` and 0709's
 `normalize_anthropic_request` is no longer in the top ten (now CC 13 or lower), so the hotspots moved. Complexity &
 control flow stays at 8.9 (bar: CC <= 15, nesting <= 4).
+
+Audit (self-improvement audit 2026-12-05T12:40:21Z, fifth merge), coherence `5b3e6ef` after #128: max CC 14
+(`proxy/addon.server_connect`), max nesting 5, noqa 5. The CC bar (<= 15) is met; nesting 5 is still above the bar of 4.
 
 ## Acceptance
 
@@ -67,5 +70,13 @@ Moves coherence Complexity from 8.9 to about 9.5. Two small flows (runner, opena
   `scripts/`, but main still carries `NESTING_ALLOWANCE = {"holon_coherence.proxy.wire_log.is_flow_passive": 5}`, so the
   first acceptance item is not met. Not closed: the follow-up slice `coh-flatten-flow-passive` (launched on `5b3e6ef`
   now that #129 released `wire_log.py`) flattens it and empties the allowance; close this bean when that PR merges.
+- Progress (`2026-12-05T12:44:41Z`):
+  [coherence PR #131](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/131) (`coh-flatten-flow-passive`,
+  intent `I-1796473954`, head `e435dbc`) READY: review APPROVED 3/3 at iteration 1 (0 critical/important/nit), Stage 5
+  calibration `plans/I-1796473954-coh-flatten-flow-passive/P-1796473982-CLA-CO5.5_calibration.md` in the PR diff (EV
+  predicted -0.54, actual 0), 12/12 CI green, MERGEABLE/CLEAN; flow 12 min. `is_flow_passive` split into
+  `_passive_header_vote` and `_first_passive_header_vote` (single except handler kept), `NESTING_ALLOWANCE` now empty,
+  characterisation tests in `tests/proxy/test_wire_log.py`. No docstrings/non-why comments in the .py diff. Awaiting
+  maintainer merge.
 
 ## Resolution
