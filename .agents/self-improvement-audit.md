@@ -103,8 +103,10 @@ improvements, comprehensive timing around all the steps are to be done").
   commentary, explicit `NOT_MEASURED` instrumentation gaps, and updated remediation matrix linking each actionable gap
   to an open or newly created bean.
 - **One bean per suggestion**, with the evidence (pull request, log line, timing, or AST/code-quality measurement), the
-  proposed change, the expected gain and the cost. Before writing a bean it searches `.beans/` and adds to an existing
-  open bean instead of duplicating it.
+  proposed change, the expected gain and the cost. Each bean is created with `.agents/scripts/new_bean.py` and lists its
+  acceptance items as bullets under the skeleton's top-level `## Acceptance` heading, never as a `### Acceptance` nested
+  under `## Notes`, so `holon flow --bean` reads the same level on every bean. Before writing a bean it searches
+  `.beans/` and adds to an existing open bean instead of duplicating it.
 - **A short report** to the main agent: the suggestions ranked by value, the updated architecture & code-quality
   scorecard, the beans created or extended, and what was examined but found in order.
 - **An entry in the audit log**, `.beans/self-improvement-audits.md`: the date and time (UTC), the trigger (session

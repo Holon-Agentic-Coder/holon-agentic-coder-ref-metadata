@@ -200,6 +200,12 @@ def test_new_bean_skeleton_is_valid_and_clock_stamped(repo):
     assert staged_validation.staged_problems(repo) == []
 
 
+def test_new_bean_skeleton_has_a_top_level_acceptance_section_between_notes_and_resolution(repo):
+    text = new_bean.create_bean(repo, "Sectioned").read_text()
+    assert "### Acceptance" not in text
+    assert text.index("\n## Notes\n") < text.index("\n## Acceptance\n") < text.index("\n## Resolution\n")
+
+
 def _registry_text(status, open_beans):
     beans = "".join(f'      - "{bean}"\n' for bean in open_beans)
     open_field = f"    open_beans:\n{beans}" if open_beans else "    open_beans: []\n"

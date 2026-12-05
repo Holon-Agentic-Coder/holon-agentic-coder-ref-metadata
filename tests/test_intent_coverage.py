@@ -171,6 +171,54 @@ def test_headings_match_case_insensitively_by_prefix(heading):
     assert intent_coverage.has_acceptance_section(f"## {heading}\n")
 
 
+AUDIT_BEAN_0742 = """# 0742
+
+## Notes
+
+Evidence from the audit.
+
+### Acceptance
+
+- The wrapper reads nested acceptance headings.
+- A refusal names the bean.
+
+### Evidence
+
+- not an item
+
+## Resolution
+
+- not an item either
+"""
+
+
+def test_an_h3_acceptance_nested_under_notes_is_a_section(tmp_path):
+    assert intent_coverage.has_acceptance_section(AUDIT_BEAN_0742)
+    assert intent_coverage.bean_items(AUDIT_BEAN_0742) == [
+        "The wrapper reads nested acceptance headings.",
+        "A refusal names the bean.",
+    ]
+    root = harness(tmp_path, "0742", AUDIT_BEAN_0742)
+    intent = {"acceptance_criteria": intent_coverage.bean_items(AUDIT_BEAN_0742)}
+    assert intent_coverage.coverage_refusal(intent, "0742", root) is None
+
+
+@pytest.mark.parametrize("level", ["##", "###", "####"])
+@pytest.mark.parametrize("name", ["Acceptance", "Acceptance Criteria"])
+def test_acceptance_headings_count_at_levels_two_to_four(level, name):
+    assert intent_coverage.bean_items(f"{level} {name}\n\n- one item\n") == ["one item"]
+    assert intent_coverage.has_acceptance_section(f"{level} {name}\n")
+
+
+def test_a_deeper_heading_stays_inside_the_section_and_a_same_level_one_ends_it():
+    markdown = "### Acceptance\n\n- first\n\n#### Part two\n\n- second\n\n### Evidence\n\n- outside\n"
+    assert intent_coverage.bean_items(markdown) == ["first", "second"]
+
+
+def test_level_one_and_level_five_headings_are_not_sections():
+    assert not intent_coverage.has_acceptance_section("# Acceptance\n\n##### Acceptance\n")
+
+
 def test_unrelated_headings_are_not_sections():
     assert not intent_coverage.has_acceptance_section("## Problem\n\n## Notes\n")
 

@@ -40,7 +40,7 @@ def skeleton(number, title, bean_type, priority, tags, stamp):
     tag_block = f"tags:\n{tag_lines}" if tags else ""
     return (
         f'---\n# {PREFIX}-{number:04d}\ntitle: "{title}"\nstatus: todo\ntype: {bean_type}\npriority: {priority}\n'
-        f"{tag_block}created_at: {stamp}\nupdated_at: {stamp}\n---\n\n## Notes\n\n## Resolution\n"
+        f"{tag_block}created_at: {stamp}\nupdated_at: {stamp}\n---\n\n## Notes\n\n## Acceptance\n\n## Resolution\n"
     )
 
 

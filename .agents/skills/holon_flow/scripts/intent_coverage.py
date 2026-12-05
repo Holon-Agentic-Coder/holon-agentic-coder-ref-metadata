@@ -60,6 +60,7 @@ STOPWORDS = frozenset(
 )
 LIST_ITEM = re.compile(r"^\s*(?:[-*]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)(.*\S)\s*$")
 TABLE_SEPARATOR = re.compile(r"^\s*\|?\s*:?-{2,}")
+SECTION_HEADING = re.compile(r"^(#{2,4})\s+(.*?)\s*$")
 
 
 def bean_file(bean_id: str, root: Path = HARNESS_ROOT) -> Path | None:
@@ -73,21 +74,23 @@ def is_section_heading(heading: str) -> bool:
 
 def has_acceptance_section(markdown: str) -> bool:
     return any(
-        is_section_heading(heading.group(1))
-        for heading in (re.match(r"^##\s+(.*?)\s*$", line) for line in markdown.splitlines())
+        is_section_heading(heading.group(2))
+        for heading in (SECTION_HEADING.match(line) for line in markdown.splitlines())
         if heading
     )
 
 
 def bean_items(markdown: str) -> list[str]:
     items: list[str] = []
-    in_section = False
+    section_level: int | None = None
     for line in markdown.splitlines():
-        heading = re.match(r"^##\s+(.*?)\s*$", line)
+        heading = SECTION_HEADING.match(line)
         if heading:
-            in_section = is_section_heading(heading.group(1))
+            level = len(heading.group(1))
+            if section_level is None or level <= section_level:
+                section_level = level if is_section_heading(heading.group(2)) else None
             continue
-        if not in_section:
+        if section_level is None:
             continue
         item = LIST_ITEM.match(line)
         if item:
