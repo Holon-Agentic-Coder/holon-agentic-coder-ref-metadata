@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:24:33Z
-updated_at: 2026-12-05T10:10:36Z
+updated_at: 2026-12-05T10:22:08Z
 ---
 
 ## Notes
@@ -21,3 +21,9 @@ Measured 2026-12-04T05:24:59Z (`docs/ecosystem-audit-report-2026-12-04T05-24-59Z
 - `uv run pytest` green.
 
 ## Resolution
+
+Flow `coh-split-mitm-start-tests` (claude-agent/opus) finished all 5 stages at 2026-12-05T10:22:08Z: holon-coherence PR
+#118, 3/3 APPROVED at review iteration 1 (0/0/0), calibrated (EV predicted -0.93, actual -0.79), CI green,
+MERGEABLE/CLEAN; awaiting maintainer merge. Split into 7 test modules plus `tests/mitm_addon_doubles.py` (largest 405L),
+114 tests collected before and after; both originals left the mypy ignore_errors list; the three new start modules
+inherit `tests/commands/test_start.py`'s unittest-allowlist entry (CF-0118).
