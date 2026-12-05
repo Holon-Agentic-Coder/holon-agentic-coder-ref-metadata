@@ -7,7 +7,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T04:26:43Z
-updated_at: 2026-12-05T11:05:43Z
+updated_at: 2026-12-05T13:15:02Z
 ---
 
 ## Notes
@@ -27,6 +27,8 @@ updated_at: 2026-12-05T11:05:43Z
   test_loop_modules.py) and admission refused on #597. Resume from checkpoint
   (apps/holon-agentic-coder/flow-hac-resolver-flaky-rerun/.holon/flow/checkpoint-hac-resolver-flaky-rerun.json) when
   #597 merges; the main-red edits should then reduce to no-ops against origin/main.
+- 2026-12-05T13:15:02Z: resumed: PR #597 merged, HAC main green at d2c8d6a; resumed --from-stage plan with --checkpoint
+  on claude-agent/claude-opus-5-5 (no open PR overlaps; #600 disjoint).
 
 ## Resolution
 
