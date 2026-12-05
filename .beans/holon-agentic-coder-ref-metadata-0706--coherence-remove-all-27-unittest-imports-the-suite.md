@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:17:02Z
-updated_at: 2026-12-05T10:27:50Z
+updated_at: 2026-12-05T11:06:46Z
 ---
 
 ## Notes
@@ -54,5 +54,11 @@ holding coherence Verification at 8.6.
   unblocked (no open coherence PR holds these files), but `todo/intent-0706-coh-pytest-only-b3.json` is stale: it lists
   5 files, assumes `test_start.py` is 974L and plans a `start_fakes.py`; re-scope it to the 8 files (and
   `tests/mitm_addon_doubles.py` only if needed) before launch. Bean 0711 closes when b3 lands.
+- Progress (`2026-12-05T11:06:46Z`): b3 split into two sequential flows. b3-start (`coh-pytest-only-b3-start`, intent
+  `I-1796468715`, claude-agent/opus) launched on main `a58dc6d` for `tests/commands/test_start.py`,
+  `test_start_docker_diagnostics.py`, `test_start_host_wiring.py`, `test_start_proxy_ready.py`, `test_docker_ops.py`
+  (105 tests collected before; full suite 2140/2148), shrinking the allowlist to 3. b3-final (`test_runner.py`,
+  `tests/test_cli.py`, `tests/test_proxy_lifecycle.py`, 152 tests, empties the allowlist) launches after b3-start
+  merges, since both edit the guard file.
 
 ## Resolution
