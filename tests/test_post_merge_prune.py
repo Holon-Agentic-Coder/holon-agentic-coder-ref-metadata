@@ -158,3 +158,28 @@ def test_the_post_merge_skill_runs_the_prune_script():
     assert "uv run python .agents/scripts/post_merge_prune.py --repo" in step
     assert "xargs" not in step
     assert "non-zero" in step
+
+
+def test_a_repo_that_is_not_a_git_directory_exits_2_with_one_line(tmp_path, capsys):
+    absent = tmp_path / "holon-nowhere"
+    code = post_merge_prune.main(["--repo", str(absent), "--pr", "7"], github=FakeGitHub({}), processes=[])
+    out = capsys.readouterr()
+    assert code == 2
+    assert str(absent) in out.err
+    assert "apps/<repo>" in out.err
+    assert len(out.err.strip().splitlines()) == 1
+
+
+def test_a_bare_known_repo_name_resolves_to_its_apps_directory(repos, monkeypatch, tmp_path):
+    apps = tmp_path / "apps"
+    apps.mkdir()
+    (apps / "holon-coherence").symlink_to(repos["local"])
+    monkeypatch.setattr(post_merge_prune, "APPS", apps)
+    assert post_merge_prune.resolve_repo(Path("holon-coherence")) == apps / "holon-coherence"
+
+
+def test_a_bare_unknown_repo_name_is_rejected(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(post_merge_prune, "APPS", tmp_path / "apps")
+    code = post_merge_prune.main(["--repo", "holon-coherence", "--pr", "7"], github=FakeGitHub({}), processes=[])
+    assert code == 2
+    assert "apps/<repo>" in capsys.readouterr().err

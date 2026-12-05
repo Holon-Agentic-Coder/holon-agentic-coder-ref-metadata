@@ -16,6 +16,8 @@ sys.path.insert(0, str(ROOT / ".agents" / "skills" / "clean_workspace" / "script
 import clean_workspace  # noqa: E402
 
 DEFAULT_BACKUP_DIR = ROOT / "todo" / "stale-worktree-backups"
+APPS = ROOT / "apps"
+KNOWN_REPOS = ("holon-agentic-coder", "holon-coherence")
 INTENT_SEGMENT = re.compile(r"^I-(\d+)-([^/]+)$")
 ATTEMPT_SUFFIX = re.compile(r"-v\d+$")
 FINISHED_PR_STATES = {"MERGED", "CLOSED"}
@@ -226,6 +228,18 @@ def merged_prefix(github, number):
     return prefix, None
 
 
+def is_git_directory(path):
+    return Path(path).is_dir() and git(path, "rev-parse", "--git-dir", check=False).returncode == 0
+
+
+def resolve_repo(raw):
+    if is_git_directory(raw):
+        return raw
+    if str(raw) in KNOWN_REPOS and is_git_directory(APPS / str(raw)):
+        return APPS / str(raw)
+    return None
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="post_merge_prune.py")
     parser.add_argument("--repo", required=True, type=Path)
@@ -238,7 +252,14 @@ def build_parser():
 
 def main(argv=None, github=None, processes=None):
     args = build_parser().parse_args(argv)
-    repo = args.repo
+    repo = resolve_repo(args.repo)
+    if repo is None:
+        print(
+            f"post_merge_prune: --repo {args.repo} is not a git directory; pass apps/<repo> "
+            f"(apps/{' or apps/'.join(KNOWN_REPOS)})",
+            file=sys.stderr,
+        )
+        return 2
     github = github or GhCli(args.gh_repo or gh_repo_of(repo))
     processes = clean_workspace._list_process_commands() if processes is None else processes
     git(repo, "fetch", "origin", "--prune", check=False)
