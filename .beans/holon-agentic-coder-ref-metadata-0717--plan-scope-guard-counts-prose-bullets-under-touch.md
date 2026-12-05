@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0717
 title: "Plan scope guard counts prose bullets under ## Touch Set as touch paths; planner adds unlisted new modules"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:28:45Z
-updated_at: 2026-12-04T05:28:45Z
+updated_at: 2026-12-05T10:23:58Z
 ---
 
 ## Notes
@@ -15,6 +15,8 @@ updated_at: 2026-12-04T05:28:45Z
   (I-1796367793-hac-touchset-prose-bullets, plan P-1796367834-CLA-CO5.5, EV 41.27); resume from checkpoint
   apps/holon-agentic-coder/flow-hac-touchset-prose-bullets/.holon/flow/checkpoint-hac-touchset-prose-bullets.json when
   #579 merges.
+- resumed 2026-12-05T10:23:58Z: #579 merged 2026-12-05T09:56:12Z; no open PR overlaps the touch set; resuming Stage 3
+  from checkpoint on claude-agent/claude-opus-5-5 (Stage 3 target-sync picks up the 21 newer main commits).
 
 ## Resolution
 
