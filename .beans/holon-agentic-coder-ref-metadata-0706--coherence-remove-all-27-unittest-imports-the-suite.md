@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:17:02Z
-updated_at: 2026-12-05T11:06:46Z
+updated_at: 2026-12-05T11:20:51Z
 ---
 
 ## Notes
@@ -60,5 +60,14 @@ holding coherence Verification at 8.6.
   (105 tests collected before; full suite 2140/2148), shrinking the allowlist to 3. b3-final (`test_runner.py`,
   `tests/test_cli.py`, `tests/test_proxy_lifecycle.py`, 152 tests, empties the allowlist) launches after b3-start
   merges, since both edit the guard file.
+- Progress (`2026-12-05T11:20:51Z`): b3-start done:
+  [coherence PR #120](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/120) (`coh-pytest-only-b3-start`, head
+  `50099b5`) APPROVED 3/3 in review iteration 1 with 0 critical/important/nit findings, Stage 5 calibration
+  `plans/I-1796468715-coh-pytest-only-b3-start/P-1796468736-CLA-CO5.5_calibration.md` in the PR diff, CI 12/12 green,
+  MERGEABLE/CLEAN; awaiting maintainer merge. Collected tests: 5 modules 105 before / 105 after, full suite 2140/2148
+  before / 2140/2148 after; allowlist 8 to 3. Next: once #120 merges, launch b3-final from
+  `todo/intent-0706-coh-pytest-only-b3-final.json` (copy `todo/intent-coverage-0706-b3-final.json` over
+  `todo/intent-coverage-0706.json` first; re-measure the 152-test floor on the new main). Bean 0711 closes when b3-final
+  lands.
 
 ## Resolution
