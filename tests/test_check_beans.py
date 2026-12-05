@@ -213,3 +213,78 @@ def test_without_origin_main_every_bean_keeps_the_24h_rule(tmp_path):
     _git(tmp_path, "add", ".beans/x.md")
     _git(tmp_path, "commit", "-qm", "c")
     assert stamps.commit_times(tmp_path)[2] == set()
+
+
+LAYOUT_NOW = datetime(2026, 12, 5, 13, 0, 0, tzinfo=UTC)
+
+
+def _layout_bean(number, body, status="todo"):
+    name = f"holon-agentic-coder-ref-metadata-{number}--layout.md"
+    text = (
+        f"---\n# holon-agentic-coder-ref-metadata-{number}\ntitle: layout\nstatus: {status}\ntype: task\n"
+        f"created_at: 2026-12-05T12:00:00Z\nupdated_at: 2026-12-05T12:00:00Z\n---\n\n{body}"
+    )
+    return [p for p in beans.check_bean(Path(name), text, LAYOUT_NOW, None) if "layout.md" in p]
+
+
+GOOD = "## Notes\n\n- why\n\n## Acceptance\n\n- one\n- two that wraps\n  onto a second line\n\n## Resolution\n"
+
+
+def test_well_formed_layout_passes():
+    assert _layout_bean("0900", GOOD) == []
+
+
+def test_cf_0128_acceptance_nested_under_notes_is_rejected():
+    body = "## Notes\n\n### Evidence\n\n- e\n\n### Acceptance\n\n- item\n\n### Gain and cost\n\n- g\n\n## Resolution\n"
+    problems = _layout_bean("0742", body)
+    assert any("must be a top-level '## Acceptance'" in p for p in problems)
+
+
+def test_cf_0129_launch_paragraph_under_acceptance_is_rejected():
+    body = "## Notes\n\n## Acceptance\n\n- item\n\nLaunched flow flow-x at 12:30Z.\n\n## Resolution\n"
+    assert any("not a list item" in p for p in _layout_bean("0737", body))
+
+
+def test_cf_0129_dated_launch_bullet_under_acceptance_is_rejected():
+    body = "## Notes\n\n## Acceptance\n\n- item\n- 2026-12-05T12:30:00Z: launched flow-x\n\n## Resolution\n"
+    assert any("stamp.py note" in p for p in _layout_bean("0737", body))
+
+
+def test_heading_inside_acceptance_is_rejected():
+    body = "## Notes\n\n## Acceptance\n\n- item\n\n### Gain and cost\n\n- g\n\n## Resolution\n"
+    assert any("sits inside the acceptance section" in p for p in _layout_bean("0741", body))
+
+
+def test_new_bean_without_acceptance_is_rejected():
+    assert any("## Acceptance" in p for p in _layout_bean("0900", "## Notes\n\n## Resolution\n"))
+
+
+def test_new_bean_sections_out_of_order_are_rejected():
+    body = "## Acceptance\n\n- one\n\n## Notes\n\n## Resolution\n"
+    assert any("in that order" in p for p in _layout_bean("0900", body))
+
+
+def test_new_bean_with_empty_acceptance_is_rejected():
+    body = "## Notes\n\n## Acceptance\n\n## Resolution\n"
+    assert any("lists no items" in p for p in _layout_bean("0900", body))
+
+
+def test_new_bean_extra_sections_between_are_allowed():
+    body = "## Notes\n\n## Acceptance\n\n- one\n\n## Progress\n\ntext\n\n## Resolution\n"
+    assert _layout_bean("0900", body) == []
+
+
+def test_old_bean_keeps_its_own_section_names():
+    body = "## Problem\n\nx\n\n## Acceptance Criteria\n\n- [ ] one\n\n## Notes\n"
+    assert _layout_bean("0300", body) == []
+
+
+def test_completed_and_scrapped_beans_skip_the_layout_check():
+    body = "## Notes\n\n### Acceptance\n\nprose\n"
+    assert _layout_bean("0900", body, status="completed") == []
+    assert _layout_bean("0900", body, status="scrapped") == []
+
+
+def test_headings_inside_code_fences_are_ignored():
+    body = "## Notes\n\n```\n### Acceptance\n```\n\n## Acceptance\n\n- one\n\n## Resolution\n"
+    assert _layout_bean("0900", body) == []

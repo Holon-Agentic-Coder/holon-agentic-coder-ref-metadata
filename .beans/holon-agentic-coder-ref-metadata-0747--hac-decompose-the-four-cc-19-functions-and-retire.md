@@ -24,12 +24,12 @@ HAC@9935ff189: four functions at CC **19**: `flow/review/loop_finalize.py` `_fin
 `_update_gitignore` (534); next `flow/stages/calibrate.py` `_calibrate_execution_branch` CC 18. Max nesting 6. **25**
 `# noqa` comments in non-test code. Complexity stays at 9.2 (bar CC <= 15, nesting <= 4, no complexity escapes).
 
-### Acceptance
+## Acceptance
 
 - No HAC function above CC 15 or nesting 4; no behaviour change.
 - Every remaining `# noqa` names a rule other than complexity and is justified; a shrink-only count guards it.
 
-### Gain and cost
+## Gain and cost
 
 Moves HAC Complexity to about 9.5. Two or three small flows.
 

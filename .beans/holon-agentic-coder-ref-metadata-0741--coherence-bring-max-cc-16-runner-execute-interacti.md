@@ -36,7 +36,7 @@ Audit (self-improvement audit 2026-12-05T12:40:21Z, fifth merge), coherence `5b3
   change.
 - A shrink-only complexity ratchet test covers coherence (mirror HAC's), and `uv run pytest` is green.
 
-### Gain and cost
+## Gain and cost
 
 Moves coherence Complexity from 8.9 to about 9.5. Two small flows (runner, openai) of about 12 min each.
 

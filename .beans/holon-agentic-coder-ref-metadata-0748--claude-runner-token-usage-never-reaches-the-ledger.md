@@ -24,13 +24,13 @@ Bean 0682 (completed) made the Antigravity runner emit token usage, but flows ha
 `agent_loop.knowledge.tokens_median = null` for HAC@9935ff189 and coherence@55c0576, so "tokens per verified merge" is
 NOT_MEASURED. Loop efficiency and Observability cannot be scored on cost.
 
-### Acceptance
+## Acceptance
 
 - The Claude runner reads token usage from the Claude Code result (input, output, cache read, cache write) and writes it
   into the execution and calibration ledger rows, as 0682 did for Antigravity.
 - The audit reports a non-null `tokens_median` for a repository after one flow on the Claude runner.
 
-### Gain and cost
+## Gain and cost
 
 Turns a NOT_MEASURED economics signal into a measured one for both repositories. One engine flow.
 

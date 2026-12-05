@@ -122,3 +122,97 @@ def test_a_missing_bean_id_still_fails(tmp_path):
     (tmp_path / "holon-agentic-coder-ref-metadata-0604--starve-behind-0153-slices.md").write_text(BEAN)
     with pytest.raises(SystemExit, match="found 0"):
         stamp.bean_file("0153", tmp_path)
+
+
+NOTE_BEAN_HEAD = (
+    "---\n# holon-agentic-coder-ref-metadata-0900\ntitle: t\nstatus: todo\n"
+    "created_at: 2026-01-01T00:00:00Z\nupdated_at: 2026-01-01T00:00:00Z\n---\n\n"
+)
+
+
+def _note_bean(tmp_path, body):
+    bean = tmp_path / "holon-agentic-coder-ref-metadata-0900--t.md"
+    bean.write_text(NOTE_BEAN_HEAD + body)
+    return bean
+
+
+def _use_tmp_beans(monkeypatch, tmp_path):
+    original = stamp.bean_file
+    monkeypatch.setattr(stamp, "bean_file", lambda bean_id: original(bean_id, tmp_path))
+
+
+def test_note_into_empty_notes_followed_by_acceptance(tmp_path, monkeypatch):
+    bean = _note_bean(tmp_path, "## Notes\n\n## Acceptance\n\n- a\n\n## Resolution\n")
+    _use_tmp_beans(monkeypatch, tmp_path)
+    stamp.main(["note", "0900", "launched  flow-x"])
+    text = bean.read_text()
+    note = re.search(r"^- (\S+): launched flow-x$", text, re.M)
+    assert note and STRICT.match(note.group(1))
+    assert re.search(r"^updated_at: (.*)$", text, re.M).group(1) == note.group(1)
+    assert f"## Notes\n\n- {note.group(1)}: launched flow-x\n\n## Acceptance\n\n- a\n" in text
+
+
+def test_note_appends_after_existing_notes_and_passes_layout_check(tmp_path, monkeypatch):
+    bean = _note_bean(tmp_path, "## Notes\n\n- earlier\n\n## Acceptance\n\n- a\n\n## Resolution\n")
+    _use_tmp_beans(monkeypatch, tmp_path)
+    stamp.main(["note", "0900", "second"])
+    text = bean.read_text()
+    assert re.search(r"- earlier\n- \S+: second\n\n## Acceptance\n", text)
+    check_beans = _load_check_beans()
+    assert check_beans.layout_problems(900, "todo", text) == []
+
+
+def test_note_when_notes_is_the_last_section(tmp_path, monkeypatch):
+    bean = _note_bean(tmp_path, "## Acceptance\n\n- a\n\n## Notes\n")
+    _use_tmp_beans(monkeypatch, tmp_path)
+    stamp.main(["note", "0900", "tail"])
+    assert re.search(r"## Notes\n\n- \S+: tail$", bean.read_text())
+
+
+def test_note_without_notes_section_is_refused(tmp_path):
+    bean = _note_bean(tmp_path, "## Acceptance\n\n- a\n")
+    with pytest.raises(SystemExit, match="no '## Notes'"):
+        stamp.append_note(bean, "x", "2026-12-05T00:00:00Z")
+
+
+def test_empty_note_is_refused(tmp_path):
+    bean = _note_bean(tmp_path, "## Notes\n")
+    with pytest.raises(SystemExit, match="empty note"):
+        stamp.append_note(bean, "  ", "2026-12-05T00:00:00Z")
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [
+        "0900",
+        "900",
+        "holon-agentic-coder-ref-metadata-0900",
+        "holon-agentic-coder-ref-metadata-0900--t",
+        "holon-agentic-coder-ref-metadata-0900--t.md",
+        ".beans/holon-agentic-coder-ref-metadata-0900--t.md",
+    ],
+)
+def test_bean_file_accepts_short_and_full_ids(tmp_path, reference):
+    bean = _note_bean(tmp_path, "## Notes\n")
+    assert stamp.bean_file(reference, tmp_path) == bean
+
+
+def test_bean_file_refuses_a_non_id(tmp_path):
+    with pytest.raises(SystemExit, match="not a bean id"):
+        stamp.bean_file("bean-abc", tmp_path)
+
+
+def test_ledger_append_accepts_git_safety(tmp_path):
+    ledger = tmp_path / "l.jsonl"
+    ledger.write_text("")
+    row = stamp.append_ledger_row("git-safety", ROW, [], ledger=ledger)
+    assert row["category"] == "git-safety"
+    assert stamp.check_failure_ledger.check_lines(ledger.read_text().splitlines()) == []
+
+
+def _load_check_beans():
+    path = Path(__file__).resolve().parents[1] / ".agents" / "scripts" / "check_beans.py"
+    spec = importlib.util.spec_from_file_location("check_beans_for_stamp", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module

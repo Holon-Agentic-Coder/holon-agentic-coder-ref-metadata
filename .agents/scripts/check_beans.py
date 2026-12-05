@@ -17,6 +17,14 @@ NAME = re.compile(rf"^{PREFIX}-(\d{{4}})--[a-z0-9][a-z0-9-]*\.md$")
 STATUSES = {"draft", "todo", "in-progress", "completed", "scrapped"}
 REQUIRED = ("title", "status", "created_at", "updated_at")
 STAMPS = ("created_at", "updated_at")
+LAYOUT_STATUSES = {"todo", "in-progress"}
+# why: beans written before the layout check (ids below 0761) keep their older section names and order
+LAYOUT_FROM = 761
+SECTION_ORDER = ("Notes", "Acceptance", "Resolution")
+HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
+FENCE = re.compile(r"^\s*(```|~~~)")
+ACCEPTANCE_ITEM = re.compile(r"^(?:[-*]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(\S.*)$")
+NOTE_LIKE_ITEM = re.compile(r"^\**(?:\d{4}-\d{2}-\d{2}|(?:re)?launch(?:ed)?\b|resumed\b|progress\b|status\b)", re.I)
 
 
 def parse_frontmatter(text):
@@ -37,6 +45,86 @@ def parse_frontmatter(text):
             fields[key] = [] if value == "" else value
             positions[key] = n
     return None
+
+
+def body_lines(text):
+    lines = text.splitlines()
+    closing = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), len(lines) - 1)
+    return list(enumerate(lines[closing + 1 :], closing + 2))
+
+
+def sections(text):
+    found, fenced, current = [], False, None
+    for n, line in body_lines(text):
+        if FENCE.match(line):
+            fenced = not fenced
+        heading = None if fenced else HEADING.match(line)
+        if heading:
+            current = {"line": n, "level": len(heading.group(1)), "title": heading.group(2), "body": []}
+            found.append(current)
+        elif current is not None:
+            current["body"].append((n, line))
+    return found
+
+
+def is_acceptance(title):
+    return title.lower().startswith("acceptance")
+
+
+def acceptance_items(section):
+    return [item.group(1) for _, line in section["body"] if (item := ACCEPTANCE_ITEM.match(line))]
+
+
+def acceptance_body_problems(section):
+    after_item = False
+    for n, line in section["body"]:
+        if not line.strip():
+            continue
+        item = ACCEPTANCE_ITEM.match(line)
+        if item and NOTE_LIKE_ITEM.match(item.group(1)):
+            return [f"line {n}: a dated or launch/progress note sits under Acceptance; add it with stamp.py note"]
+        if item:
+            after_item = True
+        elif not (after_item and line.startswith((" ", "\t"))):
+            return [f"line {n}: Acceptance holds a line that is not a list item; notes go under ## Notes"]
+    return []
+
+
+def nesting_problems(found):
+    problems, inside = [], False
+    for section in found:
+        acceptance = is_acceptance(section["title"])
+        if acceptance and section["level"] != 2:
+            problems.append(f"line {section['line']}: '{section['title']}' must be a top-level '## Acceptance' heading")
+        if section["level"] <= 2:
+            inside = acceptance and section["level"] == 2
+        elif inside:
+            problems.append(f"line {section['line']}: heading '{section['title']}' sits inside the acceptance section")
+    return problems
+
+
+def required_section_problems(found):
+    top = [section["title"] for section in found if section["level"] == 2]
+    missing = [name for name in SECTION_ORDER if name not in top]
+    if missing:
+        return [f"missing top-level section(s): {', '.join('## ' + name for name in missing)}"]
+    positions = [top.index(name) for name in SECTION_ORDER]
+    if positions != sorted(positions):
+        return ["top-level sections must run ## Notes, ## Acceptance, ## Resolution in that order"]
+    acceptance = next(section for section in found if section["level"] == 2 and section["title"] == "Acceptance")
+    return [] if acceptance_items(acceptance) else ["## Acceptance lists no items"]
+
+
+def layout_problems(number, status, text):
+    if status not in LAYOUT_STATUSES:
+        return []
+    found = sections(text)
+    problems = nesting_problems(found)
+    for section in (s for s in found if s["level"] == 2 and is_acceptance(s["title"])):
+        problems += acceptance_body_problems(section)
+    if number >= LAYOUT_FROM:
+        problems += required_section_problems(found)
+    return problems
 
 
 def bean_files(beans_dir):
@@ -92,6 +180,7 @@ def check_bean(path, text, now, line_times):
             updated = value
     if created and updated and updated < created:
         problems.append(f"{name}: updated_at precedes created_at")
+    problems += [f"{name}: {p}" for p in layout_problems(int(match.group(1)), fields.get("status"), text)]
     return problems
 
 

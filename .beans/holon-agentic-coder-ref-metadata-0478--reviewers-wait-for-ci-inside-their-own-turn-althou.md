@@ -53,6 +53,8 @@ Evidence: flow time audit of 2026-11-26 (git-ignored `todo/flow-time-audit-2026-
 - Tests pin the new reviewer CI rule in the markdown prompt, the scaffold twin and the reviewer turn contract, and
   `uv run pytest` and lint stay green with module budgets unchanged.
 
+## Out of scope
+
 Out of scope here (follow-ups if still wanted): passing the CI state to reviewers as information (point 2) and starting
 Stage 5 preparation during the final CI wait (point 3); both need engine changes in the review loop.
 

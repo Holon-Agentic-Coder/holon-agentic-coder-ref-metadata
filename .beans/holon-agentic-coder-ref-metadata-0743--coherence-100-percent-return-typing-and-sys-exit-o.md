@@ -23,14 +23,14 @@ coherence@55c0576: return typing **98.8%** (790 of 800 functions), **30** `sys.e
 env reads; mypy now covers all of `src` and `tests` with no ignore baseline (#121). Clean code stays at 8.6 (bar: 100%
 typing, typed settings, exits only at the CLI boundary). HAC equivalents are 0534 (sys.exit) and 0223 (env).
 
-### Acceptance
+## Acceptance
 
 - Every function has a return annotation; a test fails on a new unannotated function.
 - `sys.exit` appears only in the CLI entry point(s); commands return exit codes or raise a typed error the entry point
   maps; a shrink-only count test guards it.
 - No behaviour change; `uv run pytest` and mypy green.
 
-### Gain and cost
+## Gain and cost
 
 Moves coherence Clean code from 8.6 to about 9.5. One or two flows.
 

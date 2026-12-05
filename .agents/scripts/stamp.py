@@ -23,8 +23,20 @@ def current_stamp():
     return timestamps.utc_now().strftime(STAMP_FORMAT)
 
 
+BEAN_REFERENCE = re.compile(r"^(?:.*/)?(?:holon-agentic-coder-ref-metadata-)?(\d{1,4})(?:--[a-z0-9-]*)?(?:\.md)?$")
+NOTES_HEADING = "## Notes"
+TOP_LEVEL_HEADING = re.compile(r"^#{1,2}\s")
+
+
+def bean_number(bean_id):
+    match = BEAN_REFERENCE.match(bean_id.strip())
+    if not match:
+        raise SystemExit(f"stamp: {bean_id!r} is not a bean id (0760, or holon-agentic-coder-ref-metadata-0760[--slug])")
+    return match.group(1).zfill(4)
+
+
 def bean_file(bean_id, beans_dir=BEANS):
-    matches = sorted(beans_dir.glob(f"*-{bean_id}--*.md"))
+    matches = sorted(beans_dir.glob(f"*-{bean_number(bean_id)}--*.md"))
     if len(matches) != 1:
         raise SystemExit(f"stamp: expected exactly one bean file for {bean_id}, found {len(matches)}")
     return matches[0]
@@ -46,6 +58,34 @@ def set_frontmatter_stamp(path, field, value):
     else:
         lines.insert(closing, f"{field}: {value}")
     path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def note_insert_position(lines):
+    heading = next((i for i, line in enumerate(lines) if line.strip() == NOTES_HEADING), None)
+    if heading is None:
+        return None
+    end = next((i for i in range(heading + 1, len(lines)) if TOP_LEVEL_HEADING.match(lines[i])), len(lines))
+    while end > heading + 1 and not lines[end - 1].strip():
+        end -= 1
+    return end
+
+
+def append_note(path, text, stamp):
+    note = " ".join(text.split())
+    if not note:
+        raise SystemExit("stamp: empty note")
+    lines = path.read_text(encoding="utf-8").split("\n")
+    position = note_insert_position(lines)
+    if position is None:
+        raise SystemExit(f"stamp: {path.name} has no '{NOTES_HEADING}' section")
+    block = [f"- {stamp}: {note}"]
+    if lines[position - 1].strip() == NOTES_HEADING:
+        block.insert(0, "")
+    if position < len(lines) and lines[position].strip():
+        block.append("")
+    lines[position:position] = block
+    path.write_text("\n".join(lines), encoding="utf-8")
+    set_frontmatter_stamp(path, "updated_at", stamp)
 
 
 def ledger_rows(ledger=LEDGER):
@@ -91,6 +131,9 @@ def build_parser():
     touch.add_argument("bean_id")
     created = commands.add_parser("created")
     created.add_argument("bean_id")
+    note = commands.add_parser("note")
+    note.add_argument("bean_id")
+    note.add_argument("text")
     ledger = commands.add_parser("ledger-append")
     ledger.add_argument("category")
     for name in LEDGER_FIELDS:
@@ -112,6 +155,10 @@ def main(argv=None):
         path = bean_file(args.bean_id)
         set_frontmatter_stamp(path, "created_at", stamp)
         set_frontmatter_stamp(path, "updated_at", stamp)
+        print(stamp)
+    elif args.command == "note":
+        stamp = current_stamp()
+        append_note(bean_file(args.bean_id), args.text, stamp)
         print(stamp)
     else:
         fields = {name: getattr(args, name) for name in LEDGER_FIELDS}

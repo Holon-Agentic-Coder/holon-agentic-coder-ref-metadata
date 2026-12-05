@@ -66,7 +66,8 @@ These apply to every task. Each links to the file that holds the full rule.
   never typed, estimated, rounded, copied from another record or written as local time labelled `Z`.
   `.agents/scripts/check_beans.py` and `check_failure_ledger.py` reject future, malformed, misordered or post-commit
   values at commit and in CI. Never type a timestamp: run `uv run python .agents/scripts/stamp.py` (`now`,
-  `touch <bean-id>`, `created <bean-id>`, `ledger-append <category> ...`). See [rules.md](.agents/rules.md).
+  `touch <bean-id>`, `created <bean-id>`, `note <bean-id> "<text>"`, `ledger-append <category> ...`). See
+  [rules.md](.agents/rules.md).
 - **Single commit and bean-id path** (harness branch): commit only through
   `uv run python .agents/scripts/harness_commit.py "<message>" <paths...>` (lock, empty index, prettier, staged-blob
   validation, commit, push) and create beans only through `uv run python .agents/scripts/new_bean.py "<title>"`; never

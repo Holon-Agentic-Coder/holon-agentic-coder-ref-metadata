@@ -29,11 +29,11 @@ covers them (0684 completed; 0719 is coherence). Modularity stays at 8.5.
 Split by responsibility, one module per flow, verbatim moves plus imports, as the coherence splits #116, #119, #122,
 #124 did (each 11 to 14 min, first-pass approval). Each split prunes its own override in the same PR (see 0537).
 
-### Acceptance
+## Acceptance
 
 - No HAC non-test module over 350 lines; no override raised; stale overrides removed with each split.
 
-### Gain and cost
+## Gain and cost
 
 Moves HAC Modularity towards 9.5. About ten small flows; touch sets are disjoint so several can run at once.
 

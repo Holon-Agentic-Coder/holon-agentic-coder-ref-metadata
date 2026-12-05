@@ -18,6 +18,14 @@ Filename pattern: `.beans/<prefix><id>--<slug>.md` e.g.
   highest integer ID, increment by 1, and zero-pad to 4 digits (e.g. `0034`). Agents never pick the ID by hand: run
   `uv run python .agents/scripts/new_bean.py "<title>" [--type bug] [--priority high] [--tag x]`, which takes the
   harness lock, allocates the next ID, writes the skeleton with a clock-read timestamp and prints the path.
+- **Bean layout**: a `todo` or `in-progress` bean keeps its acceptance under one top-level `## Acceptance` heading that
+  holds list items only (no sub-headings, prose, or dated launch/progress notes). Beans from `0761` on also carry
+  `## Notes`, `## Acceptance` and `## Resolution` in that order, with at least one acceptance item. `check_beans.py`
+  enforces this at commit (`harness_commit.py`) and in CI.
+- **Bean notes**: add a launch, progress or status note with
+  `uv run python .agents/scripts/stamp.py note <bean-id> "<text>"`. It appends `- <clock-read UTC stamp>: <text>` at the
+  end of `## Notes` and sets `updated_at`; never anchor a hand edit on `## Resolution` or `## Acceptance`. Bean ids are
+  accepted short (`0760`) or full (`holon-agentic-coder-ref-metadata-0760`, with or without the slug).
 - **Committing harness files**: on the shared harness branch commit only through
   `uv run python .agents/scripts/harness_commit.py "<message>" <paths...>`. It takes an exclusive lock
   (`.git/harness-commit.lock`), waits for an empty index, formats Markdown with prettier, stages only the named files,
@@ -92,8 +100,8 @@ branch and ledger record the next one consumes (see invariant 8 in [rules.md](ru
   **pre-merge** stage: merging consumes the `E-...` branch it reads (Bean 0054). Push the dedicated `/calibrated`
   branch, and for Pull Requests, also merge/fast-forward the calibration commit into the PR head branch and push so that
   the calibration report is included in the PR diff and lands on `main` when merged.
-- **Document**: Add notes inside the task file explaining how the task was resolved, including the intent, plan, and
-  execution branch names.
+- **Document**: Add notes inside the task file (`stamp.py note`) explaining how the task was resolved, including the
+  intent, plan, and execution branch names.
 - **Post-merge** (on detecting the human's merge of a target repository PR; harness PRs are exempt): close the delivered
   bean(s) with a summary, refresh the triage generator and regenerate the matrix, and recommend the next set of
   concurrently runnable beans (disjoint touch sets, dependencies honoured) to the maintainer. See the Post-Merge

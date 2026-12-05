@@ -24,7 +24,7 @@ entrypoint. Bean 0715 delivered the per-repo discovery and an explicit reason, a
 (pass@1 0.952), but coherence has no held-out measure, so Self-improvement efficacy stays at 8.6 with no way to show a
 capability gain or a regression.
 
-### Acceptance
+## Acceptance
 
 - `holon_coherence.benchmark` runs as
   `uv run --frozen python -m holon_coherence.benchmark --commit-sha <sha> --out <report.json>` and writes a
@@ -32,7 +32,7 @@ capability gain or a regression.
 - Tasks come from real merged coherence history (no synthetic data), never shown to the planner, with pass@1 below 0.9.
 - The audit reports a coherence pass@1 row.
 
-### Gain and cost
+## Gain and cost
 
 Moves coherence Self-improvement towards 9.5. One feature flow plus task curation.
 

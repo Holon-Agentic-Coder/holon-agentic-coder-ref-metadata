@@ -25,6 +25,7 @@ CATEGORIES = {
     "post-merge",
     "resume-checkpoint",
     "wall-clock",
+    "git-safety",
 }
 # why: bean 0606; row 38 reuses CF-0028, committed before the duplicate-id check
 # why: existed, and the append-only ledger cannot be renumbered

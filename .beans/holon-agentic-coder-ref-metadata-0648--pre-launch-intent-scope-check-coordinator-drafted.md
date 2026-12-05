@@ -58,7 +58,7 @@ check should list every guard whose allowlist names a moved or split file. `inte
 - A test intent naming a ledger file is refused unless every reader of it in the repository is in scope.
 - Tests run under `uv run pytest`.
 
-### Update (2026-12-01T07:36:03Z audit): intent-scope repeats again (high)
+## Update (2026-12-01T07:36:03Z audit): intent-scope repeats again (high)
 
 - CF-0093 (bean 0643, PR #468): a test asserting the exact ACT-CAL key list (`test_calibration_commit.py`) was outside
   the scope of an intent that adds four keys; Stage 4 halted twice (about 30 min) plus planner and executor runs lost to

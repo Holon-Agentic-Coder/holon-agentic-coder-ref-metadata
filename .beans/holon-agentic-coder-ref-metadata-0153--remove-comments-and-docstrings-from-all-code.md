@@ -533,6 +533,8 @@ Slice `self-doc-src-i` (10 sandbox-executor flow modules plus `tests/test_self_d
       3907 docstrings, 2833 comments).
 - [ ] Each clean-up PR reports the before and after finding count for its slice.
 
+## Progress
+
 > 2026-11-27: `apps/sandbox-executor` flow-stages slice (`self-doc-src-24`: 10 modules under `flow/stages/` plus
 > `tests/test_self_doc_src_24.py`) delivered via
 > [PR #397](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/397) and merged into `main` (`0648afd0`).
