@@ -8,7 +8,7 @@ tags:
   - self-explaining-code
   - holon-flow
 created_at: 2026-11-27T04:43:38Z
-updated_at: 2026-12-05T15:10:46Z
+updated_at: 2026-12-05T15:15:52Z
 ---
 
 ## Evidence (audit 2026-11-27T04:43Z, PRs #396, #393, #392, #390, #389, #385, #384, #382, #383, #380)
@@ -184,6 +184,9 @@ updated_at: 2026-12-05T15:10:46Z
   SUCCESS; MERGEABLE/CLEAN. Awaiting maintainer merge. First launch aborted on stale holon/agent-claude image (CF
   ledger); install-holon --holon-only rebuilt. Remaining: coherence-wide measure of other lost reasons (tests/,
   ab_testing/evaluation.py), AC 3 (template).
+- 2026-12-05T15:15:52Z: coherence PR #137 (slice 10, coh-restore-why-metrics-math) merged 2026-12-05T15:12:17Z as
+  f5be0beb; main CI green on f5be0beb; holon-coherence reinstalled. Bean stays in-progress: coherence-wide lost-reason
+  measure in tests/ and ab_testing/evaluation.py, and AC3 remain.
 
 ## Resolution
 
