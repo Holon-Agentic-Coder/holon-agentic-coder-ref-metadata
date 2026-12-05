@@ -10,7 +10,7 @@ tags:
   - extensibility
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-05T11:23:40Z
+updated_at: 2026-12-05T11:35:48Z
 ---
 
 ## Problem
@@ -125,3 +125,8 @@ multiple modules, while circular imports connect `parsers/` ↔ `providers/` and
   guard `tests/providers/test_no_provider_name_branches.py`. The "2 unimported packages" note is an audit false
   positive: `proxy.normalise` and `proxy.translation` are imported via their submodules by `mitm_addon.py`,
   `proxy/__init__.py` and `proxy/steps/*`; metric bug logged as bean 0738, no coherence change needed.
+- Progress (`2026-12-05T11:35:48Z`):
+  [coherence PR #123](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/123)
+  (`coh-provider-name-branch-guard`, head `cb43bdff`) READY: review APPROVED 3/3 on iteration 1 (0 findings, 0 nits),
+  calibrated (`plans/I-1796469825-coh-provider-name-branch-guard/P-1796469848-CLA-CO5.5_calibration.md`, Predicted EV
+  -0.03 / Actual EV 0.14), 12/12 CI SUCCESS, MERGEABLE/CLEAN. Closes AC 3 on merge; awaiting maintainer merge.
