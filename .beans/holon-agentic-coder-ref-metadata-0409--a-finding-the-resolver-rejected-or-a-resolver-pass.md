@@ -11,7 +11,7 @@ tags:
   - resolver
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-12-05T12:40:24Z
+updated_at: 2026-12-05T14:58:51Z
 ---
 
 ## Why
@@ -85,3 +85,8 @@ rejected with a reason (maintainer's rule); this bean only stops the same reject
   mode at iteration 2: full (no reviewable change)" and re-ran all three reviewers (12:17:25Z-12:18:59Z) on the same
   diff. 1 of 9 coherence iterations this window.
 - HAC #597: iterations 2-5 also logged "full (no reviewable change)" (see 0497 for that case).
+- 2026-12-05T14:58:51Z: Audit 2026-12-05T14-54-27Z evidence: HAC #603 iteration 1 resolver rejected nit R3-F1 in 24 s
+  and pushed nothing, then a full re-review ran ("full (no reviewable change)", 3.2 min) and approved. HAC #606
+  iteration 1 resolver rejected nits R2-F1 and R3-F1, a full re-review (3.3 min) re-raised a nit from all 3 reviewers,
+  and the iteration-2 resolver then applied it (fix commit, scoped re-review 6.1 min). 6.5 min of full re-reviews on
+  unchanged diffs in 9 HAC flows; in #606 the first rejection was wrong.

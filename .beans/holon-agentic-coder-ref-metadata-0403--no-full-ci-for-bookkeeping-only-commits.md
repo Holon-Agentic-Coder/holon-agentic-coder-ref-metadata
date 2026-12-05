@@ -10,7 +10,7 @@ tags:
   - performance
   - holon-agentic-coder
 created_at: 2026-11-24T08:30:00Z
-updated_at: 2026-12-03T01:03:53Z
+updated_at: 2026-12-05T14:58:52Z
 ---
 
 ## Problem
@@ -34,6 +34,10 @@ it. No workflow has a path filter today. This is the second CI wait of every Sta
 - Logged from Bean 0394 (no unnecessary waiting in the holon flow), on the maintainer's word of 2026-11-24. Split out of
   Bean 0383 (Goal 2) so it can run by itself: it changes the workflow files, not the flow engine.
 - Saves about 8 minutes in every flow.
+- 2026-12-05T14:58:52Z: Audit 2026-12-05T14-54-27Z evidence: 15 PRs merged (HAC #599-#607, coherence #130-#134 #136) had
+  37 pipeline heads and 0 failed runs; 22 heads were bookkeeping-only (calibration report and reconciliation, review
+  ledger rows, main merges). Every PR pays at least one extra full pipeline for its calibration head; #606 ran 50
+  workflow runs over 5 heads.
 
 ## Progress
 

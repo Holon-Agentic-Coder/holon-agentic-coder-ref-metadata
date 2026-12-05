@@ -7,7 +7,7 @@ priority: normal
 tags:
   - coherence
 created_at: 2026-12-05T12:51:43Z
-updated_at: 2026-12-05T12:52:00Z
+updated_at: 2026-12-05T14:58:52Z
 ---
 
 ## Notes
@@ -26,6 +26,8 @@ worktree).
   added by the bean 0745 flow (holon-coherence PR #132). Fixing them raises coherence pass@1; once they are fixed the
   benchmark needs new real open defects (verified on main, never synthetic) so pass@1 stays below saturation (the bean
   0745/0715 rule). The fixing flow must update the matching benchmark task expectations in the same change.
+- 2026-12-05T14:58:52Z: Audit 2026-12-05T14-54-27Z: the coherence held-out benchmark task merge_roles_keeps_tool_calls
+  (held_out_defect_handlers.py) is one of the 5 failing tasks at 50f52d0 (pass@1 30/35); fixing this bean moves it.
 
 ## Acceptance
 

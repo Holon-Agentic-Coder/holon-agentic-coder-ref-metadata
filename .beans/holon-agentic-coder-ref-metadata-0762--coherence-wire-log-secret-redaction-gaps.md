@@ -8,7 +8,7 @@ tags:
   - coherence
   - security
 created_at: 2026-12-05T12:51:43Z
-updated_at: 2026-12-05T12:52:00Z
+updated_at: 2026-12-05T14:58:52Z
 ---
 
 ## Notes
@@ -34,6 +34,10 @@ worktree). All four gaps live in `src/holon_coherence/scrubbing.py`, so one flow
   added by the bean 0745 flow (holon-coherence PR #132). Fixing them raises coherence pass@1; once they are fixed the
   benchmark needs new real open defects (verified on main, never synthetic) so pass@1 stays below saturation (the bean
   0745/0715 rule). The fixing flow must update the matching benchmark task expectations in the same change.
+- 2026-12-05T14:58:52Z: Audit 2026-12-05T14-54-27Z: the coherence held-out benchmark (#132) fails 5 of 35 tasks at
+  50f52d0 (pass@1 0.857); 4 of them are this bean's redaction defects (scrub_payload_redacts_x_api_key,
+  scrub_payload_redacts_openai_api_key, scrub_string_redacts_query_secrets, scrub_payload_redacts_past_depth_limit, as
+  named in held_out_defect_handlers.py). Fixing them is the main lever for coherence Self-improvement 9.1 -> 9.5.
 
 ## Acceptance
 

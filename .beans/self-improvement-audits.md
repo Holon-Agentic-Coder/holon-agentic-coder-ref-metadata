@@ -5,6 +5,37 @@ first.
 
 ## Entries
 
+### 2026-12-05T15:00:21Z — Fifth-Merge Audit (`holon-agentic-coder` + `holon-coherence`)
+
+- **Trigger:** fifth merge; 15 PRs since the `2026-12-05T12:40:21Z` entry: HAC #599-#607 (last merged `HAC #607`
+  `a1223b390`); coherence #130-#134, #136 (last merged `COH #136` `50f52d0`; #135 still open). The next count of five
+  starts here.
+- **Evidence weighed:** `ecosystem_audit.py` in throwaway detached `origin/main` worktrees (JSON
+  `todo/ecosystem-audit-report-2026-12-05T14-54-27Z-hac.json` vs `todo/ecosystem-baseline-hac.json`,
+  `todo/ecosystem-audit-report-2026-12-05T14-54-27Z-coh.json`), the 15 flow logs of the merged PRs, PR commits and
+  workflow runs, `batch-readiness.jsonl`, the coherence post-merge transcript, `coordinator-failures.jsonl` (142 rows;
+  CF-0130..CF-0141 new).
+- **Headline:** both `main` branches green; 0 failed CI runs across 15 PRs; coherence 6/6 first-pass approvals. Held-out
+  pass@1 measured in both repos (HAC 40/49 after #606 added open-defect tasks; coherence 30/35, new). The remaining
+  waste is pre-launch coordination: 8 of 9 new CF rows are mechanically checkable (0775).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-05T14-54-27Z.md](../docs/ecosystem-audit-report-2026-12-05T14-54-27Z.md).
+  Coherence mean **9.10** (+0.17): Architecture 9.3 -> 9.5 (#134), Complexity 9.3 -> 9.5 (#131), Self-doc 9.0 -> 9.4
+  (#133, #136), Self-improvement 8.6 -> 9.1 (#132), Loop 8.5 -> 9.0, Modularity 8.9 -> 9.0, Extensibility 8.9 -> 9.1,
+  Observability 7.8 -> 7.7. HAC mean **8.87** (+0.03): Loop 6.8 -> 7.2, Self-improvement 9.2 -> 9.3 (#606), Modularity
+  8.5 -> 8.4, Observability 8.1 -> 8.0. At or above 9.5: HAC Self-doc, Resilience, Security; coherence Architecture,
+  Complexity, Resilience, Security.
+- **Beans created:** **0774** (`main_ci_check` batch warning false positive on a green subset; unnamed #606 gap),
+  **0775** (high: launch-readiness script for CF-0133..CF-0141), **0776** (coherence shallow-wrapper ratchet, 53 -> 60).
+- **Beans extended:** 0409 (#603, #606 full re-reviews after all-rejected resolver passes), 0613 (churn counter prints
+  0), 0403 (22 of 37 heads bookkeeping-only), 0762 and 0763 (the 5 failing coherence held-out tasks).
+- **Ranked suggestions:** 0775, 0409, 0403, 0774, 0762 + 0763, 0770 (#135 Prettier loop), 0776, then the open aspect
+  beans 0531, 0746, 0713, 0747, 0743, 0719, 0714, 0759, 0748; 0636 / 0620 need `HOLON_LEDGER_BOT_TOKEN`.
+- **Examined and in order:** the coherence prune's removal of HAC intent files 0697/0702/0715/0717 at 14:51:31Z was
+  correct (beans set `completed` on disk at 14:48:55Z-14:48:57Z, PRs merged by 14:40:37Z); resumes re-adopted plans in
+  0.2-0.3 min; scoped re-reviews approved in one pass on #599, #604, #606; 0 reverts; every flow kept a log; no
+  `--skip-review`.
+
 ### 2026-12-05T12:40:21Z — Fifth-Merge Audit (`holon-agentic-coder` + `holon-coherence`)
 
 - **Trigger:** fifth merge; 7 PRs since the `2026-12-05T11:53:27Z` entry: coherence `#125` `cff1cd0`, `#126` `b41971a`,
