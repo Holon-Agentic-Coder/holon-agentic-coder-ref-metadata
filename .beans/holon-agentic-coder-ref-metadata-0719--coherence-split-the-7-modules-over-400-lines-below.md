@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T07:42:39Z
-updated_at: 2026-12-05T11:39:22Z
+updated_at: 2026-12-05T11:50:54Z
 ---
 
 ## Notes
@@ -58,5 +58,12 @@ The 2026-12-04T05:24:59Z audit: holon-coherence has 16 files > 200L, 10 > 350L a
 - Progress (`2026-12-05T11:39:22Z`): ab-test slice launched as flow `coh-split-ab-test-command` (claude-agent/opus,
   coherence base `a58dc6d`): `commands/ab_test.py` 401L, live proxy replay moved into `commands/ab_test_live_replay.py`;
   workload runner and dispatch stay in `ab_test.py` (tests patch their globals there), moved names re-exported.
+
+- Progress (`2026-12-05T11:50:54Z`):
+  [coherence PR #124](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/124) (`coh-split-ab-test-command`)
+  merged by the maintainer at 11:47:04Z (`55c0576`): review 3/3 APPROVED at iteration 1 (0 findings), but Stage 5
+  calibration had not run (it then refused on "CI unknown" for the post-merge head; engine bug bean 0739). Not
+  calibrated; review ledger rows and calibration report absent from main. `ab_test.py` 401L to 298L, new
+  `ab_test_live_replay.py` 129L; no test files changed. Remaining > 400L: `commands/agents.py`, `commands/start.py`.
 
 ## Resolution
