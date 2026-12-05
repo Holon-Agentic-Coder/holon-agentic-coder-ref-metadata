@@ -10,7 +10,7 @@ tags:
   - clean-code
   - hygiene
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-05T10:06:01Z
+updated_at: 2026-12-05T11:08:32Z
 ---
 
 ## Problem
@@ -113,3 +113,9 @@ package root, and misleading names mask metric/parity semantics.
   (`tests.commands.test_start`, `test_stop`, `proxy.test_addon_pipeline_parity`, `test_ab_testing_domain`,
   `test_coherence`, `test_metrics_aggregation`, `test_mitm_addon`, `test_mitm_addon_lifecycle`, `test_mitm_addon_sse`),
   `_compat.py` probing and legacy shims, package-root cleanup.
+
+- Progress (`2026-12-05T11:10:39Z`): flow `coh-mypy-tests-subset` launched (claude-agent/opus, coherence base `a58dc6d`,
+  intent `I-1796468916`): fix the 52 mypy errors in the last 7 `ignore_errors` test modules (`test_stop`,
+  `test_addon_pipeline_parity`, `test_ab_testing_domain`, `test_coherence`, `test_metrics_aggregation`,
+  `test_mitm_addon_lifecycle`, `test_mitm_addon_sse`), delete the override and close the gate in
+  `tests/test_typecheck_gate.py`. Touch set disjoint from the 0706 b3 and 0719 translation flows.
