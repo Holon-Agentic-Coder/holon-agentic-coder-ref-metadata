@@ -3,11 +3,11 @@
 title:
   "HAC: antigravity quota ladder steps down to gemini-4-argon, which agy 1.5.23 rejects as unknown model; invalid-model
   exit halts Stage 3 instead of skipping to next rung"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T03:12:11Z
-updated_at: 2026-12-04T03:12:19Z
+updated_at: 2026-12-05T10:03:40Z
 ---
 
 ## Problem
@@ -49,3 +49,5 @@ text (AGENTS.md, holon-flow.md, SKILL.md) to match.
   checkpoint
   `apps/holon-agentic-coder/flow-hac-agy-ladder-known-models/.holon/flow/checkpoint-hac-agy-ladder-known-models.json`
   (`--checkpoint`, no `--bean`) when those three merge or release the files.
+- resumed 2026-12-05T10:03:41Z: #577 and #571 merged 2026-12-05; hac-break-remaining-sccs worktree gone. Resuming from
+  checkpoint on claude-agent/claude-opus-5-5.
