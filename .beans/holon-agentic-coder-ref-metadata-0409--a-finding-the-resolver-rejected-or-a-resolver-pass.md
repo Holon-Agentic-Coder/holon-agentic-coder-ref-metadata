@@ -11,7 +11,7 @@ tags:
   - resolver
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-12-05T10:01:51Z
+updated_at: 2026-12-05T12:40:24Z
 ---
 
 ## Why
@@ -78,3 +78,10 @@ rejected with a reason (maintainer's rule); this bean only stops the same reject
   #583 `hac-quota-gating` 3 iterations with 0 pushes (32.7 min Stage 4), #577 iteration 3 to 4 (resolver ran 24 s,
   pushed nothing, then two reviewers flipped to CHANGES on the same head), #579 iteration 1 to 2 (approved on the same
   head 6 min later). Coherence: 0 such iterations in 8.
+
+### Evidence (self-improvement audit 2026-12-05T12:40:21Z, fifth merge)
+
+- Coherence #129 (`coh-broad-except-ratchet`): the resolver rejected the only nit (no push); iteration 2 logged "Review
+  mode at iteration 2: full (no reviewable change)" and re-ran all three reviewers (12:17:25Z-12:18:59Z) on the same
+  diff. 1 of 9 coherence iterations this window.
+- HAC #597: iterations 2-5 also logged "full (no reviewable change)" (see 0497 for that case).

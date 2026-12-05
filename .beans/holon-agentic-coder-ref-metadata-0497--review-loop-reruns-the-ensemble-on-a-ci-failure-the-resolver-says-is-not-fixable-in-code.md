@@ -11,7 +11,7 @@ tags:
   - resolver
   - churn
 created_at: 2026-11-26T08:55:00Z
-updated_at: 2026-11-26T08:55:00Z
+updated_at: 2026-12-05T12:40:24Z
 ---
 
 ## Evidence
@@ -58,3 +58,15 @@ maintainer applies, was not set. Same class as bean 0486.
 findings while the container verdict stayed CHANGES_REQUESTED because `hygiene (ubuntu-latest)` was red on every head. 7
 of the 20 review iterations across the six flows were this churn; #325 and #331 each also lost an iteration to
 `local_tests` CI failures.
+
+## Recurrence (self-improvement audit 2026-12-05T12:40:21Z, fifth merge)
+
+HAC #597 (`hac-main-red-batch-fix`, `todo/flow-hac-main-red-batch-fix.log`): iterations 2-5 (11:03:56Z-11:51:29Z, about
+47.5 min and 4 CI runs) each re-ran the full ensemble on a `Workspace survival (ubuntu-latest)` canary failure that was
+pre-existing on the base (test pollution fixed later by #598, bean 0737). Every iteration classified it "defect", minted
+a new id for the same failing check (FIND-CI-001..004), and the resolver's evidence said each time "requires
+out-of-touch-set edit ... same failure as FIND-CI-001" while `disposition` stayed `open` and `rejection_reason` null, so
+consensus stayed blocked on "N finding(s) without a resolver outcome" and the flow halted; Stage 5 resume was then
+refused (review status not recorded). Two engine gaps to add to this bean's change: one finding per failing check
+(re-use the id across iterations), and a resolver "requires out-of-touch-set edit" or "fails on base" verdict counts as
+a rejection with reason (see 0754 for the base-CI side).

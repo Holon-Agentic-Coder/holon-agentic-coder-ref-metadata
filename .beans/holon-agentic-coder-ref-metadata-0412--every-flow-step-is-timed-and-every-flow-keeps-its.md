@@ -11,7 +11,7 @@ tags:
   - timing
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-12-04T03:20:27Z
+updated_at: 2026-12-05T12:40:24Z
 ---
 
 ## Why
@@ -372,3 +372,10 @@ Instrumentation gaps from section 4 of `todo/flow-time-audit-2026-11-26.md`:
 - Checkpoint timing consistency (`calibrate.end_time` before `publish_calibration`/`final_head_ci`) and executor
   tool-vs-model split per turn.
 - These must go through `holon flow` against `holon-agentic-coder`.
+
+## Audit evidence (self-improvement audit 2026-12-05T12:40:21Z, fifth merge)
+
+- The flow wrapper logs a spurious `step end: preflight (stopped, 0.0 s)` before `preflight:main-ci` on every launch
+  since 0740 (all 5 coherence flows and #598 this window), so the preflight timer reads twice.
+- Still not measured: per-reviewer turn time, resolver turn vs CI wait split, and halt-to-resume idle (#597 halted
+  11:51Z; its calibration was done by hand later).

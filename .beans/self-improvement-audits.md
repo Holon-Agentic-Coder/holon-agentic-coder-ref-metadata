@@ -5,6 +5,38 @@ first.
 
 ## Entries
 
+### 2026-12-05T12:40:21Z — Fifth-Merge Audit (`holon-agentic-coder` + `holon-coherence`)
+
+- **Trigger:** fifth merge; 7 PRs since the `2026-12-05T11:53:27Z` entry: coherence `#125` `cff1cd0`, `#126` `b41971a`,
+  `#127` `2695b18`, `#128` `b04a929`, `#129` `5b3e6ef` (last merged `COH #129` `5b3e6ef`); HAC `#597` `268a5962e`,
+  `#598` `d2c8d6a52` (last merged `HAC #598` `d2c8d6a52`). The next count of five starts here.
+- **Evidence weighed:** `ecosystem_audit.py` in throwaway detached `origin/main` worktrees (JSON
+  `todo/ecosystem-audit-report-2026-12-05T12-35-30Z-hac.json` vs `todo/ecosystem-baseline-hac.json`,
+  `todo/ecosystem-audit-report-2026-12-05T12-35-30Z-coh.json`), the 7 flow logs of the merged PRs, PR and `main`
+  workflow runs, `batch-readiness.jsonl`, the coherence git config, `coordinator-failures.jsonl` (129 rows; CF-0128,
+  CF-0129 new).
+- **Headline:** both `main` branches green (HAC `d2c8d6a52`: all workflows passed, one Stress run still running at audit
+  time). Coherence +0.12 with Resilience and Security now at 9.5. The largest waste was HAC #597: 4 full review
+  iterations (47.5 min, 4 CI runs) on a base canary failure the resolver could not fix in scope, then a halt. The
+  coherence `pull --ff-only` failure is the shared `FETCH_HEAD` race (0595), not a config bug: the config has one
+  `branch.main.merge`.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-05T12-35-30Z.md](../docs/ecosystem-audit-report-2026-12-05T12-35-30Z.md).
+  Coherence mean **8.93** (+0.12): Resilience 9.1 -> 9.5 (#129), Security 9.3 -> 9.5 (#126), Complexity 8.9 -> 9.3
+  (#128), Verification 8.9 -> 9.3 (#127), Modularity 8.7 -> 8.9 (#125), Self-doc 8.9 -> 9.0, Observability 7.9 -> 7.8,
+  Loop 8.6 -> 8.5. HAC mean **8.84** (+0.05): Verification 9.2 -> 9.4 (green `main`), Loop 6.4 -> 6.8 (0740 gate, #598
+  first-pass); code unchanged. At or above 9.5: HAC Self-doc, Resilience, Security; coherence Resilience, Security.
+- **Beans created:** **0757** (high: coherence per-scope self-doc test forbids `# why:`), **0758** (coherence root
+  `__init__` eager imports, hub 136), **0759** (flake rate and patch-to-verdict latency, both repos), **0760** (high:
+  `check_beans` validates acceptance layout at commit; `stamp.py note`; CF-0128/CF-0129).
+- **Beans extended:** 0497 (#597 recurrence), 0409 (#129), 0595 (coherence recurrence; five skills), 0636 and 0620
+  (pending 780 / 204), 0719 (`ci_timing_gate.py` 486), 0741 (nesting 5), 0412 (spurious pre-flight step).
+- **Ranked suggestions:** 0497 + 0754, 0760, 0757, 0716, 0595, 0759, 0758, 0409, then the open aspect beans 0746, 0747,
+  0743, 0719, 0745, 0748; 0636 / 0620 need the maintainer to set `HOLON_LEDGER_BOT_TOKEN`.
+- **Examined and in order:** batch readiness verdict recorded for the #126-#129 sweep and `main` stayed green; 0
+  launches on red `main` after 0740; 0 reverts; every flow kept a log; no `--skip-review`; coherence CLI already uses
+  per-command handler registration.
+
 ### 2026-12-05T11:53:27Z — Fifth-Merge Audit (`holon-coherence`; HAC unchanged)
 
 - **Trigger:** fifth merge; 8 coherence PRs since the `2026-12-05T10:03:30Z` entry: `#117` `f7dff01`, `#118` `a58dc6d`,

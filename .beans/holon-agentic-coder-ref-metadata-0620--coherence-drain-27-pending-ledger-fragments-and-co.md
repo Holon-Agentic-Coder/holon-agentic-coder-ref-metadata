@@ -9,7 +9,7 @@ tags:
   - ci
   - ledger
 created_at: 2026-11-27T08:03:26Z
-updated_at: 2026-12-03T02:52:52Z
+updated_at: 2026-12-05T12:40:24Z
 ---
 
 ## Notes
@@ -43,6 +43,10 @@ updated_at: 2026-12-03T02:52:52Z
   workflow dispatch cost.
 - **Reference**: Source: 2026-11-27 architecture & code-quality refresh (`docs/ecosystem-audit-report-2026-11.md`);
   follows Bean `0614` and mirrors HAC Bean `0611`.
+
+- **Audit update (self-improvement audit 2026-12-05T12:40:21Z, fifth merge), coherence `5b3e6ef`:** 204 pending fragment
+  files (1,913 rows), up from 189; `chrono_bad=16` unchanged. Observability (Aspect 10) is coherence's lowest aspect at
+  7.8.
 
 ## Acceptance
 

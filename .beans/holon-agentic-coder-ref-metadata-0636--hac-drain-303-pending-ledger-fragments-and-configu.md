@@ -9,7 +9,7 @@ tags:
   - ci
   - ledger
 created_at: 2026-11-27T15:53:29Z
-updated_at: 2026-12-05T10:01:47Z
+updated_at: 2026-12-05T12:40:24Z
 ---
 
 ## Notes
@@ -74,5 +74,11 @@ only latched-metric regression on HAC; coherence 132 -> 138 files / 1,424 rows.
 
 - HAC `pending_fragment_files` 714 to 774 (9,325 rows) at `9935ff189`; coherence 138 to 165 (1,652 rows) at `ad42272`.
   Still the only latched HAC metric that regressed.
+
+### Evidence (self-improvement audit 2026-12-05T12:40:21Z, fifth merge)
+
+- HAC `pending_fragment_files` 774 -> 780 (9,398 rows) at `d2c8d6a52`; still the only latched HAC regression (baseline
+  423). Coherence 189 -> 204 (1,913 rows). Aspect 10 is the furthest from 9.5 in both repos and both beans wait on the
+  maintainer setting `HOLON_LEDGER_BOT_TOKEN`.
 
 ## Resolution

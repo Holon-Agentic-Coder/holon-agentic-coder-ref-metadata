@@ -1,0 +1,41 @@
+---
+# holon-agentic-coder-ref-metadata-0758
+title: "Coherence: make the package root __init__ import-free so submodule imports stop loading every subsystem"
+status: todo
+type: task
+priority: normal
+tags:
+  - holon-coherence
+  - architecture
+  - audit
+created_at: 2026-12-05T12:39:28Z
+updated_at: 2026-12-05T12:39:28Z
+---
+
+## Notes
+
+Self-improvement audit 2026-12-05T12:35:30Z (fifth merge, coherence #125-#129).
+
+- **Evidence:** `src/holon_coherence/__init__.py` (coherence `5b3e6ef`) eagerly imports seven subsystems
+  (`ca_generator`, `hybrid_cache`, `mitm_addon`, `openbrain_memory`, `payload_cleaner`, `rag_indexer`,
+  `ringer_orchestrator`) and re-exports them with `__core__`/`__experimental__` lists. Every
+  `import holon_coherence.<x>` runs that root first, so the root is the top hub (fan-in 136; next is
+  `holon_coherence.proxy` at 36) and any CLI command pays for loading mitmproxy and the RAG indexer. Only 4 call sites
+  (all tests: `test_ab_testing_domain.py`, `test_coherence.py`, `test_except_narrowing.py`, `test_hybrid_cache.py`)
+  import from the root itself.
+- This is what holds Aspect 1 (Architecture) at 9.3: 0 import cycles, 0 unimported modules, the hub is the remaining
+  gap.
+- **Proposed change:** make the root `__init__.py` hold no imports (or a lazy `__getattr__` if a public import path must
+  stay), import from the defining modules at the 4 call sites, and add a test that importing `holon_coherence` loads no
+  subsystem module.
+- **Gain:** Architecture 9.3 -> 9.5; faster CLI start; smaller blast radius per import. **Cost:** small.
+
+## Acceptance
+
+- `src/holon_coherence/__init__.py` imports no subsystem module; a test asserts that `import holon_coherence` leaves
+  `mitm_addon`, `rag_indexer` and the other five out of `sys.modules`.
+- The 4 test call sites import from the defining modules.
+- `ecosystem_audit.py` on the merged head reports 0 cycles and 0 unimported modules, as before.
+- `uv run pytest` green.
+
+## Resolution

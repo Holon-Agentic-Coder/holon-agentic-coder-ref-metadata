@@ -9,7 +9,7 @@ tags:
   - install
   - post-merge
 created_at: 2026-11-27T00:57:36Z
-updated_at: 2026-11-27T04:31:36Z
+updated_at: 2026-12-05T12:40:24Z
 ---
 
 ## Observed
@@ -24,6 +24,18 @@ other.
 install_holon.py built all holon-agentic-coder images, then failed in the holon-coherence step because the temporary
 worktree `build-images-18084f3` already existed (a concurrent install, or a leftover from an aborted one). A rerun
 succeeded. The temporary worktree name is not unique per run, so concurrent installs collide on it.
+
+### Recurrence (self-improvement audit 2026-12-05T12:40:21Z, fifth merge)
+
+The coherence post-merge for #126-#129 (12:28Z) hit "Cannot fast-forward to multiple branches" on
+`git -C apps/holon-coherence/main pull --ff-only origin main`; a rerun fast-forwarded to `5b3e6ef` (reflog 12:29:25Z).
+The audit checked the coherence git config: exactly one `branch.main.remote`/`branch.main.merge` and one
+`remote.origin.fetch` in `apps/holon-coherence/.git/config` (shared by every worktree), so it is not a duplicate-merge
+config bug. At that moment four coherence flows (`flow-coh-*`) and the image build worktree were fetching into the same
+common git directory, whose `FETCH_HEAD` they share. The same `pull --ff-only origin main` line is in the
+`post_pr_merge`, `install_holon`, `install_coherence`, `clean_branches` and `clean_workspace` skills, so the fix must
+change all five to `git fetch origin main` + `git merge --ff-only origin/main` (or one shared script). Bean 0507 is the
+same defect.
 
 ## Fix
 
