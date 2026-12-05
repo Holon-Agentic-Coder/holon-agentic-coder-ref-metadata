@@ -7,12 +7,23 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T09:06:26Z
-updated_at: 2026-12-05T11:02:17Z
+updated_at: 2026-12-05T13:21:38Z
 ---
 
 ## Notes
 
+- 2026-12-05T13:21:38Z: Resume 2026-12-05 completed all 5 stages: PR
+  https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/599, consensus 3/3 at review iteration 2 (iteration 1:
+  one Nit from reviewer 2, sent to the resolver), CI 18/18 green, calibration included in the PR (predicted EV 35.60,
+  actual 63.87, +28.27), MERGEABLE/CLEAN. PR diff holds none of the former main-red files. Awaiting maintainer merge.
+
 ## Resolution
+
+resumed 2026-12-05T12:48:15Z: merged origin/main (d2c8d6a, #597+#598) into the local E-1796465614 branch (the
+out-of-scope test_loop_modules.py edit is byte-identical to #597 and drops out of the PR diff and the touch-set guard's
+own-change set); restored the unpushed E branch into the checkpoint's execution_branch so the resume republishes it
+instead of re-running Stage 3 (CF-0123); resumed with run_holon_flow.py --checkpoint, claude-agent/claude-opus-5-5,
+--no-wait-on-overlap.
 
 parked 2026-12-05T11:02:17Z: flow hac-resolver-out-of-set-widen stopped at end of Stage 3 because the Docker daemon
 failed (all holon containers Dead; executor `docker run --rm` hung on removal, bean 0733). Stage 1

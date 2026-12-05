@@ -5,10 +5,17 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-05T11:04:03Z
-updated_at: 2026-12-05T11:04:12Z
+updated_at: 2026-12-05T13:21:38Z
 ---
 
 ## Notes
+
+- 2026-12-05T13:21:38Z: Second case 2026-12-05 (bean 0722 flow hac-resolver-out-of-set-widen): the completed
+  E-1796465614 branch was committed locally but never pushed, and the checkpoint's execution_branch was null although
+  _record_execution_before_push had saved it before the push (a later checkpoint save restored the in-memory None).
+  Worked around by restoring execution_branch in the checkpoint by hand; the resume then took the existing
+  _republish_recorded_execution path (re-pushed, Stage 3 done in 59 s). Fix candidate: keep context.execution_branch set
+  once recorded, or have _reusable_execution fall back to the newest local E branch carrying a success summary row.
 
 ## Resolution
 
