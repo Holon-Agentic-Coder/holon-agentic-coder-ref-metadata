@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0766
 title: "HAC test_container_works_in_place teardown races Docker Desktop bind-mount release on macOS"
-status: todo
+status: in-progress
 type: bug
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - flaky
   - docker
 created_at: 2026-12-05T13:24:28Z
-updated_at: 2026-12-05T13:24:28Z
+updated_at: 2026-12-05T13:45:00Z
 ---
 
 ## Notes
@@ -24,6 +24,11 @@ passed in an earlier combined check on the same SHA, so it is timing-dependent. 
 `sandbox_worktree_mounts` (`.git/hooks`, `.git/modules`, `.git/worktrees`, `.git/shallow`, `.git/refs/replace`, ...) are
 released by Docker Desktop's file sharing a moment after `docker run --rm` exits. Each failed run also leaks a
 `$TMPDIR/holon-it-worktree-*` directory. Linux CI is unaffected.
+
+- 2026-12-05T13:44:43Z: launch: holon flow hac-it-worktree-teardown-retry (claude-agent/opus); scope
+  apps/sandbox-executor/tests/test_review_workspace_integration.py only
+- 2026-12-05T13:45:00Z: intent-check proposed companions agent_runner.py and git_flow.py (imported by the test) not
+  added: teardown-only test fix, no production change
 
 ## Acceptance
 
