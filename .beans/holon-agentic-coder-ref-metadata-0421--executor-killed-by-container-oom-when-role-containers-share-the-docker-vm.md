@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0421
 title: "Executor killed with exit code -9 when concurrent role containers exhaust the shared Docker VM memory"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - reliability
   - holon-agentic-coder
 created_at: 2026-11-24T12:20:00Z
-updated_at: 2026-12-05T12:09:43Z
+updated_at: 2026-12-05T12:35:41Z
 ---
 
 ## Problem
@@ -101,6 +101,14 @@ CFS quota, not a CPU set), so `-n auto` starts 18 workers on 2 CPUs: 5.9 GiB of 
 GiB limit OOM-kills, and 2.3x slower than `-n 4`. This is the "pytest-xdist workers exceed 4 GiB" kill from PR #498.
 With 4 workers the suite needs 1.9 GiB anon, leaving about 1.6 GiB of the 3.5 GiB limit for the agent CLI; page cache is
 reclaimed under the limit rather than OOM-killed.
+
+## Acceptance
+
+- Each role container's `docker run` carries `--memory=3584m` by default, and `HOLON_CONTAINER_MEMORY_LIMIT` overrides
+  it; an invalid value fails the launch with a clear error.
+- Every role container's env carries `PYTEST_XDIST_AUTO_NUM_WORKERS=4`, overridable by `HOLON_CONTAINER_XDIST_WORKERS`.
+- Both new variables are registered in the env registry and documented in `docs/environment_variables.md`.
+- The resource-limit and launch-characterisation tests expect `--memory=3584m`; new tests cover both overrides.
 
 ## Proposed engine change (one flow, after PR #597 merges)
 
