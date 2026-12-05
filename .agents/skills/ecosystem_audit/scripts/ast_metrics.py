@@ -415,17 +415,39 @@ def _with_ancestor_packages(modules: set[str]) -> set[str]:
     return expanded
 
 
+def _resolve_known_module(imported: str, known: set[str]) -> str | None:
+    parts = imported.split(".")
+    for i in range(len(parts), 0, -1):
+        prefix = ".".join(parts[:i])
+        if prefix in known:
+            return prefix
+    return None
+
+
+def _direct_callees(caller: str, imports: set[str], known: set[str]) -> set[str]:
+    callees: set[str] = set()
+    for imported in imports:
+        # why: from-imports also record the bare module; only the bound names show attribute vs submodule use
+        if any(other.startswith(f"{imported}.") for other in imports):
+            continue
+        target = _resolve_known_module(imported, known)
+        if target is not None and target != caller:
+            callees.add(target)
+    return callees
+
+
 def compute_hub_and_dead_modules(
     src_imports: dict[str, set[str]],
     test_imports: dict[str, set[str]],
 ) -> tuple[list[dict[str, Any]], list[str]]:
     all_modules: dict[str, set[str]] = {**src_imports, **test_imports}
+    known = set(all_modules)
     graph = build_internal_import_graph(all_modules)
     fan_in: dict[str, int] = {mod: 0 for mod in src_imports}
+    used: set[str] = set()
     for caller, callees in graph.items():
-        if caller not in src_imports and caller not in test_imports:
-            continue
-        for callee in _with_ancestor_packages(callees) - {caller}:
+        used.update(_with_ancestor_packages(callees) - {caller})
+        for callee in _direct_callees(caller, all_modules[caller], known):
             if callee in fan_in:
                 fan_in[callee] += 1
 
@@ -437,8 +459,8 @@ def compute_hub_and_dead_modules(
 
     entrypoint_markers = {"__init__", "__main__", "main", "cli", "entrypoint", "scripts"}
     dead: list[str] = []
-    for mod, count in sorted(fan_in.items()):
-        if count > 0:
+    for mod in sorted(fan_in):
+        if mod in used:
             continue
         segments = set(mod.split("."))
         if segments & entrypoint_markers:

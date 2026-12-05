@@ -496,6 +496,39 @@ def test_package_imported_only_via_submodules_is_not_dead(tmp_path: Path) -> Non
 
     assert dead == ["caller", "pkg.orphan"]
     fan_in = {hub["module"]: hub["fan_in"] for hub in hubs}
-    assert fan_in["pkg"] == 3
-    assert fan_in["pkg.sub"] == 1
-    assert fan_in["pkg.rel"] == 2
+    assert "pkg" not in fan_in
+    assert "pkg.sub" not in fan_in
+    assert "pkg.rel" not in fan_in
+    assert fan_in["pkg.sub.mod"] == 1
+    assert fan_in["pkg.rel.inner"] == 1
+
+
+def test_hub_fan_in_counts_only_direct_imports_of_a_package(tmp_path: Path) -> None:
+    files = {
+        "src/pkg/__init__.py": "VERSION = 1\n",
+        "src/pkg/core.py": "def value() -> int:\n    return 1\n",
+        "src/pkg/deep/__init__.py": "",
+        "src/pkg/deep/leaf.py": "def value() -> int:\n    return 2\n",
+        "src/use_attr.py": "from pkg import VERSION\n",
+        "src/use_plain.py": "import pkg\n",
+        "src/use_submodule_name.py": "from pkg import core\n",
+        "src/use_submodule_attr.py": "from pkg.core import value\n",
+        "src/use_deep.py": "import pkg.deep.leaf\n",
+        "src/use_from_subpackage.py": "from pkg.deep import leaf\n",
+    }
+    src_imports: dict[str, set[str]] = {}
+    for relpath, text in files.items():
+        path = tmp_path / relpath
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        result = ast_metrics.analyze_python_file(path, relpath)
+        src_imports[result["module"]] = set(result["imports"])
+
+    hubs, dead = ast_metrics.compute_hub_and_dead_modules(src_imports, {})
+
+    fan_in = {hub["module"]: hub["fan_in"] for hub in hubs}
+    assert fan_in["pkg"] == 2
+    assert fan_in["pkg.core"] == 2
+    assert fan_in["pkg.deep.leaf"] == 2
+    assert "pkg.deep" not in fan_in
+    assert "pkg.deep" not in dead
