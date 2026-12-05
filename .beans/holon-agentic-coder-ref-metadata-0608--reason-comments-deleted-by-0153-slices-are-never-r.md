@@ -8,7 +8,7 @@ tags:
   - self-explaining-code
   - holon-flow
 created_at: 2026-11-27T04:43:38Z
-updated_at: 2026-12-05T13:49:37Z
+updated_at: 2026-12-05T14:50:53Z
 ---
 
 ## Evidence (audit 2026-11-27T04:43Z, PRs #396, #393, #392, #390, #389, #385, #384, #382, #383, #380)
@@ -162,6 +162,10 @@ updated_at: 2026-12-05T13:49:37Z
   plans/I-1796477739-coh-restore-why-src-batch1/P-1796477761-CLA-CO5.5_calibration.md in PR diff); CI 12/12 SUCCESS;
   MERGEABLE/CLEAN. Awaiting maintainer merge. Remaining: coherence metrics_math.py reasons (after coherence #133
   merges), a coherence-wide measure of other lost reasons (tests/ and other src modules), and AC 3 (harness template).
+- 2026-12-05T14:50:53Z: Post-merge: coherence PR #136 (50f52d0, coh-restore-why-src-batch1, merged 2026-12-05T14:44:38Z;
+  sweep head MAIN GREEN) restored 11 reasons as 14 '# why:' lines in six coherence modules. Coherence PR #133 (dcc149c)
+  also merged, so the metrics_math.py restore slice (coherence #46 reasons) is now unblocked. Stays in-progress:
+  metrics_math.py slice, coherence-wide measure of other lost reasons, AC 3 (template/PR-body rule).
 
 ## Resolution
 

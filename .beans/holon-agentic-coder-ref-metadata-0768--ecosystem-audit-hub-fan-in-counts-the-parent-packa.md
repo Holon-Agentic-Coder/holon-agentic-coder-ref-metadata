@@ -7,7 +7,7 @@ status: completed
 type: task
 priority: normal
 created_at: 2026-12-05T13:25:52Z
-updated_at: 2026-12-05T13:31:35Z
+updated_at: 2026-12-05T14:50:53Z
 ---
 
 ## Notes
@@ -20,6 +20,10 @@ updated_at: 2026-12-05T13:31:35Z
 - Fix idea: in the hub computation in `.agents/skills/ecosystem_audit/scripts/measure_codebase.py` / `ast_metrics.py`,
   count an edge to a package only when the import names the package itself (`import pkg`, `from pkg import name` where
   `name` is not a submodule), not when it is the parent of the imported module.
+- 2026-12-05T14:50:53Z: Last acceptance item re-measured after coherence PR #134 merged: ecosystem_audit.py --repo
+  apps/holon-coherence/main --ref origin/main on 50f52d0 lists no holon_coherence hub above 100; holon_coherence itself
+  is absent from hub_modules, top hub holon_coherence.settings fan-in 28 (then host_local 18, payload_cleaner 15).
+  Acceptance met on merged main.
 
 ## Acceptance
 

@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T07:42:39Z
-updated_at: 2026-12-05T12:42:46Z
+updated_at: 2026-12-05T14:50:53Z
 ---
 
 ## Notes
@@ -17,6 +17,12 @@ Audit (self-improvement audit 2026-12-05T12:40:21Z, fifth merge), coherence `5b3
 #125. The largest remaining file is `scripts/ci_timing_gate.py` (486L), which the audit counts with the source tree;
 then `commands/start.py` 428 (slice in flight), `container/lifecycle.py` 396, `providers/openai.py` 395,
 `providers/gemini.py` 366. Five stale overrides remain (0637).
+
+- 2026-12-05T14:50:53Z: Post-merge of coherence PR #130 (d41cd07, coh-split-start-command, merged 2026-12-05T14:43:43Z;
+  sweep head 50f52d0 MAIN GREEN): commands/start.py 428L to 304L plus local_llm_route.py. All src/ modules are now <=
+  400 lines (container/lifecycle.py 396, providers/openai.py 395, providers/gemini.py 366). Not closed:
+  scripts/ci_timing_gate.py is 486 lines, a non-test module, and ecosystem_audit.py on 50f52d0 still reports
+  files_over_400 = 1 (files_over_350 = 4); remaining slice: split scripts/ci_timing_gate.py below 400.
 
 ## Acceptance
 

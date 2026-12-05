@@ -3,7 +3,7 @@
 title:
   "Coherence: bring max CC 16 (runner.execute_interactive_process) and max nesting 7
   (openai._extract_messages_system_texts) to CC 15 and nesting 4"
-status: in-progress
+status: completed
 type: task
 priority: normal
 tags:
@@ -11,7 +11,7 @@ tags:
   - coherence
   - complexity
 created_at: 2026-12-05T11:50:46Z
-updated_at: 2026-12-05T12:44:41Z
+updated_at: 2026-12-05T14:50:44Z
 ---
 
 ## Notes
@@ -80,3 +80,16 @@ Moves coherence Complexity from 8.9 to about 9.5. Two small flows (runner, opena
   maintainer merge.
 
 ## Resolution
+
+Delivered via [PR #128](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/128) (`b04a929`) and
+[PR #131](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/131), merged into `main` as `cde584a`
+(2026-12-05T14:43:43Z):
+
+- **Key Architectural Deliverables**: runner CC 16 and the nesting 5-7 hotspots flattened (#128);
+  `wire_log.is_flow_passive` split into `_passive_header_vote` / `_first_passive_header_vote` (#131), so
+  `NESTING_ALLOWANCE` in `tests/test_function_complexity_ratchet.py` is now `{}` on main.
+- **Verification & Tests**: the shrink-only ratchet enforces CC <= 15 and nesting <= 4 over `src/` and `scripts/`;
+  `ecosystem_audit.py` on main `50f52d0`: max CC 14 (`proxy/addon.server_connect`), max nesting 4. Post-merge:
+  push-to-main CI `MAIN GREEN` on sweep head `50f52d0d` (sweep #130 #131 #132 #133 #134 #136);
+  `pr_readiness.py --record` merge-time CI all `SUCCESS`; holon-coherence image and CLI reinstalled from `50f52d0`.
+- **Holon Flow Traversal**: all 5 stages completed (review 3/3 APPROVED at iteration 1, calibrated).

@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0758
 title: "Coherence: make the package root __init__ import-free so submodule imports stop loading every subsystem"
-status: in-progress
+status: completed
 type: task
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - architecture
   - audit
 created_at: 2026-12-05T12:39:28Z
-updated_at: 2026-12-05T13:26:02Z
+updated_at: 2026-12-05T14:50:45Z
 ---
 
 ## Notes
@@ -48,3 +48,16 @@ Self-improvement audit 2026-12-05T12:35:30Z (fifth merge, coherence #125-#129).
 - `uv run pytest` green.
 
 ## Resolution
+
+Delivered via [PR #134](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/134), merged into `main` as
+`2ff01b7` (2026-12-05T14:44:20Z):
+
+- **Key Architectural Deliverables**: `src/holon_coherence/__init__.py` imports only `importlib` and resolves its public
+  names lazily through PEP 562 `__getattr__`/`__dir__`; the 4 test call sites import from the defining modules;
+  root-only allowance in `tests/providers/test_init_no_logic.py`; a test asserts `import holon_coherence` loads none of
+  the seven subsystems.
+- **Verification & Tests**: `ecosystem_audit.py` on main `50f52d0`: 0 import cycles, 0 unimported modules;
+  `holon_coherence` no longer among the hubs (top hub `holon_coherence.settings`, fan-in 28; bean 0768 metric fix).
+  Post-merge: push-to-main CI `MAIN GREEN` on sweep head `50f52d0d` (sweep #130 #131 #132 #133 #134 #136);
+  `pr_readiness.py --record` merge-time CI all `SUCCESS`; holon-coherence image and CLI reinstalled from `50f52d0`.
+- **Holon Flow Traversal**: all 5 stages completed (review 3/3 APPROVED at iteration 1, calibrated).
