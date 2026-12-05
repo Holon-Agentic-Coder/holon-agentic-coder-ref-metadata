@@ -38,7 +38,14 @@ def test_pristine_worktree_passes(worktree):
     assert violations(worktree) == []
 
 
-def test_untracked_todo_directory_is_allowed(worktree):
+def test_untracked_todo_directory_is_reported(worktree):
+    (worktree / "todo").mkdir()
+    (worktree / "todo" / "note.md").write_text("n")
+    assert any("todo/" in violation for violation in violations(worktree))
+
+
+def test_untracked_but_ignored_files_are_not_reported_as_unclean(worktree):
+    (worktree / ".git" / "info" / "exclude").write_text("todo/\n")
     (worktree / "todo").mkdir()
     (worktree / "todo" / "note.md").write_text("n")
     assert violations(worktree) == []

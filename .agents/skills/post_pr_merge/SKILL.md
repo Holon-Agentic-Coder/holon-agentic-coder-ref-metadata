@@ -97,10 +97,13 @@ The script waits (bounded, `--timeout` seconds per commit, default 900) for the 
 - `MAIN GREEN` (exit 0): carry on.
 - `MAIN RED` (exit 1): it compares the sweep's base and each merge commit in merge order, names the first PR whose merge
   commit is red (or says `origin/main was already red`), and logs one `critical` bug bean through `new_bean.py` with the
-  failing jobs and the breaking commit (a re-run reuses the open bean). Copy its `HOLD LAUNCHES: <repo>` line into the
-  report: the coordinator launches no new flow on that repository until the bean is fixed, and Step 6 does not backfill
-  on it. `run_holon_flow.py` enforces the hold: it refuses every launch and resume on a red `main` except the fix flow
-  (`--main-red-fix <bean>`). Still finish Steps 2 to 5 and commit the new bean in Step 6.
+  failing jobs and the breaking commit. It never logs a duplicate: when an open `critical` bean names the repository and
+  every failing job (or the open bean carrying the same breaking commit), or the bean given with `--known-bean <id>`, it
+  appends the new evidence (head, failing jobs, sweep) to that bean's Notes and reports it instead. Copy its
+  `HOLD LAUNCHES: <repo>` line into the report: the coordinator launches no new flow on that repository until the bean
+  is fixed, and Step 6 does not backfill on it. `run_holon_flow.py` enforces the hold: it refuses every launch and
+  resume on a red `main` except the fix flow (`--main-red-fix <bean>`). Still finish Steps 2 to 5 and commit the new
+  bean in Step 6.
 - `main CI not confirmed` (exit 2): the head is still pending at the deadline. Never report it green; re-run the check
   before Step 6 and report the pending state if it persists.
 - `WARN: no BATCH READY verdict recorded for sweep ...`: a sweep of two or more PRs has no `ready` row on the same heads

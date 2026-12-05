@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import batch_ledger  # noqa: E402
 import new_bean  # noqa: E402
+import stamp  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 FAIL_CONCLUSIONS = frozenset({"failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale"})
@@ -23,6 +24,8 @@ DEFAULT_TIMEOUT_SECONDS = 900
 POLL_SECONDS = 30
 GREEN, RED, PENDING = "green", "red", "pending"
 CLOSED_STATUS = re.compile(r"^status:\s*(completed|scrapped)\s*$", re.MULTILINE)
+CRITICAL_PRIORITY = re.compile(r"^priority:\s*critical\s*$", re.MULTILINE)
+NEXT_SECTION = re.compile(r"\n## ")
 BREAKING_MARKER = "Breaking commit:"
 
 Api = Callable[[str], Any]
@@ -118,12 +121,61 @@ def verify_sweep(api: Api, repo: str, sweep: Sequence[MergedPr], timeout: float,
     return MainCiVerdict(RED, head, breaking=sweep[-1])
 
 
-def existing_bean(beans_directory: Path, sha: str) -> Path | None:
-    for path in sorted(beans_directory.glob(f"{new_bean.PREFIX}-*.md")):
-        text = path.read_text(encoding="utf-8")
-        if f"{BREAKING_MARKER} {sha}" in text and not CLOSED_STATUS.search(text):
+def open_beans(beans_directory: Path) -> list[tuple[Path, str]]:
+    beans = [
+        (path, path.read_text(encoding="utf-8")) for path in sorted(beans_directory.glob(f"{new_bean.PREFIX}-*.md"))
+    ]
+    return [(path, text) for path, text in beans if not CLOSED_STATUS.search(text)]
+
+
+def names_repo(text: str, repo: str) -> bool:
+    name = repo.rsplit("/", 1)[-1]
+    return repo in text or re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text) is not None
+
+
+def matching_bean(beans_directory: Path, repo: str, verdict: MainCiVerdict) -> Path | None:
+    beans = open_beans(beans_directory)
+    marker = f"{BREAKING_MARKER} {breaking_sha(verdict)}"
+    for path, text in beans:
+        if marker in text:
+            return path
+    for path, text in beans:
+        if (
+            CRITICAL_PRIORITY.search(text)
+            and names_repo(text, repo)
+            and all(job in text for job in verdict.head.failing)
+        ):
             return path
     return None
+
+
+def known_bean(beans_directory: Path, bean_id: str) -> Path:
+    number = bean_id.zfill(4) if bean_id.isdigit() else bean_id
+    matches = sorted(beans_directory.glob(f"{new_bean.PREFIX}-{number}--*.md"))
+    if len(matches) != 1:
+        raise SystemExit(f"main_ci_check: --known-bean {bean_id} matches {len(matches)} bean files")
+    return matches[0]
+
+
+def evidence_line(repo: str, verdict: MainCiVerdict, numbers: Sequence[int], when: str) -> str:
+    sweep = ", ".join(f"#{number}" for number in numbers)
+    return (
+        f"- main_ci_check {when}: `{repo}` head `{verdict.head.sha}` red on {', '.join(verdict.head.failing)}; "
+        f"{culprit_text(repo, verdict)}; sweep {sweep}.\n"
+    )
+
+
+def append_evidence(path: Path, repo: str, verdict: MainCiVerdict, numbers: Sequence[int]) -> None:
+    text = path.read_text(encoding="utf-8")
+    if verdict.head.sha in text:
+        return
+    when = stamp.current_stamp()
+    notes = text.find("## Notes\n")
+    following = NEXT_SECTION.search(text, notes + 1) if notes >= 0 else None
+    cut = following.start() if following else len(text)
+    line = evidence_line(repo, verdict, numbers, when)
+    path.write_text(f"{text[:cut].rstrip()}\n\n{line}{text[cut:]}", encoding="utf-8")
+    stamp.set_frontmatter_stamp(path, "updated_at", when)
 
 
 def breaking_sha(verdict: MainCiVerdict) -> str:
@@ -149,9 +201,13 @@ def bean_notes(repo: str, verdict: MainCiVerdict, numbers: Sequence[int]) -> str
     )
 
 
-def log_bean(repo_root: Path, repo: str, verdict: MainCiVerdict, numbers: Sequence[int]) -> Path:
-    existing = existing_bean(repo_root / ".beans", breaking_sha(verdict))
+def log_bean(
+    repo_root: Path, repo: str, verdict: MainCiVerdict, numbers: Sequence[int], known: str | None = None
+) -> Path:
+    beans_directory = repo_root / ".beans"
+    existing = known_bean(beans_directory, known) if known else matching_bean(beans_directory, repo, verdict)
     if existing is not None:
+        append_evidence(existing, repo, verdict, numbers)
         return existing
     name = repo.rsplit("/", 1)[-1]
     culprit = "already red before the sweep" if verdict.base_red else f"red after PR #{verdict.breaking.number}"
@@ -182,7 +238,10 @@ def main(argv: list[str] | None = None, api: Api = gh_api, repo_root: Path = ROO
     parser.add_argument("--repo", required=True, help="owner/name of the target repository.")
     parser.add_argument("--pr", type=int, action="append", required=True, help="Merged PR number (repeat for a sweep).")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_SECONDS, help="Seconds to wait per commit.")
+    parser.add_argument("--known-bean", help="Bean id that already tracks this red main; evidence is appended there.")
     args = parser.parse_args(argv)
+    if args.known_bean:
+        known_bean(repo_root / ".beans", args.known_bean)
     sweep = merged_prs(api, args.repo, args.pr)
     verdict = verify_sweep(api, args.repo, sweep, args.timeout, **waits)
     short = verdict.head.sha[:8]
@@ -195,7 +254,7 @@ def main(argv: list[str] | None = None, api: Api = gh_api, repo_root: Path = ROO
             f"main CI not confirmed: {args.repo} `{short}` still pending after {int(args.timeout)} s; re-run the check"
         )
         return 2
-    bean = log_bean(repo_root, args.repo, verdict, args.pr)
+    bean = log_bean(repo_root, args.repo, verdict, args.pr, args.known_bean)
     culprit = "origin/main was already red" if verdict.base_red else f"first red at PR #{verdict.breaking.number}"
     print(f"MAIN RED: {args.repo} `{short}` failing {', '.join(verdict.head.failing)}; {culprit}; bean {bean.name}")
     print(f"HOLD LAUNCHES: {args.repo} until {bean.name} is fixed")

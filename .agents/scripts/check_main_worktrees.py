@@ -10,7 +10,6 @@ from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 MAIN_WORKTREES = ("apps/holon-agentic-coder/main", "apps/holon-coherence/main")
-ALLOWED_UNTRACKED = {"?? todo/"}
 TOOL_STATE_NAMES = {
     ".venv",
     "venv",
@@ -101,9 +100,7 @@ def check_worktree(worktree: Path, accept_tool_state: bool = False) -> list[str]
     branch = git(worktree, "symbolic-ref", "--short", "-q", "HEAD").stdout.strip()
     if branch != "main":
         violations.append(f"{worktree}: on {branch or 'a detached HEAD'}, not main")
-    dirty = [
-        line for line in git(worktree, "status", "--porcelain").stdout.splitlines() if line not in ALLOWED_UNTRACKED
-    ]
+    dirty = git(worktree, "status", "--porcelain").stdout.splitlines()
     violations.extend(f"{worktree}: not clean: {line}" for line in dirty)
     if git(worktree, "merge-base", "--is-ancestor", "HEAD", "origin/main").returncode != 0:
         violations.append(f"{worktree}: HEAD is not an ancestor of, or equal to, origin/main")

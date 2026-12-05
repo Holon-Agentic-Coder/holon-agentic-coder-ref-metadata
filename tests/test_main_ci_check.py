@@ -48,8 +48,8 @@ def harness(tmp_path):
     return tmp_path
 
 
-def _run(api, harness, prs=(116, 111, 115), **kwargs):
-    argv = ["--repo", REPO, *[arg for pr in prs for arg in ("--pr", str(pr))]]
+def _run(api, harness, prs=(116, 111, 115), extra=(), **kwargs):
+    argv = ["--repo", REPO, *[arg for pr in prs for arg in ("--pr", str(pr))], *extra]
     return main_ci_check.main(argv, api=api, repo_root=harness, sleep=lambda s: None, **kwargs)
 
 
@@ -91,6 +91,69 @@ def test_a_base_already_red_is_not_blamed_on_the_sweep(harness, capsys):
     api = fake_api({BASE: RED_UNIT, SHA_111: RED_UNIT, SHA_115: RED_UNIT, SHA_116: RED_UNIT})
     assert _run(api, harness) == 1
     assert "origin/main was already red" in capsys.readouterr().out
+
+
+def write_bean(harness, number, body, status="in-progress", priority="critical", tags=("holon-coherence",)):
+    tag_lines = "".join(f"  - {tag}\n" for tag in tags)
+    path = harness / ".beans" / f"holon-agentic-coder-ref-metadata-{number}--known.md"
+    path.write_text(
+        f'---\n# holon-agentic-coder-ref-metadata-{number}\ntitle: "known"\nstatus: {status}\ntype: bug\n'
+        f"priority: {priority}\ntags:\n{tag_lines}created_at: 2026-12-05T09:00:00Z\nupdated_at: 2026-12-05T09:00:00Z\n"
+        f"---\n\n## Notes\n\n{body}\n\n## Acceptance\n\n- green\n\n## Resolution\n"
+    )
+    return path
+
+
+RED_HEAD = {BASE: RED_UNIT, SHA_111: RED_UNIT, SHA_115: RED_UNIT, SHA_116: RED_UNIT}
+
+
+def test_an_open_critical_bean_with_the_same_failing_jobs_gets_the_evidence_instead_of_a_duplicate(harness, capsys):
+    known = write_bean(harness, "0700", "- Canary `unit (ubuntu-latest)` fails on main.")
+    assert _run(fake_api(RED_HEAD), harness) == 1
+    assert len(list((harness / ".beans").glob("*.md"))) == 2
+    text = known.read_text()
+    notes = text.split("## Notes", 1)[1].split("## Acceptance", 1)[0]
+    assert SHA_116 in notes
+    assert "updated_at: 2026-12-05T09:00:00Z" not in text
+    assert known.name in capsys.readouterr().out
+
+
+def test_a_rerun_does_not_append_the_same_evidence_twice(harness):
+    known = write_bean(harness, "0700", "- `unit (ubuntu-latest)` red.")
+    _run(fake_api(RED_HEAD), harness)
+    once = known.read_text()
+    _run(fake_api(RED_HEAD), harness)
+    assert known.read_text().count(SHA_116) == once.count(SHA_116) == 1
+
+
+def test_a_bean_whose_signature_differs_or_that_is_closed_or_not_critical_does_not_absorb_the_failure(harness):
+    write_bean(harness, "0700", "- `lint (ubuntu-latest)` red.")
+    write_bean(harness, "0701", "- `unit (ubuntu-latest)` red.", status="scrapped")
+    write_bean(harness, "0702", "- `unit (ubuntu-latest)` red.", priority="high")
+    write_bean(harness, "0703", "- `unit (ubuntu-latest)` red.", tags=("holon-coherence-ref-metadata",))
+    assert _run(fake_api(RED_HEAD), harness) == 1
+    assert len(list((harness / ".beans").glob("*-0728--*.md"))) == 1
+
+
+def test_the_harness_prefix_does_not_count_as_naming_the_target_repository(harness):
+    write_bean(harness, "0700", "- `unit (ubuntu-latest)` red.", tags=("tests",))
+    api = fake_api(RED_HEAD)
+    argv = ["--repo", "Holon-Agentic-Coder/holon-agentic-coder", "--pr", "116"]
+    assert main_ci_check.main(argv, api=api, repo_root=harness, sleep=lambda s: None) == 1
+    assert len(list((harness / ".beans").glob("*-0728--*.md"))) == 1
+
+
+def test_an_explicit_known_bean_gets_the_evidence_even_without_a_matching_signature(harness, capsys):
+    known = write_bean(harness, "0700", "- flaky canary.", priority="high", tags=())
+    assert _run(fake_api(RED_HEAD), harness, extra=("--known-bean", "0700")) == 1
+    assert len(list((harness / ".beans").glob("*.md"))) == 2
+    assert SHA_116 in known.read_text()
+    assert known.name in capsys.readouterr().out
+
+
+def test_an_unknown_known_bean_is_refused(harness):
+    with pytest.raises(SystemExit, match="0799"):
+        _run(fake_api(RED_HEAD), harness, extra=("--known-bean", "0799"))
 
 
 def test_classify_treats_any_failing_run_as_red_even_while_others_run():
