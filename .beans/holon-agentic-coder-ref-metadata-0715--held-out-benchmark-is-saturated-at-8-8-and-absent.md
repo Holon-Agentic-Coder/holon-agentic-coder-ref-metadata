@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:24:33Z
-updated_at: 2026-12-05T11:06:02Z
+updated_at: 2026-12-05T13:24:30Z
 ---
 
 ## Notes
@@ -30,6 +30,11 @@ executor (E-1796465669-CLA-CO5.5, pushed) also patched the main-red files; the a
 touch set to them and admission refused. Resume when #597 merges: re-cut fresh from origin/main with
 `todo/intent-0715-hac-heldout-open-defects.json` (now names the red files as do-not-touch), not `--checkpoint` (its plan
 holds the red files). Probe evidence for the 7 defects: `todo/probes-0715/`. CF-0125.
+
+- 2026-12-05T13:24:30Z: relaunched fresh (re-cut) from HAC origin/main d2c8d6a after #597/#598 merged,
+  claude-agent/claude-opus-5-5; intent now names the repaired main files as do-not-edit; old checkpoint backed up under
+  todo/backup-0715/, old I-1796465368 branches kept as audit evidence. Overlap check vs #599-#602 and local flows
+  0702/0697/0717: none. Defects 1-7 re-probed on d2c8d6a: still reproduce.
 
 ## Acceptance
 
