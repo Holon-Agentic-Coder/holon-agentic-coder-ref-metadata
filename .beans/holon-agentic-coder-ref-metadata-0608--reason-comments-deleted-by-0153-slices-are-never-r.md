@@ -8,7 +8,7 @@ tags:
   - self-explaining-code
   - holon-flow
 created_at: 2026-11-27T04:43:38Z
-updated_at: 2026-12-05T15:15:52Z
+updated_at: 2026-12-05T15:19:30Z
 ---
 
 ## Evidence (audit 2026-11-27T04:43Z, PRs #396, #393, #392, #390, #389, #385, #384, #382, #383, #380)
@@ -187,6 +187,17 @@ updated_at: 2026-12-05T15:15:52Z
 - 2026-12-05T15:15:52Z: coherence PR #137 (slice 10, coh-restore-why-metrics-math) merged 2026-12-05T15:12:17Z as
   f5be0beb; main CI green on f5be0beb; holon-coherence reinstalled. Bean stays in-progress: coherence-wide lost-reason
   measure in tests/ and ab_testing/evaluation.py, and AC3 remain.
+- 2026-12-05T15:19:30Z: Slice 11 launch (coh-restore-why-tests-batch1, holon-coherence, claude-agent/claude-opus-5-5):
+  measured lost reasons in coherence tests/ by diffing every commit touching tests/ (self-doc commits 026b0a2, c38beea,
+  dd8e731, 4469abc, 18084f3): 40 reason comments/docstrings in 8 modules restored here (test_makefile_prerequisites
+  P1-P10, test_makefile M1-M14, test_host_local H1-H8, test_hybrid_cache C1-C8, test_complexity_baseline B1,
+  test_pre_commit_check S1, test_repo_hygiene G1-G6, proxy/test_addon_pipeline_parity A1). ab_testing/evaluation.py:
+  5f7d6bb removed only what-docstrings (no reason); module now 36 lines after #111 split, nothing to restore. Deferred
+  (overlap with PR #135 / parked flow coh-exit-boundary-return-typing touch sets, or queued 0719 ci_timing_gate slice):
+  tests/test_coherence.py, test_cli.py, test_agent_startup.py, test_ci_timing_gate.py,
+  tests/commands/test_{agents,endpoints,metrics,runner,start,web_token}.py. launch_readiness: no overlap for 8 files;
+  intent-check 0 missing (21 advisory companions excluded: comment-only, AST-identical). Image holon/agent-claude
+  source-commit aac09d5 == HAC origin/main.
 
 ## Resolution
 
