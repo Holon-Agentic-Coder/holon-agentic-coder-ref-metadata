@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:24:33Z
-updated_at: 2026-12-05T10:04:32Z
+updated_at: 2026-12-05T11:06:02Z
 ---
 
 ## Notes
@@ -24,6 +24,12 @@ row and, with `--out-dir`/`--history-dir`, a `Held-out pass@1 per Audit` plot ov
 Verified 2026-12-05T10:04:38Z on HAC origin/main 9935ff1 (PR #594 merged 2026-12-05T10:00:20Z): 42 tasks (40 regression,
 2 open-defect), 3 tiers, 5 domains, import-isolation test present, but `pass_at_1 = 0.952381` (40/42), above the 0.9
 acceptance bar. Follow-up flow `hac-heldout-open-defects` adds further real open-defect tasks so pass@1 sits below 0.9.
+
+parked 2026-12-05T11:06:02Z: blocked by HAC PR #597 (main-red fix) on tests/flow/review/test_loop_modules.py. Stage 3
+executor (E-1796465669-CLA-CO5.5, pushed) also patched the main-red files; the auto re-plan P-1796468547 widened the
+touch set to them and admission refused. Resume when #597 merges: re-cut fresh from origin/main with
+`todo/intent-0715-hac-heldout-open-defects.json` (now names the red files as do-not-touch), not `--checkpoint` (its plan
+holds the red files). Probe evidence for the 7 defects: `todo/probes-0715/`. CF-0125.
 
 ## Acceptance
 
