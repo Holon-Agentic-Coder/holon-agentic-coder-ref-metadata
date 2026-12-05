@@ -7,7 +7,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T03:12:11Z
-updated_at: 2026-12-05T10:03:40Z
+updated_at: 2026-12-05T11:05:19Z
 ---
 
 ## Problem
@@ -51,3 +51,11 @@ text (AGENTS.md, holon-flow.md, SKILL.md) to match.
   (`--checkpoint`, no `--bean`) when those three merge or release the files.
 - resumed 2026-12-05T10:03:41Z: #577 and #571 merged 2026-12-05; hac-break-remaining-sccs worktree gone. Resuming from
   checkpoint on claude-agent/claude-opus-5-5.
+- parked 2026-12-05T11:05:19Z: Stage 3 finished once (E-1796465133-CLA-CO5.5, pushed at `2826862b`), but its executor
+  also patched the known HAC main-red files outside scope (`flow/lazy_exports.json`, `flow/review/workspace.py`,
+  `tests/flow/review/test_loop_modules.py`), which collides with fix PR #597. A Docker `--rm` hang held the stage (beans
+  0733/0734), I stopped the flow (CF-0123), and the resume re-ran Stage 3 from the plan tip (bean 0736). I stopped that
+  rerun on coordinator instruction (CF-0121/0122). Its partial diff is saved in
+  `todo/flow-hac-agy-ladder-known-models-rerun-partial.patch`; the worktree is clean on the E-1796468562 branch. Resume
+  from checkpoint (`--checkpoint`, no `--bean`) after PR #597 merges; E-1796465133 then has to be discarded or reverted
+  of the main-red edits, because the main-red files must not enter this PR.
