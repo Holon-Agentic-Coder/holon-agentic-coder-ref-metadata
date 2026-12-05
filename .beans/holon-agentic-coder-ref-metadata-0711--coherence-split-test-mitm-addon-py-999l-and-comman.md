@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:24:33Z
-updated_at: 2026-12-05T10:27:50Z
+updated_at: 2026-12-05T11:53:53Z
 ---
 
 ## Notes
@@ -39,3 +39,7 @@ inherit `tests/commands/test_start.py`'s unittest-allowlist entry (CF-0118).
   not met, because the four start modules keep `unittest.mock` and the guard allowlist grew 5 to 8. That remainder is
   the scope of bean 0706 batch b3; close 0711 when b3 lands. Flow branches and worktree pruned by `post_merge_prune.py`
   (PRUNED CLEAN).
+
+- Progress (`2026-12-05T11:53:52Z`): b3-start ([#120](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/120),
+  `eb322c1`) moved the four start modules and `test_docker_ops.py` off unittest; still open until 0706 b3-final lands
+  (allowlist 3).

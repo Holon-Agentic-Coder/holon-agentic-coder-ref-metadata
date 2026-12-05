@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:17:02Z
-updated_at: 2026-12-05T11:20:51Z
+updated_at: 2026-12-05T11:53:53Z
 ---
 
 ## Notes
@@ -69,5 +69,13 @@ holding coherence Verification at 8.6.
   `todo/intent-0706-coh-pytest-only-b3-final.json` (copy `todo/intent-coverage-0706-b3-final.json` over
   `todo/intent-coverage-0706.json` first; re-measure the 152-test floor on the new main). Bean 0711 closes when b3-final
   lands.
+
+- Progress (`2026-12-05T11:53:52Z`):
+  [coherence PR #120](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/120) merged 2026-12-05T11:46:09Z as
+  `eb322c1` (head `50099b5e`, APPROVED on `9662505a`, calibration
+  `plans/I-1796468715-coh-pytest-only-b3-start/P-1796468736-CLA-CO5.5_calibration.md`, 12/12 CI, main CI green on the
+  sweep head). Allowlist on main is now 3: `tests/commands/test_runner.py`, `tests/test_cli.py`,
+  `tests/test_proxy_lifecycle.py`. Not closed: b3-final (`todo/intent-0706-coh-pytest-only-b3-final.json`) is unblocked
+  and empties the allowlist.
 
 ## Resolution

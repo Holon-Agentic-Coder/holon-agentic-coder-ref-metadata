@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0527
 title: "Unify provider detection, make ProviderFormat extensible, and break import cycles"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - extensibility
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-05T11:35:48Z
+updated_at: 2026-12-05T11:53:53Z
 ---
 
 ## Problem
@@ -130,3 +130,20 @@ multiple modules, while circular imports connect `parsers/` ↔ `providers/` and
   (`coh-provider-name-branch-guard`, head `cb43bdff`) READY: review APPROVED 3/3 on iteration 1 (0 findings, 0 nits),
   calibrated (`plans/I-1796469825-coh-provider-name-branch-guard/P-1796469848-CLA-CO5.5_calibration.md`, Predicted EV
   -0.03 / Actual EV 0.14), 12/12 CI SUCCESS, MERGEABLE/CLEAN. Closes AC 3 on merge; awaiting maintainer merge.
+
+## Resolution
+
+Delivered via [PR #123](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/123) and merged into `main`
+(`f8e80b4`, 2026-12-05T11:46:46Z), completing the slices #84, #87, #92, #97, #104 and #114:
+
+- **Key Architectural Deliverables**: AC 1 single provider-detection path (#84); AC 2 zero import cycles pinned by
+  `tests/test_module_import_cycles.py` (#114) and `tests/test_import_cycle_ratchet.py` (#104); AC 3 #123 deleted the
+  dead `JSONContextCleaner._is_clean_user_message` (last provider-name string branch) and added the allowlist-free AST
+  guard `tests/providers/test_no_provider_name_branches.py`. The audit's "2 unimported packages" item
+  (`proxy.normalise`, `proxy.translation`) was a false positive of the audit metric, fixed in bean 0738 (re-measured 0).
+  `in_container` consolidation was a proposed change, not an acceptance criterion.
+- **Verification & Tests**: `pr_readiness.py 123 --record` READY: head `d72f92c1`, APPROVED on `f97a94b0`, 12/12 CI
+  SUCCESS; main CI green on the sweep head (`main_ci_check.py`).
+- **Holon Flow Traversal**: flow `coh-provider-name-branch-guard` ran all 5 stages; calibration
+  `plans/I-1796469825-coh-provider-name-branch-guard/P-1796469848-CLA-CO5.5_calibration.md` (Predicted EV -0.03 / Actual
+  EV 0.14).

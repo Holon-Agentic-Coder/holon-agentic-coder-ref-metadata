@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-04T05:26:10Z
-updated_at: 2026-12-05T11:53:09Z
+updated_at: 2026-12-05T11:55:06Z
 ---
 
 ## Notes
@@ -15,6 +15,9 @@ updated_at: 2026-12-05T11:53:09Z
 - The calibration for #573 had to land as its own PR #578 (22 commits, 119 lines in 2 files, created 05:27:11Z, merged
   2026-12-05T09:55:53Z): one extra PR, one extra full pipeline and a second human merge for a calibration-only change.
   Stage 5 of that flow ended exit 1 after 124.5 min wall (`flow-hac-batch-stage4-pushes.log`).
+- Evidence (`2026-12-05T11:55:06Z`): coherence #125 (flow `coh-split-agents-command`) merged 11:52:50Z while Stage 5 was
+  publishing; the calibration report was already in the PR and reached main `cff1cd0`, but the flow still ended exit 1
+  with "PR mergeability unresolved (UNKNOWN/UNKNOWN) after 3 probes".
 
 ## Resolution
 

@@ -10,7 +10,7 @@ tags:
   - clean-code
   - hygiene
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-05T11:08:32Z
+updated_at: 2026-12-05T11:53:53Z
 ---
 
 ## Problem
@@ -128,3 +128,11 @@ package root, and misleading names mask metric/parity semantics.
   gate in `tests/test_typecheck_gate.py`; fixes are annotations and `typing.cast`, no `type: ignore`. Awaiting
   maintainer merge. Remaining after merge: `_compat.py` probing and legacy shims, package-root cleanup, unified CLI arg
   parsing.
+
+- Progress (`2026-12-05T11:53:52Z`):
+  [coherence PR #121](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/121) merged 2026-12-05T11:46:27Z as
+  `51e7096` (head `75c0cfb0`, APPROVED on `fe7e1837`, calibration
+  `plans/I-1796468916-coh-mypy-tests-subset/P-1796468936-CLA-CO5.5_calibration.md`, 12/12 CI, main CI green on the sweep
+  head): `ignore_errors` override deleted, so mypy runs with zero errors on `src/` and `tests/` in a dedicated CI step
+  (AC 1 met; self-doc prune met by #86). Not closed: `proxy/steps/_compat.py`, `ringer_orchestrator.py` and
+  `openbrain_memory.py` are still on main `cff1cd0` (AC 2 `_compat.py` probing, AC 3 package root).
