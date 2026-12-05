@@ -1,0 +1,35 @@
+---
+# holon-agentic-coder-ref-metadata-0766
+title: "HAC test_container_works_in_place teardown races Docker Desktop bind-mount release on macOS"
+status: todo
+type: bug
+priority: normal
+tags:
+  - holon-agentic-coder
+  - flaky
+  - docker
+created_at: 2026-12-05T13:24:28Z
+updated_at: 2026-12-05T13:24:28Z
+---
+
+## Notes
+
+Seen 2026-12-05 during the HAC batch readiness check (see bean 0765). On macOS Docker Desktop,
+`apps/sandbox-executor/tests/test_review_workspace_integration.py::test_container_works_in_place_and_its_edits_survive_a_crash`
+passes every assertion but errors in its `with tempfile.TemporaryDirectory(...)` cleanup:
+`PermissionError: [Errno 13] Permission denied: '.../holon-it-worktree-*/repo/.git/worktrees'` (also `hooks`, `modules`,
+then `[Errno 1] Operation not permitted`). 4/4 local runs on a detached worktree at `d2c8d6a5` failed this way; it
+passed in an earlier combined check on the same SHA, so it is timing-dependent. Repro: after the container returns,
+`shutil.rmtree` of the root fails at once and succeeds after a 1 s sleep. The `:ro` overlays from
+`sandbox_worktree_mounts` (`.git/hooks`, `.git/modules`, `.git/worktrees`, `.git/shallow`, `.git/refs/replace`, ...) are
+released by Docker Desktop's file sharing a moment after `docker run --rm` exits. Each failed run also leaks a
+`$TMPDIR/holon-it-worktree-*` directory. Linux CI is unaffected.
+
+## Acceptance
+
+- The test (or a shared fixture) removes its temp root with a bounded retry on PermissionError (for example up to 5 s)
+  instead of a bare `TemporaryDirectory` exit, so the teardown race cannot fail a passing test or leak the directory.
+- Ten local macOS runs in a row pass; Linux CI stays green.
+- The intent states the self-explaining-code invariant (no docstrings or comments except `# why:`).
+
+## Resolution
