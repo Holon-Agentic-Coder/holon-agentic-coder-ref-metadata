@@ -9,7 +9,7 @@ tags:
   - hac
   - complexity
 created_at: 2026-12-05T11:50:47Z
-updated_at: 2026-12-05T15:10:04Z
+updated_at: 2026-12-05T15:15:33Z
 ---
 
 ## Notes
@@ -32,6 +32,12 @@ HAC@9935ff189: four functions at CC **19**: `flow/review/loop_finalize.py` `_fin
   calibrated (EV predicted 40.7, actual 51.46); MERGEABLE/CLEAN, CI green; awaiting maintainer merge. Remaining:
   scaffold.py _update_gitignore (after PR #600), calibrate.py _calibrate_execution_branch (after
   stage5-merged-pr-finish), CC 16-18 functions, nesting > 4, PLR0913/PLR0915 escapes.
+- 2026-12-05T15:15:33Z: slice 2 flow hac-cc16-18-nesting-s2 launched on claude-agent/opus (base origin/main aac09d5
+  after #608/#610 merged): CC 16-19 functions in 19 src functions incl. _update_gitignore and
+  _calibrate_execution_branch, 8 nesting>4 functions, plus a function-level CC<=15/nesting<=4 ratchet in
+  tests/test_complexity_gate.py (frozen allowlist: agent_runner.py _clear_dir_contents, resolve_credentials and turns.py
+  _drain_readers, held by flow hac-claude-runner-token-usage). Root scripts/ (measure_ci_head_durations.py CC 17-18 and
+  6 nesting>4 functions) is slice 3.
 
 ## Acceptance
 
