@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T07:42:39Z
-updated_at: 2026-12-05T11:17:30Z
+updated_at: 2026-12-05T11:39:02Z
 ---
 
 ## Notes
@@ -49,5 +49,10 @@ The 2026-12-04T05:24:59Z audit: holon-coherence has 16 files > 200L, 10 > 350L a
   `ProxyLifecycle` stay because tests patch their globals); new `docker_probe.py` 149L, `docker_run_args.py` 139L; only
   `tests/test_settings.py` changed among tests. Awaiting maintainer merge. Remaining > 400L on main:
   `commands/agents.py` 451, `commands/start.py` 428, `commands/ab_test.py` 401 (`translation.py` in #119).
+
+- Progress (`2026-12-05T11:39:02Z`): agents slice launched as flow `coh-split-agents-command` (claude-agent/opus,
+  coherence base `a58dc6d`): `commands/agents.py` 451L into `agent_flags.py` (argv flag parsing) and `agent_help.py`
+  (help text), run path and every test-patched name kept in `agents.py` with re-exports; `tests/test_settings.py`
+  untouched (moved code reads no environment).
 
 ## Resolution
