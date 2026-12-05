@@ -39,13 +39,13 @@ Found while driving the main-red batch fix (PR #597).
   name the CLI imports), or delete the pinned package attribute when the patch is undone. Check other tests that patch a
   lazy flow export by its `sandbox_executor.flow.<name>` string target.
 
+- launched 2026-12-05T12:08:06Z: flow hac-review-cli-patch-pollution (claude-agent/opus, --main-red-fix 0737); fix =
+  _run_direct patches the looked-up name sandbox_executor.flow.run_review_loop_cli. Repro confirmed on 268a5962 (2
+  failed); main CI on 268a5962 red only on Test - Stress / Workspace survival with these 2 tests.
+
 ## Acceptance
 
 - `uv run pytest apps/sandbox-executor/tests/test_preflight.py apps/sandbox-executor/tests/test_flow_default_branch_worktree.py`
   passes, and the `Workspace survival` canary is green.
-
-- launched 2026-12-05T12:08:06Z: flow hac-review-cli-patch-pollution (claude-agent/opus, --main-red-fix 0737); fix =
-  _run_direct patches the looked-up name sandbox_executor.flow.run_review_loop_cli. Repro confirmed on 268a5962 (2
-  failed); main CI on 268a5962 red only on Test - Stress / Workspace survival with these 2 tests.
 
 ## Resolution
