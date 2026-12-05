@@ -435,3 +435,16 @@ invariants:
       - "test:tests/test_flow_base_ci.py::test_a_red_parent_plan_branch_refuses_a_child_flow"
       - "test:tests/test_flow_base_ci.py::test_run_flow_checks_ci_on_the_intent_base_branch"
       - "test:tests/test_flow_base_ci.py::test_the_command_line_forwards_repairs_base_and_its_deprecated_alias"
+  - id: "tests-never-mutate-real-workspace"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/harness_root_guard.py"
+      - "script:tests/conftest.py"
+      - "test:tests/test_workspace_guard.py::test_any_mutation_of_the_real_workspace_trips_the_guard"
+      - "test:tests/test_workspace_guard.py::test_post_merge_prune_refuses_the_real_root_as_a_subprocess"
+      - "test:tests/test_workspace_guard.py::test_clean_workspace_refuses_to_run_in_the_real_harness_under_test"

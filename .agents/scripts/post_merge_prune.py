@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".agents" / "skills" / "clean_workspace" / "scripts"))
 
 import clean_workspace  # noqa: E402
+import harness_root_guard  # noqa: E402
 
 DEFAULT_BACKUP_DIR = ROOT / "todo" / "stale-worktree-backups"
 APPS = ROOT / "apps"
@@ -288,6 +289,13 @@ def main(argv=None, github=None, processes=None):
             f"(apps/{' or apps/'.join(KNOWN_REPOS)})",
             file=sys.stderr,
         )
+        return 2
+    refusals = [
+        harness_root_guard.real_workspace_refusal("post_merge_prune", label, path)
+        for label, path in (("--harness-root", args.harness_root), ("--backup-dir", args.backup_dir))
+    ]
+    if any(refusals):
+        print("\n".join(refusal for refusal in refusals if refusal), file=sys.stderr)
         return 2
     github = github or GhCli(args.gh_repo or gh_repo_of(repo))
     processes = clean_workspace._list_process_commands() if processes is None else processes

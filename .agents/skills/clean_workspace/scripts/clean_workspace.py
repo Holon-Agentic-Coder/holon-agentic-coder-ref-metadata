@@ -14,10 +14,15 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+
+import harness_root_guard  # noqa: E402
 
 REPO_MAP: dict[str, str] = {
     "holon-coherence": "Holon-Agentic-Coder/holon-coherence",
@@ -1091,6 +1096,9 @@ def main() -> None:
     args = parser.parse_args()
 
     root = Path.cwd()
+    refusal = harness_root_guard.real_workspace_refusal("clean_workspace", "working directory", root)
+    if refusal:
+        raise SystemExit(refusal)
     clean_all = not (args.git_only or args.subagent_only or args.todo_only)
 
     print("═════════════════════════════════════════════════════════════════════")

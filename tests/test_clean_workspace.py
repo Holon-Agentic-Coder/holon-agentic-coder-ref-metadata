@@ -836,7 +836,8 @@ class TestCliMain:
     """Test CLI flags and dry-run execution."""
 
     @patch("clean_workspace.run_cmd")
-    def test_cli_dry_run_flag(self, mock_run, monkeypatch):
+    def test_cli_dry_run_flag(self, mock_run, monkeypatch, tmp_path):
+        monkeypatch.chdir(tmp_path)
         monkeypatch.setattr(
             "sys.argv",
             ["clean_workspace.py", "--dry-run", "--todo-only"],
