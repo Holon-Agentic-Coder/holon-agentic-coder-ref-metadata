@@ -61,7 +61,9 @@ Report the batch ready only when the last line reads `BATCH READY:`. A `batch no
 addition turns the suites red (bisected over the batch order), the PR that does not merge, or
 `origin/main itself is red`; fix that PR (a resume or fix flow on top of the others) before reporting any PR of the
 batch to the maintainer. The check fails closed: an unknown target, a PR head that moved since its readiness line, or
-any git failure is `batch not ready`. A single PR may run the same check with `--combined`.
+any git failure is `batch not ready`. A single PR may run the same check with `--combined`. Every batch verdict, ready
+or not, is appended to `.agents/ledger/batch-readiness.jsonl` (repo, PR numbers and heads, base SHA, verdict, clock-read
+`recorded_at`); commit the new rows with the next harness commit so the sweep stays auditable.
 
 Branch and worktree cleanup (removal of feature branch worktrees, pruning tracking refs) must only be performed
 **after** the human confirms the merge has completed, or when the user explicitly requests cleanup.

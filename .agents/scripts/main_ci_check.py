@@ -14,6 +14,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import batch_ledger  # noqa: E402
 import new_bean  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,6 +33,7 @@ class MergedPr:
     number: int
     sha: str
     merged_at: str
+    head: str = ""
 
 
 @dataclass(frozen=True)
@@ -59,7 +61,8 @@ def merged_prs(api: Api, repo: str, numbers: Sequence[int]) -> list[MergedPr]:
         data = api(f"repos/{repo}/pulls/{number}")
         if not data.get("merged_at") or not data.get("merge_commit_sha"):
             raise SystemExit(f"main_ci_check: PR #{number} on {repo} is not merged")
-        found.append(MergedPr(number, data["merge_commit_sha"], data["merged_at"]))
+        head = (data.get("head") or {}).get("sha") or ""
+        found.append(MergedPr(number, data["merge_commit_sha"], data["merged_at"], head))
     return sorted(found, key=lambda pr: pr.merged_at)
 
 
@@ -99,7 +102,10 @@ def parent_sha(api: Api, repo: str, sha: str) -> str:
 
 
 def verify(api: Api, repo: str, numbers: Sequence[int], timeout: float, **waits: Any) -> MainCiVerdict:
-    sweep = merged_prs(api, repo, numbers)
+    return verify_sweep(api, repo, merged_prs(api, repo, numbers), timeout, **waits)
+
+
+def verify_sweep(api: Api, repo: str, sweep: Sequence[MergedPr], timeout: float, **waits: Any) -> MainCiVerdict:
     head = settled_ci(api, repo, sweep[-1].sha, timeout, **waits)
     if head.state != RED:
         return MainCiVerdict(head.state, head)
@@ -158,16 +164,31 @@ def log_bean(repo_root: Path, repo: str, verdict: MainCiVerdict, numbers: Sequen
     return path
 
 
+def warn_unrecorded_batch(repo_root: Path, repo: str, sweep: Sequence[MergedPr]) -> None:
+    if len(sweep) < 2:
+        return
+    heads = {merged.number: merged.head for merged in sweep}
+    if batch_ledger.sweep_recorded(batch_ledger.ledger_path(repo_root), repo, heads):
+        return
+    numbers = " ".join(f"#{merged.number}" for merged in sweep)
+    print(
+        f"WARN: no BATCH READY verdict recorded for sweep {numbers} on {repo} in {batch_ledger.RELATIVE_LEDGER}; "
+        "the combined check for this merge sweep cannot be audited"
+    )
+
+
 def main(argv: list[str] | None = None, api: Api = gh_api, repo_root: Path = ROOT, **waits: Any) -> int:
     parser = argparse.ArgumentParser(description="Verify main CI on the merged head of a post-merge sweep.")
     parser.add_argument("--repo", required=True, help="owner/name of the target repository.")
     parser.add_argument("--pr", type=int, action="append", required=True, help="Merged PR number (repeat for a sweep).")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_SECONDS, help="Seconds to wait per commit.")
     args = parser.parse_args(argv)
-    verdict = verify(api, args.repo, args.pr, args.timeout, **waits)
+    sweep = merged_prs(api, args.repo, args.pr)
+    verdict = verify_sweep(api, args.repo, sweep, args.timeout, **waits)
     short = verdict.head.sha[:8]
     if verdict.state == GREEN:
         print(f"MAIN GREEN: {args.repo} `{short}`")
+        warn_unrecorded_batch(repo_root, args.repo, sweep)
         return 0
     if verdict.state == PENDING:
         print(
@@ -178,6 +199,7 @@ def main(argv: list[str] | None = None, api: Api = gh_api, repo_root: Path = ROO
     culprit = "origin/main was already red" if verdict.base_red else f"first red at PR #{verdict.breaking.number}"
     print(f"MAIN RED: {args.repo} `{short}` failing {', '.join(verdict.head.failing)}; {culprit}; bean {bean.name}")
     print(f"HOLD LAUNCHES: {args.repo} until {bean.name} is fixed")
+    warn_unrecorded_batch(repo_root, args.repo, sweep)
     return 1
 
 

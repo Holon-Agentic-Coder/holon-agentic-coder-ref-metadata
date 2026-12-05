@@ -7,6 +7,12 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import pr_readiness  # noqa: E402
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def isolated_batch_ledger(tmp_path, monkeypatch):
+    monkeypatch.setattr(pr_readiness.batch_ledger, "LEDGER", tmp_path / "batch-readiness.jsonl")
 
 
 def _sample_pr(

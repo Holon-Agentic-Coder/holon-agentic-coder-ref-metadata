@@ -365,6 +365,20 @@ invariants:
       - "test:tests/test_combined_check.py::test_a_head_that_moved_since_readiness_fails_closed"
       - "test:tests/test_pr_readiness.py::test_a_batch_of_ready_prs_is_not_ready_when_the_combined_check_is_red"
       - "test:tests/test_pr_readiness.py::test_a_combined_check_that_cannot_run_fails_closed"
+  - id: "batch-readiness-verdict-recorded"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/batch_ledger.py"
+      - "script:.agents/scripts/pr_readiness.py"
+      - "script:.agents/scripts/main_ci_check.py"
+      - "test:tests/test_batch_ledger.py::test_a_green_batch_appends_one_ready_row_with_heads_base_and_a_clock_read_time"
+      - "test:tests/test_batch_ledger.py::test_a_red_batch_and_a_check_that_cannot_run_are_recorded_not_ready_and_the_ledger_only_grows"
+      - "test:tests/test_batch_ledger.py::test_a_sweep_of_two_prs_without_a_recorded_batch_verdict_warns"
+      - "test:tests/test_batch_ledger.py::test_a_ready_row_on_other_heads_does_not_cover_the_sweep"
   - id: "post-merge-main-ci-verified"
     agents_rules: []
     status: "enforced"

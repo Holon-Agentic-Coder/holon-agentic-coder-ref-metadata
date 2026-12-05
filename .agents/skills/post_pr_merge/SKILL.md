@@ -103,6 +103,8 @@ The script waits (bounded, `--timeout` seconds per commit, default 900) for the 
   (`--main-red-fix <bean>`). Still finish Steps 2 to 5 and commit the new bean in Step 6.
 - `main CI not confirmed` (exit 2): the head is still pending at the deadline. Never report it green; re-run the check
   before Step 6 and report the pending state if it persists.
+- `WARN: no BATCH READY verdict recorded for sweep ...`: a sweep of two or more PRs has no `ready` row on the same heads
+  in `.agents/ledger/batch-readiness.jsonl`. Copy the line into the report; the sweep's combined check is unaudited.
 
 ---
 

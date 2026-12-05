@@ -13,6 +13,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import batch_ledger  # noqa: E402
 import combined_check  # noqa: E402
 
 DEFAULT_REPO = "Holon-Agentic-Coder/holon-agentic-coder"
@@ -280,7 +281,7 @@ def check_batch(
     target_dir: Path,
     suites: list[str],
     combine: Callable[..., combined_check.CombinedResult] = combined_check.run,
-) -> tuple[bool, str]:
+) -> tuple[bool, str, str | None]:
     repos = {report.repo for report in reports}
     if len(repos) != 1:
         raise combined_check.CombinedCheckError(f"a batch covers one target repository, got {sorted(repos)}")
@@ -292,13 +293,14 @@ def check_batch(
     ]
     result = combine(target_dir, candidates, commands) if candidates else None
     line = format_batch_line(reports, result)
-    return line.startswith("BATCH READY:"), line
+    return line.startswith("BATCH READY:"), line, result.base_sha if result else None
 
 
 def main(
     argv: list[str] | None = None,
     fetcher: Callable[[str, int], dict[str, Any]] = fetch_pr_data,
     combine: Callable[..., combined_check.CombinedResult] = combined_check.run,
+    ledger: Path | None = None,
 ) -> int:
     parser = argparse.ArgumentParser(description="Check per-head PR readiness (consensus, calibration, CI).")
     parser.add_argument("pr", nargs="+", help="PR numbers or GitHub pull request URLs; two or more form a batch.")
@@ -337,12 +339,16 @@ def main(
 
     target_dir = args.target_dir or combined_check.default_target_dir(reports[0].repo)
     try:
-        batch_ready, line = check_batch(
+        batch_ready, line, base_sha = check_batch(
             reports, target_dir, args.suites or list(combined_check.DEFAULT_SUITES), combine
         )
     except combined_check.CombinedCheckError as error:
-        batch_ready, line = False, f"batch not ready: combined check could not run: {error}"
+        batch_ready, line, base_sha = False, f"batch not ready: combined check could not run: {error}", None
+    ledger = ledger or batch_ledger.LEDGER
+    heads = [(report.pr_number, report.head_sha) for report in reports]
+    batch_ledger.append(batch_ledger.batch_row(reports[0].repo, heads, base_sha, batch_ready, line), ledger)
     print()
+    print(f"Batch verdict recorded in {ledger}")
     print(line)
     return 0 if (batch_ready or args.record) else 1
 

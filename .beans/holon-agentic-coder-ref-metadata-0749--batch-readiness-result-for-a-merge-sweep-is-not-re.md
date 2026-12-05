@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0749
 title: "Batch readiness result for a merge sweep is not recorded, so the combined check cannot be audited"
-status: todo
+status: completed
 type: task
 priority: low
 tags:
@@ -9,7 +9,7 @@ tags:
   - harness
   - merge
 created_at: 2026-12-05T11:50:47Z
-updated_at: 2026-12-05T11:50:47Z
+updated_at: 2026-12-05T12:01:35Z
 ---
 
 ## Notes
@@ -36,3 +36,16 @@ completed job at audit time.
 Makes rule 0725 auditable. Small harness change.
 
 ## Resolution
+
+Done in the harness. New `.agents/scripts/batch_ledger.py`; `pr_readiness.py` appends every batch verdict (ready, not
+ready, or could not run) to the append-only `.agents/ledger/batch-readiness.jsonl` with repo, PR numbers and heads, base
+SHA, verdict, summary line and a clock-read `recorded_at` (`stamp.current_stamp`), and prints the ledger path above the
+verdict line. `main_ci_check.py` (post-merge Step 1b) now reads each merged PR's head and prints
+`WARN: no BATCH READY verdict recorded for sweep ...` when a sweep of two or more PRs has no `ready` row covering the
+same heads. Registered as `batch-readiness-verdict-recorded` in `.agents/invariants.yml`; tests in
+`tests/test_batch_ledger.py` (failed before: module missing); documented in `.agents/pr-merging.md` and the
+post_pr_merge skill.
+
+For the record (coordinator report, not backfilled into the ledger because the heads and run times were not captured):
+the coherence #119 to #123 combined check ran green on origin/main `a58dc6d`, and #119 to #122 before it; #124 and #125
+were in no batch check.
