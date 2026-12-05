@@ -93,3 +93,85 @@ def test_main_exit_code_reflects_state(worktree, tmp_path):
     assert check_main_worktrees.main([str(root)]) == 0
     (worktree / "a.txt").write_text("changed")
     assert check_main_worktrees.main([str(root)]) == 1
+
+
+TOOL_STATE_IGNORES = ".venv/\n.mypy_cache/\n.pytest_cache/\n__pycache__/\n"
+
+
+@pytest.fixture
+def ignoring(worktree):
+    (worktree / ".git" / "info" / "exclude").write_text(TOOL_STATE_IGNORES)
+    return worktree
+
+
+def site_packages(worktree):
+    path = worktree / ".venv" / "lib" / "python3.12" / "site-packages"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def test_new_venv_after_baseline_is_reported(ignoring):
+    assert violations(ignoring) == []
+    (site_packages(ignoring) / "mypy.py").write_text("m")
+    assert any(".venv" in violation and "tool state" in violation for violation in violations(ignoring))
+
+
+def test_changed_site_packages_is_reported(ignoring):
+    (site_packages(ignoring) / "existing.py").write_text("e")
+    assert violations(ignoring) == []
+    (site_packages(ignoring) / "pytest.py").write_text("p")
+    assert any(".venv" in violation for violation in violations(ignoring))
+
+
+def test_new_mypy_and_pytest_caches_are_reported(ignoring):
+    assert violations(ignoring) == []
+    for cache in (".mypy_cache", ".pytest_cache"):
+        (ignoring / cache).mkdir()
+        (ignoring / cache / "CACHEDIR.TAG").write_text("t")
+    reported = violations(ignoring)
+    assert any(".mypy_cache" in violation for violation in reported)
+    assert any(".pytest_cache" in violation for violation in reported)
+
+
+def test_unchanged_venv_passes_on_every_run(ignoring):
+    (site_packages(ignoring) / "existing.py").write_text("e")
+    assert violations(ignoring) == []
+    assert violations(ignoring) == []
+
+
+def test_bytecode_from_the_editable_cli_is_not_tool_state(ignoring):
+    assert violations(ignoring) == []
+    (ignoring / "__pycache__").mkdir()
+    (ignoring / "__pycache__" / "a.cpython-312.pyc").write_text("c")
+    assert violations(ignoring) == []
+
+
+def test_a_reported_change_is_not_absorbed_into_the_baseline(ignoring):
+    assert violations(ignoring) == []
+    (site_packages(ignoring) / "mypy.py").write_text("m")
+    assert violations(ignoring) != []
+    assert violations(ignoring) != []
+
+
+def test_accepting_tool_state_records_a_new_baseline(ignoring):
+    assert violations(ignoring) == []
+    (site_packages(ignoring) / "mypy.py").write_text("m")
+    assert check_main_worktrees.check_worktree(ignoring, accept_tool_state=True) == []
+    assert violations(ignoring) == []
+
+
+def test_unreadable_baseline_fails_closed(ignoring):
+    assert violations(ignoring) == []
+    check_main_worktrees.baseline_path(ignoring).write_text("{not json")
+    assert any("baseline" in violation for violation in violations(ignoring))
+
+
+def test_main_exit_code_reflects_tool_state(ignoring):
+    root = ignoring.parents[2]
+    coherence = root / "apps" / "holon-coherence" / "main"
+    subprocess.run(["git", "clone", "-q", str(root.parent / "origin"), str(coherence)], check=True)
+    assert check_main_worktrees.main([str(root)]) == 0
+    (site_packages(ignoring) / "mypy.py").write_text("m")
+    assert check_main_worktrees.main([str(root)]) == 1
+    assert check_main_worktrees.main([str(root), "--accept-tool-state"]) == 0
+    assert check_main_worktrees.main([str(root)]) == 0

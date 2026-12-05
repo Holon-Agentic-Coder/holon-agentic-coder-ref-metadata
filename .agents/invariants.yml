@@ -111,6 +111,7 @@ invariants:
     checks:
       - "script:.agents/scripts/check_main_worktrees.py"
       - "test:tests/test_check_main_worktrees.py::test_tracked_modification_is_reported"
+      - "test:tests/test_check_main_worktrees.py::test_new_venv_after_baseline_is_reported"
       - "test:tests/test_git_guard.py::test_cwd_inside_main_worktree_blocks_mutation"
   - id: "git-safety"
     agents_rules:

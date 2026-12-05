@@ -63,7 +63,9 @@ Once confirmed merged, fetch and fast-forward `main` in the target repository. T
 or has tracked changes, do not paper over it: report it, because something ran in the `main` worktree.
 
 Run `uv run python .agents/scripts/check_main_worktrees.py` before the fast-forward and again after it; a non-zero exit
-means something ran in a `main` worktree, so report it and record it in the failure ledger instead of continuing.
+means something ran in a `main` worktree (including a created or changed git-ignored `.venv` or tool cache), so report
+it and record it in the failure ledger instead of continuing. Do not pass `--accept-tool-state` here; the coordinator
+re-baselines with it only after the violation is in the ledger.
 
 ```bash
 # For holon-agentic-coder
