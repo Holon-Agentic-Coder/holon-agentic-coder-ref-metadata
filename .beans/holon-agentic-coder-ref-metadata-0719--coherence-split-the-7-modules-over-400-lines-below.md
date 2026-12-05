@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T07:42:39Z
-updated_at: 2026-12-05T11:53:53Z
+updated_at: 2026-12-05T12:30:31Z
 ---
 
 ## Notes
@@ -84,5 +84,12 @@ The 2026-12-04T05:24:59Z audit: holon-coherence has 16 files > 200L, 10 > 350L a
   +0.51), calibration report in the PR and on main; merged by the maintainer at 11:52:50Z as `cff1cd0`. `agents.py` 451L
   to 310L; new `agent_flags.py` 104L, `agent_help.py` 50L; no test file changed. The wrapper exited 1 only because the
   end-of-flow sync read UNKNOWN mergeability on the already-merged PR (evidence added to bean 0716).
+
+- Progress (`2026-12-05T12:30:31Z`): start slice launched as flow `coh-split-start-command` (claude-agent/opus,
+  coherence base `5b3e6ef`): `commands/start.py` 428L, the gateway probe script, `LocalLlmRoute`,
+  `probe_host_local_reachable` and `report_local_llm_route` move to `commands/local_llm_route.py`;
+  `plan_local_llm_route` and the start path stay in `start.py` (tests patch `detect_host_addresses` and the web/port
+  helpers there); `tests/test_settings.py` gains the new module in `MIGRATED_MODULES`. Disjoint from open PRs #128 and
+  #129 (#126, #127 merged).
 
 ## Resolution
