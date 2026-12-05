@@ -10,7 +10,7 @@ tags:
   - holon-agentic-coder
   - tests
 created_at: 2026-12-05T11:14:32Z
-updated_at: 2026-12-05T12:09:53Z
+updated_at: 2026-12-05T12:34:47Z
 ---
 
 ## Notes
@@ -47,6 +47,11 @@ Found while driving the main-red batch fix (PR #597).
   `test_flow_default_branch_worktree.py::test_direct_entry_points_run_on_another_branch` `[review --local --dry-run]` /
   `[review-loop --local --dry-run]` (this signature). Duplicate auto-bean 0751 scrapped into this one. HOLD LAUNCHES on
   HAC stays until this fix merges and main is green.
+- 2026-12-05T12:34:47Z: PR #598 (https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/598) consensus 3/3 at
+  iteration 1 (0/0/0 findings, no Nits), calibrated (EV 59.62 -> 65.87, report in PR diff), MERGEABLE/CLEAN, all checks
+  green incl. Workspace survival on code head 380ff7d. Awaiting maintainer merge. Not changed in this PR (bean's 'check
+  other tests' item): other tests patching lazy flow exports by string target were grepped; only run_review_loop_cli had
+  a test patching its owner module too.
 
 ## Acceptance
 
