@@ -1,6 +1,6 @@
 # Holon Ecosystem Bean Triage and Prioritisation Matrix
 
-**Last Updated:** 2026-12-05 15:17:29 UTC
+**Last Updated:** 2026-12-05 15:19:33 UTC
 
 ## Executive Summary
 
@@ -19,9 +19,9 @@ reviewable changed) and `0376` (in-flow conflict resolver) have now completed, s
 `0255` and `0409`.
 
 - **Total Tracked Beans**: 772 (excluding template)
-- **Completed**: 549 (71.1%)
+- **Completed**: 550 (71.2%)
 - **Scrapped / Superseded**: 21 (2.7%)
-- **Active**: 202 (26.2%), of which 52 are in progress, 148 are todo and 2 are draft
+- **Active**: 201 (26.0%), of which 51 are in progress, 148 are todo and 2 are draft
 
 Dates below are UTC, as in `gh`, the bean timestamps and the milestones.
 
@@ -1105,7 +1105,6 @@ bean has a dated parked note. No bean was closed without evidence: the burst PRs
 | **P1**   | todo        |  High  |             M             | 0733   | holon flow hangs forever when a role container finishes but Docker removal stalls (container Dead, docker run --rm never returns)                                                                                  | Flow / Architecture              |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        | Medium |             M             | 0721   | Role images bake prettier@3.8.4 so container markdown formatting and the resolver markdown gate disagree with CI's prettier                                                                                        | General                          |                                                                                                                                                                                                                                                       |
 | **P1**   | in-progress |  High  |             L             | 0719   | Coherence: split the 7 modules over 400 lines below 350                                                                                                                                                            | Architecture / Quality           |                                                                                                                                                                                                                                                       |
-| **P1**   | in-progress |  High  |             L             | 0716   | Stage 5 publishes to a PR branch already merged and then fails on UNKNOWN mergeability                                                                                                                             | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P1**   | in-progress |  High  |             L             | 0714   | HAC: plan EV error median 13.4 vs coherence 0.56; calibrate the planner EV estimate                                                                                                                                | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P1**   | in-progress |  High  |             L             | 0713   | HAC: inline or justify the 260 shallow wrapper functions (6.5%)                                                                                                                                                    | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             L             | 0709   | Coherence: decompose normalize_anthropic_request (CC 24, nesting 6), the real max-CC hotspot                                                                                                                       | Architecture / Quality           |                                                                                                                                                                                                                                                       |

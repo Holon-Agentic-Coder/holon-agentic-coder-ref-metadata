@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0716
 title: "Stage 5 publishes to a PR branch already merged and then fails on UNKNOWN mergeability"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T05:26:10Z
-updated_at: 2026-12-05T15:07:28Z
+updated_at: 2026-12-05T15:19:33Z
 ---
 
 ## Notes
@@ -27,6 +27,22 @@ updated_at: 2026-12-05T15:07:28Z
   UNKNOWN variant (coherence #124) still open: needs a follow-up bean.
 
 ## Resolution
+
+Delivered via [PR #608](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/608) and merged into `main`
+(`1f76813b`, 2026-12-05T15:11:29Z, same sweep as #610; main head `aac09d5f` MAIN GREEN).
+
+- **Key Architectural Deliverables**: mergeability reads carry `pr_state`; a MERGED PR is terminal success in the
+  end-of-flow sync (one probe, `merged=True`, no UNKNOWN re-probes); Stage 5 reads the PR state before publishing and,
+  for a merged PR, pushes only `/calibrated`, never re-creates the deleted execution branch, skips the final-head CI
+  check with a recorded reason and records `pr_merged`/`calibration_follow_up` as a SUCCESS finish.
+- **Verification & Tests**: hermetic tests for the merged gh view, merged end-of-flow sync, merged publish path and the
+  unchanged OPEN/failed-read paths; PR CI green (18 jobs). `pr_readiness.py --record`: READY, head `cf0a9f75`,
+  consensus=ok, calibration=ok, pipeline=ok.
+- **Holon Flow Traversal**: all 5 stages completed (review approved at iteration 2, Stage 5 calibrated EV 39.70
+  predicted vs 57.64 actual).
+- Both acceptance criteria met. The merged-head-gate "CI on merged head is unknown" refusal (coherence #124) is out of
+  scope here and is covered by bean 0739 slice 2. No BATCH READY row was recorded for the #608+#610 sweep (the batch
+  check was aborted when both merged).
 
 ## Problem
 
@@ -54,6 +70,6 @@ wrapper state file says `failed` with `pr_number: null`. A MERGED PR should end 
 
 ## Acceptance Criteria
 
-- [ ] Stage 5 checks the PR state before publishing; a merged PR pushes only `/calibrated` (never re-creates the merged
+- [x] Stage 5 checks the PR state before publishing; a merged PR pushes only `/calibrated` (never re-creates the merged
       head branch) and records the flow as a clean merged finish with a calibration-only follow-up note.
-- [ ] Mergeability probing treats a MERGED PR as terminal success, not UNKNOWN.
+- [x] Mergeability probing treats a MERGED PR as terminal success, not UNKNOWN.

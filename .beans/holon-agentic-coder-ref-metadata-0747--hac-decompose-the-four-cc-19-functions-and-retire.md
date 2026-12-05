@@ -9,7 +9,7 @@ tags:
   - hac
   - complexity
 created_at: 2026-12-05T11:50:47Z
-updated_at: 2026-12-05T15:15:33Z
+updated_at: 2026-12-05T15:19:33Z
 ---
 
 ## Notes
@@ -38,6 +38,9 @@ HAC@9935ff189: four functions at CC **19**: `flow/review/loop_finalize.py` `_fin
   tests/test_complexity_gate.py (frozen allowlist: agent_runner.py _clear_dir_contents, resolve_credentials and turns.py
   _drain_readers, held by flow hac-claude-runner-token-usage). Root scripts/ (measure_ci_head_durations.py CC 17-18 and
   6 nesting>4 functions) is slice 3.
+- 2026-12-05T15:19:33Z: slice 1 PR #610 merged 2026-12-05T15:11:29Z (aac09d5f, MAIN GREEN, sweep with #608; no BATCH
+  READY row, batch check aborted on merge); slice 2 running; scaffold.py _update_gitignore, calibrate.py
+  _calibrate_execution_branch, CC 16-18, nesting and PLR escapes remain.
 
 ## Acceptance
 
