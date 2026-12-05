@@ -7,7 +7,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T03:12:11Z
-updated_at: 2026-12-05T11:05:19Z
+updated_at: 2026-12-05T13:17:39Z
 ---
 
 ## Problem
@@ -59,3 +59,6 @@ text (AGENTS.md, holon-flow.md, SKILL.md) to match.
   `todo/flow-hac-agy-ladder-known-models-rerun-partial.patch`; the worktree is clean on the E-1796468562 branch. Resume
   from checkpoint (`--checkpoint`, no `--bean`) after PR #597 merges; E-1796465133 then has to be discarded or reverted
   of the main-red edits, because the main-red files must not enter this PR.
+- resumed 2026-12-05T13:17:39Z: `--from-stage plan` on claude-agent/claude-opus-5-5 after #597/#598 made HAC main green
+  (d2c8d6a); fresh Stage 3 from the refreshed plan tip P-1796361186. E-1796465133 (main-red edits) is not reused; the
+  local stopped-rerun branch E-1796468562 is kept as `refs/backup/E-1796468562-CLA-CO5.5-stopped-rerun`.
