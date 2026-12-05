@@ -9,7 +9,7 @@ tags:
   - hygiene
   - module-budgets
 created_at: 2026-11-27T15:53:29Z
-updated_at: 2026-12-05T11:51:52Z
+updated_at: 2026-12-05T13:53:01Z
 ---
 
 ## Notes
@@ -48,6 +48,14 @@ an 11L facade), `proxy/dashboard.py` 9/383, `ab_testing/evaluation.py` 36/644, `
 `metrics/aggregation.py` 150/222; 6 more overrides are shrinkable. Every split flow leaves its own override behind; a
 split intent should prune its override in the same PR (the check already flags stale entries, but pruning needs the
 maintainer's budget-file authorisation).
+
+- 2026-12-05T13:53:01Z: Readiness check 2026-12-05 on coherence origin/main 5b3e6ef: AC #1/#3 already delivered (PR
+  #90). The only open item, AC #2, is a prune of holon-config/hygiene/module_budgets.json; still stale there:
+  proxy/dashboard.py 9/383, metrics/aggregation.py 152/222, commands/docker_ops.py 172/221, ab_testing/evaluation.py
+  36/644, providers/translation.py 11/442 (anthropic.py 243/673 also shrinkable). Every remaining slice must edit the
+  budget file, so no flow was launched: blocked on an explicit maintainer instruction for the budget-file change. A
+  prune only tightens, so verify_frozen_config passes without the module-budget-change label, but the intent still needs
+  a module_budget_change string recording that instruction.
 
 ## Acceptance Criteria
 
