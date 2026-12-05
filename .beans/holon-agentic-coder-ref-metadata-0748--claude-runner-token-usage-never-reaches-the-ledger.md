@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0748
 title: "Claude runner token usage never reaches the ledgers; tokens per verified merge stays NOT_MEASURED"
-status: todo
+status: in-progress
 type: feature
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - hac
   - observability
 created_at: 2026-12-05T11:50:47Z
-updated_at: 2026-12-05T14:16:10Z
+updated_at: 2026-12-05T15:08:19Z
 ---
 
 ## Notes
@@ -31,6 +31,11 @@ NOT_MEASURED. Loop efficiency and Observability cannot be scored on cost.
   Ready-to-launch intent: todo/intent-0748-hac-claude-runner-token-usage.json (slug hac-claude-runner-token-usage, 9
   explicit files, Claude json output decoder + cache_write_tokens; Claude -p --output-format json shape recorded on
   host). Launch once #601 and #604 merge (re-check open PRs and flow-* touch sets first).
+- 2026-12-05T15:08:19Z: Launched (unparked) on claude-agent/claude-opus-5-5: #601 and #604 merged (HAC main a1223b39,
+  green); launch_readiness reports no overlap for the 9 files. Intent re-verified on origin/main: agent_runner.py
+  666/782 after #601 (xdist cap constant only); goal now names
+  test_claude_build_command_without_settings_equals_compose_cmd, which pins build_command == compose_cmd. Second
+  acceptance item excluded in todo/intent-coverage-0748.json (measured by the audit after merge).
 
 ## Acceptance
 
