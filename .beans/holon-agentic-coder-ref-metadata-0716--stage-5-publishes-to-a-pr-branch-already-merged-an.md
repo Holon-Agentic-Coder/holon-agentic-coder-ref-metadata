@@ -35,6 +35,13 @@ on the head could be read); nothing was calibrated or pushed" (`todo/flow-coh-sp
 The PR merged without its calibration report; a follow-up PR or a hand-run calibrate is now needed, as with #578 for
 #573.
 
+### Evidence, 2026-12-05T11:54:47Z (repeat, benign variant)
+
+Coherence #125 (`coh-split-agents-command`) was merged at 11:52:50Z after its calibration report was already pushed into
+the PR (report on main at `cff1cd0`). Stage 5 then finished (11:53:17Z), but the end-of-flow sync probed mergeability
+three times, read UNKNOWN/UNKNOWN for the merged PR and exited 1 ("PR mergeability unresolved after 3 probes"); the
+wrapper state file says `failed` with `pr_number: null`. A MERGED PR should end the sync as a clean finish.
+
 ## Acceptance Criteria
 
 - [ ] Stage 5 checks the PR state before publishing; a merged PR pushes only `/calibrated` (never re-creates the merged

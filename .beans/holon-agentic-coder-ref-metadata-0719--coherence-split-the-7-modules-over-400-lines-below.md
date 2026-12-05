@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T07:42:39Z
-updated_at: 2026-12-05T11:50:54Z
+updated_at: 2026-12-05T11:53:53Z
 ---
 
 ## Notes
@@ -65,5 +65,24 @@ The 2026-12-04T05:24:59Z audit: holon-coherence has 16 files > 200L, 10 > 350L a
   calibration had not run (it then refused on "CI unknown" for the post-merge head; engine bug bean 0739). Not
   calibrated; review ledger rows and calibration report absent from main. `ab_test.py` 401L to 298L, new
   `ab_test_live_replay.py` 129L; no test files changed. Remaining > 400L: `commands/agents.py`, `commands/start.py`.
+
+- Progress (`2026-12-05T11:53:52Z`): merged 2026-12-05 (main CI green on the sweep head):
+  [#119](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/119) (`609bd03`, `translation.py` 440L to 11L
+  facade plus 4 modules, largest 151L), [#122](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/122)
+  (`d8295c2`, `container/lifecycle.py` 604L to 396L plus `docker_probe.py` 149L, `docker_run_args.py` 139L),
+  [#124](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/124) (`55c0576`, `commands/ab_test.py` 401L to 298L
+  plus `ab_test_live_replay.py` 129L; merged before Stage 5, so no calibration report and the review ledger rows
+  `261c7cb` never reached main, bean 0739), [#125](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/125)
+  (`cff1cd0`, `commands/agents.py` 451L to 310L plus `agent_flags.py` 104L, `agent_help.py` 50L; calibration on main).
+  Readiness `--record`: #119, #122, #125 READY (12/12 CI, APPROVED, calibrated); #124 not ready (calibration missing),
+  CI 12/12 and APPROVED on `e4216b1`. Not closed: `commands/start.py` is still 428L (> 400) on main `cff1cd0`;
+  `lifecycle.py` 396L is below 400 but above 350.
+
+- Progress (`2026-12-05T11:54:47Z`):
+  [coherence PR #125](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/125) (`coh-split-agents-command`): 5
+  stages in 15 min, review 3/3 APPROVED at iteration 1 (0 findings), calibrated (EV predicted -0.57, actual -0.06, delta
+  +0.51), calibration report in the PR and on main; merged by the maintainer at 11:52:50Z as `cff1cd0`. `agents.py` 451L
+  to 310L; new `agent_flags.py` 104L, `agent_help.py` 50L; no test file changed. The wrapper exited 1 only because the
+  end-of-flow sync read UNKNOWN mergeability on the already-merged PR (evidence added to bean 0716).
 
 ## Resolution
