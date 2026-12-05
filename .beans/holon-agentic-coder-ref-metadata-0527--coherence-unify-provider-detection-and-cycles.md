@@ -10,7 +10,7 @@ tags:
   - extensibility
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-05T10:06:02Z
+updated_at: 2026-12-05T11:23:40Z
 ---
 
 ## Problem
@@ -118,3 +118,10 @@ multiple modules, while circular imports connect `parsers/` ↔ `providers/` and
   broken, AST/Tarjan test `tests/test_module_import_cycles.py` pins zero SCCs, `route_local_target` local-protocol
   adaptation is registry-driven. Remaining for AC 3: `payload_cleaner.py` `_is_clean_user_message` still branches on
   `provider == "gemini"`/`"anthropic"` (legacy wrapper, overlaps 0530 shim retirement).
+- Progress (`2026-12-05T11:27:03Z`): verified on coherence `origin/main` `a58dc6d`: AC 1 (PR #84) and AC 2 (PR #114)
+  delivered; AC 3 open only for `payload_cleaner.py` `JSONContextCleaner._is_clean_user_message`, which has zero callers
+  in `src/` and `tests/` (dead code; AST scan finds no other provider-name string compare in `src/`). Flow
+  `coh-provider-name-branch-guard` (claude-agent/opus) launched: deletes the dead method and adds an allowlist-free AST
+  guard `tests/providers/test_no_provider_name_branches.py`. The "2 unimported packages" note is an audit false
+  positive: `proxy.normalise` and `proxy.translation` are imported via their submodules by `mitm_addon.py`,
+  `proxy/__init__.py` and `proxy/steps/*`; metric bug logged as bean 0738, no coherence change needed.
