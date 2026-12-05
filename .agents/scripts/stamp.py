@@ -24,7 +24,7 @@ def current_stamp():
 
 
 def bean_file(bean_id, beans_dir=BEANS):
-    matches = sorted(beans_dir.glob(f"*-{bean_id}-*.md"))
+    matches = sorted(beans_dir.glob(f"*-{bean_id}--*.md"))
     if len(matches) != 1:
         raise SystemExit(f"stamp: expected exactly one bean file for {bean_id}, found {len(matches)}")
     return matches[0]

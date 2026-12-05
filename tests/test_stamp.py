@@ -108,3 +108,17 @@ def test_bean_checker_accepts_a_touched_bean(tmp_path):
     value = re.search(r"^updated_at: (.*)$", bean.read_text(), re.M).group(1)
     assert timestamps.stamp_problems("updated_at", value, timestamps.utc_now()) == []
     assert timestamps.stamp_problems("updated_at", "2026-01-01T00:00:00.123Z", timestamps.utc_now())
+
+
+def test_touch_finds_the_bean_when_other_slugs_mention_its_id(tmp_path):
+    bean = tmp_path / "holon-agentic-coder-ref-metadata-0153--remove-comments.md"
+    bean.write_text(BEAN)
+    (tmp_path / "holon-agentic-coder-ref-metadata-0604--starve-behind-0153-slices.md").write_text(BEAN)
+    (tmp_path / "holon-agentic-coder-ref-metadata-0608--deleted-by-0153-slices.md").write_text(BEAN)
+    assert stamp.bean_file("0153", tmp_path) == bean
+
+
+def test_a_missing_bean_id_still_fails(tmp_path):
+    (tmp_path / "holon-agentic-coder-ref-metadata-0604--starve-behind-0153-slices.md").write_text(BEAN)
+    with pytest.raises(SystemExit, match="found 0"):
+        stamp.bean_file("0153", tmp_path)
