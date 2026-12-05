@@ -23,11 +23,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
 from flow_base_ci import base_ci_refusal, flow_base_branch  # noqa: E402
 from flow_env import AuthRouteMissing, build_flow_env  # noqa: E402
 from flow_gates import budget_change_refusal, forbidden_flag_refusal  # noqa: E402
 from intent_coverage import coverage_refusal  # noqa: E402
+from launch_readiness import launch_refusal  # noqa: E402
 
 # Terminal formatting
 COLOR_BOLD = "\033[1m"
@@ -893,6 +895,13 @@ def run_flow(
         with open(temp_intent_path, "w", encoding="utf-8") as f:
             json.dump(intent_data, f, indent=2)
         effective_intent_path = temp_intent_path
+
+    if not (dry_run or resuming or allow_overlap):
+        with steps.step("preflight:overlap"):
+            overlap = launch_refusal(target_worktree, intent_data, supersedes)
+        if overlap:
+            log_error(overlap)
+            return 2
 
     if not dry_run:
         with steps.step("preflight:base-ci"):

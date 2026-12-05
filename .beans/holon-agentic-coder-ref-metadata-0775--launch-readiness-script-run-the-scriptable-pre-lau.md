@@ -3,14 +3,14 @@
 title:
   "Launch-readiness script: run the scriptable pre-launch and pre-resume checks from CF-0133..CF-0141 instead of prose
   rules"
-status: todo
+status: in-progress
 type: task
 priority: high
 tags:
   - harness
   - coordination
 created_at: 2026-12-05T14:58:19Z
-updated_at: 2026-12-05T14:58:19Z
+updated_at: 2026-12-05T15:03:52Z
 ---
 
 ## Notes
@@ -33,6 +33,16 @@ CF-0133..CF-0141 each added a prose rule; most can be checked by a script before
 
 Stays prose (judgement): whether a test file really exercises a changed function (CF-0133 first half), and the wording
 of a brief. Each of the 8 rows cost between one driver run (~5 min) and one 29.9-min executor turn today.
+
+- 2026-12-05T15:03:52Z: slice 1 (overlap, CF-0133/CF-0140/CF-0142) delivered: .agents/scripts/launch_readiness.py --repo
+  apps/<repo>|owner/name --files ...|--intent <json> [--exclude-slug] [--skip-pr] lists files held by open PRs (gh pr
+  diff --name-only) and local flow-* worktrees (latest plan Touch Set, else diff vs origin/main), ignoring
+  ledger/plans/executions/holon-knowledge; exit 1 overlap, 0 clear, 2 gh failure. run_holon_flow.py runs it as
+  preflight:overlap on new launches only (not resumes; skipped with authorised --allow-overlap; --supersedes PRs
+  exempt). Tests tests/test_launch_readiness.py; invariants.yml launch-readiness-overlap; documented in holon_flow
+  SKILL.md and coordination.md. Bean 0773 scrapped as duplicate. Remaining: parked-checkpoint touch sets in the overlap
+  check, run on resumes too, CF-0137 maintainer-only acceptance, CF-0134 resume plan-branch pick, CF-0135 I-branch scope
+  freshness, CF-0139 pinned prettier after Stage 2/3, CF-0136/0138/0141 advisories, fold 0628/0545/0648/0655/0490/0685.
 
 ## Acceptance
 

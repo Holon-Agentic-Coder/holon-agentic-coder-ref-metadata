@@ -89,6 +89,12 @@ interactive session remains responsive:
   - **Resume from checkpoint**: once the blocker merges or releases the files, resume the parked flow with
     `--checkpoint` (never a fresh launch, which re-runs intent and plan and leaves duplicate `I-*` branches). Resuming
     takes the next free slot ahead of new beans.
+  - **Run the launch-readiness overlap check before writing an intent (bean 0775; CF-0133, CF-0140, CF-0142)**: every
+    launch brief starts with
+    `uv run python .agents/scripts/launch_readiness.py --repo apps/<repo> --files <files the bean cannot avoid>` (or
+    `--intent <intent.json>` once drafted). Exit 1 lists each overlapping file with the open PR number or local flow
+    slug holding it: queue the bean behind that PR or flow instead of briefing a launch. Exit 2 means `gh` failed; never
+    brief on it. `run_holon_flow.py` repeats the check as `preflight:overlap` on every new launch.
   - **Re-cut over a superseded open PR (bean 0723, CF-0115)**: before launching a re-cut, list the open flow PRs whose
     files overlap the new intent's scope. The halted attempt's own PR is passed to the wrapper as
     `run_holon_flow.py --supersedes <PR>` (repeatable; forwarded to `holon flow --supersedes`, which Stage 3 admission

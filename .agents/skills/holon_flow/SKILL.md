@@ -335,6 +335,15 @@ A re-cut that replaces a halted flow's still-open PR passes `--supersedes <PR>` 
 `holon flow --supersedes`) so admission ignores only that PR's overlap; see the re-cut rule in
 [coordination.md](../../coordination.md).
 
+Pre-flight (step `preflight:overlap`, bean 0775) refuses (exit 2, before any worktree is made) a new launch whose intent
+scope (or `touch_set`) shares a file with an open pull request in the target repository or with a local
+`apps/<repo>/flow-*` worktree (its latest plan branch Touch Set, else its diff against `origin/main`), naming the PR
+number or flow slug per file. Ledger, `plans/`, `executions/` and `holon-knowledge/` files are ignored; the flow's own
+slug and PRs, PRs passed with `--supersedes`, and flows whose PRs are all merged or closed are skipped. A `gh` failure
+fails closed. Resumes (`--checkpoint`, `--from-stage`) and an authorised `--allow-overlap` skip it. Run the same check
+by hand with `uv run python .agents/scripts/launch_readiness.py --repo apps/<repo> --intent <intent.json>` (exit 1 on
+overlap, 0 clear, 2 when `gh` fails).
+
 Pre-flight (step `preflight:base-ci`) refuses (exit 2, before any worktree is made) to launch or resume a flow,
 including `--checkpoint` and `--from-stage`, while the latest CI of the flow's base branch is red, naming the failing
 jobs; a base still pending after 600 s is refused too, and CI it cannot read fails closed. The base is the intent's
