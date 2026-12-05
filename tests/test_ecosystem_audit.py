@@ -468,3 +468,34 @@ def test_typecheckers_ignore_mypy_cache_paths_and_detect_real_configuration(tmp_
         "mypy",
         "pyright",
     ]
+
+
+def test_package_imported_only_via_submodules_is_not_dead(tmp_path: Path) -> None:
+    files = {
+        "src/pkg/__init__.py": "",
+        "src/pkg/sub/__init__.py": "",
+        "src/pkg/sub/mod.py": "def value() -> int:\n    return 1\n",
+        "src/pkg/rel/__init__.py": "",
+        "src/pkg/rel/inner.py": "def value() -> int:\n    return 2\n",
+        "src/pkg/rel/user.py": "from .inner import value\n",
+        "src/pkg/plain/__init__.py": "",
+        "src/pkg/plain/leaf.py": "import pkg.plain.other\n",
+        "src/pkg/plain/other.py": "",
+        "src/pkg/orphan.py": "",
+        "src/caller.py": "from pkg.sub.mod import value\nimport pkg.rel.user\nimport pkg.plain.leaf\n",
+    }
+    src_imports: dict[str, set[str]] = {}
+    for relpath, text in files.items():
+        path = tmp_path / relpath
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        result = ast_metrics.analyze_python_file(path, relpath)
+        src_imports[result["module"]] = set(result["imports"])
+
+    hubs, dead = ast_metrics.compute_hub_and_dead_modules(src_imports, {})
+
+    assert dead == ["caller", "pkg.orphan"]
+    fan_in = {hub["module"]: hub["fan_in"] for hub in hubs}
+    assert fan_in["pkg"] == 3
+    assert fan_in["pkg.sub"] == 1
+    assert fan_in["pkg.rel"] == 2

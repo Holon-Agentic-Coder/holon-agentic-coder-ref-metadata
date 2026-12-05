@@ -1,14 +1,14 @@
 ---
 # holon-agentic-coder-ref-metadata-0738
 title: "Ecosystem audit counts packages imported only via submodules as unimported"
-status: todo
+status: completed
 type: task
 priority: normal
 tags:
   - harness
   - ecosystem-audit
 created_at: 2026-12-05T11:26:49Z
-updated_at: 2026-12-05T11:26:57Z
+updated_at: 2026-12-05T11:37:26Z
 ---
 
 ## Problem
@@ -33,3 +33,12 @@ On holon-coherence `origin/main` `a58dc6d`: `proxy/normalise/anthropic.py` is im
 ## Notes
 
 ## Resolution
+
+Fixed in `ast_metrics.py`: `compute_hub_and_dead_modules` now credits every ancestor package of each imported module
+(absolute, `import pkg.sub.mod` and relative imports alike) once per caller, excluding the caller itself. Regression
+test `test_package_imported_only_via_submodules_is_not_dead` in `tests/test_ecosystem_audit.py` failed before the fix
+and passes after (`uv run pytest tests/test_ecosystem_audit.py`: 11 passed).
+
+Re-measured holon-coherence `origin/main` `a58dc6d` in a throwaway detached worktree: unimported modules 2
+(`holon_coherence.proxy.normalise`, `holon_coherence.proxy.translation`) before, **0** after. The bean 0527 cleanup item
+for these two packages was a false positive.

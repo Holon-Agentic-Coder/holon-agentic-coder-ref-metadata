@@ -407,6 +407,14 @@ def detect_import_cycles(module_imports: dict[str, set[str]]) -> list[list[str]]
     return cycles
 
 
+def _with_ancestor_packages(modules: set[str]) -> set[str]:
+    expanded: set[str] = set()
+    for mod in modules:
+        parts = mod.split(".")
+        expanded.update(".".join(parts[:i]) for i in range(1, len(parts) + 1))
+    return expanded
+
+
 def compute_hub_and_dead_modules(
     src_imports: dict[str, set[str]],
     test_imports: dict[str, set[str]],
@@ -417,7 +425,7 @@ def compute_hub_and_dead_modules(
     for caller, callees in graph.items():
         if caller not in src_imports and caller not in test_imports:
             continue
-        for callee in callees:
+        for callee in _with_ancestor_packages(callees) - {caller}:
             if callee in fan_in:
                 fan_in[callee] += 1
 
