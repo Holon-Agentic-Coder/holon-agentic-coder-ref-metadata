@@ -9,7 +9,7 @@ tags:
   - hac
   - complexity
 created_at: 2026-12-05T11:50:47Z
-updated_at: 2026-12-05T14:20:18Z
+updated_at: 2026-12-05T15:10:04Z
 ---
 
 ## Notes
@@ -28,6 +28,10 @@ HAC@9935ff189: four functions at CC **19**: `flow/review/loop_finalize.py` `_fin
   _finalize_loop + complexity-gate ratchet) launched on claude-agent/opus; scaffold.py _update_gitignore deferred (open
   PR #600 holds scaffold.py), calibrate.py _calibrate_execution_branch deferred (stage5-merged-pr-finish flow holds it);
   CC 16-18 functions, nesting and PLR0913 escapes are later slices.
+- 2026-12-05T15:10:04Z: slice 1 PR #610 (hac-cc19-decompose-s1) approved 3/3 at review iteration 1 (0/0/0, no nits) and
+  calibrated (EV predicted 40.7, actual 51.46); MERGEABLE/CLEAN, CI green; awaiting maintainer merge. Remaining:
+  scaffold.py _update_gitignore (after PR #600), calibrate.py _calibrate_execution_branch (after
+  stage5-merged-pr-finish), CC 16-18 functions, nesting > 4, PLR0913/PLR0915 escapes.
 
 ## Acceptance
 
