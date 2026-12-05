@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: high
 created_at: 2026-12-04T05:24:32Z
-updated_at: 2026-12-04T05:24:32Z
+updated_at: 2026-12-05T11:51:52Z
 ---
 
 ## Notes
@@ -19,6 +19,12 @@ max CC stays 24 and Aspect 3 (Complexity) stays at 8.0. Next hotspots: `host_loc
 `commands/runner.execute_interactive_process` 16, `host_local.decide_rewrite` 16.
 
 Expected gain: coherence Aspect 3 8.0 -> ~9.0 together with 0707; cost: one small flow (one module plus its tests).
+
+### Audit note, 2026-12-05T11:51:47Z
+
+On coherence@55c0576 `normalize_anthropic_request` is no longer in the top-ten complexity list (all CC 13 or lower apart
+from `commands/runner.py` `execute_interactive_process` CC 16 and `proxy/addon.py` `server_connect` CC 14), so this
+hotspot looks resolved by the anthropic split (#116). The current hotspots are bean 0741. Candidate to verify and close.
 
 ## Acceptance
 

@@ -9,7 +9,7 @@ tags:
   - hygiene
   - module-budgets
 created_at: 2026-11-27T15:53:29Z
-updated_at: 2026-12-05T10:01:46Z
+updated_at: 2026-12-05T11:51:52Z
 ---
 
 ## Notes
@@ -40,6 +40,14 @@ updated_at: 2026-12-05T10:01:46Z
 - Keeps `holon-config/hygiene/module_budgets.json` accurate and prevents shrunk modules from creeping back up to old
   limits (`383L` / `222L`).
 - Cost: ~30 lines in `scripts/check_module_budgets.py` + `tests/test_module_budgets.py` + budget prune.
+
+### Audit evidence, 2026-12-05T11:51:47Z
+
+coherence@55c0576 now has **5** stale overrides (was 4): `providers/translation.py` 11/442 (left by #119, 440L split to
+an 11L facade), `proxy/dashboard.py` 9/383, `ab_testing/evaluation.py` 36/644, `commands/docker_ops.py` 172/221,
+`metrics/aggregation.py` 150/222; 6 more overrides are shrinkable. Every split flow leaves its own override behind; a
+split intent should prune its override in the same PR (the check already flags stale entries, but pruning needs the
+maintainer's budget-file authorisation).
 
 ## Acceptance Criteria
 

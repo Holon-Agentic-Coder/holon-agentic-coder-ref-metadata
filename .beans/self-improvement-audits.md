@@ -5,6 +5,41 @@ first.
 
 ## Entries
 
+### 2026-12-05T11:53:27Z — Fifth-Merge Audit (`holon-coherence`; HAC unchanged)
+
+- **Trigger:** fifth merge; 8 coherence PRs since the `2026-12-05T10:03:30Z` entry: `#117` `f7dff01`, `#118` `a58dc6d`,
+  `#119` `609bd03`, `#120` `eb322c1`, `#121` `51e7096`, `#122` `d8295c2`, `#123` `f8e80b4`, `#124` `55c0576` (last
+  merged `COH #124` `55c0576`). No HAC merge (last merged `HAC #596` `9935ff189`); HAC `main` still red pending #597
+  (bean 0727, not touched). The next count of five starts here.
+- **Evidence weighed:** `ecosystem_audit.py` in throwaway detached `origin/main` worktrees (JSON
+  `todo/ecosystem-audit-report-2026-12-05T11-47-50Z-hac.json` vs `todo/ecosystem-baseline-hac.json`,
+  `todo/ecosystem-audit-report-2026-12-05T11-47-50Z-coh.json`; unimported count fixed by 0738), 9 `todo/flow-coh-*.log`
+  and 8 HAC flow logs active since 10:03Z, coherence `main` CI per sweep head, `coordinator-failures.jsonl` (128 rows,
+  `intent-scope` 43, repeat rate 91.4%; CF-0116..CF-0127 new since the last entry).
+- **Headline:** coherence green and cheap (8/8 first-pass approvals with 0 findings, median Stage 4 3.5 min); HAC lost
+  255.6 min of executor and planner time when five flows were launched or resumed on red `main`, each patched the red
+  test out of scope and parked on overlap with #597 (CF-0121..CF-0127). #124 was merged 14 s into Stage 5, so its
+  calibration was refused and never published.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-05T11-47-50Z.md](../docs/ecosystem-audit-report-2026-12-05T11-47-50Z.md).
+  Coherence mean **8.81** (+0.23): Loop 7.6 -> 8.6, Modularity 8.4 -> 8.7 (>400 5 -> 3), Extensibility 8.5 -> 8.9
+  (#123), Verification 8.6 -> 8.9 (green,
+  > 900L 0), Architecture 9.1 -> 9.3, Clean code 8.4 -> 8.6 (#121), Resilience 8.9 -> 9.1. HAC mean **8.79** (-0.03):
+  > code unchanged at `9935ff189`; Verification 9.3 -> 9.2, Loop 6.6 -> 6.4. At or above 9.5: HAC Self-doc, Resilience,
+  > Security; coherence none (Architecture and Security 0.2 short).
+- **Beans created:** **0740** (high: flow pre-flight refuses launch or resume on red target `main`), **0741** (coherence
+  CC 16 / nesting 7), **0742** (high: coherence proxy container hardening), **0743** (coherence typing and `sys.exit`),
+  **0744** (coherence 13 broad excepts), **0745** (coherence held-out benchmark), **0746** (HAC 17 modules >350L),
+  **0747** (HAC four CC 19 functions, 25 noqa), **0748** (Claude runner tokens null), **0749** (low: batch readiness
+  verdict not recorded).
+- **Beans extended:** 0735 (236 min red-`main` executor waste), 0705 (6/8 coherence flows), 0648 (CF-0118 repeat), 0637
+  (5 stale overrides), 0709 (hotspot resolved, candidate to close), 0716 (#124 merged mid-Stage 5). Not edited because
+  the post-merge subagent is updating them: 0719, 0706, 0527, 0530.
+- **Ranked suggestions:** 0740 + 0735, 0742, 0716, 0746, 0741 / 0747, 0743 / 0744, 0745 / 0748, 0648, 0637 / 0719,
+  0705, 0749.
+- **Examined and in order:** 0 reverts in both repos; coherence `main` green from #117 and on every completed job of the
+  #119–#124 sweep; every flow kept a log; no `--skip-review` use; touch-set precision/recall 0.991 / 0.989 in coherence.
+
 ### 2026-12-05T10:03:30Z — Fifth-Merge Audit (`holon-agentic-coder` + `holon-coherence`)
 
 - **Trigger:** fifth merge; 30 target PRs since the `2026-12-04T05:26:20Z` entry, merged in one sweep 2026-12-05T09:53Z

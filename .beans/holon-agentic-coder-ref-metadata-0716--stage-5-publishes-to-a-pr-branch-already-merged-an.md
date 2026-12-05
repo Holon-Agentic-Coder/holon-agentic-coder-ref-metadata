@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-04T05:26:10Z
-updated_at: 2026-12-05T10:01:46Z
+updated_at: 2026-12-05T11:53:09Z
 ---
 
 ## Notes
@@ -26,6 +26,14 @@ branch `.../E-1796354834-CLA-CO5.5/_` (deleted by the merge) back to origin at `
 Final-head CI read "pull request head lagged the pushed head", and the flow then failed with "PR mergeability unresolved
 (UNKNOWN/UNKNOWN) after 3 probes" instead of finishing cleanly as a merged PR. The calibration report and reconciliation
 row are only on `/calibrated`, not on main.
+
+### Audit evidence, 2026-12-05T11:53:09Z (repeat)
+
+Coherence #124 (`coh-split-ab-test-command`) was merged at 11:47:04Z, 14 s after its Stage 5 started (11:46:50Z). Stage
+5 carried the approval to the merge head, then refused at 11:50:13Z: "CI on merged head 39747cf is unknown (no check run
+on the head could be read); nothing was calibrated or pushed" (`todo/flow-coh-split-ab-test-command.log` lines 179-203).
+The PR merged without its calibration report; a follow-up PR or a hand-run calibrate is now needed, as with #578 for
+#573.
 
 ## Acceptance Criteria
 

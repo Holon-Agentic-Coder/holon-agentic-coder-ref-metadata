@@ -8,7 +8,7 @@ tags:
   - flow
   - harness
 created_at: 2026-12-01T02:25:18Z
-updated_at: 2026-12-05T10:01:47Z
+updated_at: 2026-12-05T11:51:52Z
 ---
 
 ## Notes
@@ -42,6 +42,15 @@ Audit 2026-12-04T05:24:59Z (repeat flag, high): intent-scope is the top coordina
 and recurred 3 times in this wave: CF-0106 (coh #108 self-doc guard test), CF-0107 (#574 `flow/lazy_exports.py`), and an
 unlogged #573 Stage 2 halt at 03:19:55Z (`flow/review/cli.py` outside intent.scope, 4.0 min wasted) that has no CF row.
 A pre-launch scope check would have caught all three.
+
+### Audit evidence, 2026-12-05T11:51:47Z (repeat flag)
+
+CF-0118: coherence #118 (`coh-split-mitm-start-tests`, bean 0711) halted at Stage 2 after 4.1 min
+(`plan_touch_set_out_of_scope`): splitting a test file moved its `unittest.mock` usage into new files that
+`tests/test_no_unittest_references.py` ALLOWLIST must name, and the intent omitted that guard. Path-keyed whole-tree
+guards (budgets, unittest allowlist, silent-pass and complexity ratchets) are the recurring blind spot; the pre-launch
+check should list every guard whose allowlist names a moved or split file. `intent-scope` is now 43 of 128 CF rows
+(repeat rate 91.4%).
 
 ## Acceptance Criteria
 

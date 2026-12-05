@@ -9,7 +9,7 @@ tags:
   - flow
   - stage-3
 created_at: 2026-12-05T11:02:47Z
-updated_at: 2026-12-05T11:03:39Z
+updated_at: 2026-12-05T11:51:51Z
 ---
 
 ## Notes
@@ -44,6 +44,14 @@ red and, following "make the suite pass", repairs it.
    `test_failure_classify`.
 4. The out-of-touch-set guard message names the case: an edit that only fixes a listed pre-existing failure is reverted
    in place, without a re-plan.
+
+### Audit evidence, 2026-12-05T11:51:47Z (fifth-merge audit, high: repeat)
+
+Five HAC flows hit this in one hour (0478, 0702, 0715, 0717, 0723; 0722 too): executor turns 2776.8, 2953.4, 2972.8,
+2238.6 and 3213.6 s (**236 min**) each patched `flow_export_map.py` and `test_loop_modules.py`, then five re-plans
+(**19.6 min**), then Stage 3 admission refused all five on overlap with #597 and they parked (CF-0121 to CF-0127). The
+harness-side launch gate is bean 0740; this bean remains the engine fix so a flow already running when `main` turns red
+does not repair it.
 
 ## Acceptance
 

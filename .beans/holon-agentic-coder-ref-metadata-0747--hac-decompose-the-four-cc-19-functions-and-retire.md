@@ -1,0 +1,36 @@
+---
+# holon-agentic-coder-ref-metadata-0747
+title: "HAC: decompose the four CC 19 functions and retire complexity noqa escapes (25)"
+status: todo
+type: task
+priority: normal
+tags:
+  - self-improvement
+  - hac
+  - complexity
+created_at: 2026-12-05T11:50:47Z
+updated_at: 2026-12-05T11:50:47Z
+---
+
+## Notes
+
+Found by the 2026-12-05T11:47:50Z fifth-merge self-improvement audit
+([docs/ecosystem-audit-report-2026-12-05T11-47-50Z.md](../docs/ecosystem-audit-report-2026-12-05T11-47-50Z.md)).
+
+### Evidence
+
+HAC@9935ff189: four functions at CC **19**: `flow/review/loop_finalize.py` `_finalize_loop` (245),
+`knowledge/records.py` `reconcile_records` (108), `redaction.py` `trusted_url_authority` (122), `scaffold.py`
+`_update_gitignore` (534); next `flow/stages/calibrate.py` `_calibrate_execution_branch` CC 18. Max nesting 6. **25**
+`# noqa` comments in non-test code. Complexity stays at 9.2 (bar CC <= 15, nesting <= 4, no complexity escapes).
+
+### Acceptance
+
+- No HAC function above CC 15 or nesting 4; no behaviour change.
+- Every remaining `# noqa` names a rule other than complexity and is justified; a shrink-only count guards it.
+
+### Gain and cost
+
+Moves HAC Complexity to about 9.5. Two or three small flows.
+
+## Resolution
