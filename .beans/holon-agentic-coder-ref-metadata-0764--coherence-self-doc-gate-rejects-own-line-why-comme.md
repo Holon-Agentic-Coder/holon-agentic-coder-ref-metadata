@@ -2,14 +2,14 @@
 # holon-agentic-coder-ref-metadata-0764
 title:
   "Coherence self-doc gate rejects own-line '# why:' comments in Makefiles, Dockerfiles, shell scripts and GitHub YAML"
-status: in-progress
+status: completed
 type: bug
 priority: normal
 tags:
   - holon-coherence
   - self-doc
 created_at: 2026-12-05T13:05:57Z
-updated_at: 2026-12-05T15:13:28Z
+updated_at: 2026-12-05T15:17:05Z
 ---
 
 ## Notes
@@ -44,14 +44,30 @@ YAML block scalars), keeping every other comment rejected; move the `# why: v7` 
 
 ## Acceptance
 
-- [ ] An own-line `# why: <reason>` is accepted in Makefiles (incl. `.mk`), Dockerfiles, shell scripts and
+- [x] An own-line `# why: <reason>` is accepted in Makefiles (incl. `.mk`), Dockerfiles, shell scripts and
       `docker-bake.hcl`.
-- [ ] An own-line `# why: <reason>` is accepted in `.github/workflows` and `.github/actions` YAML, as well as at the end
+- [x] An own-line `# why: <reason>` is accepted in `.github/workflows` and `.github/actions` YAML, as well as at the end
       of a line.
-- [ ] Every other comment stays rejected in those file types, including `# whyx`, `# why:` with no space and plain
+- [x] Every other comment stays rejected in those file types, including `# whyx`, `# why:` with no space and plain
       explanatory comments.
-- [ ] A classifier test per file type (Makefile, Dockerfile, shell script, GitHub YAML) asserts an own-line `# why:`
+- [x] A classifier test per file type (Makefile, Dockerfile, shell script, GitHub YAML) asserts an own-line `# why:`
       passes and a plain own-line comment fails.
-- [ ] `uv run pytest tests/test_repo_self_doc.py` passes on the fix branch.
+- [x] `uv run pytest tests/test_repo_self_doc.py` passes on the fix branch.
 
 ## Resolution
+
+Delivered via [PR #138](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/138) and merged into `main`
+(`62c5c14`, 2026-12-05T15:13:06Z):
+
+- **Key Architectural Deliverables**: `tests/test_repo_self_doc.py` gains `ALLOWED_OWN_LINE_COMMENT_PREFIXES` (build
+  directive prefixes plus `"# why: "`); `_is_allowed_build_directive` renamed to `_is_allowed_own_line_comment` and used
+  by both the build/shell/bake own-line check and the GitHub YAML own-line branch (including block scalars). The `#!`
+  line-1 rule, directive prefixes and inline YAML rule are unchanged; the own-line `# why: v7` sample left `yaml_bad` (5
+  to 4 violations).
+- **Verification & Tests**: new `test_own_line_why_in_makefile` (incl. `.mk`), `_in_dockerfile`, `_in_shell_script`
+  (incl. `docker-bake.hcl`, `// why:` still rejected), `_in_github_yaml` (workflows, actions, block scalar) and
+  `test_own_line_why_prefix_stays_strict` (`# whyx`, `# why:x`, bare `# why:` rejected). pr_readiness --record: READY,
+  head `1e4d1709`, consensus/calibration/pipeline ok, 12/12 CI green. Main CI on `62c5c14` (includes #137 + #138): MAIN
+  GREEN. No batch readiness was recorded for the #137 + #138 sweep (#137 merged a minute earlier).
+- **Holon Flow Traversal**: flow coh-own-line-why-build-yaml completed all 5 stages (consensus 3/3 APPROVED in 1
+  iteration; calibrated EV predicted -0.28, actual -0.01).

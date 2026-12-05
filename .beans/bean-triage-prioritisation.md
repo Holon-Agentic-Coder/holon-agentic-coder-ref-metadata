@@ -1,6 +1,6 @@
 # Holon Ecosystem Bean Triage and Prioritisation Matrix
 
-**Last Updated:** 2026-12-05 15:16:17 UTC
+**Last Updated:** 2026-12-05 15:17:29 UTC
 
 ## Executive Summary
 
@@ -19,9 +19,9 @@ reviewable changed) and `0376` (in-flow conflict resolver) have now completed, s
 `0255` and `0409`.
 
 - **Total Tracked Beans**: 772 (excluding template)
-- **Completed**: 548 (71.0%)
+- **Completed**: 549 (71.1%)
 - **Scrapped / Superseded**: 21 (2.7%)
-- **Active**: 203 (26.3%), of which 53 are in progress, 148 are todo and 2 are draft
+- **Active**: 202 (26.2%), of which 52 are in progress, 148 are todo and 2 are draft
 
 Dates below are UTC, as in `gh`, the bean timestamps and the milestones.
 
@@ -1091,7 +1091,6 @@ bean has a dated parked note. No bean was closed without evidence: the burst PRs
 | **P1**   | todo        |  High  |             M             | 0771   | Final Stage 4 PR review omits earlier iterations' findings and their resolutions, so fixed findings are invisible on GitHub                                                                                        | Flow / Architecture              |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             M             | 0770   | Engine formats flow plan markdown with prettier@latest while coherence CI pins prettier@3.8.4, and the Stage 4 resolver still refuses plans/ as out of touch set                                                   | Flow / Architecture              |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        | Medium |             M             | 0767   | --from-stage plan re-plans from the stale I-branch intent row while the plan-scope check reads the refreshed JSON scope, so a narrowed scope can never pass; Stage 2 failure summary repeats a stale Stage 3 error | General                          |                                                                                                                                                                                                                                                       |
-| **P1**   | in-progress | Medium |             M             | 0764   | Coherence self-doc gate rejects own-line '# why:' comments in Makefiles, Dockerfiles, shell scripts and GitHub YAML                                                                                                | Build / DevEx                    |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        | Medium |             M             | 0763   | coherence merge_consecutive_roles drops tool_calls and writes None content                                                                                                                                         | Build / DevEx                    |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             L             | 0762   | coherence wire-log secret redaction gaps                                                                                                                                                                           | Architecture / Quality           |                                                                                                                                                                                                                                                       |
 | **P1**   | todo        |  High  |             L             | 0759   | Measure test flakiness rate and patch-to-verdict latency so Verification can reach 9.5 in both repos                                                                                                               | Architecture / Quality           |                                                                                                                                                                                                                                                       |
