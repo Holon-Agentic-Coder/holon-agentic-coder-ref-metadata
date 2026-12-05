@@ -7,7 +7,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T04:26:43Z
-updated_at: 2026-12-05T13:15:02Z
+updated_at: 2026-12-05T13:42:39Z
 ---
 
 ## Notes
@@ -29,6 +29,9 @@ updated_at: 2026-12-05T13:15:02Z
   #597 merges; the main-red edits should then reduce to no-ops against origin/main.
 - 2026-12-05T13:15:02Z: resumed: PR #597 merged, HAC main green at d2c8d6a; resumed --from-stage plan with --checkpoint
   on claude-agent/claude-opus-5-5 (no open PR overlaps; #600 disjoint).
+- 2026-12-05T13:42:39Z: PR #603 approved (3/3 at review iteration 2; R3-F1 Nit rejected by resolver as out of touch set)
+  and calibrated (EV pred 52.17, actual 63.33); MERGEABLE/CLEAN, CI green; diff free of former main-red files. Awaiting
+  maintainer merge.
 
 ## Resolution
 
