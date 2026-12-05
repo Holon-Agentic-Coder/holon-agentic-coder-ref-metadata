@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:17:02Z
-updated_at: 2026-12-05T11:57:50Z
+updated_at: 2026-12-05T12:18:07Z
 ---
 
 ## Notes
@@ -82,5 +82,13 @@ holding coherence Verification at 8.6.
   intent branch `I-1796471744-coh-pytest-only-b3-final/_`) on coherence main `cff1cd0` (#125; main CI green).
   Re-measured in the flow worktree: 3 modules 152 tests, full suite 2173/2181; intent floor updated from a58dc6d to
   cff1cd0. Bean 0711 closes when this lands.
+
+- Progress (`2026-12-05T12:18:07Z`): b3-final
+  [coherence PR #127](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/127) APPROVED 3/3 at review iteration
+  2 (iteration 1: 2 Nits R1-F1, R3-F1, both applied by the resolver) and calibrated
+  (`plans/I-1796471744-coh-pytest-only-b3-final/P-1796471769-CLA-CO5.5_calibration.md` in the PR diff; EV predicted
+  -1.25, actual -0.56). Head `1f56dc7`, 12/12 CI green, MERGEABLE/CLEAN; awaiting maintainer merge. ALLOWLIST is an
+  empty frozenset; collected tests: 3 modules 152 before / 152 after, full suite 2173/2181 before / after; 3 modules
+  2012 to 1882 lines. On merge close this bean and bean 0711.
 
 ## Resolution
