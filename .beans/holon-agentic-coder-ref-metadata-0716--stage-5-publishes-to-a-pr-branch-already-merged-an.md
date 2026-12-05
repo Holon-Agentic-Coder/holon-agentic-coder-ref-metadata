@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0716
 title: "Stage 5 publishes to a PR branch already merged and then fails on UNKNOWN mergeability"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:26:10Z
-updated_at: 2026-12-05T11:55:06Z
+updated_at: 2026-12-05T13:56:29Z
 ---
 
 ## Notes
@@ -18,6 +18,9 @@ updated_at: 2026-12-05T11:55:06Z
 - Evidence (`2026-12-05T11:55:06Z`): coherence #125 (flow `coh-split-agents-command`) merged 11:52:50Z while Stage 5 was
   publishing; the calibration report was already in the PR and reached main `cff1cd0`, but the flow still ended exit 1
   with "PR mergeability unresolved (UNKNOWN/UNKNOWN) after 3 probes".
+- 2026-12-05T13:56:29Z: Flow hac-stage5-merged-pr-finish launched (claude-agent/claude-opus-5-5) on origin/main
+  d2c8d6a52 (green); intent todo/intent-hac-stage5-merged-pr-finish.json covers both ACs; merged-head-gate UNKNOWN case
+  (#124) left out of scope.
 
 ## Resolution
 
