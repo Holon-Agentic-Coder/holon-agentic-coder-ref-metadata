@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:24:33Z
-updated_at: 2026-12-05T13:24:30Z
+updated_at: 2026-12-05T14:36:14Z
 ---
 
 ## Notes
@@ -35,6 +35,11 @@ holds the red files). Probe evidence for the 7 defects: `todo/probes-0715/`. CF-
   claude-agent/claude-opus-5-5; intent now names the repaired main files as do-not-edit; old checkpoint backed up under
   todo/backup-0715/, old I-1796465368 branches kept as audit evidence. Overlap check vs #599-#602 and local flows
   0702/0697/0717: none. Defects 1-7 re-probed on d2c8d6a: still reproduce.
+- 2026-12-05T14:36:14Z: PR https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/606 approved 3/3 at review
+  iteration 3 and calibrated (EV predicted 42.34, actual 53.25; report in PR diff); MERGEABLE/CLEAN, all CI green.
+  Held-out set 49 tasks, pass_at_1 = 0.816327 (40/49); all 7 candidate defects reproduced, none dropped. Diff touches
+  only benchmark modules + test_held_out_suite_tasks.py, none of the former main-red files. Nits: iter1 R2-F1/R3-F1
+  rejected with reason; iter2 R1-F1/R2-F1 applied, R3-F1 rejected. Awaiting maintainer merge.
 
 ## Acceptance
 
