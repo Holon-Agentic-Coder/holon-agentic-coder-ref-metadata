@@ -9,7 +9,7 @@ tags:
   - hac
   - modularity
 created_at: 2026-12-05T11:50:47Z
-updated_at: 2026-12-05T11:50:47Z
+updated_at: 2026-12-05T14:38:10Z
 ---
 
 ## Notes
@@ -28,6 +28,15 @@ covers them (0684 completed; 0719 is coherence). Modularity stays at 8.5.
 
 Split by responsibility, one module per flow, verbatim moves plus imports, as the coherence splits #116, #119, #122,
 #124 did (each 11 to 14 min, first-pass approval). Each split prunes its own override in the same PR (see 0537).
+
+- 2026-12-05T14:38:10Z: Blocked on maintainer (CF-0137 check, driver 2026-12-05): the acceptance item 'stale overrides
+  removed with each split' needs edits to holon-config/hygiene/module_budgets.json, which is frozen
+  (scripts/module_budget_freeze.py fails any change without the intent module_budget_change field or the maintainer-only
+  module-budget-change label) and no standing maintainer approval for shrink-only override edits in split flows is
+  recorded (see 0537 evidence). No flow launched. Unblock options: (a) maintainer grants standing shrink-only approval
+  for split flows, or (b) re-scope acceptance so splits leave overrides and 0537 prunes them. Slice ready once
+  unblocked: local_llm.py, turns.py, git_flow.py, review_report.py are in no open HAC PR (#592, #599-#608) and no local
+  flow touch set.
 
 ## Acceptance
 
