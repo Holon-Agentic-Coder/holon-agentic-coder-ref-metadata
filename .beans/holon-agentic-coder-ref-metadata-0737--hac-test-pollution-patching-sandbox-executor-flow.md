@@ -10,7 +10,7 @@ tags:
   - holon-agentic-coder
   - tests
 created_at: 2026-12-05T11:14:32Z
-updated_at: 2026-12-05T12:01:04Z
+updated_at: 2026-12-05T12:09:53Z
 ---
 
 ## Notes
@@ -42,6 +42,11 @@ Found while driving the main-red batch fix (PR #597).
 - launched 2026-12-05T12:08:06Z: flow hac-review-cli-patch-pollution (claude-agent/opus, --main-red-fix 0737); fix =
   _run_direct patches the looked-up name sandbox_executor.flow.run_review_loop_cli. Repro confirmed on 268a5962 (2
   failed); main CI on 268a5962 red only on Test - Stress / Workspace survival with these 2 tests.
+- post-merge #597 (2026-12-05T12:09:53Z): main_ci_check on `268a5962` red only on `Workspace survival (ubuntu-latest)`
+  (run 47517285112): canary 2 failed, 6223 passed, both
+  `test_flow_default_branch_worktree.py::test_direct_entry_points_run_on_another_branch` `[review --local --dry-run]` /
+  `[review-loop --local --dry-run]` (this signature). Duplicate auto-bean 0751 scrapped into this one. HOLD LAUNCHES on
+  HAC stays until this fix merges and main is green.
 
 ## Acceptance
 
