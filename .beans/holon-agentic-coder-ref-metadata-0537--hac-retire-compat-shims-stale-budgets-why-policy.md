@@ -10,7 +10,7 @@ tags:
   - clean-code
   - testing
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-04T02:53:38Z
+updated_at: 2026-12-05T10:01:51Z
 ---
 
 ## Problem
@@ -67,3 +67,11 @@ explanations from subtle safety/platform invariants.
   `#567` shrank `env_registry.py` (`32/931L`), joining `agent_defaults.py` (`294/494L`), `entrypoint/planner.py`
   (`181/655L`), `flow/__init__.py` (`27/522L`), and `scripts/ci_timing_noise.py` (`312/434L`); `1` orphaned
   (`calibration.py`) and `11` shrinkable overrides remain.
+
+### Evidence (2026-12-05 fifth-merge audit, HAC `9935ff189`)
+
+- Stale overrides rose 5 to 6: #581 split `flow/review/loop.py` to 164 lines and left its 950 override. Split flows
+  never shrink their own override (budget file is maintainer-gated), so every split adds a stale entry; also
+  `env_registry.py` 32/931, `flow/__init__.py` 27/522, `entrypoint/planner.py` 181/655, `agent_defaults.py` 294/494,
+  `scripts/ci_timing_noise.py` 312/434; orphaned `calibration.py`. A standing maintainer approval for shrink-only
+  override edits inside split flows would stop the drift.

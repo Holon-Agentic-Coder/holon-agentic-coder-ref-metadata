@@ -5,10 +5,16 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-04T04:54:02Z
-updated_at: 2026-12-04T04:54:02Z
+updated_at: 2026-12-05T10:01:46Z
 ---
 
 ## Notes
+
+### Evidence (2026-12-05 fifth-merge audit)
+
+- #568 `hac-split-review-loop-entry`: Stage 4 halted at 04:53:17Z after 94.1 min ("Resolver pre-push test failed (exit
+  code 1); failed: apps/sandbox-executor/tests/test_ledg..."); a hand resume took 2 more iterations and 56.2 min to
+  approval. Same flake family as this bean.
 
 ## Resolution
 

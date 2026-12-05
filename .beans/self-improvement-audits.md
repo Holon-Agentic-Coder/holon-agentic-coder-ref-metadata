@@ -5,6 +5,46 @@ first.
 
 ## Entries
 
+### 2026-12-05T10:03:30Z — Fifth-Merge Audit (`holon-agentic-coder` + `holon-coherence`)
+
+- **Trigger:** fifth merge; 30 target PRs since the `2026-12-04T05:26:20Z` entry, merged in one sweep 2026-12-05T09:53Z
+  to 10:00Z (coherence #108–#110 earlier, 2026-12-04T05:43Z): HAC `#568`, `#571`, `#577`–`#591`, `#593`–`#596` (last
+  merged `HAC #596` `9935ff189`); coherence `#108`–`#116` (last merged `COH #116` `ad42272`). Scope frozen at those
+  heads. The next count of five starts here.
+- **Evidence weighed:** `ecosystem_audit.py` in throwaway detached `origin/main` worktrees (JSON
+  `todo/ecosystem-audit-report-2026-12-05T10-01-22Z-hac.json` vs `todo/ecosystem-baseline-hac.json`,
+  `todo/ecosystem-audit-report-2026-12-05T09-55-08Z-coh.json`), 27 `todo/flow-*.log` (every flow kept a log), PR
+  create/merge times, 136 coherence PR workflow runs and the push-to-`main` runs after the sweep,
+  `coordinator-failures.jsonl` (116 rows, `intent-scope` 40, repeat rate 90.5%).
+- **Headline:** the sweep turned **both `main` branches red**. Coherence `Test - Unit` from `5f19bae` (#115): #111 moved
+  a silent pass into new `host_addresses.py` while #115 pinned the ratchet allowance to `host_local.py`. HAC
+  `Test - Integration` from `1808a58` (#581): #579 deleted `flow/lazy_exports_review.py` while #581 added a test that
+  imports it. All PRs were green on their own base; median wait for the human merge 26.7 h. Reported to the coordinator
+  at once; fix flows were launched on 0724 and 0727.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-05T10-01-22Z.md](../docs/ecosystem-audit-report-2026-12-05T10-01-22Z.md). HAC
+  mean **8.82** (+0.14): Self-doc 9.4 -> 9.8 (docstrings 286 -> 9), Resilience 9.4 -> 9.5 (#582, #583), Security 9.3 ->
+  9.5 (#589), Architecture 8.5 -> 8.8 (SCCs 3 -> 1), Modularity 8.2 -> 8.5 (>900L 2 -> 0), Clean code 8.4 -> 8.7,
+  Verification 9.7 -> 9.3 (red `main`), Loop 6.6 (=). Coherence mean **8.58** (+0.35): Complexity 8.0 -> 8.9 (CC 24 ->
+  16), Security 8.7 -> 9.3 (0 unpinned actions), Resilience 8.4 -> 8.9, Architecture 8.7 -> 9.1 (0 SCC), Loop 7.0 ->
+  7.6, Verification 8.8 -> 8.6 (red `main`). Latch: 11 improved, 4 unchanged, 1 regressed (`pending_fragment_files`
+  774). Held-out pass@1 0.952 (40/42), no longer saturated.
+- **Timing (HAC 21 / COH 6 flows):** Stage 3 median 19.3 / 8.4 min; Stage 4 median 27.7 / 6.4 min (longest 95.0 / 20.6);
+  49 / 8 review iterations, 7/21 and 4/6 first-pass; 11 HAC iterations on an unchanged head; 60.1 min of HAC executions
+  discarded for touch-set breaches (#580, #581, #596) plus one 94.1 min Stage 4 halt (#568 resolver flake); calibration
+  of #573 needed its own PR #578. NOT_MEASURED: per-reviewer and resolver turns vs CI, halt-to-resume idle (0412).
+- **Beans created:** **0724** (critical: coherence `main` red, silent-pass ratchet; body written by the fix flow's
+  driver), **0725** (high: batch-merged PRs green on their own base break `main` through path-keyed guards; combined
+  pre-merge check), **0726** (high: `post-pr-merge` verifies `main` CI and bisects a sweep), **0727** (critical: HAC
+  `main` red, `lazy_exports_review` import).
+- **Beans extended:** 0414 (60 min discarded executions), 0409 (11 no-head re-reviews), 0716 (#578 calibration PR), 0704
+  (#568 94 min halt), 0537 and 0637 (splits leave stale overrides: `loop.py` 164/950, `evaluation.py` 36/644), 0636
+  (pending 774 / 165), 0648 (intent-scope repeat, high).
+- **Ranked suggestions:** 0724/0727 (restore green `main`), 0725, 0726, 0414/0648, 0409, 0704, 0716, 0537/0637, 0636,
+  then open quality beans 0706 (5 unittest left), 0527 (2 unimported coherence packages), 0711, 0707, 0713, 0714.
+- **Examined and in order:** 0 reverts in both repos; coherence 0 failed CI runs on 136 PR runs; HAC held-out benchmark
+  now discriminates (40/42); all 27 flows kept a wrapper log; no `--skip-review` use.
+
 ### 2026-12-04T05:26:20Z — Fifth-Merge Audit (`holon-agentic-coder` + `holon-coherence`)
 
 - **Trigger:** fifth merge; 10 target PRs since the `2026-12-04T02:54:32Z` entry: HAC `#566` `b058d067f`, `#569`

@@ -9,7 +9,7 @@ tags:
   - hygiene
   - module-budgets
 created_at: 2026-11-27T15:53:29Z
-updated_at: 2026-12-02T23:01:41Z
+updated_at: 2026-12-05T10:01:46Z
 ---
 
 ## Notes
@@ -70,5 +70,10 @@ updated_at: 2026-12-02T23:01:41Z
   stale overrides (`commands/docker_ops.py` `172/221`, `metrics/aggregation.py` `150/222`, `proxy/dashboard.py`
   `9/383`), plus `12` shrinkable overrides (`providers/anthropic.py` `621/673`, `providers/openai.py` `395/442`,
   `proxy/addon.py` `267/316`, etc.).
+
+### Evidence (2026-12-05 fifth-merge audit, coherence `ad42272`)
+
+- Stale overrides rose 3 to 4: #111 split `ab_testing/evaluation.py` to 36 lines and left its 644 override; also
+  `proxy/dashboard.py` 9/383, `metrics/aggregation.py` 150/222, `commands/docker_ops.py` 172/221.
 
 ## Resolution

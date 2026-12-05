@@ -8,7 +8,7 @@ tags:
   - flow
   - harness
 created_at: 2026-12-01T02:25:18Z
-updated_at: 2026-12-04T05:25:16Z
+updated_at: 2026-12-05T10:01:47Z
 ---
 
 ## Notes
@@ -56,5 +56,11 @@ A pre-launch scope check would have caught all three.
   Docker drops. intent-check did not flag it. Same category as CF-0089 and CF-0090.
 - Add to the pre-launch check: when an intent adds, removes or renames keys of a ledger row or any exact-output
   contract, grep the target tests for exact-match assertions on it and require those files in scope.
+
+### Evidence (2026-12-05 fifth-merge audit)
+
+- Coordinator ledger: 116 rows, `intent-scope` 40 (34%), repeat rate 90.5%. In this window the touch-set breaches on
+  #580, #581 and #596 (bean 0414) are the CF-0104 rule (grep companion tests for names a change moves) not applied to
+  split and cycle-breaking intents. High priority repeat.
 
 ## Resolution

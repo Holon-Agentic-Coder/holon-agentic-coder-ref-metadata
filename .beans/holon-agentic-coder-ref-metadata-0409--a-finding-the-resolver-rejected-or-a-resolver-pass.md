@@ -11,7 +11,7 @@ tags:
   - resolver
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-11-27T12:12:18Z
+updated_at: 2026-12-05T10:01:51Z
 ---
 
 ## Why
@@ -71,3 +71,10 @@ rejected with a reason (maintainer's rule); this bean only stops the same reject
   this bean covers the rejected-finding and no-change resolver cases and builds on it.
 - Related: Bean 0407 (scoped re-review when nothing reviewable changed; this bean covers the resolver-without-change and
   rejection cases), Bean 0255 (streaming resolvers), Bean 0323 (crashed resolver records findings as rejected).
+
+### Evidence (2026-12-05 fifth-merge audit)
+
+- 11 of 43 HAC review iterations in 21 flows (#568..#596) started without a resolver push since the previous iteration:
+  #583 `hac-quota-gating` 3 iterations with 0 pushes (32.7 min Stage 4), #577 iteration 3 to 4 (resolver ran 24 s,
+  pushed nothing, then two reviewers flipped to CHANGES on the same head), #579 iteration 1 to 2 (approved on the same
+  head 6 min later). Coherence: 0 such iterations in 8.

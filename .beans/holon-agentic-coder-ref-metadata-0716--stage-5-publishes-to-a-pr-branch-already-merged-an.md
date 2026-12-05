@@ -5,10 +5,16 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-04T05:26:10Z
-updated_at: 2026-12-04T05:26:10Z
+updated_at: 2026-12-05T10:01:46Z
 ---
 
 ## Notes
+
+### Evidence (2026-12-05 fifth-merge audit)
+
+- The calibration for #573 had to land as its own PR #578 (22 commits, 119 lines in 2 files, created 05:27:11Z, merged
+  2026-12-05T09:55:53Z): one extra PR, one extra full pipeline and a second human merge for a calibration-only change.
+  Stage 5 of that flow ended exit 1 after 124.5 min wall (`flow-hac-batch-stage4-pushes.log`).
 
 ## Resolution
 
