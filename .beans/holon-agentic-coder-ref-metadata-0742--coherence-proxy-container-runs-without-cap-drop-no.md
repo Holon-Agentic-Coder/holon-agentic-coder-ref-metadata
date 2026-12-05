@@ -51,4 +51,10 @@ flow.
   new file. intent-check companions not added: `container/lifecycle.py` (call signature unchanged) and `cli.py`
   (integration test only drives it).
 
+- 2026-12-05T12:26:23Z: all 5 stages done. PR https://github.com/Holon-Agentic-Coder/holon-coherence/pull/126
+  (MERGEABLE/CLEAN, all 12 checks green incl. integration). Review: consensus 3/3 at iteration 3 (iteration 1 critical
+  R3-F1: `start --web` writes `~/.holon/web-token` under the read-only root; resolver added a second tmpfs at
+  `/home/mitmproxy/.holon` with the cache bind mount layered over it, plus a web-mode integration test). No Nits.
+  Calibration in PR diff (EV predicted -0.34, actual 0.15). Awaiting maintainer merge.
+
 ## Resolution
