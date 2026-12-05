@@ -3,14 +3,14 @@
 title:
   "HAC test pollution: patching sandbox_executor.flow.run_review_loop_cli pins the lazy export and breaks
   test_flow_default_branch_worktree review --local tests"
-status: in-progress
+status: completed
 type: bug
 priority: critical
 tags:
   - holon-agentic-coder
   - tests
 created_at: 2026-12-05T11:14:32Z
-updated_at: 2026-12-05T12:34:47Z
+updated_at: 2026-12-05T12:44:46Z
 ---
 
 ## Notes
@@ -59,3 +59,18 @@ Found while driving the main-red batch fix (PR #597).
   passes, and the `Workspace survival` canary is green.
 
 ## Resolution
+
+Delivered via [PR #598](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/598), merged into `main`
+(`d2c8d6a`, 2026-12-05T12:34:56Z):
+
+- **Fix**: `_run_direct` in `test_flow_default_branch_worktree.py` also patches the looked-up lazy export
+  `sandbox_executor.flow.run_review_loop_cli`, so earlier tests that pin the package attribute no longer let the real
+  review loop run.
+- **Readiness record**: READY, head `c5945639`, consensus APPROVED on `380ff7d2`, Stage 5 calibrate=success
+  (`plans/I-1796472560-hac-review-cli-patch-pollution/P-1796472581-CLA-CO5.5_calibration.md`), all 18 PR checks green
+  incl. `Workspace survival (ubuntu-latest)`. Calibration landed before the merge (not a bean 0739 case).
+- **Acceptance**: `main_ci_check.py --pr 598 --known-bean 0737` reports MAIN GREEN on `d2c8d6a5` (all 9 push workflows
+  success, both Test - Stress runs included); the two-file pytest run on a detached `d2c8d6a` worktree gives 306 passed.
+  HAC launch hold from this red is lifted.
+- **Holon Flow Traversal**: all 5 stages completed (consensus 3/3 at iteration 1, calibrated EV 59.62 -> 65.87).
+- **Post-merge**: HAC main fast-forwarded, install-holon done, `post_merge_prune.py --pr 598` PRUNED CLEAN (exit 0).
