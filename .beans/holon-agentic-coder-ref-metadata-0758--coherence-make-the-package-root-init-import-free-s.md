@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0758
 title: "Coherence: make the package root __init__ import-free so submodule imports stop loading every subsystem"
-status: todo
+status: in-progress
 type: task
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - architecture
   - audit
 created_at: 2026-12-05T12:39:28Z
-updated_at: 2026-12-05T12:39:28Z
+updated_at: 2026-12-05T13:10:30Z
 ---
 
 ## Notes
@@ -29,6 +29,9 @@ Self-improvement audit 2026-12-05T12:35:30Z (fifth merge, coherence #125-#129).
   stay), import from the defining modules at the 4 call sites, and add a test that importing `holon_coherence` loads no
   subsystem module.
 - **Gain:** Architecture 9.3 -> 9.5; faster CLI start; smaller blast radius per import. **Cost:** small.
+- 2026-12-05T13:10:30Z: launched holon flow coh-lazy-package-root (claude-agent/opus), worktree
+  apps/holon-coherence/flow-coh-lazy-package-root off origin/main 5b3e6ef; lazy package root, four test call sites, new
+  root-import test
 
 ## Acceptance
 
