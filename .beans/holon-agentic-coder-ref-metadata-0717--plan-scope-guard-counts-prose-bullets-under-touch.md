@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0717
 title: "Plan scope guard counts prose bullets under ## Touch Set as touch paths; planner adds unlisted new modules"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T05:28:45Z
-updated_at: 2026-12-05T11:06:35Z
+updated_at: 2026-12-05T13:18:25Z
 ---
 
 ## Notes
@@ -26,6 +26,12 @@ updated_at: 2026-12-05T11:06:35Z
   apps/holon-agentic-coder/flow-hac-touchset-prose-bullets/.holon/flow/checkpoint-hac-touchset-prose-bullets.json only
   after #597 merges and hac-supersede-pr-admission releases flow_export_map.py; check that the widened touch set no
   longer needs those files (otherwise re-cut with an intent that names them as must-not-touch).
+- 2026-12-05T13:18:25Z: resumed: #597 merged (HAC main green at d2c8d6a); #602 (0723) does not touch flow_export_map.py.
+  Open PRs #592/#599/#600/#601/#602 and local flows (agy-ladder, calibrate-plan-ev(-v2), heldout-open-defects,
+  resolver-flaky-rerun, resolver-out-of-set-widen) checked: none touch plan_scope_guard.py, plan.py,
+  test_plan_scope_guard.py, test_plan_touch_set_format.py. Retired widened re-plan P-1796468551-CLA-CO5.5 (backup
+  refs/backup/I-1796367793-hac-touchset-prose-bullets/P-1796468551-CLA-CO5.5) per CF-0134; resuming --from-stage plan to
+  adopt the original file-only plan P-1796367834-CLA-CO5.5, fresh Stage 3 on claude-agent/claude-opus-5-5.
 
 ## Resolution
 
