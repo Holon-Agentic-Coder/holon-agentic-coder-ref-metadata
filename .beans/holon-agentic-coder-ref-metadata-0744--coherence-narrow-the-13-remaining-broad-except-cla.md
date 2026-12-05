@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0744
 title: "Coherence: narrow the 13 remaining broad except clauses behind a shrink-only ratchet"
-status: todo
+status: in-progress
 type: task
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - coherence
   - resilience
 created_at: 2026-12-05T11:50:46Z
-updated_at: 2026-12-05T11:50:46Z
+updated_at: 2026-12-05T11:58:20Z
 ---
 
 ## Notes
@@ -33,5 +33,9 @@ Resilience is 9.1 (bar: fail-closed boundaries, every catch narrow or justified)
 ### Gain and cost
 
 Moves coherence Resilience to about 9.5. One flow.
+
+- 2026-12-05T11:58:20Z: flow `coh-broad-except-ratchet` launched (claude-agent/claude-opus-5-5) in
+  apps/holon-coherence/flow-coh-broad-except-ratchet; 14 broad handlers on main (12 src + 2 scripts): narrow 8, keep 6
+  boundaries, symbol-keyed exact ratchet (total 6).
 
 ## Resolution
