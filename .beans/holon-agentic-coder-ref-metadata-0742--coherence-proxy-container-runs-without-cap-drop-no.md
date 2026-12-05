@@ -29,7 +29,7 @@ mitmproxy CA directory that holds the private CA key. There is no `--cap-drop=AL
 (`--cap-drop=ALL --security-opt=no-new-privileges --memory=12g --pids-limit=4096`, visible in every flow log). Security
 stays at 9.3 against HAC's 9.5.
 
-### Acceptance
+## Acceptance
 
 - The proxy container runs with `--cap-drop=ALL` (adding back only what mitmproxy needs, if anything),
   `--security-opt=no-new-privileges`, a memory and pids limit, and a read-only root with explicit writable mounts where
