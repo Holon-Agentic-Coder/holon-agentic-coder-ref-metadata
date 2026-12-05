@@ -11,7 +11,7 @@ tags:
   - flow
   - docker
 created_at: 2026-12-05T11:02:05Z
-updated_at: 2026-12-05T11:03:39Z
+updated_at: 2026-12-05T12:09:43Z
 ---
 
 ## Notes
@@ -82,6 +82,14 @@ scope for a read-only check.
    exceeds 60 s.
 4. Memory: the summed `--memory` of concurrent role containers (12 GiB each) should be admitted against the VM
    `MemTotal`; bean 0421 (completed) said to reopen if OOM kills recurred at 32 GB, and they have.
+
+### Memory limit decision (2026-12-05)
+
+The maintainer decided to lower each role container's memory limit from 12 GiB to about 4 GiB. Chosen `3584m` (8 x 3.5
+GiB + 8 x 256 MiB sidecars = 30 GiB of the 31.4 GiB VM). It is hard-coded at
+`apps/sandbox-executor/src/sandbox_executor/launcher/containers.py:28` with no harness knob, so it goes through a Holon
+flow once HAC `main` is green (PR #597); the measured need (`-n auto` = 18 xdist workers on 2 CPUs, 5.9 GiB anon) means
+the same flow must cap xdist at 4 workers. Proposal, measurement and file/line detail: bean 0421 (reopened).
 
 ## Acceptance
 
