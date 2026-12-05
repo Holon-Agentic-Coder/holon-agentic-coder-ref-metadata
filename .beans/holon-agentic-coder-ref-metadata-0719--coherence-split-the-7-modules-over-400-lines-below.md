@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-04T07:42:39Z
-updated_at: 2026-12-05T14:50:53Z
+updated_at: 2026-12-05T14:55:50Z
 ---
 
 ## Notes
@@ -23,6 +23,14 @@ then `commands/start.py` 428 (slice in flight), `container/lifecycle.py` 396, `p
   400 lines (container/lifecycle.py 396, providers/openai.py 395, providers/gemini.py 366). Not closed:
   scripts/ci_timing_gate.py is 486 lines, a non-test module, and ecosystem_audit.py on 50f52d0 still reports
   files_over_400 = 1 (files_over_350 = 4); remaining slice: split scripts/ci_timing_gate.py below 400.
+- 2026-12-05T14:55:50Z: Last slice (scripts/ci_timing_gate.py 486L) PARKED before launch: open coherence PR #135
+  (coh-exit-boundary-ret-typing-v2, Stage 4, unit/hygiene CI red) edits scripts/ci_timing_gate.py (typing import,
+  _NoRedirect.redirect_request and _get_json return annotations), the one file this slice cannot avoid. No budget-file
+  change needed (CF-0137 clear): split into scripts/ci_timing_record.py and scripts/ci_timing_verdict.py (each <=200L)
+  leaves ci_timing_gate.py ~300L under its 486 override (ratchet notice only); fetch layer and CLI stay put because
+  tests monkeypatch _get_json, _download_zip and urllib on ci_timing_gate. Intent ready:
+  todo/intent-0719-coh-split-ci-timing-gate.json (slug coh-split-ci-timing-gate). Launch once #135 merges (re-check open
+  PRs and flow-* touch sets first).
 
 ## Acceptance
 
