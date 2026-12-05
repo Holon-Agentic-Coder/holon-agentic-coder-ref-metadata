@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0745
 title: "Coherence: add a held-out benchmark entrypoint so the audit measures coherence pass@1"
-status: todo
+status: in-progress
 type: feature
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - coherence
   - benchmark
 created_at: 2026-12-05T11:50:47Z
-updated_at: 2026-12-05T11:50:47Z
+updated_at: 2026-12-05T12:38:20Z
 ---
 
 ## Notes
@@ -35,5 +35,13 @@ capability gain or a regression.
 ### Gain and cost
 
 Moves coherence Self-improvement towards 9.5. One feature flow plus task curation.
+
+## Progress
+
+- 2026-12-05T12:38:20Z: flow `coh-heldout-benchmark` launched (claude-agent/claude-opus-5-5) on coherence main 5b3e6ef
+  with five open defects verified on main (scrub_payload x-api-key and openai_api_key, scrub_string
+  client_secret/password query values, scrub_payload depth fail-open, merge_consecutive_roles dropping tool_calls).
+  Stage 2 failed once on a directory touch set (bean 0463, CF-0130); resumed with a scope_expansion for the new package
+  directory; Stage 3 admitted.
 
 ## Resolution

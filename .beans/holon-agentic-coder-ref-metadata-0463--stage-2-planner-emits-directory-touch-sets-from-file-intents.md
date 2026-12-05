@@ -12,7 +12,7 @@ tags:
   - admission
   - holon-agentic-coder
 created_at: 2026-11-25T06:05:00Z
-updated_at: 2026-11-25T06:05:00Z
+updated_at: 2026-12-05T12:38:20Z
 ---
 
 # Stage 2 planner collapses file-scoped intents into directory touch-set entries that broaden Stage 3 overlap
@@ -72,6 +72,10 @@ Small: prompt rule + Stage 2 `broad_entries` enforcement/retry check in `entrypo
 `holon flow` (`holon-agentic-coder`).
 
 ## Notes
+
+- 2026-12-05T12:38:20Z: recurred on bean 0745 (coherence, coh-heldout-benchmark): nine new-module file entries collapsed
+  to `src/holon_coherence/benchmark/`; the plan scope guard now fails Stage 2 and a checkpoint resume re-adopts the same
+  plan branch, so only a scope_expansion or a deleted plan branch gets past it (CF-0130).
 
 - Target repo change through `holon flow` (`holon-agentic-coder`).
 - Related: Bean `0459` (wrapper rejects directory entries in `intent.json` `scope`), Bean `0446` (`SPLIT` parent plans
