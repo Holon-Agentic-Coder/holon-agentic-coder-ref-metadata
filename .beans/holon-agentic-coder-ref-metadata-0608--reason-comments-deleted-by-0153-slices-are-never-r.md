@@ -8,7 +8,7 @@ tags:
   - self-explaining-code
   - holon-flow
 created_at: 2026-11-27T04:43:38Z
-updated_at: 2026-12-05T14:50:53Z
+updated_at: 2026-12-05T15:10:46Z
 ---
 
 ## Evidence (audit 2026-11-27T04:43Z, PRs #396, #393, #392, #390, #389, #385, #384, #382, #383, #380)
@@ -166,6 +166,24 @@ updated_at: 2026-12-05T14:50:53Z
   sweep head MAIN GREEN) restored 11 reasons as 14 '# why:' lines in six coherence modules. Coherence PR #133 (dcc149c)
   also merged, so the metrics_math.py restore slice (coherence #46 reasons) is now unblocked. Stays in-progress:
   metrics_math.py slice, coherence-wide measure of other lost reasons, AC 3 (template/PR-body rule).
+- 2026-12-05T14:55:46Z: Slice 10 launch (coh-restore-why-metrics-math, holon-coherence, claude-agent/claude-opus-5-5):
+  restores 6 reasons deleted by coherence #46 (5f7d6bb) as '# why:' in metrics_math.py (R1 MIN_STREAMING_WINDOW_SEC
+  credible tok/s floor, R2 positive_seconds None-not-0.0, R3 decode non-streaming, R4 tail-prefill fully cached, R5
+  alias back-compat) and metrics/aggregation.py (R6 _stored_rate stored-0.0 stays unmeasured, legacy records derive);
+  unblocked by coherence #133. Comment-only, same-AST; metrics_math.py 195/200. Overlap: disjoint from open PR #135 and
+  local flows (0764 test_repo_self_doc.py, 0719 ab_test, 0743 parked). intent-check: 0 missing; 17 advisory companions
+  excluded (comment-only, AST-identical). Unchecked AC: AC1 (coherence-wide measure) and AC3 (harness template) need no
+  maintainer-only change.
+- 2026-12-05T15:10:46Z: Slice 10 READY: coherence PR #137
+  (https://github.com/Holon-Agentic-Coder/holon-coherence/pull/137, head fc3d13d) coh-restore-why-metrics-math: 6
+  reasons from coherence #46 restored as 7 '# why:' lines (metrics_math.py R1 streaming-window floor, R2 None-not-0.0,
+  R3 decode non-streaming, R4 fully cached tail prefill, R5 aliases; aggregation.py R6 _stored_rate x2 lines). Verified:
+  both modules AST-identical to origin/main 50f52d0, budgets held (metrics_math 198/200, aggregation 154/222), coherence
+  pinned prettier@3.8.4 passes on plan and execution md. Stage 4 consensus APPROVED 3/3 iteration 1, 0 findings (no
+  Nits); Stage 5 calibrate=success (EV predicted 0.04, actual 0.07; calibration report in PR diff); final head CI 12/12
+  SUCCESS; MERGEABLE/CLEAN. Awaiting maintainer merge. First launch aborted on stale holon/agent-claude image (CF
+  ledger); install-holon --holon-only rebuilt. Remaining: coherence-wide measure of other lost reasons (tests/,
+  ab_testing/evaluation.py), AC 3 (template).
 
 ## Resolution
 
