@@ -51,19 +51,34 @@ def line_times_for_staged(repo, path, text, now):
     return {"times": [now] * count, "introduced": introduced}
 
 
-def staged_bean_entries(repo, now):
+def changed_bean_names(repo):
+    listing = git_output(repo, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "--", ".beans")
+    return {Path(line).name for line in listing.stdout.splitlines() if line}
+
+
+def staged_bean_entries(repo, now, changed):
     entries = []
     for path in indexed_paths(repo, ".beans"):
         name = Path(path).name
         if not name.startswith(check_beans.PREFIX):
             continue
         text = staged_blob(repo, path)
-        entries.append((Path(path), text, line_times_for_staged(repo, path, text, now)))
+        line_times = line_times_for_staged(repo, path, text, now) if name in changed else None
+        entries.append((Path(path), text, line_times))
     return entries
 
 
+def working_tree_only_beans(repo, entries):
+    indexed = {path.name for path, _, _ in entries}
+    return sorted(path.name for path in check_beans.bean_files(repo / ".beans") if path.name not in indexed)
+
+
 def staged_bean_problems(repo, now):
-    problems = check_beans.check_collection(staged_bean_entries(repo, now), now)
+    changed = changed_bean_names(repo)
+    entries = staged_bean_entries(repo, now, changed)
+    # why: an untracked bean is an id another agent allocated with new_bean.py; it holds its place, not ours to check
+    reserved = working_tree_only_beans(repo, entries)
+    problems = check_beans.check_collection(entries, now, changed=changed, reserved=reserved)
     audits = staged_blob(repo, AUDITS_PATH)
     if audits is not None:
         problems += check_beans.check_audits(audits, now)

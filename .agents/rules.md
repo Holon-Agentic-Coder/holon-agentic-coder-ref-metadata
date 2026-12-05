@@ -35,7 +35,8 @@ code in this repository.
    ledger rows, audit entries, checkpoints) comes from `date -u +%Y-%m-%dT%H:%M:%SZ` (or `datetime.now(timezone.utc)`)
    at write time; never typed, estimated, rounded, copied from another record or written as local time labelled `Z`.
    Never type a timestamp: `uv run python .agents/scripts/stamp.py` prints the time (`now`), sets bean `updated_at`
-   (`touch <bean-id>`) or `created_at`/`updated_at` (`created <bean-id>`), appends a dated bean note under `## Notes`
+   (`touch <bean-id>`) or `created_at`/`updated_at` (`created <bean-id>`), sets `status` with `updated_at`
+   (`status <bean-id> <todo|in-progress|completed|scrapped>`), appends a dated bean note under `## Notes`
    (`note <bean-id> "<text>"`), and appends a validated ledger row with the next CF id
    (`ledger-append <category> --failure ... --my-part ... --cost ... --rule ... --ref ...`).
    `.agents/scripts/check_beans.py` and `check_failure_ledger.py` reject future, malformed, misordered or post-commit

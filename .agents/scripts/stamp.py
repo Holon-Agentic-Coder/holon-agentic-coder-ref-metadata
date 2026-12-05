@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import check_beans  # noqa: E402
 import check_failure_ledger  # noqa: E402
 import timestamps  # noqa: E402
 
@@ -60,6 +61,13 @@ def set_frontmatter_stamp(path, field, value):
     else:
         lines.insert(closing, f"{field}: {value}")
     path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def set_status(path, status, stamp):
+    if status not in check_beans.STATUSES:
+        raise SystemExit(f"stamp: unknown status {status!r}; allowed: {', '.join(sorted(check_beans.STATUSES))}")
+    set_frontmatter_stamp(path, "status", status)
+    set_frontmatter_stamp(path, "updated_at", stamp)
 
 
 def note_insert_position(lines):
@@ -133,6 +141,9 @@ def build_parser():
     touch.add_argument("bean_id")
     created = commands.add_parser("created")
     created.add_argument("bean_id")
+    status = commands.add_parser("status")
+    status.add_argument("bean_id")
+    status.add_argument("status", choices=sorted(check_beans.STATUSES))
     note = commands.add_parser("note")
     note.add_argument("bean_id")
     note.add_argument("text")
@@ -157,6 +168,10 @@ def main(argv=None):
         path = bean_file(args.bean_id)
         set_frontmatter_stamp(path, "created_at", stamp)
         set_frontmatter_stamp(path, "updated_at", stamp)
+        print(stamp)
+    elif args.command == "status":
+        stamp = current_stamp()
+        set_status(bean_file(args.bean_id), args.status, stamp)
         print(stamp)
     elif args.command == "note":
         stamp = current_stamp()

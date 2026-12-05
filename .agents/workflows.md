@@ -25,12 +25,17 @@ Filename pattern: `.beans/<prefix><id>--<slug>.md` e.g.
 - **Bean notes**: add a launch, progress or status note with
   `uv run python .agents/scripts/stamp.py note <bean-id> "<text>"`. It appends `- <clock-read UTC stamp>: <text>` at the
   end of `## Notes` and sets `updated_at`; never anchor a hand edit on `## Resolution` or `## Acceptance`. Bean ids are
-  accepted short (`0760`) or full (`holon-agentic-coder-ref-metadata-0760`, with or without the slug).
+  accepted short (`0760`) or full (`holon-agentic-coder-ref-metadata-0760`, with or without the slug). Change a bean's
+  status with `uv run python .agents/scripts/stamp.py status <bean-id> <todo|in-progress|completed|scrapped>`, which
+  sets `status` and a clock-read `updated_at`; never hand-edit either field.
 - **Committing harness files**: on the shared harness branch commit only through
   `uv run python .agents/scripts/harness_commit.py "<message>" <paths...>`. It takes an exclusive lock
   (`.git/harness-commit.lock`), waits for an empty index, formats Markdown with prettier, stages only the named files,
   validates the staged blobs (beans, audits, failure ledger; never the working tree), commits, and pushes (pull --rebase
-  on rejection). It refuses `main`, directories and an empty path list, and unstages on every failure.
+  on rejection). Only the beans being committed are content-checked (fields, timestamps, layout); id sequencing and
+  duplicates run over every indexed bean, and an untracked bean file (another agent's in-flight id) holds its id without
+  being validated, so it never blocks your commit. It refuses `main`, directories and an empty path list, and unstages
+  on every failure.
 - `<slug>` is the lowercased, hyphenated title, truncated to 50 characters with no trailing hyphen.
 - The ID comes from the **filename**; it is not a front matter field. The `# <full id>` line at the top of the front
   matter is a cosmetic comment.

@@ -135,6 +135,64 @@ def test_another_agents_bad_unstaged_bean_does_not_block_a_commit(repo):
     assert _git(repo, "show", "--name-only", "--format=", "HEAD") == "a.txt"
 
 
+def _fresh_stamp():
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _bean_path(repo, number, slug):
+    return repo / ".beans" / f"{new_bean.PREFIX}-{number:04d}--{slug}.md"
+
+
+def test_another_agents_untracked_bean_holds_its_id_while_mine_is_committed(repo):
+    _bean_path(repo, 2, "theirs").write_text(_bean_text(2, created="2999-01-01T00:00:00Z"))
+    mine = _bean_path(repo, 3, "mine")
+    mine.write_text(_bean_text(3, created=_fresh_stamp()))
+    _commit(repo, "mine", [str(mine)])
+    assert _git(repo, "show", "--name-only", "--format=", "HEAD") == mine.relative_to(repo).as_posix()
+    assert "theirs" in _git(repo, "status", "--porcelain")
+
+
+def test_staged_bean_skipping_an_id_no_file_holds_is_refused(repo):
+    skipped = _bean_path(repo, 3, "skipped")
+    skipped.write_text(_bean_text(3))
+    with pytest.raises(harness_commit.HarnessCommitError, match="bean id 0002 is missing"):
+        _commit(repo, "gap", [str(skipped)])
+
+
+def test_staged_bean_reusing_an_untracked_beans_id_is_refused(repo):
+    _bean_path(repo, 2, "theirs").write_text(_bean_text(2))
+    mine = _bean_path(repo, 2, "mine")
+    mine.write_text(_bean_text(2))
+    with pytest.raises(harness_commit.HarnessCommitError, match="duplicate bean id 0002"):
+        _commit(repo, "duplicate", [str(mine)])
+
+
+def test_staged_bean_reusing_a_committed_id_is_refused(repo):
+    mine = _bean_path(repo, 1, "again")
+    mine.write_text(_bean_text(1))
+    with pytest.raises(harness_commit.HarnessCommitError, match="duplicate bean id 0001"):
+        _commit(repo, "duplicate", [str(mine)])
+
+
+def test_a_committed_bean_is_not_rechecked_when_another_bean_is_committed(repo):
+    old = _bean_path(repo, 2, "old")
+    old.write_text(_bean_text(2, created="2999-01-01T00:00:00Z"))
+    _git(repo, "add", str(old))
+    _git(repo, "commit", "-q", "-m", "old")
+    mine = _bean_path(repo, 3, "mine")
+    mine.write_text(_bean_text(3, created=_fresh_stamp()))
+    _commit(repo, "mine", [str(mine)])
+    assert _git(repo, "show", "--name-only", "--format=", "HEAD") == mine.relative_to(repo).as_posix()
+
+
+def test_layout_of_the_committed_bean_is_still_checked(repo, monkeypatch):
+    monkeypatch.setattr(staged_validation.check_beans, "LAYOUT_FROM", 2)
+    mine = _bean_path(repo, 2, "no-sections")
+    mine.write_text(_bean_text(2))
+    with pytest.raises(harness_commit.HarnessCommitError, match="missing top-level section"):
+        _commit(repo, "layout", [str(mine)])
+
+
 def test_staged_future_bean_timestamp_is_refused(repo):
     path = repo / ".beans" / f"{new_bean.PREFIX}-0002--future.md"
     path.write_text(_bean_text(2, created="2999-01-01T00:00:00Z"))

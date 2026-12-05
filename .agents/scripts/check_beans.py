@@ -184,22 +184,42 @@ def check_bean(path, text, now, line_times):
     return problems
 
 
-def check_collection(entries, now):
+def bean_id(name):
+    match = NAME.match(name)
+    return int(match.group(1)) if match else None
+
+
+def reserved_clashes(ids, reserved, changed):
+    problems = []
+    for name in reserved:
+        number = bean_id(name)
+        committing = [other for other in ids.get(number, []) if changed is None or other in changed]
+        if committing:
+            problems.append(f"duplicate bean id {number:04d}: {sorted([*committing, name])}")
+    return problems
+
+
+def check_collection(entries, now, changed=None, reserved=()):
     problems = []
     ids = {}
     for path, text, line_times in entries:
-        problems += check_bean(path, text, now, line_times)
-        match = NAME.match(path.name)
-        if match:
-            ids.setdefault(int(match.group(1)), []).append(path.name)
+        if changed is None or path.name in changed:
+            problems += check_bean(path, text, now, line_times)
+        number = bean_id(path.name)
+        if number is not None:
+            ids.setdefault(number, []).append(path.name)
     for number, names in ids.items():
         if len(names) > 1:
             problems.append(f"duplicate bean id {number:04d}: {names}")
+    problems += reserved_clashes(ids, reserved, changed)
+    allocated = set(ids) | {number for name in reserved if (number := bean_id(name)) is not None}
     if ids:
-        missing = sorted(set(range(1, max(ids) + 1)) - set(ids))
+        missing = sorted(set(range(1, max(ids) + 1)) - allocated)
         problems += [f"bean id {n:04d} is missing (ids must be sequential)" for n in missing if n not in KNOWN_GAPS]
-    known = {f"{PREFIX}-{n:04d}" for n in ids}
+    known = {f"{PREFIX}-{n:04d}" for n in allocated}
     for path, text, _ in entries:
+        if changed is not None and path.name not in changed:
+            continue
         parsed = parse_frontmatter(text)
         for ref in (parsed["fields"].get("blocked_by") if parsed else None) or []:
             ref = ref if ref.startswith(PREFIX) else f"{PREFIX}-{ref}"

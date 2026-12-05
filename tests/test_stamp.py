@@ -51,6 +51,30 @@ def test_created_command_sets_both_stamps(tmp_path, monkeypatch):
     assert len(stamps) == 2 and all(STRICT.match(s) for s in stamps)
 
 
+def test_status_command_sets_status_and_updated_at(tmp_path, monkeypatch):
+    bean = tmp_path / "holon-agentic-coder-ref-metadata-0900--t.md"
+    bean.write_text(BEAN)
+    original = stamp.bean_file
+    monkeypatch.setattr(stamp, "bean_file", lambda bean_id: original(bean_id, tmp_path))
+    assert stamp.main(["status", "0900", "completed"]) == 0
+    text = bean.read_text()
+    assert re.search(r"^status: completed$", text, re.M)
+    assert "status: todo" not in text
+    assert "created_at: 2026-01-01T00:00:00Z" in text
+    assert STRICT.match(re.search(r"^updated_at: (.*)$", text, re.M).group(1))
+    assert text.endswith("body\n")
+
+
+def test_status_command_refuses_an_unknown_status(tmp_path):
+    bean = tmp_path / "holon-agentic-coder-ref-metadata-0900--t.md"
+    bean.write_text(BEAN)
+    with pytest.raises(SystemExit):
+        stamp.main(["status", "0900", "done"])
+    with pytest.raises(SystemExit):
+        stamp.set_status(bean, "done", "2026-11-27T00:00:00Z")
+    assert bean.read_text() == BEAN
+
+
 def test_missing_stamp_field_is_added(tmp_path):
     bean = tmp_path / "b.md"
     bean.write_text("---\ntitle: t\n---\nbody\n")
