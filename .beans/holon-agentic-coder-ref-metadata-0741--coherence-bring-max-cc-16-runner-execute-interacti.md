@@ -27,7 +27,7 @@ Found by the 2026-12-05T11:47:50Z fifth-merge self-improvement audit
 `normalize_anthropic_request` is no longer in the top ten (now CC 13 or lower), so the hotspots moved. Complexity &
 control flow stays at 8.9 (bar: CC <= 15, nesting <= 4).
 
-### Acceptance
+## Acceptance
 
 - No function in `src/` or `scripts/` above CC 15 or nesting 4, by early returns and extracted helpers, no behaviour
   change.
