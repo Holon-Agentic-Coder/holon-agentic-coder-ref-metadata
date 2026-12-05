@@ -10,7 +10,7 @@ tags:
   - harness
   - coordination
 created_at: 2026-12-05T14:58:19Z
-updated_at: 2026-12-05T15:03:52Z
+updated_at: 2026-12-05T15:06:22Z
 ---
 
 ## Notes
@@ -43,6 +43,9 @@ of a brief. Each of the 8 rows cost between one driver run (~5 min) and one 29.9
   SKILL.md and coordination.md. Bean 0773 scrapped as duplicate. Remaining: parked-checkpoint touch sets in the overlap
   check, run on resumes too, CF-0137 maintainer-only acceptance, CF-0134 resume plan-branch pick, CF-0135 I-branch scope
   freshness, CF-0139 pinned prettier after Stage 2/3, CF-0136/0138/0141 advisories, fold 0628/0545/0648/0655/0490/0685.
+- 2026-12-05T15:06:22Z: launch_readiness counts superseded parked flows (e.g. coh-exit-boundary-return-typing,
+  superseded by -ret-typing-v2) as holding files; needs a superseded marker (bean note or checkpoint field) so
+  superseded flows are skipped, else they block until post-merge prune.
 
 ## Acceptance
 
