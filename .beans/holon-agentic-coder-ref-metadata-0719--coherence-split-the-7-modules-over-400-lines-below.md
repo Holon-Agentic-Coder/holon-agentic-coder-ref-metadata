@@ -37,4 +37,9 @@ The 2026-12-04T05:24:59Z audit: holon-coherence has 16 files > 200L, 10 > 350L a
   new modules 133/74/95/151L. Awaiting maintainer merge; summary line "Consensus: CHANGES_REQUESTED" with one CI check
   pending is already bean 0705.
 
+- Progress (`2026-12-05T11:21:14Z`): lifecycle slice launched as flow `coh-split-container-lifecycle`
+  (claude-agent/opus, coherence base `a58dc6d`): `container/lifecycle.py` 604L into `docker_probe.py` and
+  `docker_run_args.py`, with readiness polling and `ProxyLifecycle` kept in `lifecycle.py` (every name tests patch on it
+  stays bound there).
+
 ## Resolution
