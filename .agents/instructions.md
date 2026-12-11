@@ -145,3 +145,28 @@ system safety, and clean documentation. Follow these core guidelines in every se
   `mergeable == "CONFLICTING"` or `mergeStateStatus == "DIRTY"`, the agent must immediately merge `origin/main` into the
   PR branch, resolve the conflicts (ledgers: main's rows unchanged, the branch's own rows appended), and push to
   `origin`. Never leave merge conflicts for the human maintainer.
+
+### 11. Waiting on GitHub PR Status: `gh event listen` (Zero Polling)
+
+`gh event listen` (GitHub events API, preview) **works on this account** (verified 2026-12-11 on
+`Holon-Agentic-Coder/local-llm-eval`): it subscribes push-style to a PR and blocks until a matching event arrives —
+never sleep or poll for CI/PR status when this applies.
+
+```bash
+gh event listen --resource <pr-url> \
+  --event com.github.pull_request.check_suite.status.changed.v1 \
+  --follow --timeout 10m
+```
+
+- Event types: `review.submitted`, `state.changed`, `head.changed`, `merge_conflict`, `check_suite.status.changed` (each
+  `.v1` suffix). Use `check_suite.status.changed` to await CI.
+- Events are thin: `data.api_url` / `data.conclusion` point at the change; re-read full state (`gh pr checks`,
+  `gh pr view`) after each event. Events may be delivered more than once — reading state after each event keeps repeats
+  harmless.
+- Events before the listener starts are not replayed: read current state once first, then listen.
+- Without `--timeout` it blocks indefinitely (interactive use); inside an agent turn always pass a bounded `--timeout`
+  (exit code 8 = timed out). `--count N` / `--follow` control how many events before exit.
+- Subscriptions expire after 24 hours; events during a disconnect are lost (the command reconnects). GitHub.com only,
+  not GHES.
+- Fallback when no event is expected soon: do other work and check `gh pr checks` once at a natural boundary;
+  `gh pr checks <pr> --watch` is acceptable when blocking is genuinely required.
