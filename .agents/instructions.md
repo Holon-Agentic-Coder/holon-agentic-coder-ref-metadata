@@ -170,3 +170,14 @@ gh event listen --resource <pr-url> \
   not GHES.
 - Fallback when no event is expected soon: do other work and check `gh pr checks` once at a natural boundary;
   `gh pr checks <pr> --watch` is acceptable when blocking is genuinely required.
+- **Merge queue**: `gh pr view --json` and REST do **not** expose queue state — a queued PR still reports `state: OPEN`,
+  `mergedAt: null`, no auto-merge, and agents have wrongly concluded "the merge didn't happen" (2026-12-11, PRs
+  #64/#65). Check the queue with GraphQL instead:
+
+  ```bash
+  gh api graphql -f query='query { repository(owner: "<owner>", name: "<repo>") {
+    pullRequest(number: <n>) { state mergedAt isInMergeQueue isMergeQueueEnabled } } }'
+  ```
+
+  `isInMergeQueue: true` means the maintainer queued it and it will land on its own — report it as queued, never as
+  unmerged.
