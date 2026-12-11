@@ -29,7 +29,7 @@ def parse_lenient(value):
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
-def stamp_problems(label, value, now, written_at=None, strict=True, introduced_at=None):
+def stamp_problems(label, value, now, written_at=None, strict=True, introduced_at=None, late_write_exempt=False):
     parsed = parse_strict(value)
     if parsed is None:
         if strict:
@@ -43,7 +43,7 @@ def stamp_problems(label, value, now, written_at=None, strict=True, introduced_a
     if written_at is not None and strict:
         if parsed > written_at + SKEW:
             problems.append(f"{label}: {value} is after the commit that wrote it ({written_at:%Y-%m-%dT%H:%M:%SZ})")
-        elif written_at == introduced_at and parsed < written_at - MAX_BEFORE_WRITE:
+        elif written_at == introduced_at and parsed < written_at - MAX_BEFORE_WRITE and not late_write_exempt:
             problems.append(
                 f"{label}: {value} is over 24h before the commit that wrote it ({written_at:%Y-%m-%dT%H:%M:%SZ})"
             )

@@ -63,6 +63,33 @@ def test_bean_created_far_before_introducing_commit_fails():
     assert any("over 24h before" in p for p in problems)
 
 
+def test_bulk_squash_exempt_bean_ignores_late_write_distance():
+    late_commit = datetime(2026, 11, 28, 10, 3, 32, tzinfo=UTC)
+    path, text = _bean(number="0602", created="2026-11-27T04:33:33Z", updated="2026-11-27T04:33:33Z")
+    problems = beans.check_bean(path, text, datetime(2026, 11, 29, tzinfo=UTC), _line_times(late_commit))
+    assert problems == []
+
+
+def test_bean_outside_bulk_squash_range_still_fails_on_late_write():
+    late_commit = datetime(2026, 11, 28, 10, 3, 32, tzinfo=UTC)
+    path, text = _bean(number="0624", created="2026-11-27T04:33:33Z", updated="2026-11-27T04:33:33Z")
+    problems = beans.check_bean(path, text, datetime(2026, 11, 29, tzinfo=UTC), _line_times(late_commit))
+    assert any("over 24h before" in p for p in problems)
+
+
+def test_stamp_late_write_exempt_keeps_other_rules():
+    written = datetime(2026, 11, 28, 10, 3, 32, tzinfo=UTC)
+    old = "2026-11-27T04:33:33Z"
+    future = "2026-11-28T12:00:00Z"
+    assert stamps.stamp_problems("x", old, written, written_at=written, introduced_at=written)
+    ok = stamps.stamp_problems("x", old, written, written_at=written, introduced_at=written, late_write_exempt=True)
+    assert ok == []
+    late = stamps.stamp_problems(
+        "x", future, written, written_at=written, introduced_at=written, late_write_exempt=True
+    )
+    assert late
+
+
 def test_bean_updated_before_created_fails():
     path, text = _bean(created="2026-11-26T22:50:00Z", updated="2026-11-26T22:40:00Z")
     assert any("precedes" in p for p in beans.check_bean(path, text, EVIDENCE_NOW, None))
