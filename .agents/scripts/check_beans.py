@@ -51,14 +51,16 @@ def line_times_for(repo, rel, latest, first, dirty, shallow):
     return None
 
 
-def stamp_problems(key, raw, position, now, line_times):
+def stamp_problems(key, raw, position, now, line_times, late_write_exempt=False):
     value = timestamps.parse_strict(raw) or timestamps.parse_lenient(raw)
     strict = value is None or value >= timestamps.STRICT_FROM
     written = introduced = None
     times = line_times["times"] if line_times else None
     if times and position - 1 < len(times):
         written, introduced = times[position - 1], line_times["introduced"]
-    found = timestamps.stamp_problems(key, raw, now, written_at=written, strict=strict, introduced_at=introduced)
+    found = timestamps.stamp_problems(
+        key, raw, now, written_at=written, strict=strict, introduced_at=introduced, late_write_exempt=late_write_exempt
+    )
     return found, value
 
 
@@ -68,6 +70,7 @@ def check_bean(path, text, now, line_times):
     match = NAME.match(name)
     if not match:
         return [f"{name}: file name must be {PREFIX}-NNNN--slug.md"]
+    exempt = int(match.group(1)) in BULK_SQUASH_EXEMPT
     parsed = parse_frontmatter(text)
     if parsed is None:
         return [f"{name}: missing frontmatter"]
@@ -83,7 +86,7 @@ def check_bean(path, text, now, line_times):
     for key in STAMPS:
         if key not in fields:
             continue
-        found, value = stamp_problems(key, fields[key], parsed["positions"][key], now, line_times)
+        found, value = stamp_problems(key, fields[key], parsed["positions"][key], now, line_times, exempt)
         problems += [f"{name}: {p}" for p in found]
         if key == "created_at":
             created = value
@@ -119,6 +122,11 @@ def check_collection(entries, now):
 
 
 KNOWN_GAPS = {456, 457, 553, 554, 555}
+
+# why: beans 0552-0623 carry true write-time stamps of 2026-11-26/27 but were
+# batched into harness commit 0507140 of 2026-11-28T10:03:32Z; the 24h write
+# proximity rule cannot be satisfied retroactively without falsifying history.
+BULK_SQUASH_EXEMPT = frozenset(range(552, 624))
 
 
 def load(repo=REPO):
