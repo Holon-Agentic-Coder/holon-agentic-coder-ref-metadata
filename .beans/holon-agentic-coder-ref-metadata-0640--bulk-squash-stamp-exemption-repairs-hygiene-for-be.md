@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0640
 title: "Bulk-squash stamp exemption repairs hygiene for beans 0552-0623"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-11T13:11:33Z
-updated_at: 2026-12-11T13:11:39Z
+updated_at: 2026-12-11T13:53:38Z
 ---
 
 ## Notes
@@ -23,3 +23,7 @@ rule; future-stamp, skew, format and ordering checks still apply. Covered by fou
 blocks merges — recommend the maintainer consider making it required once this lands.
 
 ## Resolution
+
+Landed as PR #66 (commit 7a4aff6, merged 2026-12-11T13:14:10Z): `BULK_SQUASH_EXEMPT` for beans 0552-0623,
+`late_write_exempt` on `stamp_problems`, four new tests. Main's hygiene run is green for the first time since
+2026-11-28. The required-status-checks recommendation stays open for the maintainer.
