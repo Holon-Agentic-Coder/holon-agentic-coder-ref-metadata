@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0632
 title: "Coherence: extend import-cycle ratchet to include root-level modules"
-status: in-progress
+status: completed
 type: task
 priority: normal
 tags:
@@ -10,7 +10,7 @@ tags:
   - ci
   - hygiene
 created_at: 2026-11-27T12:11:44Z
-updated_at: 2026-11-27T23:55:39Z
+updated_at: 2026-12-12T00:32:58Z
 ---
 
 ## Notes
@@ -59,3 +59,10 @@ updated_at: 2026-11-27T23:55:39Z
   `holon-coherence@bcad21c86e` after `PR #87` merged and released `tests/test_import_cycle_ratchet.py`.
 
 ## Resolution
+
+Verified delivered on `holon-coherence@bcad21c86e` (2026-12-11 triage): `tests/test_import_cycle_ratchet.py` now
+includes root-level `src/holon_coherence/*.py` modules via `discover_root_modules`/`discover_top_level_nodes`, with
+synthetic AST tests `test_new_root_to_subpackage_cycle_fails_ratchet`, `test_new_root_to_root_cycle_fails_ratchet`,
+`test_mixed_three_node_root_and_subpackage_cycle_fails_ratchet` and
+`test_recorded_root_cycle_shrink_passes_and_expand_fails` covering the fail-on-new-cycle and shrink requirements. Closed
+during the 2026-12-11 leftover-bean resumption sweep.
