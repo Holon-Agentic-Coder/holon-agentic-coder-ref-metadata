@@ -7,7 +7,7 @@ REPO_MAP: dict[str, str] = {
     "holon-agentic-coder": "Holon-Agentic-Coder/holon-agentic-coder",
     "holon-agentic-coder-ref-metadata": "Holon-Agentic-Coder/holon-agentic-coder-ref-metadata",
 }
-DEFAULT_ARCHIVE_RETENTION_DAYS = 30
+DEFAULT_ARCHIVE_RETENTION_DAYS = 7
 DEFAULT_TODO_RECENT_HOURS = 24.0
 RUN_LOCK_PREFIX = "holon-flow-run-"
 PERMANENT_SUBAGENT_FILES = frozenset({".gitkeep", "coordination.json", "events.jsonl"})

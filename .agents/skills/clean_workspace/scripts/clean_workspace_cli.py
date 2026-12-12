@@ -40,7 +40,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--retention-days",
         type=int,
         default=DEFAULT_ARCHIVE_RETENTION_DAYS,
-        help="Retention period in days for archived .subagent intermediate bundles (default: 30)",
+        help="Retention period in days for archived .subagent intermediate bundles (default: 7)",
     )
     parser.add_argument(
         "--keep-pr",

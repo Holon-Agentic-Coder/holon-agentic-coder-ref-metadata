@@ -397,8 +397,8 @@ live or parked flows and recently modified files:
 
 ```bash
 # Relocate the artifacts of closed/merged PRs into .subagent/<repo>_pr<N>_archive/
-# and prune archived intermediate bundles older than 30 days:
-python3 .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-only --archive --retention-days 30
+# and prune archived intermediate bundles older than 7 days:
+python3 .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-only --archive --retention-days 7
 
 # Or delete them immediately:
 python3 .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-only
