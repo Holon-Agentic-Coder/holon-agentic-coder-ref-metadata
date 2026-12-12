@@ -10,7 +10,7 @@ tags:
   - ci
   - module-budgets
 created_at: 2026-11-27T00:33:33Z
-updated_at: 2026-11-27T00:33:33Z
+updated_at: 2026-12-02T23:01:41Z
 ---
 
 ## Problem
@@ -47,3 +47,7 @@ still carries a 1,608-line override, and `flow/__init__.py` sits at 38 lines und
 - Coordinate `module_budgets.json` edits with Beans `0489` and `0570` (`module-budget-change` maintainer authorisation
   rule).
 - Source: 2026-11-27 architecture & source-code review (`docs/ecosystem-audit-report-2026-11.md`).
+- **Refresh (`2026-12-03`, `holon-agentic-coder@c176d4a3a`):** `scripts/check_module_budgets.py` still emits `1`
+  missing-module warning (`calibration.py`: `1608`), `2` stale overrides (`agent_defaults.py` `343 <= 350`,
+  `flow/__init__.py` `27 <= 350`), and `16` shrinkable overrides (`agent_runner.py` `651/782`, `redaction.py` `399/654`,
+  `review_ensemble.py` `828/991`, `turns.py` `766/892`, etc.).

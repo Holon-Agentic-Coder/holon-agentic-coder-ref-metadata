@@ -1,0 +1,26 @@
+---
+# holon-agentic-coder-ref-metadata-0927
+title: "Flow runs leave holon-flow-run-*.lock files behind in the target git dirs"
+status: todo
+type: task
+priority: normal
+created_at: 2026-12-10T14:32:47Z
+updated_at: 2026-12-10T14:32:47Z
+---
+
+## Notes
+
+Flow runs leave a `holon-flow-run-*.lock` file in the target repository's git directory after they end: 445 in
+holon-agentic-coder and 121 in holon-coherence on 2026-12-10 (found by the branch cleanup). They do not block anything,
+but they pile up and make stale-lock diagnosis harder.
+
+HAC home: the engine's flow run lock (release removes the file; a stale-lock sweep removes files whose holder is dead).
+
+## Acceptance
+
+- A finished, halted or killed flow run leaves no `holon-flow-run-*.lock` file behind once its holder process is gone.
+- A one-off sweep (or the clean_branches skill) removes existing lock files whose holder is dead, never one held by a
+  live process.
+- A test covers release on success, on halt and on a dead holder.
+
+## Resolution

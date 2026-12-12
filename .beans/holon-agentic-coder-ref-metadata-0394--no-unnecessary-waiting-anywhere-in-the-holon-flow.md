@@ -10,7 +10,7 @@ tags:
   - ci
   - holon-agentic-coder
 created_at: 2026-11-24T08:25:00Z
-updated_at: 2026-11-24T13:00:00Z
+updated_at: 2026-12-08T22:17:19Z
 ---
 
 ## Why
@@ -119,6 +119,13 @@ stoppage into nothing), then 1 (largest saving, largest change), then the rest. 
 - Not removable: the maintainer's merge of pull requests into `main`. Recommendation 1 and 4 only stop other flows from
   idling behind it.
 - Each recommendation becomes its own bean and flow when taken up; this bean is the list.
+- 2026-12-08T22:17:19Z: Fifth-merge audit (`docs/ecosystem-audit-report-2026-12-08T22-10-34Z.md`): the wrapper's
+  `preflight:base-ci` waits for a pending base before Stage 1, although the engine's base CI gate checks again at Stage
+  2 and Stage 3. New launches paid `272.9 s` (`coh-host-addr-mapped-v4-reject`) and about `203 s`
+  (`coh-scrub-secret-camel-keys`) at `2026-12-08T13:52Z` while Stages 1-2 of those flows took `299 s` and `298 s`;
+  letting Stages 1-2 run on a pending (not red) base and leaving the wait to the Stage 3 gate would have saved about
+  `3.4-4.5 min` per launch. The `964.3 s` wait on the resume of `hac-testing-preexisting-mark` is a different case
+  (capacity-cancelled base job, bean `0842`).
 
 ## Beans logged for these recommendations (2026-11-24)
 

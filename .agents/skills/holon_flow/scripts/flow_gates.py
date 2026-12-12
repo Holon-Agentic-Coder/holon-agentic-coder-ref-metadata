@@ -1,5 +1,3 @@
-"""Refusals for flags and intents that only the maintainer may authorise."""
-
 from __future__ import annotations
 
 import hmac

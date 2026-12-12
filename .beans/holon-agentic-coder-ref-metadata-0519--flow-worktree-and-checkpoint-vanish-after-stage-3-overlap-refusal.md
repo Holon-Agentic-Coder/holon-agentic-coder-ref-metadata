@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0519
 title: "Flow worktree, checkpoint and intent/plan branches vanish after a Stage 3 overlap refusal"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - checkpoint
   - holon-agentic-coder
 created_at: 2026-11-26T13:10:00Z
-updated_at: 2026-11-27T16:31:30Z
+updated_at: 2026-12-01T13:06:11Z
 ---
 
 ## Problem
@@ -104,3 +104,48 @@ refuse while a runner holds the worktree.
   `apps/sandbox-executor/src/sandbox_executor/flow/lazy_exports.py`; resume from checkpoint
   `apps/holon-agentic-coder/flow-admission-remote-in-flight/.holon/flow/checkpoint-admission-remote-in-flight.json` when
   `flow-hac-stage-registry-git-forge` finishes/merges or releases `lazy_exports.py`.
+
+- **Admission slice merged (2026-12-01T07:01:17Z)**:
+  [PR #467](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/467) (`37a4be30`,
+  `admission-remote-in-flight`) merged into `main`: `git fetch --prune origin` before every Stage 3 admission check
+  (fail closed on fetch failure); a flow counts as in flight only when its `I-*` branch exists on origin and its PR is
+  open or a live runner holds its worktree (new `flow/in_flight_liveness.py`); every overlap refusal logs the blocker's
+  ref, local/remote origin and PR number/state; `docs/touch_set.md` updated; tests in
+  `tests/flow/test_admission_remote_in_flight.py`. Readiness (`pr_readiness.py --record`): head `409b59fe` (gates:
+  consensus=ok, calibration=ok, pipeline=ok); Stage 5 `calibrate=success`
+  (`plans/I-1796097440-admission-remote-in-flight/P-1796097465-CLA-CF5.2_calibration.md`); PR CI 16/16 `SUCCESS`. All 5
+  stages completed; flow worktree and all `I-1796097440-*` and earlier `I-1795796714-*` branches removed.
+- **Not delivered (bean stays open)**: Acceptance item 1 (identify what removed the refused flow's worktree, checkpoint
+  and branches) and item 2 (a test or wrapper guard refusing to delete a parked flow's worktree or checkpoint) are still
+  open; #467 delivers only the "Fix (admission)" section.
+
+## Flow status
+
+- 2026-12-01T07:01:17Z: no flow in flight; PR #467 merged. Next: the worktree-removal diagnosis and the parked-worktree
+  deletion guard.
+
+## Resolution
+
+Delivered across two slices:
+
+1. **Admission remote liveness (`holon-agentic-coder`)**:
+   [PR #467](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/467) (`37a4be30`) runs
+   `git fetch --prune origin` before Stage 3 admission, judges in-flight status from origin + PR state / live runner
+   (`flow/in_flight_liveness.py`), logs blocker provenance, and adds unit tests in
+   `tests/flow/test_admission_remote_in_flight.py`.
+2. **Harness cleanup guards (`holon-agentic-coder-ref-metadata`)**:
+   - Identified the worktree/branch/intent removal path: `clean_worktrees()` in
+     `.agents/skills/clean_workspace/scripts/clean_workspace.py` treated empty `git log origin/main..HEAD` on
+     `flow-<slug>` as safe to remove without checking `.holon/flow/checkpoint-*.json` or live
+     `holon-flow-run-<slug>.lock` `flock` / `ps` runners; `clean_todo_files()` deleted `todo/intent-*.json`
+     unconditionally; and `clean_branches` / `clean_workspace` / `post_pr_merge` skills used blanket
+     `branch --list 'I-*' | xargs -r ... branch -D` and unguarded worktree/stale-plan removal.
+   - Added live-runner (`fcntl.flock(LOCK_SH | LOCK_NB)` on `<bare_dir>/holon-flow-run-<slug>.lock` + `ps`) and
+     parked/active checkpoint (`.holon/flow/checkpoint-*.json`) guards to `clean_worktrees()`, `clean_orphaned_dirs()`,
+     and `clean_todo_files()` in `.agents/skills/clean_workspace/scripts/clean_workspace.py`.
+   - Added unit tests in `tests/test_clean_workspace.py` covering parked checkpoints at `origin/main`, live `flock`
+     locks on merged PRs, live `ps` runners, orphaned dirs, and `todo/intent-*.json` preservation.
+   - Updated `.agents/skills/clean_branches/SKILL.md`, `.agents/skills/clean_workspace/SKILL.md`, and
+     `.agents/skills/post_pr_merge/SKILL.md` to scope local `I-*` branch deletion strictly to verified `MERGED`/`CLOSED`
+     PRs while sparing live/parked intent prefixes, and to check `holon-flow-run-*.lock` / `ps` and
+     `.holon/flow/checkpoint-*.json` before removing worktrees or stale plans.

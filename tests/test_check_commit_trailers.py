@@ -30,16 +30,16 @@ CLEAN_MESSAGES = [
 
 
 @pytest.mark.parametrize("message", ATTRIBUTION_MESSAGES)
-def test_attribution_trailers_detected(message):
+def test_attribution_trailers_detected(message) -> None:
     assert check_commit_trailers.find_attribution_lines(message)
 
 
 @pytest.mark.parametrize("message", CLEAN_MESSAGES)
-def test_clean_messages_pass(message):
+def test_clean_messages_pass(message) -> None:
     assert check_commit_trailers.find_attribution_lines(message) == []
 
 
-def test_message_file_mode_exit_codes(tmp_path):
+def test_message_file_mode_exit_codes(tmp_path) -> None:
     bad = tmp_path / "bad"
     bad.write_text(ATTRIBUTION_MESSAGES[0])
     good = tmp_path / "good"
@@ -48,7 +48,7 @@ def test_message_file_mode_exit_codes(tmp_path):
     assert check_commit_trailers.main(["--message-file", str(good)]) == 0
 
 
-def commit(path, message):
+def commit(path, message) -> None:
     (path / "f.txt").write_text(message)
     subprocess.run(["git", "-C", str(path), "add", "f.txt"], check=True)
     subprocess.run(
@@ -57,7 +57,7 @@ def commit(path, message):
     )
 
 
-def test_range_mode_checks_only_the_range(tmp_path, monkeypatch):
+def test_range_mode_checks_only_the_range(tmp_path, monkeypatch) -> None:
     subprocess.run(["git", "init", "-q", "-b", "main", str(tmp_path)], check=True)
     commit(tmp_path, "old: x\n\nCo-Authored-By: Old <old@example.com>")
     commit(tmp_path, "new: clean")
@@ -68,7 +68,7 @@ def test_range_mode_checks_only_the_range(tmp_path, monkeypatch):
     assert check_commit_trailers.main(["--range", "HEAD~2..HEAD"]) == 1
 
 
-def test_installed_hook_rejects_a_commit_with_trailer(tmp_path):
+def test_installed_hook_rejects_a_commit_with_trailer(tmp_path) -> None:
     hooks = tmp_path / ".git" / "hooks"
     subprocess.run(["git", "init", "-q", "-b", "main", str(tmp_path)], check=True)
     scripts = tmp_path / ".agents" / "scripts"

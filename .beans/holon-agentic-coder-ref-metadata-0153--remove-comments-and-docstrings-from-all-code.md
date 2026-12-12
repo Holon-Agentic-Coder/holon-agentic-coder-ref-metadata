@@ -13,7 +13,7 @@ tags:
   - holon-agentic-coder
   - holon-coherence
 created_at: 2026-10-25T07:42:56Z
-updated_at: 2026-11-27T15:40:22Z
+updated_at: 2026-12-05T10:06:24Z
 ---
 
 ## Problem
@@ -533,6 +533,8 @@ Slice `self-doc-src-i` (10 sandbox-executor flow modules plus `tests/test_self_d
       3907 docstrings, 2833 comments).
 - [ ] Each clean-up PR reports the before and after finding count for its slice.
 
+## Progress
+
 > 2026-11-27: `apps/sandbox-executor` flow-stages slice (`self-doc-src-24`: 10 modules under `flow/stages/` plus
 > `tests/test_self_doc_src_24.py`) delivered via
 > [PR #397](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/397) and merged into `main` (`0648afd0`).
@@ -688,4 +690,20 @@ Slice `self-doc-src-i` (10 sandbox-executor flow modules plus `tests/test_self_d
   merged and pruned.
 - `self-doc-tests-49` ([PR #426](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/426), `1f333163`,
   replacing closed `#408`) merged and pruned.
+- **CI-timing scripts slice ([PR #522](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/522), merged into
+  `main` as `31a74b1fb1` at `2026-12-03T21:10:08Z`, `hac-self-doc-ci-timing-scripts`):** Completed all 5 stages
+  (`antigravity-agent` / `gemini-4-neon`, `todo/intent-0153-hac-self-doc-ci-timing-scripts.json`) cleaning 106
+  docstrings and 6 prose comments across `scripts/ci_timing_{noise,gate}.py` and
+  `scripts/ci_durations_{collect,stats,svg}.py` with AST/tokenize checks in `tests/test_self_doc_ci_timing_scripts.py`.
+  Verified via `pr_readiness.py 522 --record` (head `1cc2a2069f27c90f0d2ca906b444e7def5d5af5a`, consensus `APPROVED` on
+  `c373724a`, `18/18` CI `SUCCESS`, calibration at
+  `plans/I-1796310259-hac-self-doc-ci-timing-scripts/P-1796310283-ANA-G4N_calibration.md`, Predicted EV `49.87`, Actual
+  EV `60.56`, ΔEV `+10.69`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree
+  `flow-hac-self-doc-ci-timing-scripts`, local/remote branches, and state file pruned.
 - Bean stays `in-progress` for the remaining slices.
+
+- Progress (`2026-12-05T10:05:49Z`): [HAC PR #584](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/584)
+  (`d30323b466`), [HAC PR #590](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/590) (`79c4e017a0`) and
+  [HAC PR #595](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/595) (`e1339dc9e8`) merged 2026-12-05
+  (all READY): docstrings and non-why comments removed from the CI gate/bookkeeping scripts (141 + 20), repository
+  hygiene scripts (62 + 8) and calibration report modules (71 + 12). Bean stays `in-progress` for the remaining slices.

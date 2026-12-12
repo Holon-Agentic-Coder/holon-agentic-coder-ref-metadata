@@ -10,7 +10,7 @@ tags:
   - touch-set
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-11-26T05:25:00Z
+updated_at: 2026-12-05T10:01:50Z
 ---
 
 ## Why
@@ -99,3 +99,11 @@ Flow 0407 (PR #334): 4 of 5 children discarded a finished executor turn for out-
 and a test fixture, always companions of a listed file. Classify these companions (re-export of a new public name,
 README of the touched app, fixture of a listed test) and accept them without a Stage 2 round trip; see 0508 for the
 intent-side fix.
+
+### Evidence (2026-12-05 fifth-merge audit)
+
+- Three more executions discarded after the turn for edits outside the touch set: #580 `hac-break-remaining-sccs` (23.8
+  min; `tests/test_pre_push_self_explaining.py`), #581 `hac-split-loop-py` (17.5 min;
+  `tests/flow/review/test_ci_routing_loop.py`, `tests/flow/review/test_loop.py`), #596 `hac-format-plan-markdown` (18.3
+  min, plus three failed re-plans of 6.3 min). About 66 min of executor time in this window, all on test companions that
+  patch or import moved names.

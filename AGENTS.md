@@ -53,6 +53,12 @@ These apply to every task. Each links to the file that holds the full rule.
   (maintainer, 2026-11-24). See [holon-flow.md](.agents/holon-flow.md).
 - **Never merge a PR that targets `main`**, enable auto-merge or use the merge queue; the human maintainer merges. Stop
   after consensus approval and calibration, and report. See [pr-merging.md](.agents/pr-merging.md).
+- **Halted PRs revert to draft with takeover comment**: whenever a flow halts with an open PR, immediately revert it to
+  draft (`gh pr ready --undo <pr>`) and post an on-hold comment referencing the PR taking over it once opened
+  (maintainer, 2026-12-07; engine automation tracked in bean `0795`). Once such a PR is ready to merge (approved,
+  calibrated, CI green, MERGEABLE/CLEAN, not draft), whoever reports it ready also posts a "Ready to merge" comment
+  naming the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold comment for history
+  (maintainer, 2026-12-09). See [holon-flow.md](.agents/holon-flow.md).
 - **One worktree per agent**, named for the flow or bean; the `main` worktrees are off-limits (never edit, stage, commit
   or build in them). Hand-authored harness branches: squash once at the very end, never over commits you did not author;
   never rewrite or force-push a flow branch. See [worktrees-and-git.md](.agents/worktrees-and-git.md).
@@ -66,7 +72,8 @@ These apply to every task. Each links to the file that holds the full rule.
   never typed, estimated, rounded, copied from another record or written as local time labelled `Z`.
   `.agents/scripts/check_beans.py` and `check_failure_ledger.py` reject future, malformed, misordered or post-commit
   values at commit and in CI. Never type a timestamp: run `uv run python .agents/scripts/stamp.py` (`now`,
-  `touch <bean-id>`, `created <bean-id>`, `ledger-append <category> ...`). See [rules.md](.agents/rules.md).
+  `touch <bean-id>`, `created <bean-id>`, `status <bean-id> <status>`, `note <bean-id> "<text>"`,
+  `ledger-append <category> ...`). See [rules.md](.agents/rules.md).
 - **Single commit and bean-id path** (harness branch): commit only through
   `uv run python .agents/scripts/harness_commit.py "<message>" <paths...>` (lock, empty index, prettier, staged-blob
   validation, commit, push) and create beans only through `uv run python .agents/scripts/new_bean.py "<title>"`; never
@@ -86,18 +93,56 @@ These apply to every task. Each links to the file that holds the full rule.
   be resumed, unblocked, or re-scoped into an open slot. When a Holon flow breaks mid-lifecycle, manually kick off its
   resume (or re-cut/re-scope when blocked by a touch-set omission or stale branch) until all 5 stages complete, until
   the flow engine self-recovers automatically (maintainer, 2026-11-27). See [coordination.md](.agents/coordination.md).
+- **Port harness learnings into HAC**: what the harness has learnt (coordinator-failure ledger rules, invariants and
+  their checks, brief rules, readiness and coverage gates, the `.agents/` knowledge) is ported into the target
+  repositories themselves when they are ready, as part of the bootstrapping hand-over; each harness audit finding and
+  each new ledger rule notes the HAC home it should move to (maintainer, 2026-12-10). See
+  [self-improvement-audit.md](.agents/self-improvement-audit.md).
+- **Merges never hold slots**: waiting on a merge or the merge queue never holds a flow slot; only a file overlap with
+  an open PR blocks a bean, every other bean is drafted and launched at once as the largest separately mergeable slice
+  with the highest risk-adjusted EV per slot-hour (never the smallest; see "Self-improvement is ambitious"), and a
+  drafter runs whenever fewer than 8 flows run and fewer than 3 drafted intents wait (maintainer, 2026-12-10; CF-0182).
+  See [coordination.md](.agents/coordination.md).
+- **Merge-queue watcher**: a low-tier watcher subagent always runs, polling both targets about every 4 min for merged
+  PRs and queue length and running `post-pr-merge` per batch at once, without waiting for the maintainer or the
+  coordinator; the coordinator starts it at session start and restarts it if it stops; it never merges, enqueues or
+  comments, never closes a bean with undelivered acceptance items and prunes only the merged flows' worktrees
+  (maintainer, 2026-12-10). See [pr-merging.md](.agents/pr-merging.md#merge-queue-watcher-maintainer-2026-12-10).
 - **Coordinator failure ledger**: every coordinator failure (halt, park, wasted run, false readiness, wrong brief) is
   appended to [.agents/ledger/coordinator-failures.jsonl](.agents/ledger/coordinator-failures.jsonl) with its preventive
   rule before moving on (maintainer, 2026-11-27). See [coordination.md](.agents/coordination.md).
 - **New invariants**: a new invariant lands together with its automatic check and its entry in
   [.agents/invariants.yml](.agents/invariants.yml); `tests/test_invariant_registry.py` fails on a hard rule with no
   entry, a check that does not exist, or a missing or partial entry with no open bean (maintainer, 2026-11-27).
+- **Compatibility built in**: anything new (tool, gate, check, file format, schema, API, CLI flag, script, ledger field)
+  lands side by side with what it replaces, backward and forward compatible; the old one retires only in a later slice
+  once the new one is clean, never in the same slice (maintainer, 2026-12-10). See
+  [instructions.md](.agents/instructions.md).
 - **Self-improvement audit**: at the start of every session and after every fifth merge, a dedicated subagent runs a
   comprehensive audit for self-improvement (pipeline, flow, coding standards, architecture standards, harness) **and** a
-  comprehensive source-code quality, architecture, and cleanliness audit (consulting `todo/` audit reports and
-  refreshing/including `docs/ecosystem-audit-report-YYYY-MM.md` in `.beans/self-improvement-audits.md`), logging one
-  bean per suggestion; the brief says plainly that it is a self-improvement audit (maintainer, 2026-11-24; expanded
-  2026-11-27). See [self-improvement-audit.md](.agents/self-improvement-audit.md).
+  comprehensive source-code quality, architecture, and cleanliness audit (consulting `todo/` audit reports and writing a
+  new UTC-timestamped `docs/ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md` so reports can be plotted over time, linking
+  it in `.beans/self-improvement-audits.md`), logging one bean per suggestion; the brief says plainly that it is a
+  self-improvement audit (maintainer, 2026-11-24; expanded 2026-11-27). See
+  [self-improvement-audit.md](.agents/self-improvement-audit.md).
+- **Self-improvement is ambitious**: the objective is the highest risk-adjusted EV per slot-hour
+  (`risk_adjusted_ev_per_slot_hour` = sum over merged flows of actual EV x 1[merged without re-cut] / total slot-hours,
+  wrapper start to PR ready, counting halted, resumed and re-cut attempts and merge-queue wait); entropy (outcome
+  spread: calibration error, slot-hour variance, diff dispersion, concerns per intent) and risk (P x cost of halt,
+  resume, re-cut, revert, main breakage, wasted slot-hours, review iterations beyond the first) are separate constraints
+  kept low, never the objective, and neither is assumed to imply the other. On finding a specific improvement (e.g. the
+  shallow-wrapper count), think big and finish it in at most 2 turns using large increments (e.g. 256 -> under 100, then
+  -> 0), falling back to more, smaller turns only if large increments prove too hard; size each bean to one such
+  improvement, not to an aspect score; the "at most 3 files per slice" habit is retired; drafters pick the largest slice
+  with the highest risk-adjusted EV per slot-hour, bounded only by file overlap with running flows and open PRs, hard
+  budgets and ratchet-file solo rules (whole-tree ratchet files in a final solo slice): fewer, bigger PRs; each intent
+  records its predicted EV, file count and estimated P(clean finish) (maintainer, 2026-12-10; bean 0908). Uniform
+  mechanical improvements run as sweeps: drain flows on the affected package, then one solo PR of up to about 150 files
+  stating the rule applied, while other slots take disjoint work; behavioural changes stay small (maintainer,
+  2026-12-10;
+  [sweep window](.agents/coordination.md#7c-sweep-windows-for-uniform-mechanical-improvements-maintainer-2026-12-10)).
+  See [self-improvement-audit.md](.agents/self-improvement-audit.md#how-beans-are-sized) and
+  [coordination.md](.agents/coordination.md#7b-how-drafters-slice-self-improvement-work-maintainer-2026-12-10).
 
 ---
 

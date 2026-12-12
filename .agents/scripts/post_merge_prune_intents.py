@@ -1,0 +1,246 @@
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Protocol
+
+import clean_workspace
+from harness_shell import git
+
+INTENT_SEGMENT = re.compile(r"^I-(\d+)-([^/]+)$")
+ATTEMPT_SUFFIX = re.compile(r"-v\d+$")
+FINISHED_PR_STATES = {"MERGED", "CLOSED"}
+GITHUB_REMOTE = re.compile(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$")
+
+
+@dataclass
+class Intent:
+    prefix: str
+    timestamp: int
+    slug: str
+    superseded_attempt: bool
+    local: list[str] = field(default_factory=list)
+    remote: list[str] = field(default_factory=list)
+    worktrees: list[Path] = field(default_factory=list)
+
+    @property
+    def flow_branch(self) -> str:
+        return f"flow-{self.slug}"
+
+
+class PullSource(Protocol):
+    def pull(self, number: int) -> dict[str, Any]: ...
+
+    def open_head_refs(self) -> set[str]: ...
+
+
+class GhCli:
+    def __init__(self, gh_repo: str) -> None:
+        self.gh_repo = gh_repo
+
+    def pull(self, number: int) -> dict[str, Any]:
+        out = subprocess.run(
+            ["gh", "pr", "view", str(number), "--repo", self.gh_repo, "--json", "state,headRefName"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return json.loads(out.stdout)
+
+    def open_head_refs(self) -> set[str]:
+        out = subprocess.run(
+            ["gh", "pr", "list", "--repo", self.gh_repo, "--state", "open", "--limit", "500", "--json", "headRefName"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return {pull["headRefName"] for pull in json.loads(out.stdout)}
+
+
+def git_lines(repo: Path | str, *args: str) -> list[str]:
+    return [line for line in git(repo, *args, check=True).stdout.splitlines() if line.strip()]
+
+
+def common_dir(repo: Path | str) -> Path:
+    path = Path(git(repo, "rev-parse", "--git-common-dir", check=True).stdout.strip())
+    return path if path.is_absolute() else (Path(repo) / path).resolve()
+
+
+def gh_repo_of(repo: Path | str) -> str:
+    url = git(repo, "remote", "get-url", "origin", check=True).stdout.strip()
+    match = GITHUB_REMOTE.search(url)
+    if not match:
+        raise SystemExit(f"post_merge_prune: origin {url!r} is not a GitHub remote; pass --gh-repo")
+    return match.group(1)
+
+
+def local_branches(repo: Path | str) -> list[str]:
+    return git_lines(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads/")
+
+
+def origin_branches(repo: Path | str) -> list[str]:
+    return [
+        line.split("\t", 1)[1].removeprefix("refs/heads/") for line in git_lines(repo, "ls-remote", "--heads", "origin")
+    ]
+
+
+def worktrees(repo: Path | str) -> list[tuple[Path, str]]:
+    entries: list[dict[str, str]] = []
+    current: dict[str, str] = {}
+    for line in git(repo, "worktree", "list", "--porcelain", check=True).stdout.splitlines() + [""]:
+        if not line:
+            if current.get("worktree"):
+                entries.append(current)
+            current = {}
+            continue
+        key, _, value = line.partition(" ")
+        current[key] = value
+    return [
+        (Path(entry["worktree"]), entry.get("branch", "").removeprefix("refs/heads/"))
+        for entry in entries
+        if "bare" not in entry
+    ]
+
+
+def intent_segment(branch: str) -> str | None:
+    return branch.split("/", 1)[0] + "/" if "/" in branch else None
+
+
+def base_slug(slug: str) -> str:
+    return ATTEMPT_SUFFIX.sub("", slug)
+
+
+def gather_intents(repo: Path | str, merged_prefix: str) -> list[Intent]:
+    merged = INTENT_SEGMENT.match(merged_prefix.rstrip("/"))
+    if merged is None:
+        raise ValueError(f"{merged_prefix!r} is not a flow intent prefix")
+    merged_ts, merged_slug = int(merged.group(1)), merged.group(2)
+    locals_, remotes = local_branches(repo), origin_branches(repo)
+    intents: dict[str, Intent] = {}
+    for branch in {*locals_, *remotes}:
+        intent = _related_intent(branch, merged_prefix, merged_ts, merged_slug)
+        if intent is not None:
+            intents.setdefault(intent.prefix, intent)
+    for intent in intents.values():
+        _attach_branches_and_worktrees(repo, intent, locals_, remotes)
+    return sorted(intents.values(), key=lambda intent: intent.timestamp)
+
+
+def _related_intent(branch: str, merged_prefix: str, merged_ts: int, merged_slug: str) -> Intent | None:
+    prefix = intent_segment(branch)
+    match = INTENT_SEGMENT.match(prefix.rstrip("/")) if prefix else None
+    if prefix is None or match is None:
+        return None
+    timestamp, slug = int(match.group(1)), match.group(2)
+    is_merged = prefix == merged_prefix
+    is_earlier_attempt = base_slug(slug) == base_slug(merged_slug) and timestamp < merged_ts
+    if not (is_merged or is_earlier_attempt):
+        return None
+    return Intent(prefix, timestamp, slug, not is_merged)
+
+
+def _attach_branches_and_worktrees(repo: Path | str, intent: Intent, locals_: list[str], remotes: list[str]) -> None:
+    intent.local = sorted(b for b in locals_ if b.startswith(intent.prefix))
+    intent.remote = sorted(b for b in remotes if b.startswith(intent.prefix))
+    intent.worktrees = [
+        path
+        for path, branch in worktrees(repo)
+        if path.name != "main"
+        and (branch.startswith(intent.prefix) or path.name == intent.flow_branch)
+        and path.resolve() != Path(repo).resolve()
+    ]
+
+
+def refusal(repo: Path | str, intent: Intent, open_heads: set[str], processes: list[str]) -> str | None:
+    slugs = clean_workspace._expand_slugs({intent.slug})
+    lock_dir = common_dir(repo)
+    places = intent.worktrees or [lock_dir / intent.flow_branch]
+    if any(clean_workspace._has_held_run_lock(lock_dir, place, slugs) for place in places):
+        return "live run lock"
+    for command in processes:
+        if "post_merge_prune.py" in command:
+            continue
+        if any(clean_workspace._names_slug_in_flow_command(command, slug) for slug in slugs) or any(
+            clean_workspace._names_worktree_in_command(command, place) for place in intent.worktrees
+        ):
+            return f"live process: {command}"
+    for place in intent.worktrees:
+        if clean_workspace._has_active_or_parked_checkpoint(place, pr_state="MERGED"):
+            return f"parked or active checkpoint in {place}"
+    open_refs = sorted(ref for ref in open_heads if ref.startswith(intent.prefix))
+    if open_refs:
+        return f"open pull request on {open_refs[0]}"
+    return None
+
+
+def backup(repo: Path | str, intent: Intent, backup_dir: Path) -> Path:
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    bundle = backup_dir / f"{intent.slug}-{intent.timestamp}-{stamp}.bundle"
+    refs = [f"refs/heads/{b}" for b in intent.local] + [
+        f"refs/remotes/origin/{b}" for b in intent.remote if b not in intent.local
+    ]
+    git(repo, "bundle", "create", str(bundle), *refs, check=True)
+    for place in intent.worktrees:
+        patch = git(place, "diff", "HEAD", check=False).stdout
+        untracked = git(place, "ls-files", "--others", "--exclude-standard", check=False).stdout
+        if patch or untracked:
+            (backup_dir / f"{intent.slug}-{place.name}-{stamp}.patch").write_text(patch + untracked)
+    return bundle
+
+
+def _resolve_ref(repo: Path | str, *candidates: str) -> str | None:
+    for ref in candidates:
+        res = git(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False)
+        if res.returncode == 0 and res.stdout.strip():
+            return ref
+    return None
+
+
+def _has_missing_calibration(repo: Path | str, branch_ref: str, main_ref: str) -> bool:
+    ahead = git(repo, "rev-list", "--count", f"{main_ref}..{branch_ref}", check=False)
+    if ahead.returncode != 0 or not ahead.stdout.strip().isdigit() or int(ahead.stdout.strip()) == 0:
+        return False
+    tree = git(repo, "ls-tree", "-r", "--name-only", branch_ref, "--", "plans/", check=False)
+    if tree.returncode != 0:
+        return False
+    cal_files = [path for path in tree.stdout.splitlines() if path.strip().endswith("_calibration.md")]
+    return any(git(repo, "cat-file", "-e", f"{main_ref}:{path}", check=False).returncode != 0 for path in cal_files)
+
+
+def unmerged_calibrated_branches(repo: Path | str, intent: Intent) -> set[str]:
+    if intent.superseded_attempt:
+        return set()
+    main_ref = _resolve_ref(repo, "refs/remotes/origin/main", "refs/heads/main")
+    if not main_ref:
+        return set()
+    preserved = set()
+    for branch in sorted({*intent.local, *intent.remote}):
+        if not branch.endswith("/calibrated"):
+            continue
+        refs = []
+        if branch in intent.local:
+            ref = _resolve_ref(repo, f"refs/heads/{branch}")
+            if ref:
+                refs.append(ref)
+        if branch in intent.remote:
+            ref = _resolve_ref(repo, f"refs/remotes/origin/{branch}")
+            if ref:
+                refs.append(ref)
+        if any(_has_missing_calibration(repo, ref, main_ref) for ref in refs):
+            preserved.add(branch)
+    return preserved
+
+
+def merged_prefix(github: PullSource, number: int) -> tuple[str | None, str | None]:
+    pull = github.pull(number)
+    if pull["state"] not in FINISHED_PR_STATES:
+        return None, f"PR #{number} is {pull['state']}, not MERGED/CLOSED"
+    prefix = intent_segment(pull["headRefName"])
+    if not prefix or not INTENT_SEGMENT.match(prefix.rstrip("/")):
+        return None, f"PR #{number} head {pull['headRefName']!r} is not a flow intent branch"
+    return prefix, None

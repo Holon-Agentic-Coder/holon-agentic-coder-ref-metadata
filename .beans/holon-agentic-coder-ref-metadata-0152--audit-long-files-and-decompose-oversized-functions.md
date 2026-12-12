@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0152
 title: "Audit long files and decompose oversized functions (flow.py and cli.py first)"
-status: todo
+status: completed
 type: task
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - holon-agentic-coder
   - holon-coherence
 created_at: 2026-10-25T07:35:41Z
-updated_at: 2026-11-23T08:05:48Z
+updated_at: 2026-12-05T10:06:01Z
 ---
 
 ## Problem
@@ -88,6 +88,15 @@ Tests mirror this: `test_flow.py` 3952 lines, `test_token_reduction.py` 3725, `t
 5. **Run each step as its own Holon flow PR** on the affected repository, landing each one while no other flow PR is
    open on the same files. Bean 0151 (touch-set admission) enforces that once it exists.
 
+## Acceptance
+
+- [x] `apps/sandbox-executor/src/sandbox_executor/env_registry.py` is split into a thin `<= 50`-line aggregator plus
+      four cohesive `<= 300`-line data modules preserving all 74 `EnvironmentVariable` entries in exact original order
+      and updating `test_environment_reference._python_sources` to exclude all `env_registry_*.py` modules.
+- [ ] Remaining `> 900`-line source modules (`entrypoint/review_loop.py`, `flow/review/loop.py`) are decomposed below
+      `650` lines in follow-up slices.
+- [ ] `uv run pytest`, `uv run task lint`, and `scripts/check_module_budgets.py` pass with self-explaining code.
+
 ## Notes
 
 - Re-run the audit after each step and add the numbers here, so progress is measured.
@@ -132,3 +141,31 @@ audit script is flow intent 0152 (`audit-function-length-script`).
 
 > 2026-11-23: stale worktree deleted 2026-11-23; restart from current main. Backup:
 > todo/stale-worktree-backups/flow-audit-function-length-script-2026-11-23.bundle
+
+> 2026-12-04: loop.py slice (`hac-split-loop-py`) parked before launch: blocked by the in-flight
+> `hac-batch-stage4-pushes` flow (Stage 2 at 2026-12-04T03:19:49Z), whose scope holds `flow/review/loop.py`,
+> `tests/flow/review/test_loop.py`, `test_sync_points.py`, `test_conflict_gate.py`, `test_carried_finding_clean_tree.py`
+> and `flow/test_calibrate_sync_refs.py`. Launch fresh from `origin/main` with `todo/intent-0152-hac-split-loop-py.json`
+> and `--bean 0152` once that PR merges (re-run intent-check first; loop.py will have changed).
+
+## Resolution
+
+- **Slice (`env_registry`, [PR #567](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/567), merged into
+  `main` as `693f8178909d68f8c57b3636e03b9350bcba3cfe` at `2026-12-04T02:26:43Z`, `hac-split-env-registry`):** Completed
+  all 5 stages (`antigravity-agent` / `gemini-4-neon`), splitting
+  `apps/sandbox-executor/src/sandbox_executor/env_registry.py` (`911L -> 32L`) across `env_registry_agent.py` (`213L`),
+  `env_registry_runtime.py` (`200L`), `env_registry_budget_proxy.py` (`261L`), and `env_registry_workflow.py` (`266L`),
+  and updating `test_environment_reference._python_sources` to exclude all `env_registry_*.py` modules. Verified via
+  `pr_readiness.py 567 --record` (`READY`, head `c24d09a1d74aab9cb6db658dc00b22f363f8d276`, consensus `APPROVED` on
+  `85873e01`, `18/18` CI `SUCCESS`, Stage 5 calibration `calibrate=success` at
+  `plans/I-1796344135-hac-split-env-registry/P-1796344158-ANA-G4N_calibration.md`, Predicted EV `50.78` / Actual EV
+  `60.19`, ΔEV `+9.41`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree `flow-hac-split-env-registry`,
+  local/remote `I-1796344135-hac-split-env-registry/*` branches, and state file pruned. Remaining:
+  `entrypoint/review_loop.py` in open `PR #568`, and `flow/review/loop.py`.
+
+Final slices delivered via [HAC PR #568](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/568)
+(`ed8797c7ac`) (`entrypoint/review_loop.py` 904 -> 615 lines) and
+[HAC PR #581](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/581) (`1808a58ba8`) (`flow/review/loop.py`
+split into cohesive review-loop modules; `loop.py` now 164 lines), both merged 2026-12-05; env_registry.py was PR #567.
+No remaining > 900-line source module. all 5 stages completed, `pr_readiness.py --record` = `READY` (consensus,
+calibration and CI gates ok).

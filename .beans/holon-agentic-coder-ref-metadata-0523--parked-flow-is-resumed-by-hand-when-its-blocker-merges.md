@@ -12,7 +12,7 @@ tags:
   - parked
   - holon-agentic-coder
 created_at: 2026-11-26T13:40:00Z
-updated_at: 2026-11-26T13:40:00Z
+updated_at: 2026-12-08T11:46:18Z
 ---
 
 ## Evidence
@@ -39,3 +39,9 @@ Self-improvement audit 2026-11-26T13:40Z, question (1).
 
 Removes the idle time between a blocker merging and a human relaunching (not measured; bean 0412 would record it) and
 the repeated manual probes. Related: 0512, 0519, 0520, 0481, 0394.
+
+## Notes
+
+- 2026-12-08T11:46:18Z: Fifth-merge audit (2026-12-08T11-41-21Z): CF-0156. When registry TLS access returned, 0747 and
+  0816 were resumed and 0814 (#681), parked on the same cause, was not until the maintainer asked. A recorded blocker
+  per parked flow (this bean) would make "everything parked on X" one query; add that query to the proposed change.

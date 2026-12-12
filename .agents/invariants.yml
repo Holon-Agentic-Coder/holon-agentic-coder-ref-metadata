@@ -1,4 +1,96 @@
 invariants:
+  - id: "pinned-ci-dependencies"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "ci"
+    checks:
+      - "test:tests/test_pinned_dependencies.py::test_every_workflow_action_is_pinned_to_a_full_commit_sha"
+      - "test:tests/test_pinned_dependencies.py::test_every_dockerfile_from_is_pinned_to_a_digest"
+  - id: "explicit-error-handling"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "pre-commit"
+      - "ci"
+    checks:
+      - "script:.agents/scripts/check_code_shape.py"
+      - "script:.agents/scripts/staged_validation.py"
+      - "hook:.agents/hooks/pre-commit"
+      - "workflow:.github/workflows/test-hygiene.yml#hygiene"
+      - "test:tests/test_check_code_shape.py::test_harness_python_has_no_silent_handlers"
+      - "test:tests/test_check_code_shape.py::test_a_silent_except_pass_is_reported_with_its_line"
+      - "test:tests/test_check_code_shape.py::test_ruff_bans_blind_and_silent_excepts_and_unittest"
+      - "test:tests/test_check_code_shape.py::test_pre_commit_refuses_a_staged_silent_handler_and_reads_the_staged_blob"
+  - id: "complexity-limits"
+    agents_rules: []
+    status: "partial"
+    open_beans:
+      - "0887"
+    runs_at:
+      - "pre-commit"
+      - "ci"
+    checks:
+      - "script:.agents/scripts/check_code_shape.py"
+      - "script:.agents/scripts/staged_validation.py"
+      - "hook:.agents/hooks/pre-commit"
+      - "workflow:.github/workflows/test-hygiene.yml#hygiene"
+      - "test:tests/test_check_code_shape.py::test_harness_python_stays_within_complexity_limits"
+      - "test:tests/test_check_code_shape.py::test_a_function_over_complexity_15_is_reported_and_15_passes"
+      - "test:tests/test_check_code_shape.py::test_a_function_nested_deeper_than_4_is_reported"
+      - "test:tests/test_check_code_shape.py::test_only_run_flow_of_the_port_pending_flow_wrapper_is_exempt"
+      - "test:tests/test_check_code_shape.py::test_ruff_gates_complexity_at_15"
+  - id: "file-size-limits"
+    agents_rules: []
+    status: "partial"
+    open_beans:
+      - "0887"
+      - "0894"
+    runs_at:
+      - "pre-commit"
+      - "ci"
+    checks:
+      - "script:.agents/scripts/check_code_shape.py"
+      - "script:.agents/scripts/staged_validation.py"
+      - "hook:.agents/hooks/pre-commit"
+      - "workflow:.github/workflows/test-hygiene.yml#hygiene"
+      - "test:tests/test_check_code_shape.py::test_harness_python_files_stay_within_size_limits"
+      - "test:tests/test_check_code_shape.py::test_a_source_file_over_350_lines_is_reported_and_350_passes"
+      - "test:tests/test_check_code_shape.py::test_a_test_file_may_reach_900_lines_but_not_more"
+      - "test:tests/test_check_code_shape.py::test_only_the_port_pending_flow_wrapper_is_size_exempt"
+  - id: "typed-harness"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "pre-commit"
+      - "ci"
+    checks:
+      - "script:.agents/scripts/check_code_shape.py"
+      - "script:.agents/scripts/staged_validation.py"
+      - "hook:.agents/hooks/pre-commit"
+      - "workflow:.github/workflows/test-hygiene.yml#hygiene"
+      - "test:tests/test_type_gate.py::test_a_function_without_a_return_annotation_is_reported"
+      - "test:tests/test_type_gate.py::test_ruff_requires_a_return_type_on_every_function"
+      - "test:tests/test_type_gate.py::test_mypy_covers_the_harness_with_no_baseline"
+      - "test:tests/test_type_gate.py::test_hygiene_workflow_runs_mypy"
+      - "test:tests/test_type_gate.py::test_pre_commit_type_check_reports_mypy_errors_for_staged_harness_python"
+  - id: "shared-shell-helpers"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "pre-commit"
+      - "ci"
+    checks:
+      - "script:.agents/scripts/harness_shell.py"
+      - "script:.agents/scripts/check_code_shape.py"
+      - "script:.agents/scripts/staged_validation.py"
+      - "hook:.agents/hooks/pre-commit"
+      - "test:tests/test_harness_shell.py::test_no_harness_script_redefines_a_shared_helper"
+      - "test:tests/test_harness_shell.py::test_a_script_that_redefines_a_shared_helper_is_reported"
   - id: "sole-change-path"
     agents_rules:
       - "Sole change path"
@@ -8,6 +100,16 @@ invariants:
     runs_at:
       - "on-demand"
     checks: []
+  - id: "self-improvement-is-ambitious"
+    agents_rules:
+      - "Self-improvement is ambitious"
+    status: "partial"
+    open_beans:
+      - "0888"
+    runs_at:
+      - "ci"
+    checks:
+      - "test:tests/test_self_improvement_sizing.py::test_the_sizing_rule_is_stated_in_all_three_places"
   - id: "self-explaining-code"
     agents_rules:
       - "Self-explaining code (invariant)"
@@ -24,6 +126,14 @@ invariants:
       - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_check_self_explaining.py::test_lint_task_runs_the_check"
       - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_check_self_explaining.py::test_pre_commit_runs_the_check_only_in_staged_mode"
       - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_prompt_templates.py::test_templates_state_the_self_explaining_code_invariant"
+      - "script:.agents/scripts/check_self_explaining.py"
+      - "script:.agents/scripts/staged_validation.py"
+      - "hook:.agents/hooks/pre-commit"
+      - "workflow:.github/workflows/test-hygiene.yml#hygiene"
+      - "test:tests/test_check_self_explaining.py::test_harness_python_is_self_explaining"
+      - "test:tests/test_check_self_explaining.py::test_failing_file_reports_every_docstring_and_prose_comment"
+      - "test:tests/test_check_self_explaining.py::test_passing_file_with_only_why_and_machine_comments_has_no_findings"
+      - "test:tests/test_check_self_explaining.py::test_pre_commit_refuses_a_staged_docstring_and_reads_the_staged_blob"
   - id: "clock-read-utc-timestamps"
     agents_rules:
       - "Clock-read UTC timestamps only"
@@ -40,6 +150,7 @@ invariants:
       - "test:tests/test_stamp.py::test_ledger_append_takes_next_id_and_passes_the_ledger_checker"
       - "test:tests/test_stamp.py::test_unknown_category_is_refused_and_ledger_untouched"
       - "test:tests/test_stamp.py::test_touch_command_updates_only_updated_at"
+      - "test:tests/test_stamp.py::test_touch_finds_the_bean_when_other_slugs_mention_its_id"
       - "hook:.agents/hooks/pre-commit"
       - "workflow:.github/workflows/test-hygiene.yml#hygiene"
       - "test:tests/test_check_beans.py::test_bean_0550_invented_times_fail_before_cleanup"
@@ -110,7 +221,23 @@ invariants:
     checks:
       - "script:.agents/scripts/check_main_worktrees.py"
       - "test:tests/test_check_main_worktrees.py::test_tracked_modification_is_reported"
+      - "test:tests/test_check_main_worktrees.py::test_untracked_todo_directory_is_reported"
+      - "test:tests/test_check_main_worktrees.py::test_new_venv_after_baseline_is_reported"
       - "test:tests/test_git_guard.py::test_cwd_inside_main_worktree_blocks_mutation"
+  - id: "no-script-runs-in-main-worktrees"
+    agents_rules: []
+    status: "partial"
+    open_beans:
+      - "0578"
+    runs_at:
+      - "agent-hook"
+    checks:
+      - "script:.agents/scripts/git_guard.py"
+      - "test:tests/test_git_guard.py::test_running_a_script_in_a_main_worktree_is_refused_and_names_a_detached_worktree"
+      - "test:tests/test_git_guard.py::test_a_runner_with_a_main_worktree_as_cwd_is_refused"
+      - "test:tests/test_git_guard.py::test_read_only_fast_forward_and_install_commands_around_main_still_pass"
+      - "test:tests/test_git_guard.py::test_the_post_merge_skill_commands_pass_from_the_harness_root"
+      - "test:tests/test_git_guard.py::test_hook_refuses_a_script_run_in_a_main_worktree"
   - id: "git-safety"
     agents_rules:
       - "One worktree per agent"
@@ -203,15 +330,16 @@ invariants:
       - "test:tests/test_intent_coverage.py::test_run_flow_refuses_an_uncovered_bean_with_exit_2"
   - id: "intent-scope-lists-files-only"
     agents_rules: []
-    status: "partial"
-    open_beans:
-      - "0565"
+    status: "enforced"
+    open_beans: []
     runs_at:
       - "flow-gate"
     checks:
       - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_intent_payload_rules.py::test_shape_violations_are_refused"
       - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_intent_scope_check.py::test_directory_entry_is_a_violation"
       - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_intent_payload_rules.py::test_hub_files_give_warnings_only"
+      - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/flow/test_intent_questions.py::test_intent_stage_refuses_bare_directory_before_resolving_branch_and_accepts_regular_file"
+      - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/flow/test_intent_questions.py::test_intent_creator_main_refuses_bare_directory_and_accepts_regular_file"
       - "test:tests/test_flow_scope_files.py::test_run_flow_refuses_a_directory_scope_before_any_stage"
       - "test:tests/test_flow_scope_files.py::test_a_trailing_slash_entry_is_a_directory"
   - id: "format-before-commit"
@@ -235,6 +363,17 @@ invariants:
       - "on-demand"
     checks:
       - "test:tests/test_lowest_model.py::test_picks_smallest_family_then_lowest_effort"
+      - "test:tests/test_lowest_model.py::test_each_tier_takes_its_family"
+  - id: "tier-names-not-models"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "ci"
+    checks:
+      - "test:tests/test_tier_names_not_models.py::test_harness_docs_and_skills_name_tiers_never_models"
+      - "test:tests/test_tier_names_not_models.py::test_a_concrete_claude_or_gemini_id_in_a_doc_is_reported"
+      - "workflow:.github/workflows/test-hygiene.yml#hygiene"
   - id: "flow-concurrency"
     agents_rules:
       - "Flow concurrency & merge backfill"
@@ -244,6 +383,39 @@ invariants:
     runs_at:
       - "on-demand"
     checks: []
+  - id: "port-harness-learnings-into-hac"
+    agents_rules:
+      - "Port harness learnings into HAC"
+    status: "partial"
+    open_beans:
+      - "0887"
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/check_failure_ledger.py"
+  - id: "merges-never-hold-slots"
+    agents_rules:
+      - "Merges never hold slots"
+    status: "partial"
+    open_beans:
+      - "0886"
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/slot_keeper.py"
+  - id: "merge-queue-watcher"
+    agents_rules:
+      - "Merge-queue watcher"
+    status: "partial"
+    open_beans:
+      - "0907"
+      - "0906"
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/post_merge_prune.py"
+      - "test:tests/test_post_merge_prune.py::test_no_sweep_removes_only_the_merged_flows_files"
+      - "test:tests/test_post_merge_prune.py::test_a_bean_that_stays_open_keeps_its_intent_and_coverage"
   - id: "coordinator-failure-ledger"
     agents_rules:
       - "Coordinator failure ledger"
@@ -333,3 +505,243 @@ invariants:
     runs_at:
       - "on-demand"
     checks: []
+  - id: "quota-stopped-flows-park-with-resume-time"
+    agents_rules: []
+    status: "enforced"
+    runs_at:
+      - "ci"
+      - "flow-gate"
+    checks:
+      - "script:.agents/skills/holon_flow/scripts/run_holon_flow.py"
+      - "script:.agents/scripts/slot_keeper.py"
+      - "workflow:.github/workflows/test-hygiene.yml#hygiene"
+      - "test:tests/test_flow_state_park.py::test_a_quota_parked_checkpoint_records_parked_quota_and_the_resume_command"
+      - "test:tests/test_flow_state_park.py::test_a_checkpoint_without_quota_fields_keeps_the_failed_state"
+      - "test:tests/test_slot_keeper.py::test_a_quota_parked_resume_waits_until_resume_after_and_holds_no_slot"
+      - "test:tests/test_slot_keeper.py::test_a_quota_parked_resume_launches_from_its_checkpoint_once_resume_after_passes"
+      - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_quota_gating.py::test_fresh_probe_prints_the_runner_named_reset_and_resume_time"
+      - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_quota_gating.py::test_parked_stage_lifts_parked_quota_into_the_checkpoint"
+  - id: "batch-readiness-combined-check"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/combined_check.py"
+      - "script:.agents/scripts/pr_readiness.py"
+      - "test:tests/test_combined_check.py::test_two_prs_green_alone_but_red_together_name_the_second_as_breaking"
+      - "test:tests/test_combined_check.py::test_a_head_that_moved_since_readiness_fails_closed"
+      - "test:tests/test_pr_readiness.py::test_a_batch_of_ready_prs_is_not_ready_when_the_combined_check_is_red"
+      - "test:tests/test_pr_readiness.py::test_a_combined_check_that_cannot_run_fails_closed"
+      - "test:tests/test_combined_check.py::test_a_test_that_passes_on_rerun_is_flaky_not_red"
+      - "test:tests/test_combined_check.py::test_a_test_that_fails_again_on_rerun_stays_red_and_keeps_the_summary_and_error_lines"
+      - "test:tests/test_combined_check.py::test_a_red_base_with_green_main_ci_and_an_infra_failure_is_local_only"
+      - "test:tests/test_combined_check.py::test_a_red_base_stays_red_when_main_ci_is_not_green_or_the_failure_is_an_assertion"
+      - "test:tests/test_pr_readiness.py::test_a_flaky_test_is_named_in_the_verdict_and_the_ledger_row"
+  - id: "batch-readiness-verdict-recorded"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/batch_ledger.py"
+      - "script:.agents/scripts/pr_readiness.py"
+      - "script:.agents/scripts/main_ci_check.py"
+      - "test:tests/test_batch_ledger.py::test_a_green_batch_appends_one_ready_row_with_heads_base_and_a_clock_read_time"
+      - "test:tests/test_batch_ledger.py::test_a_red_batch_and_a_check_that_cannot_run_are_recorded_not_ready_and_the_ledger_only_grows"
+      - "test:tests/test_batch_ledger.py::test_a_sweep_of_two_prs_without_a_recorded_batch_verdict_warns"
+      - "test:tests/test_batch_ledger.py::test_a_ready_row_on_other_heads_does_not_cover_the_sweep"
+  - id: "post-merge-main-ci-verified"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/main_ci_check.py"
+      - "test:tests/test_main_ci_check.py::test_a_red_merged_head_bisects_to_the_first_red_pr_and_logs_one_critical_bean"
+      - "test:tests/test_main_ci_check.py::test_a_head_still_pending_at_the_deadline_is_not_reported_green"
+      - "test:tests/test_main_ci_check.py::test_the_post_merge_skill_runs_the_check"
+  - id: "post-merge-branches-pruned"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/post_merge_prune.py"
+      - "test:tests/test_post_merge_prune.py::test_merged_intent_and_earlier_attempts_are_deleted_locally_and_on_origin"
+      - "test:tests/test_post_merge_prune.py::test_a_branch_that_survives_deletion_fails_the_post_check"
+      - "test:tests/test_post_merge_prune.py::test_a_held_run_lock_refuses_the_intent_and_fails_closed"
+      - "test:tests/test_post_merge_prune.py::test_the_post_merge_skill_runs_the_prune_script"
+  - id: "post-merge-transients-cleaned"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/post_merge_prune.py"
+      - "script:.agents/skills/clean_workspace/scripts/clean_workspace.py"
+      - "test:tests/test_post_merge_prune.py::test_a_merged_flow_of_a_completed_bean_loses_its_todo_and_subagent_files"
+      - "test:tests/test_post_merge_prune.py::test_a_bean_that_stays_open_keeps_its_intent_and_coverage"
+      - "test:tests/test_post_merge_prune.py::test_a_refused_intent_keeps_every_todo_and_subagent_file"
+      - "test:tests/test_post_merge_prune.py::test_the_post_merge_skill_cleans_todo_and_reports_it"
+      - "test:tests/test_post_merge_prune.py::test_dry_run_lists_todo_files_without_removing_them"
+      - "test:tests/test_post_merge_prune.py::test_no_sweep_removes_only_the_merged_flows_files"
+      - "test:tests/test_post_merge_prune.py::test_the_default_run_sweeps_stale_files_and_reports_the_count"
+      - "test:tests/test_post_merge_prune.py::test_the_post_merge_skill_names_the_no_sweep_flag"
+  - id: "flow-refuses-red-base"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "flow-gate"
+    checks:
+      - "script:.agents/skills/holon_flow/scripts/flow_base_ci.py"
+      - "script:.agents/skills/holon_flow/scripts/run_holon_flow.py"
+      - "test:tests/test_flow_base_ci.py::test_a_red_main_refuses_and_names_the_failing_jobs"
+      - "test:tests/test_flow_base_ci.py::test_a_main_still_pending_at_the_deadline_refuses"
+      - "test:tests/test_flow_base_ci.py::test_the_repairs_base_flow_launches_on_a_red_base"
+      - "test:tests/test_flow_base_ci.py::test_the_exemption_needs_an_open_critical_bean"
+      - "test:tests/test_flow_base_ci.py::test_an_unreadable_base_ci_fails_closed"
+      - "test:tests/test_flow_base_ci.py::test_run_flow_refuses_a_red_base_before_any_work_on_launch_and_resume"
+      - "test:tests/test_flow_base_ci.py::test_a_red_parent_plan_branch_refuses_a_child_flow"
+      - "test:tests/test_flow_base_ci.py::test_run_flow_checks_ci_on_the_intent_base_branch"
+      - "test:tests/test_flow_base_ci.py::test_the_command_line_forwards_repairs_base_and_its_deprecated_alias"
+  - id: "tests-never-mutate-real-workspace"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/harness_root_guard.py"
+      - "script:tests/conftest.py"
+      - "test:tests/test_workspace_guard.py::test_any_mutation_of_the_real_workspace_trips_the_guard"
+      - "test:tests/test_workspace_guard.py::test_post_merge_prune_refuses_the_real_root_as_a_subprocess"
+      - "test:tests/test_workspace_guard.py::test_clean_workspace_refuses_to_run_in_the_real_harness_under_test"
+  - id: "launch-readiness-overlap"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "flow-gate"
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/launch_readiness.py"
+      - "script:.agents/skills/holon_flow/scripts/run_holon_flow.py"
+      - "test:tests/test_launch_readiness.py::test_an_open_pr_holding_a_file_is_named_and_exits_one"
+      - "test:tests/test_launch_readiness.py::test_a_gh_failure_fails_closed_with_exit_two"
+      - "test:tests/test_launch_readiness.py::test_a_local_flow_plan_touch_set_overlap_names_the_slug_and_exclude_slug_skips_it"
+      - "test:tests/test_launch_readiness.py::test_a_local_flow_without_a_plan_branch_is_read_from_its_diff"
+      - "test:tests/test_launch_readiness.py::test_run_flow_refuses_an_overlapping_launch_before_any_stage"
+      - "test:tests/test_launch_readiness.py::test_allow_overlap_and_resumes_skip_the_launch_preflight"
+      - "test:tests/test_launch_readiness.py::test_a_ratchet_files_only_config_fails_closed_while_another_pr_is_open"
+      - "test:tests/test_launch_readiness.py::test_every_config_the_engine_parser_rejects_fails_closed"
+  - id: "maintainer-reserved-paths"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "flow-gate"
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/launch_readiness_reserved.py"
+      - "script:.agents/scripts/launch_readiness.py"
+      - "script:.agents/skills/holon_flow/scripts/run_holon_flow.py"
+      - "test:tests/test_launch_readiness.py::test_cf_0206_bean_refuses_a_reserved_path_in_the_intent_scope_naming_its_bean"
+      - "test:tests/test_launch_readiness.py::test_cf_0206_bean_refuses_a_reserved_path_in_the_prototype_patch"
+      - "test:tests/test_launch_readiness.py::test_an_intent_and_patch_clear_of_reserved_paths_pass"
+      - "test:tests/test_launch_readiness.py::test_run_flow_refuses_a_reserved_path_before_any_stage_even_with_allow_overlap"
+      - "test:tests/test_launch_readiness.py::test_the_wrapper_preflight_reads_the_prototype_patch_named_by_the_slug"
+      - "test:tests/test_launch_readiness.py::test_an_unreadable_reserved_list_fails_closed"
+      - "test:tests/test_launch_readiness.py::test_the_checked_in_reserved_list_parses_and_names_existing_beans"
+  - id: "halted-pr-draft-and-comment"
+    agents_rules:
+      - "Halted PRs revert to draft with takeover comment"
+    status: "partial"
+    open_beans:
+      - "0882"
+    runs_at:
+      - "flow-gate"
+      - "ci"
+    checks:
+      - "script:apps/holon-agentic-coder/main/apps/sandbox-executor/src/sandbox_executor/flow/github/pr_halt.py"
+      - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/flow/github/test_pr_halt.py::test_hold_halted_pr_reverts_open_non_draft_and_posts_cause_comment"
+      - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/flow/github/test_pr_halt.py::test_hold_superseded_prs_reverts_and_comments_on_create_and_edit"
+      - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/flow/github/test_pr_halt.py::test_pipeline_engine_run_invokes_hold_halted_pr_on_halted_and_skips_on_approved"
+  - id: "main-requires-status-checks"
+    agents_rules: []
+    status: "enforced"
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/check_required_checks.py"
+      - "test:tests/test_check_required_checks.py::test_a_repo_without_the_rule_fails"
+      - "test:tests/test_check_required_checks.py::test_a_rule_with_an_empty_check_list_fails"
+      - "test:tests/test_check_required_checks.py::test_an_unreadable_ruleset_fails_closed"
+      - "test:tests/test_check_required_checks.py::test_the_post_merge_skill_runs_the_check"
+  - id: "launch-needs-coverage-and-full-suite"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "flow-gate"
+      - "on-demand"
+    checks:
+      - "script:.agents/skills/holon_flow/scripts/intent_coverage.py"
+      - "script:.agents/skills/holon_flow/scripts/run_holon_flow.py"
+      - "script:.agents/scripts/launch_readiness.py"
+      - "test:tests/test_intent_coverage.py::test_cf_0175_a_launch_with_no_full_suite_record_is_refused"
+      - "test:tests/test_intent_coverage.py::test_a_pending_or_failing_full_suite_record_is_refused"
+      - "test:tests/test_intent_coverage.py::test_run_flow_refuses_a_covered_bean_with_no_full_suite_record_with_exit_2"
+      - "test:tests/test_launch_readiness.py::test_cf_0180_bean_runs_the_wrappers_coverage_check_and_exits_one"
+      - "test:tests/test_launch_readiness.py::test_cf_0175_bean_refuses_an_intent_with_no_full_suite_result"
+  - id: "brief-builder-live-state"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "on-demand"
+      - "ci"
+    checks:
+      - "script:.agents/scripts/make_brief.py"
+      - "test:tests/test_make_brief.py::test_a_merged_pr_yields_a_post_merge_brief_with_the_head_slug_worktree_preamble_and_clock"
+      - "test:tests/test_make_brief.py::test_cf_0021_a_merged_pr_refuses_a_resume_brief"
+      - "test:tests/test_make_brief.py::test_cf_0176_cf_0179_a_launch_brief_lists_the_wrapper_checks_capacity_rule_and_no_base_sha"
+      - "test:tests/test_make_brief.py::test_every_check_the_wrapper_runs_has_a_brief_description"
+  - id: "compatibility-built-in"
+    agents_rules:
+      - "Compatibility built in"
+    status: "partial"
+    open_beans:
+      - "0934"
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/launch_readiness_compatibility.py"
+      - "script:.agents/scripts/launch_readiness.py"
+      - "test:tests/test_launch_readiness_compatibility.py::test_an_intent_introducing_something_new_without_a_compatibility_plan_is_refused"
+      - "test:tests/test_launch_readiness_compatibility.py::test_a_compatibility_plan_with_a_retirement_condition_passes"
+      - "test:tests/test_launch_readiness_compatibility.py::test_a_plan_without_a_retirement_condition_is_refused_naming_only_that"
+      - "test:tests/test_launch_readiness_compatibility.py::test_a_new_check_script_workflow_or_hook_in_scope_needs_a_plan"
+      - "test:tests/test_launch_readiness_compatibility.py::test_goals_that_introduce_nothing_new_need_no_plan"
+      - "test:tests/test_launch_readiness_compatibility.py::test_launch_readiness_refuses_an_unplanned_introduction_with_exit_one"
+  - id: "one-ty-version-across-repos"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/check_ty_pins.py"
+      - "test:tests/test_check_ty_pins.py::test_differing_pins_fail_and_name_every_repo"
+      - "test:tests/test_check_ty_pins.py::test_a_pin_that_is_not_an_exact_version_fails"
+      - "test:tests/test_check_ty_pins.py::test_a_repo_without_ty_is_not_yet_adopted_and_does_not_fail"
+      - "test:tests/test_check_ty_pins.py::test_an_unreadable_pyproject_fails_closed"
+      - "test:tests/test_check_ty_pins.py::test_a_target_is_read_from_freshly_fetched_origin_main_in_its_common_dir"
+      - "test:tests/test_check_ty_pins.py::test_the_post_merge_skill_runs_the_check"

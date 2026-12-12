@@ -35,8 +35,10 @@ code in this repository.
    ledger rows, audit entries, checkpoints) comes from `date -u +%Y-%m-%dT%H:%M:%SZ` (or `datetime.now(timezone.utc)`)
    at write time; never typed, estimated, rounded, copied from another record or written as local time labelled `Z`.
    Never type a timestamp: `uv run python .agents/scripts/stamp.py` prints the time (`now`), sets bean `updated_at`
-   (`touch <bean-id>`) or `created_at`/`updated_at` (`created <bean-id>`), and appends a validated ledger row with the
-   next CF id (`ledger-append <category> --failure ... --my-part ... --cost ... --rule ... --ref ...`).
+   (`touch <bean-id>`) or `created_at`/`updated_at` (`created <bean-id>`), sets `status` with `updated_at`
+   (`status <bean-id> <todo|in-progress|completed|scrapped>`), appends a dated bean note under `## Notes`
+   (`note <bean-id> "<text>"`), and appends a validated ledger row with the next CF id
+   (`ledger-append <category> --failure ... --my-part ... --cost ... --rule ... --ref ...`).
    `.agents/scripts/check_beans.py` and `check_failure_ledger.py` reject future, malformed, misordered or post-commit
    values at commit and in CI.
 
@@ -136,8 +138,9 @@ code in this repository.
 4. **No `PYTHONPATH=...` Command Style & `uv` Enforcement Everywhere**:
    - Never use, execute, or document `PYTHONPATH=... python3` or `PYTHONPATH=... python3 -c` for running scripts,
      testing, inspecting modules, or writing documentation.
-   - Always navigate to the target workspace root (`cd apps/holon-agentic-coder/main` or `cd apps/holon-coherence/main`)
-     and execute inline Python snippets using `uv run python -c "..."` or test suites using `uv run pytest`.
+   - Always navigate to the root of your own flow worktree or a throwaway detached worktree of the target repository
+     (never `apps/<repo>/main`: the command guard refuses a script run there) and execute inline Python snippets using
+     `uv run python -c "..."` or test suites using `uv run pytest`.
 
 5. **Strict Repository Separation (Target Codebases vs Metadata)**:
    - `holon-agentic-coder-ref-metadata` is the control plane harness and metadata store

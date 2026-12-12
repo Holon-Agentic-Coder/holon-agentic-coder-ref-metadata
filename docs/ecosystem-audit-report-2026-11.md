@@ -9,6 +9,11 @@
 `0458`, `0491`, `0543`, `0546`, `0558`, `0563`, `0564`, `0596`, `0601`, `0608`, `0610`, `0611`, `0612`, and existing
 beans)
 
+**Delta 2026-12-01:** HAC #458, #459, #461 and Coherence #95, #97 merged since the refresh above. They add a measurement
+script and a provider cleanup, with no structural change, so scores stay as scored. New remediation beans: `0645`
+(extended to executions and calibration artifacts), `0648` (intent scope check), `0649` (self-approval consensus
+status).
+
 ---
 
 ## 1. Executive Comparison & Scorecard

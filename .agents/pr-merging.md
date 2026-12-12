@@ -41,11 +41,43 @@ execution branch (`.../_`) so the calibration report is included in the PR diff,
 `origin`, runs `uv run python .agents/scripts/pr_readiness.py <pr_url>` to generate the fixed per-head readiness block
 (head SHA, review verdict, Stage 5 calibration state, and CI table), and pastes that block when reporting: never report
 a PR as merge-ready if the script's first line says `not ready:` (for example `not ready: CI pending` or
-`not ready: Stage 5 calibration missing`). Once `pr_readiness.py` prints `READY:`, report:
+`not ready: Stage 5 calibration missing`). Once `pr_readiness.py` prints `READY:`, and if the PR carries an on-hold
+comment from a halt, first post
+`Ready to merge: approved by consensus review, calibrated, CI green and MERGEABLE/CLEAN on head <short sha>. This supersedes the earlier on-hold comment.`
+(keep the on-hold comment; maintainer, 2026-12-09), then report:
 
 > ✅ **PR #N is approved.** The 3-agent ensemble consensus review has been posted to GitHub and Stage 5 calibration has
 > been completed and included in the PR. Please review and merge it manually at `<pr_url>` when you are ready; merging
 > before stage 5 (`holon calibrate`) has run destroys the `E-...` branch that calibration reads.
+
+**Batch readiness: combined check (bean 0725).** Each PR green on its own base does not make a batch green: on
+2026-12-05 sibling PRs broke `main` in both targets (a path-keyed ratchet allowance against a moved file; a test
+importing a module a sibling deleted). Whenever two or more PRs on one target are ready at once, and before any merge
+sweep, run the batch form of the readiness script, which merges every ready PR onto `origin/main` in a scratch worktree
+(plumbing merges, no hooks, removed afterwards) and runs the target's unit and integration suites there:
+
+```bash
+uv run python .agents/scripts/pr_readiness.py <pr> <pr> ... --repo <owner>/<target>
+```
+
+Report the batch ready only when the last line reads `BATCH READY:`. A `batch not ready:` line names the PR whose
+addition turns the suites red (bisected over the batch order), the PR that does not merge, or
+`origin/main itself is red`; fix that PR (a resume or fix flow on top of the others) before reporting any PR of the
+batch to the maintainer. The check fails closed: an unknown target, a PR head that moved since its readiness line, or
+any git failure is `batch not ready`. A single PR may run the same check with `--combined`. Every batch verdict, ready
+or not, is appended to `.agents/ledger/batch-readiness.jsonl` (repo, PR numbers and heads, base SHA, verdict, clock-read
+`recorded_at`); commit the new rows with the next harness commit so the sweep stays auditable.
+
+Before recommending any multi-PR merge list to the maintainer, enforce the recorded gate:
+
+```bash
+uv run python .agents/scripts/pr_readiness.py <pr> <pr> ... --repo <owner>/<target> --verify-sweep
+```
+
+It exits zero (`SWEEP VERIFIED`) only when every PR in the list is covered by a `BATCH READY` row on the current
+`origin/main` head SHA and exact PR head SHAs. If any PR is flagged `not-ready` or uncovered, it exits non-zero and
+separates the `Safe BATCH READY subset` from `Held / excluded` PRs; never include held or uncovered PRs in the
+maintainer's merge sweep.
 
 Branch and worktree cleanup (removal of feature branch worktrees, pruning tracking refs) must only be performed
 **after** the human confirms the merge has completed, or when the user explicitly requests cleanup.
@@ -78,3 +110,27 @@ checkpoint needing no reaction:
 merge, invoke the skill in a dedicated lowest-tier subagent (tier per [model-tiers.md](model-tiers.md)), passing it the
 PR facts (repo, number, merge commit, review id, flow worktree, calibration report path), and verify its report. Never
 run the post-merge steps inline.
+
+## Merge-queue watcher (maintainer, 2026-12-10)
+
+The merge queue is long and gets in the way, so post-merge never waits for the maintainer to say PRs merged or for the
+coordinator. A merge-queue watcher always runs:
+
+- **Who**: one dedicated lowest-tier subagent (name `merge-queue-watcher`), started by the coordinator at session start
+  and restarted whenever it stops
+  ([coordination.md](coordination.md#7a-merges-never-hold-flow-slots-maintainer-2026-12-10)).
+- **Poll**: about every 4 min, read-only `gh` on `holon-agentic-coder` and `holon-coherence`: PRs merged into `main`
+  since its last seen merge, and each repo's merge-queue length. Bean 0906 replaces the hand-rolled poll with
+  `.agents/scripts/merge_queue_watcher.py`.
+- **Batch**: every PR merged since the last poll is one batch per repo; run the `post-pr-merge` skill once per batch at
+  once (in its own lowest-tier subagent, or inline when the watcher is itself that subagent), passing the PR facts.
+- **Bean close vs note**: close a bean only when every Acceptance item is delivered; a multi-slice bean whose slice
+  merged gets a clock-read note (`stamp.py note`) naming the PR and what remains, and stays open.
+- **Prune scope**: only the merged flows' worktrees and branches (`post_merge_prune.py --pr <N> ... --no-sweep`); never
+  another flow's worktree, checkpoint or files.
+- **Commit**: bean and triage updates through `uv run python .agents/scripts/harness_commit.py "<message>" <paths...>`
+  only.
+- **Never**: merge, enqueue, dequeue, comment on or label a PR, or launch flows; backfill stays with the coordinator.
+- **Report**: one dense line to the coordinator per batch (repo, PRs, merge commits, beans closed or noted, worktrees
+  pruned) plus each poll's queue length per repo; a queue length that rises across three polls is reported as such.
+- Automatic check: tracked by bean 0907 (fail at session start when no watcher has polled within 10 min).

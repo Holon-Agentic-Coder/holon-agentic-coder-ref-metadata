@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0440
 title: "Harness pre-commit Prettier check blocks commits on unstaged files from parallel sessions"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - prettier
   - concurrency
 created_at: 2026-11-25T00:28:00Z
-updated_at: 2026-11-25T00:28:00Z
+updated_at: 2026-12-07T10:40:13Z
 ---
 
 ## Problem
@@ -52,3 +52,14 @@ Tiny: small harness shell-hook change (and corresponding hook test/doc update if
 - Harness change (`holon-agentic-coder-ref-metadata`).
 - Related: Bean `0423` (multi-session coordination), Bean `0429` (`pre_commit_check.py` `.beans/` validation), Bean
   `0002` (initial pre-commit hook setup).
+
+## Resolution
+
+Solved in harness commit `0507140` (PR `#63`) and verified on `HEAD` (`169af9d`):
+
+- `.agents/hooks/pre-commit` (installed to `.git/hooks/pre-commit` via `.agents/scripts/install_git_hooks.py`) runs
+  `npx prettier --check` strictly on staged Markdown files
+  (`git diff --cached --name-only --diff-filter=ACMR -- '*.md'`), and runs `.agents/scripts/staged_validation.py` on
+  staged blobs only (`git show :<path>`), so unstaged files left by parallel sessions no longer block commits.
+- Full-tree `npx prettier --check "**/*.md"` remains in `.github/workflows/test-hygiene.yml` for CI sweeps, while
+  `.agents/scripts/harness_commit.py` formats and commits only explicit paths under `harness_lock.py`.

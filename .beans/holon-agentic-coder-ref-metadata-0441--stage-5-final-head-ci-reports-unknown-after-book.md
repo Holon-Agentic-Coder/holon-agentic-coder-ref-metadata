@@ -10,7 +10,7 @@ tags:
   - ci
   - holon-agentic-coder
 created_at: 2026-11-25T00:28:00Z
-updated_at: 2026-11-25T00:28:00Z
+updated_at: 2026-12-09T03:48:57Z
 ---
 
 ## Problem
@@ -59,3 +59,7 @@ Small: `ci_final_head.py` + unit test, delivered via the Holon flow.
 
 - Target repo change through the Holon flow (`holon-agentic-coder`).
 - Related: Bean `0403` (`PR #272` bookkeeping gate), Bean `0401` (CI registration wait `unknown` on pushed head).
+- 2026-12-09T03:48:57Z: Audit 2026-12-09T03:41:32Z (docs/ecosystem-audit-report-2026-12-09T03-41-32Z.md): repeat on COH
+  #164 (flow coh-split-proxy-readiness, 01:04:16Z): "Stage 5 re-verification: CI on final head 864be84 is not verified
+  (CI checks were not measured on GitHub.). Not merge-ready." yet Stage 5 ended success, the wrapper exited 0 and verify
+  passed (ok, 4.1 s). The PR later merged green. The other 7 window flows read green on their final head.

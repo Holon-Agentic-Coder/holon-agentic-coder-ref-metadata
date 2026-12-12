@@ -1,11 +1,3 @@
-"""The environment a `holon flow` child process needs, built from the stored token so no one exports it by hand.
-
-A `claude-agent` container gets credentials only through `HOLON_AGENT_SETTINGS`: a JSON object whose `env` carries the
-OAuth token, plus an echo pad that keeps the token past the planner (100 character) and executor (250 character) echo
-truncation. A shell without it starts every Claude role container with no credentials, and the Stage 4 reviewers then
-exit with code 1 within seconds. The token is read, placed in the child's environment and never printed or logged.
-"""
-
 from __future__ import annotations
 
 import json
@@ -18,8 +10,7 @@ from pathlib import Path
 TOKEN_FILE = "claude-oauth-token"
 ECHO_PAD = "x" * 300
 CLAUDE_AGENTS = ("claude-agent",)
-# Where the engine keeps the token since it moved out of the plaintext file: the OS secret store, under the same
-# service and account names as `sandbox_executor.claude_keychain`.
+# why: the engine moved the token from the plaintext file into the OS secret store under these names
 KEYCHAIN_SERVICE = "holon"
 KEYCHAIN_ACCOUNT = "claude-oauth-token"
 KEYCHAIN_LOOKUP = {
@@ -27,22 +18,19 @@ KEYCHAIN_LOOKUP = {
     "linux": ("secret-tool", "lookup", "service", KEYCHAIN_SERVICE, "account", KEYCHAIN_ACCOUNT),
 }
 KEYCHAIN_TIMEOUT_SECONDS = 10
-# The default 45-minute Stage 3 budget cuts a large plan off mid-execution, and the next attempt starts over. One
-# week stands in for "no limit" until the engine takes an explicit unlimited budget.
+# why: the default 45-minute Stage 3 budget cuts a large plan off mid-run; one week stands in for "no limit"
 EXECUTE_BUDGET_VARIABLE = "HOLON_STAGE_BUDGET_EXECUTE_MINUTES"
 EXECUTE_BUDGET_MINUTES = "10080"
-# Claude Code's experimental code mode, on for every Claude run. A value the caller already set (for example "0" to
-# switch it off) is kept.
+# why: Claude Code's code mode is on for every Claude run unless the caller already set a value
 CODE_MODE_VARIABLE = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"
 CODE_MODE_DEFAULT = "1"
 
 
 class AuthRouteMissing(RuntimeError):
-    """No credentials for the requested runner; the message names exactly what is missing."""
+    pass
 
 
 def _keychain_token() -> str:
-    """The token from the OS secret store, or an empty string when there is none or the store cannot be asked."""
     argv = KEYCHAIN_LOOKUP.get(
         "darwin" if sys.platform == "darwin" else "linux" if sys.platform.startswith("linux") else ""
     )
@@ -63,7 +51,6 @@ def _keychain_token() -> str:
 
 
 def _claude_token(environ: Mapping[str, str], secrets_dir: Path) -> str:
-    """The token from the environment, then the legacy secrets file, then the OS secret store."""
     token = environ.get("CLAUDE_CODE_OAUTH_TOKEN", "").strip()
     if token:
         return token
@@ -89,7 +76,6 @@ def build_flow_env(
     environ: Mapping[str, str] | None = None,
     secrets_dir: Path | None = None,
 ) -> dict[str, str]:
-    """Return the child environment for ``agent``; raise :class:`AuthRouteMissing` when it cannot authenticate."""
     env = dict(os.environ if environ is None else environ)
     env.setdefault("PYTHONUNBUFFERED", "1")
     env.setdefault("HOLON_TOKEN_REDUCE", "0")

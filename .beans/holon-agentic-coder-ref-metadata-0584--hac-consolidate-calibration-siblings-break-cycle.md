@@ -10,7 +10,7 @@ tags:
   - modularity
   - refactor
 created_at: 2026-11-27T00:33:33Z
-updated_at: 2026-11-27T00:33:33Z
+updated_at: 2026-12-10T09:14:24Z
 ---
 
 ## Problem
@@ -58,3 +58,13 @@ alongside `flow` ↔ `flow_guard` and `flow`/`entrypoint` ↔ `review_target`.
 - Related beans: Bean `0197` (completed `calibration.py` package split), Bean `0531` (`flow` ↔ `entrypoint` and `ledger`
   ↔ `knowledge` cycles).
 - Source: 2026-11-27 architecture & source-code review (`docs/ecosystem-audit-report-2026-11.md`).
+- 2026-12-10T09:14:24Z: Drafter 2026-12-10: prototyped moving the 6 free flat siblings (calibration_diff, _ev,
+  _execution_owner, _outcome, _record, _rows) into calibration/ on HAC main c9cad497a: 23 importers rewritten, lint
+  green, the AST cycle check still finds only the one 15-module cycle, but tests fail with a runtime circular import:
+  calibration_predicted (staying flat) imports calibration.ev, which runs calibration/**init**.py -> actual ->
+  actual_evidence -> calibration.predicted -> calibration_predicted (partially initialised). calibration_self_check has
+  the same shape. So the move must take calibration_predicted (merge into calibration/predicted.py, 88+182 lines) and
+  calibration_self_check in the same slice; that needs tests/test_broad_except_ratchet.py (whole-tree ratchet, pins
+  calibration_predicted.py) and flow/stages/calibrate.py (held) -> a final solo slice. Audit gap: the ecosystem-audit
+  AST cycle detector does not add the edge to a package **init** when a module imports a submodule, so it misses cycles
+  that run through **init** re-exports (worth a bean if confirmed).

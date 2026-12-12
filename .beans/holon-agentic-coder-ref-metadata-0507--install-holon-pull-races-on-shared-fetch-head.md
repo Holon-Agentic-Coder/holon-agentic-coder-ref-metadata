@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0507
 title: "install-holon fails its main-worktree pull when a concurrent fetch rewrites the shared FETCH_HEAD"
-status: todo
+status: scrapped
 type: bug
 priority: medium
 tags:
@@ -10,7 +10,7 @@ tags:
   - post-merge
   - holon-agentic-coder
 created_at: 2026-11-26T10:40:20Z
-updated_at: 2026-11-26T21:05:39Z
+updated_at: 2026-12-05T13:00:39Z
 ---
 
 ## Problem
@@ -40,3 +40,8 @@ which points to a concurrent fetch from a running flow rewriting it mid-pull.
   retry once, or `git fetch origin main` then `git merge --ff-only origin/main`.
 - Post-merge install for PR #348 (2026-11-26) ran clean on the first attempt, after the other install (#346) had
   finished.
+
+## Resolution
+
+Scrapped as a duplicate of bean 0595, which delivered the fix (`sync_main.py`: fetch without `FETCH_HEAD` plus
+`git merge --ff-only origin/main`, used by every skill and script that ran `pull --ff-only`).

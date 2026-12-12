@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""Send a push notification through ntfy.sh (free, no account) so a long flow can tell the maintainer it has finished.
-
-The topic acts as a password: anyone who knows it can read the messages, so it is read from
-``HOLON_NTFY_TOPIC`` or ``~/.holon/secrets/ntfy-topic`` and never printed or committed. Messages stay on the ntfy server
-for a while, so keep them generic: slugs, PR numbers and verdicts only, never secrets or file contents.
-
-Usage:
-    notify_ntfy.py "Title" "Message" [--priority high] [--tags white_check_mark]
-
-When no topic is configured, or the server cannot be reached, it does nothing and exits 0, so a notification can never
-fail a flow.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -27,25 +14,22 @@ TIMEOUT_SECONDS = 10
 
 
 def read_topic() -> str | None:
-    """Return the configured topic, or None when notifications are not set up."""
     topic = os.environ.get("HOLON_NTFY_TOPIC", "").strip()
     if not topic and TOPIC_FILE.is_file():
         topic = TOPIC_FILE.read_text(encoding="utf-8").strip()
     return topic or None
 
 
-def _ascii(value: str) -> str:
-    """HTTP header values must be Latin-1; keep titles plain ASCII."""
+def _header_safe_ascii(value: str) -> str:
     return value.encode("ascii", "replace").decode("ascii")
 
 
 def notify(title: str, message: str, priority: str = "default", tags: str = "") -> bool:
-    """Publish a notification; return True when the server accepted it. Never raises."""
     topic = read_topic()
     if topic is None:
         return False
     server = os.environ.get("HOLON_NTFY_SERVER", DEFAULT_SERVER).rstrip("/")
-    headers = {"Title": _ascii(title), "Priority": priority}
+    headers = {"Title": _header_safe_ascii(title), "Priority": priority}
     if tags:
         headers["Tags"] = tags
     request = urllib.request.Request(  # noqa: S310 - fixed https server, topic from private config

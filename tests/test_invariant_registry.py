@@ -16,22 +16,22 @@ AGENTS_TEXT = (ROOT / "AGENTS.md").read_text()
 ENTRIES = registry.load_registry()
 
 
-def test_every_hard_rule_maps_to_a_registry_entry():
+def test_every_hard_rule_maps_to_a_registry_entry() -> None:
     assert registry.unmapped_hard_rules(ENTRIES, AGENTS_TEXT) == []
     assert registry.dangling_agents_rules(ENTRIES, AGENTS_TEXT) == []
 
 
-def test_every_referenced_check_exists():
+def test_every_referenced_check_exists() -> None:
     problems = [problem for entry in ENTRIES for problem in registry.entry_problems(entry)]
     assert problems == []
 
 
-def test_missing_and_partial_entries_name_an_open_bean():
+def test_missing_and_partial_entries_name_an_open_bean() -> None:
     problems = [problem for entry in ENTRIES for problem in registry.open_bean_problems(entry)]
     assert problems == []
 
 
-def test_the_registry_covers_every_maintainer_invariant():
+def test_the_registry_covers_every_maintainer_invariant() -> None:
     required = {
         "self-explaining-code",
         "clock-read-utc-timestamps",
@@ -54,17 +54,17 @@ def test_the_registry_covers_every_maintainer_invariant():
     assert required - {entry["id"] for entry in ENTRIES} == set()
 
 
-def test_entry_ids_are_unique():
+def test_entry_ids_are_unique() -> None:
     identifiers = [entry["id"] for entry in ENTRIES]
     assert len(identifiers) == len(set(identifiers))
 
 
-def test_a_new_hard_rule_without_an_entry_fails():
+def test_a_new_hard_rule_without_an_entry_fails() -> None:
     extended = AGENTS_TEXT.replace("\n---\n\n## 🚀", "\n- **Brand new rule**: something.\n\n---\n\n## 🚀", 1)
     assert "Brand new rule" in registry.unmapped_hard_rules(ENTRIES, extended)
 
 
-def test_a_removed_hard_rule_leaves_a_dangling_entry():
+def test_a_removed_hard_rule_leaves_a_dangling_entry() -> None:
     shortened = AGENTS_TEXT.replace("- **Tests**:", "- **Renamed**:", 1)
     assert registry.dangling_agents_rules(ENTRIES, shortened) == ["Tests"]
     assert "Renamed" in registry.unmapped_hard_rules(ENTRIES, shortened)
@@ -82,11 +82,11 @@ def test_a_removed_hard_rule_leaves_a_dangling_entry():
         "tool:something",
     ],
 )
-def test_a_dangling_check_is_reported(check):
+def test_a_dangling_check_is_reported(check) -> None:
     assert registry.resolve_check(check, ROOT) is not None
 
 
-def test_a_resolvable_check_passes():
+def test_a_resolvable_check_passes() -> None:
     assert registry.resolve_check("workflow:.github/workflows/test-hygiene.yml#hygiene", ROOT) is None
     assert registry.resolve_check("test:tests/test_git_guard.py::test_blocked_forms", ROOT) is None
 
@@ -100,7 +100,7 @@ def _target_entry() -> dict:
     }
 
 
-def test_target_checks_are_verified_where_the_targets_are_checked_out(tmp_path):
+def test_target_checks_are_verified_where_the_targets_are_checked_out(tmp_path) -> None:
     entry = _target_entry()
     check_file = tmp_path / "apps" / "holon-coherence" / "main" / "scripts" / "check_no_harness_references.py"
     check_file.parent.mkdir(parents=True)
@@ -112,14 +112,14 @@ def test_target_checks_are_verified_where_the_targets_are_checked_out(tmp_path):
     ]
 
 
-def test_target_checks_are_counted_as_unverified_without_a_target_checkout(tmp_path):
+def test_target_checks_are_counted_as_unverified_without_a_target_checkout(tmp_path) -> None:
     entry = _target_entry()
     assert registry.entry_problems(entry, tmp_path) == []
     assert registry.unverifiable_target_checks([entry], tmp_path) == entry["checks"]
     assert registry.unverifiable_target_checks([entry], ROOT) == [] or not (ROOT / "apps").is_dir()
 
 
-def test_a_target_check_outside_a_main_worktree_fails_even_without_the_checkout(tmp_path):
+def test_a_target_check_outside_a_main_worktree_fails_even_without_the_checkout(tmp_path) -> None:
     entry = _target_entry()
     entry["checks"] = ["script:apps/holon-coherence/feature/scripts/check_no_harness_references.py"]
     assert registry.entry_problems(entry, tmp_path) == [
@@ -128,13 +128,13 @@ def test_a_target_check_outside_a_main_worktree_fails_even_without_the_checkout(
     ]
 
 
-def test_enforced_without_a_check_and_bad_status_are_reported():
+def test_enforced_without_a_check_and_bad_status_are_reported() -> None:
     entry = {"id": "x", "status": "enforced", "runs_at": ["ci"], "checks": []}
     assert registry.entry_problems(entry, ROOT) == ["x: enforced without a check"]
     assert registry.entry_problems({"id": "y", "status": "done", "runs_at": ["ci"]}, ROOT)
 
 
-def test_missing_without_a_bean_or_with_a_completed_bean_is_reported(tmp_path):
+def test_missing_without_a_bean_or_with_a_completed_bean_is_reported(tmp_path) -> None:
     (tmp_path / "p-0001--a.md").write_text("---\nstatus: completed\n---\n")
     (tmp_path / "p-0002--b.md").write_text("---\nstatus: todo\n---\n")
     assert registry.open_bean_problems({"id": "a", "status": "missing", "open_beans": []}, tmp_path)
@@ -144,21 +144,21 @@ def test_missing_without_a_bean_or_with_a_completed_bean_is_reported(tmp_path):
     assert registry.open_bean_problems({"id": "e", "status": "enforced", "open_beans": []}, tmp_path) == []
 
 
-def test_the_loader_rejects_unsupported_syntax(tmp_path):
+def test_the_loader_rejects_unsupported_syntax(tmp_path) -> None:
     path = tmp_path / "bad.yml"
     path.write_text("invariants:\n  - id: a\n  # a comment\n")
     with pytest.raises(ValueError):
         registry.load_registry(path)
 
 
-def test_the_script_exits_zero_on_the_real_registry():
+def test_the_script_exits_zero_on_the_real_registry() -> None:
     completed = subprocess.run(
         [sys.executable, str(SCRIPT_DIR / "invariant_registry.py")], capture_output=True, text=True
     )
     assert completed.returncode == 0, completed.stderr
 
 
-def test_agents_md_and_the_registry_reference_the_installer():
+def test_agents_md_and_the_registry_reference_the_installer() -> None:
     assert ".agents/scripts/install_git_hooks.py" in AGENTS_TEXT
     assert any(
         ".agents/scripts/install_git_hooks.py" in entry.get("checks", [""])[0]
@@ -167,7 +167,7 @@ def test_agents_md_and_the_registry_reference_the_installer():
     )
 
 
-def test_installer_is_idempotent_and_installs_every_hook(tmp_path):
+def test_installer_is_idempotent_and_installs_every_hook(tmp_path) -> None:
     source = tmp_path / "source"
     source.mkdir()
     (source / "pre-commit").write_text("#!/bin/sh\nexit 0\n")
@@ -181,5 +181,5 @@ def test_installer_is_idempotent_and_installs_every_hook(tmp_path):
     assert (target / "commit-msg").stat().st_mode & 0o100
 
 
-def test_the_real_hooks_directory_resolves_inside_git():
+def test_the_real_hooks_directory_resolves_inside_git() -> None:
     assert install_git_hooks.git_hooks_directory(ROOT).name == "hooks"

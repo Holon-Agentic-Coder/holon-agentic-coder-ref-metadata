@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0430
 title: "The review-loop resolver turn has no turn budget, and a spinning test run defeats the stall budget"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - stage-4
   - holon-agentic-coder
 created_at: 2026-11-24T15:55:00Z
-updated_at: 2026-11-24T17:45:00Z
+updated_at: 2026-12-09T20:56:17Z
 ---
 
 ## Problem
@@ -52,7 +52,58 @@ failing after hours of accumulated output, which a bounded turn would have preve
 - Log a periodic heartbeat naming the live descendants while a turn is held open by tool progress, so the flow log is
   not silent for hours.
 
+## Acceptance (slice 1: the resolver turn watches its worktree)
+
+- The Stage 4 resolver turn watches its worktree, so the turn budget (HOLON_TURN_TIMEOUT_SECONDS, default 3600 s) ends a
+  resolver turn that changes no file in the worktree for that long, and the flow reports it as 'Resolver agent timed
+  out' instead of letting the turn run unbounded.
+- The resolver's command, working directory, stall budget, exit-code and quota handling and dispositions parsing are
+  unchanged, and run_turn, the executor, planner and merge-conflict-resolver turns are unchanged.
+- apps/sandbox-executor/src/sandbox_executor/flow/lazy_exports.json is byte-identical; uv run pytest and uv run task
+  lint pass.
+
+## Acceptance (slice 2: the shared agent turn watches its worktree)
+
+- Every agent turn started through run_agent_turn (the merge-conflict resolver, the Stage 3 test-fix turn and the Stage
+  3 self-explaining repair turn) watches its worktree, so the turn budget (HOLON_TURN_TIMEOUT_SECONDS, default 3600 s)
+  ends a turn that changes no file in the worktree for that long and the caller gets today's 'agent turn timed out'
+  failure verdict.
+- run_agent_turn keeps its signature, command building, working directory, stall budget and exit-code and usage-limit
+  handling, and run_turn, the Stage 4 resolver turn and the executor turn are unchanged.
+- Every existing test passes unchanged; apps/sandbox-executor/src/sandbox_executor/flow/lazy_exports.json is
+  byte-identical; uv run pytest and uv run task lint pass.
+
 ## Notes
 
 - Related: 0384 (stall budget too short for Fable), 0394 (no unnecessary waiting), 0425 (review iterations on Fable are
   slow). Target repository: holon-agentic-coder, flow `unit-suite-slowest-tests-speedup`.
+- 2026-12-09T19:57:22Z: Intent drafted: todo/intent-0430-hac-resolver-turn-watches-tree.json (slug
+  hac-resolver-turn-watches-tree; 3 files: entrypoint/review_loop.py, tests/test_review_loop_resolver.py,
+  tests/test_review_resolver_turn_budgets.py). Slice 1: the resolver run_turn gets watch_tree=repo_dir so the turn
+  budget can fire; 4 existing kwargs-pinning tests updated (baked in). Prototype on e66753a8: full uv run task test
+  14683 passed, 10 skipped; task lint green; patch todo/prototype-hac-resolver-turn-watches-tree.patch. Coverage
+  todo/intent-coverage-0430-hac-resolver-turn-watches-tree.json (None). launch_readiness: no overlap. Remaining:
+  merge-conflict-resolver turn, tool-progress reset cap, heartbeat.
+- 2026-12-09T20:06:01Z: Intent drafted: todo/intent-0430-hac-agent-turn-watches-tree.json (slug
+  hac-agent-turn-watches-tree; 2 files: entrypoint/conflict_resolver.py, new tests/test_agent_turn_watches_tree.py).
+  Slice 2: run_agent_turn (callers: conflict resolver, Stage 3 test-fix turn, self-explaining repair turn) passes
+  watch_tree=repo_dir. Prototype on e66753a8: full uv run task test 14684 passed, 10 skipped; task lint green; patch
+  todo/prototype-hac-agent-turn-watches-tree.patch. Coverage todo/intent-coverage-0430-hac-agent-turn-watches-tree.json
+  (None); slice-1 coverage file updated to exclude slice-2 items (still None). Disjoint from slice 1. launch_readiness:
+  no overlap.
+- 2026-12-09T20:30:51Z: PR #733 (https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/733), head
+  8b7ea0e53e433ee5695dcb5a2efef3adef64cf07, consensus approved, calibrated
+  (plans/I-1796846382-hac-resolver-turn-watches-tree/P-1796846431-CLA-CO5.5_calibration.md), model claude-opus-5-5,
+  MERGEABLE/CLEAN
+- 2026-12-09T20:45:23Z: PR #735 (https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/735), head
+  21fb33abc92e1904d0764d061abb98fda4e69803, approved (3/3 reviewers, consensus), calibrated
+  (plans/I-1796846907-hac-agent-turn-watches-tree/P-1796846939-CLA-CO5.5_calibration.md), CI success, MERGEABLE/CLEAN,
+  model claude-opus-5-5 on claude-agent
+
+## Resolution
+
+Delivered via [PR #733](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/733) (resolver turn watches its
+worktree) and [PR #735](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/735) (shared agent turn watches
+its worktree).
+
+Merged into `main`: PR #733 (`54cd196`), PR #735 (`024f1f5`).

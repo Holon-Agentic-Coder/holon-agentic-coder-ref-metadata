@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0543
 title: "Derive flow/lazy_exports.py from the flow modules instead of hand-editing a hub file"
-status: todo
+status: completed
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - admission
   - holon-agentic-coder
 created_at: 2026-11-26T21:10:00Z
-updated_at: 2026-11-27T15:55:01Z
+updated_at: 2026-12-05T10:06:01Z
 ---
 
 ## Problem
@@ -62,3 +62,20 @@ current table byte for byte.
 - A test regenerates the map and asserts it equals the committed file; adding a function to a flow module without
   regenerating fails the test with the command to run.
 - Admission ignores the generated file when computing overlap.
+
+## Flow log
+
+- parked 2026-12-04T05:16:35Z: flow hac-derive-lazy-exports (intent I-1796360994-hac-derive-lazy-exports, Stages 1-2
+  done, runner claude-agent/claude-opus-5-5) refused at Stage 3 admission: blocked by PR #574
+  (hac-ci-gate-core-workflows) on `apps/sandbox-executor/src/sandbox_executor/flow/lazy_exports.py`; resume from
+  checkpoint `apps/holon-agentic-coder/flow-hac-derive-lazy-exports/.holon/flow/checkpoint-hac-derive-lazy-exports.json`
+  (with --checkpoint, --no-wait-on-overlap) when PR #574 merges. Intent: todo/intent-0543-hac-derive-lazy-exports.json;
+  log: todo/flow-hac-derive-lazy-exports.log.
+- resumed 2026-12-04T05:28:49Z: blocker PR #574 merged 2026-12-04T05:19:31Z; flow resumed from checkpoint (claude-agent
+  claude-opus-5-5, --no-wait-on-overlap).
+
+## Resolution
+
+Delivered via [HAC PR #579](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/579) (`9bcdb8d855`), merged
+2026-12-05: the flow package lazy-export map is derived from the flow modules with a regeneration test instead of hand
+edits. all 5 stages completed, `pr_readiness.py --record` = `READY` (consensus, calibration and CI gates ok).

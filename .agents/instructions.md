@@ -22,6 +22,14 @@ system safety, and clean documentation. Follow these core guidelines in every se
 6. **Finish More Than You Start**: Always prioritise resuming, unblocking, and finishing existing in-flight, parked, or
    halted beans ahead of starting new work; when a flow breaks mid-stage, manually kick off its resume until all 5
    stages complete (see [coordination.md](coordination.md)).
+7. **Build In Backward and Forward Compatibility (maintainer, 2026-12-10)**: anything new (tool, gate, check, file
+   format, schema, API, CLI flag, script, ledger field) is introduced side by side with what it replaces. It is backward
+   compatible (old callers, open PRs, running flows, older checkpoints and ledgers keep working) and forward compatible
+   (old readers tolerate the new form). Both run until the new one is clean; the old one retires only in a later slice,
+   once its stated retirement condition is met. Never add and remove in the same slice. Example: ty runs beside mypy in
+   every repository, and mypy retires only once ty is clean and blocking (bean 0933). Every intent that introduces
+   something new states its compatibility plan in its assumptions or constraints
+   ([coordination.md](coordination.md#7a-merges-never-hold-flow-slots-maintainer-2026-12-10)).
 
 ---
 
@@ -76,13 +84,13 @@ system safety, and clean documentation. Follow these core guidelines in every se
     higher-level model runs out of credit, session quota, or rate-limit allowance, automatically fall back to the next
     lower model tier that has credit and continue the flow or review loop from the current stage/branch without
     restarting completed stages:
-    - **Claude (`claude-agent` / Claude Code)**: `claude-opus-5-5` $\rightarrow$ `claude-sonnet-4-6` $\rightarrow$
-      `claude-haiku-4-5`.
-    - **Antigravity (`antigravity-agent` in `holon` CLI)**: `gemini-4-neon` $\rightarrow$ `gemini-4-argon` $\rightarrow$
-      `gemini-4-hydrogen` $\rightarrow$ `gemini-3.8-flash` (default to `gemini-4-neon` for all Holon coding tasks until
-      tokens run out).
-    - **Antigravity (`invoke_subagent` in AGY runtime)**: `Model: "inherit"` / `"pro"` $\rightarrow$ `"flash"`
-      $\rightarrow$ `"flash_lite"`.
+    - **Every runner**: top $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the runner at time of use per
+      [model-tiers.md](model-tiers.md) (`lowest_model.py --tier`/`--ladder`; `--probe holon --runner <runner>` for the
+      `holon` CLI).
+    - **Antigravity (`antigravity-agent` in `holon` CLI)**: the probe cannot rank its codenamed models and exits 1;
+      follow the "Default Holon coding model" hard rule in [AGENTS.md](../AGENTS.md) for this runner.
+    - **AGY `invoke_subagent`**: `Model: "inherit"` first, then the same tier ladder with the tool's `Model` options
+      passed as `--candidates`.
     - **No Cross-Runner Switch** (maintainer, 2026-11-23): if an entire runner's ladder is exhausted or stuck (e.g.
       Claude OAuth session limit), stay on that runner's ladder and ask the maintainer before switching `--agent`
       between `antigravity-agent` and `claude-agent`. Never switch on your own; report and wait for the go-ahead.

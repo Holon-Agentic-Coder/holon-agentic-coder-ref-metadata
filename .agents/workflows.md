@@ -18,11 +18,24 @@ Filename pattern: `.beans/<prefix><id>--<slug>.md` e.g.
   highest integer ID, increment by 1, and zero-pad to 4 digits (e.g. `0034`). Agents never pick the ID by hand: run
   `uv run python .agents/scripts/new_bean.py "<title>" [--type bug] [--priority high] [--tag x]`, which takes the
   harness lock, allocates the next ID, writes the skeleton with a clock-read timestamp and prints the path.
+- **Bean layout**: a `todo` or `in-progress` bean keeps its acceptance under one top-level `## Acceptance` heading that
+  holds list items only (no sub-headings, prose, or dated launch/progress notes). Beans from `0761` on also carry
+  `## Notes`, `## Acceptance` and `## Resolution` in that order, with at least one acceptance item. `check_beans.py`
+  enforces this at commit (`harness_commit.py`) and in CI.
+- **Bean notes**: add a launch, progress or status note with
+  `uv run python .agents/scripts/stamp.py note <bean-id> "<text>"`. It appends `- <clock-read UTC stamp>: <text>` at the
+  end of `## Notes` and sets `updated_at`; never anchor a hand edit on `## Resolution` or `## Acceptance`. Bean ids are
+  accepted short (`0760`) or full (`holon-agentic-coder-ref-metadata-0760`, with or without the slug). Change a bean's
+  status with `uv run python .agents/scripts/stamp.py status <bean-id> <todo|in-progress|completed|scrapped>`, which
+  sets `status` and a clock-read `updated_at`; never hand-edit either field.
 - **Committing harness files**: on the shared harness branch commit only through
   `uv run python .agents/scripts/harness_commit.py "<message>" <paths...>`. It takes an exclusive lock
   (`.git/harness-commit.lock`), waits for an empty index, formats Markdown with prettier, stages only the named files,
   validates the staged blobs (beans, audits, failure ledger; never the working tree), commits, and pushes (pull --rebase
-  on rejection). It refuses `main`, directories and an empty path list, and unstages on every failure.
+  on rejection). Only the beans being committed are content-checked (fields, timestamps, layout); id sequencing and
+  duplicates run over every indexed bean, and an untracked bean file (another agent's in-flight id) holds its id without
+  being validated, so it never blocks your commit. It refuses `main`, directories and an empty path list, and unstages
+  on every failure.
 - `<slug>` is the lowercased, hyphenated title, truncated to 50 characters with no trailing hyphen.
 - The ID comes from the **filename**; it is not a front matter field. The `# <full id>` line at the top of the front
   matter is a cosmetic comment.
@@ -92,8 +105,8 @@ branch and ledger record the next one consumes (see invariant 8 in [rules.md](ru
   **pre-merge** stage: merging consumes the `E-...` branch it reads (Bean 0054). Push the dedicated `/calibrated`
   branch, and for Pull Requests, also merge/fast-forward the calibration commit into the PR head branch and push so that
   the calibration report is included in the PR diff and lands on `main` when merged.
-- **Document**: Add notes inside the task file explaining how the task was resolved, including the intent, plan, and
-  execution branch names.
+- **Document**: Add notes inside the task file (`stamp.py note`) explaining how the task was resolved, including the
+  intent, plan, and execution branch names.
 - **Post-merge** (on detecting the human's merge of a target repository PR; harness PRs are exempt): close the delivered
   bean(s) with a summary, refresh the triage generator and regenerate the matrix, and recommend the next set of
   concurrently runnable beans (disjoint touch sets, dependencies honoured) to the maintainer. See the Post-Merge
@@ -109,12 +122,13 @@ across model tiers, use `holon flow <intent.json> --from-stage <stage>` or `--ch
   **Claude** and **Antigravity**), automatically fall back to the next lower model tier that still has credit and
   **continue the flow from the current stage** (reusing the already-created `I-.../_`, `P-.../_`, or `E-.../_` branch
   rather than starting over):
-  - **Claude (`claude-agent`)**: `claude-opus-5-5` $\rightarrow$ `claude-sonnet-4-6` $\rightarrow$ `claude-haiku-4-5`.
-  - **Antigravity (`antigravity-agent` CLI)**: `gemini-4-neon` $\rightarrow$ `gemini-4-argon` $\rightarrow$
-    `gemini-4-hydrogen` $\rightarrow$ `gemini-3.8-flash` (default to `gemini-4-neon` for all Holon coding tasks until
-    tokens run out).
-  - **Antigravity (`invoke_subagent`)**: `Model: "inherit"` / `"pro"` $\rightarrow$ `"flash"` $\rightarrow$
-    `"flash_lite"`.
+  - **Every runner**: top $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the runner at time of use per
+    [model-tiers.md](model-tiers.md) (`lowest_model.py --tier`/`--ladder`; `--probe holon --runner <runner>` for the
+    `holon` CLI).
+  - **Antigravity (`antigravity-agent` in `holon` CLI)**: the probe cannot rank its codenamed models and exits 1; follow
+    the "Default Holon coding model" hard rule in [AGENTS.md](../AGENTS.md) for this runner.
+  - **AGY `invoke_subagent`**: `Model: "inherit"` first, then the same tier ladder with the tool's `Model` options
+    passed as `--candidates`.
   - **No Cross-Runner Switch** (maintainer, 2026-11-23): if the runner's whole ladder is exhausted or stuck, stay on
     that runner's ladder and ask the maintainer before switching `--agent` between `antigravity-agent` and
     `claude-agent`. Never switch on your own; report and wait for the go-ahead.

@@ -11,7 +11,7 @@ tags:
   - decomposition
   - holon-agentic-coder
 created_at: 2026-11-25T04:02:00Z
-updated_at: 2026-11-25T05:45:00Z
+updated_at: 2026-12-04T02:39:53Z
 ---
 
 ## Problem
@@ -64,3 +64,17 @@ Small: guard in `flow/stages/execute.py` + unit test, delivered via the Holon fl
   stopped until someone relaunches it by hand.
 - Proposed change 3 (scope lists files) has no home in the harness today. The rule exists only in Claude Code's private
   memory, so the Antigravity session that wrote the 0407 intent could not see it (Bean 0459).
+
+## Acceptance Criteria
+
+- [ ] `ExecuteStage.admit_and_refresh_plan` skips `admission_stage_failure` when
+      `precheck.decision == DECISION_DECOMPOSED` and `_sub_intent_depth_error(context)` is `None` while still calling
+      `plan_refresh_stage_failure` and keeping `flow/stages/execute.py <= 430` lines.
+- [ ] Hermetic unit tests in `apps/sandbox-executor/tests/flow/stages/test_decomposition.py` verify decomposed parent
+      admission bypass and non-decomposed admission, and `uv run pytest`, `uv run task lint`, and
+      `scripts/check_module_budgets.py` pass with self-explaining code.
+
+## Resolution
+
+- **2026-12-04 (`hac-split-parent-skip-admission`):** stale pre-Stage-3 plan deleted after 21 HAC PR merges
+  (`#542`..`#567`); ready to restart from `693f81789` once Docker is up (intent & coverage files kept in `todo/`).

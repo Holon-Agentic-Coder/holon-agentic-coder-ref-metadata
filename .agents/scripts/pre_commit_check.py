@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Pre-commit credential leakage and ephemeral scratch file detector (Bean 0110).
-
-Scans staged git files (or explicit file paths) for:
-1. Disallowed ephemeral scratch paths (tmp/*, *.tmp, *.log, .index/*).
-2. Secret credential patterns (Google AI API keys AIza..., GitHub PATs ghp_/github_pat_/gho_,
-   OpenAI keys sk-..., Anthropic keys sk-ant-...).
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -35,7 +27,6 @@ DISALLOWED_PATH_GLOBS: tuple[str, ...] = (
 
 
 def get_staged_files(repo_root: Path | None = None) -> list[str]:
-    """Return relative file paths currently staged in git."""
     cmd = ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR"]
     proc = subprocess.run(
         cmd,
@@ -50,7 +41,6 @@ def get_staged_files(repo_root: Path | None = None) -> list[str]:
 
 
 def is_disallowed_scratch_path(rel_path: str) -> str | None:
-    """Return matching disallowed glob pattern if rel_path is an ephemeral scratch file."""
     normalized = rel_path.replace("\\", "/").removeprefix("./")
     for pattern in DISALLOWED_PATH_GLOBS:
         if fnmatch(normalized, pattern):
@@ -59,7 +49,6 @@ def is_disallowed_scratch_path(rel_path: str) -> str | None:
 
 
 def scan_file_for_secrets(file_path: Path, display_path: str | None = None) -> list[str]:
-    """Scan a single file line-by-line for credential patterns."""
     findings: list[str] = []
     label = display_path or str(file_path)
     if not file_path.exists() or not file_path.is_file():
@@ -78,11 +67,6 @@ def scan_file_for_secrets(file_path: Path, display_path: str | None = None) -> l
 
 
 def audit_paths(paths: list[str], repo_root: Path | None = None) -> tuple[list[str], list[str]]:
-    """Audit a list of relative or absolute paths for disallowed scratch files and secrets.
-
-    Returns:
-        Tuple of (path_violations, secret_violations).
-    """
     base = repo_root or Path.cwd()
     path_violations: list[str] = []
     secret_violations: list[str] = []

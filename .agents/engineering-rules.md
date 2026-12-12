@@ -82,4 +82,6 @@ sizing. Moved verbatim from `AGENTS.md`.
     show (full text: rule 5 in [rules.md](rules.md)). Machine directives (shebangs, encoding lines, `# noqa`, `# type:`,
     `# pragma`, `# fmt:`, shellcheck) stay. Every intent the coordinator writes carries this sentence in its goal: "Code
     is self-explaining: no docstrings and no comments except '# why:' comments that record a reason the code cannot
-    show." The review flags a docstring or a non-`# why:` explanatory comment added in the diff as an Important finding.
+    show." Self-doc or comment-removal intents also state that every non-obvious rationale must be kept as `# why:` and
+    execution notes / PR bodies must report counts of reasons kept as `# why:` vs deleted as shown by the code. The
+    review flags a docstring or a non-`# why:` explanatory comment added in the diff as an Important finding.

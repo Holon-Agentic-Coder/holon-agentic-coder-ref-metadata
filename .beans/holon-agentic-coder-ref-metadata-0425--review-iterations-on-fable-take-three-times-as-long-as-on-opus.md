@@ -10,7 +10,7 @@ tags:
   - models
   - holon-agentic-coder
 created_at: 2026-11-24T12:58:00Z
-updated_at: 2026-11-24T12:58:00Z
+updated_at: 2026-12-09T11:04:41Z
 ---
 
 ## Problem
@@ -46,3 +46,19 @@ of Stage 4 time per flow.
 
 - Related: Bean 0407 (full re-review when nothing reviewable changed), Bean 0384 (stall budget cuts long-thinking
   models).
+- 2026-12-09T11:04:41Z: Audit 2026-12-09T11:01:04Z: Stage 2 plan on claude-fable-5-2 took 651-1,073 s (median about 826
+  s, six window flows). The four flows launched at 05:57Z on claude-opus-5-5 planned in 168.5-215.7 s (median 185.0 s),
+  about 4x faster, with intents of similar size (one module named per change). Review turns: opus reviewers finished in
+  17.4-18.0 min, against 14-24 min on fable for iteration 1.
+
+## Update (2026-12-01T07:36:03Z audit): Opus 5.5 vs Fable 5.2, same day, same engine
+
+| Step (flows of 2026-12-01)     | claude-fable-5-2 (median, n) | claude-opus-5-5 (median, n)     |
+| :----------------------------- | :--------------------------- | :------------------------------ |
+| Stage 2 planner turn           | 14.4 min (4: 12.0–28.7)      | about 3.6 min (5: 3.1–5.3)      |
+| Stage 4 full reviewer pass     | 19.2 min (3 full: 14.4–24.5) | about 6 min (5: 3.1–7.0)        |
+| Review iterations to consensus | 2 (PR #101), 12 (PR #96)     | 1–2 (PRs #465–#469, #102, #103) |
+
+- Opus figures for #465, #468, #469 and Coherence #102 are derived from commit times (no flow log kept, bean 0412).
+  Planner and reviewer turns are 3–4 times faster on Opus with no extra review iterations; no defect escaped review on
+  either model in this window. Still the maintainer's decision.

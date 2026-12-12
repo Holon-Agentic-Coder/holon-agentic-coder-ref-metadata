@@ -10,7 +10,7 @@ tags:
   - docker
   - secrets
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-11-27T01:17:18Z
+updated_at: 2026-12-05T10:06:03Z
 ---
 
 ## Problem
@@ -94,3 +94,20 @@ characterisation expectations were updated (`test_container_launch_characterisat
 bean stays `in-progress` for the remaining scope: container resource limits (`--memory`, `--cpus`, `--pids-limit`) and
 `--read-only` rootfs, `local_llm` modes, `git.py` `--` terminators, and the `Dockerfile` installer pin with SHA256
 verification (excluded in `todo/intent-coverage-0532.json`).
+
+## Flow outcome 3 (2026-12-03, PR #490)
+
+- **Slice 3 ([PR #490](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/490),
+  `542ff14a8c6a245d68890e0718c39a23317bf3a4` at `2026-12-03T03:15:27Z`):** `pr_readiness.py 490 --record` = `READY`
+  (`APPROVED` on `42a37523`, `18/18` CI `SUCCESS`, calibrated at
+  `plans/I-1796266195-hac-docker-resource-limits/P-1796266219-ANA-G4N-2_calibration.md`), adding default Docker
+  `--memory`, `--cpus`, and `--pids-limit` flags in `launcher/containers.py` with tests in
+  `tests/test_container_resource_limits.py` and updated golden argvs in `test_container_launch_characterisation.py`;
+  pruned worktree `flow-hac-docker-resource-limits`. AC 1 (`--memory`, `--cpus`, `--pids-limit`, and
+  `/tmp/intent.json:ro`) is now complete; bean stays `in-progress` for remaining `local_llm` config modes, `git.py` `--`
+  terminators, and `Dockerfile` SHA256 pin.
+
+- Progress (`2026-12-05T10:05:49Z`): [HAC PR #589](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/589)
+  (`067067b4d7`) (`hac-container-hardening`, READY) merged 2026-12-05: both Dockerfile base images pinned to OCI index
+  digests with tests keeping every external FROM digest-pinned. Remaining: `local_llm` config file modes, `git.py` `--`
+  terminators, and verifying any remote installer by pinned version and SHA256 if still present.

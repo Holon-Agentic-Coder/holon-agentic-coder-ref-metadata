@@ -2,298 +2,123 @@
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import json
 import os
-import re
-import shlex
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-FLOW_SCRIPT = "run_holon_flow.py"
-FLOW_SCRIPT_PATH = ".agents/skills/holon_flow/scripts/run_holon_flow.py"
-OPTIONS_WITH_VALUE = frozenset(
-    {"--target-worktree", "--agent", "--model", "--from-stage", "--checkpoint", "--bean", "--overlap-poll-seconds"}
+from harness_shell import utc_now
+from slot_keeper_holds import (
+    bean_status,
+    checkpoint_path,
+    first_overlap,
+    flow_argv,
+    flow_files,
+    flow_log_path,
+    hold_reason,
+    intent_failure,
+    live_holders,
+    open_blocker,
+    ordered,
+    parked_holders,
+    paths_overlap,
+    plan_touch_set,
+    pull_request_holders,
+    quota_resume_after,
+    scope_of,
+    slug_of,
+    touch_set_in_plan,
 )
-DEFAULT_CAP = 8
-DEFAULT_AGENT = "antigravity-agent"
-DEFAULT_MODEL = "gemini-4-neon"
-DEFAULT_TARGET_WORKTREE = "apps/holon-agentic-coder/main"
+from slot_keeper_queue import (
+    CLOSED_BEAN_STATUSES,
+    DEFAULT_AGENT,
+    DEFAULT_CAP,
+    DEFAULT_MODEL,
+    DEFAULT_TARGET_WORKTREE,
+    FLOW_SCRIPT,
+    FLOW_SCRIPT_PATH,
+    OPTIONS_WITH_VALUE,
+    STAMP_FORMAT,
+    TOUCH_SET_HEADING,
+    Entry,
+    Environment,
+    Holder,
+    PassResult,
+    flow_key,
+    live_flow_keys,
+    parse_queue,
+    read_queue,
+    stamp,
+    write_queue,
+)
+
+__all__ = [
+    "CLOSED_BEAN_STATUSES",
+    "DEFAULT_AGENT",
+    "DEFAULT_CAP",
+    "DEFAULT_MODEL",
+    "DEFAULT_REPOS",
+    "DEFAULT_TARGET_WORKTREE",
+    "Entry",
+    "Environment",
+    "FLOW_SCRIPT",
+    "FLOW_SCRIPT_PATH",
+    "HEARTBEAT_LIMIT_SECONDS",
+    "Holder",
+    "OPTIONS_WITH_VALUE",
+    "PassResult",
+    "STAMP_FORMAT",
+    "TOUCH_SET_HEADING",
+    "TRIGGER_POLL_SECONDS",
+    "append_log",
+    "bean_status",
+    "build_parser",
+    "check_heartbeat",
+    "checkpoint_path",
+    "fetch_open_pr_files",
+    "first_overlap",
+    "flow_argv",
+    "flow_files",
+    "flow_finished_since",
+    "flow_key",
+    "flow_log_path",
+    "heartbeat_problem",
+    "hold_reason",
+    "intent_failure",
+    "last_pass_time",
+    "launch_detached",
+    "list_process_lines",
+    "live_flow_keys",
+    "live_holders",
+    "loop_forever",
+    "main",
+    "open_blocker",
+    "ordered",
+    "parked_holders",
+    "parse_queue",
+    "pass_once",
+    "paths_overlap",
+    "plan_touch_set",
+    "pull_request_holders",
+    "quota_resume_after",
+    "read_queue",
+    "run_pass",
+    "scope_of",
+    "slug_of",
+    "stamp",
+    "state_snapshot",
+    "touch_set_in_plan",
+    "write_queue",
+]
+
+
 DEFAULT_REPOS = ("Holon-Agentic-Coder/holon-agentic-coder", "Holon-Agentic-Coder/holon-coherence")
 HEARTBEAT_LIMIT_SECONDS = 120
 TRIGGER_POLL_SECONDS = 5
-CLOSED_BEAN_STATUSES = frozenset({"completed", "scrapped"})
-TOUCH_SET_HEADING = "## Touch Set"
-STAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-
-
-@dataclass(frozen=True)
-class Entry:
-    bean: str
-    intent_path: str
-    kind: str = "new"
-    checkpoint: str | None = None
-    blocked_by: tuple[str, ...] = ()
-    target_worktree: str = DEFAULT_TARGET_WORKTREE
-    own_pr: int | None = None
-
-
-@dataclass(frozen=True)
-class Holder:
-    label: str
-    files: frozenset[str]
-
-
-@dataclass
-class PassResult:
-    timestamp: str
-    live: int
-    cap: int
-    launched: list[str] = field(default_factory=list)
-    held: list[tuple[str, str]] = field(default_factory=list)
-
-    def log_line(self) -> str:
-        launched = ",".join(self.launched) or "-"
-        held = " ".join(f"{bean}:{reason}" for bean, reason in self.held) or "-"
-        return f"{self.timestamp} live={self.live} cap={self.cap} launched={launched} held={held}"
-
-
-@dataclass
-class Environment:
-    root: Path
-    process_lines: Callable[[], list[str]]
-    open_pr_files: Callable[[], dict[int, list[str]]]
-    launch: Callable[[list[str], Path, Path], None]
-    now: Callable[[], datetime]
-    agent: str = DEFAULT_AGENT
-    model: str = DEFAULT_MODEL
-    cap: int = DEFAULT_CAP
-
-
-def utc_now() -> datetime:
-    return datetime.now(UTC)
-
-
-def stamp(moment: datetime) -> str:
-    return moment.strftime(STAMP_FORMAT)
-
-
-def parse_queue(text: str) -> list[Entry]:
-    data = json.loads(text)
-    rows = data["queue"] if isinstance(data, dict) else data
-    return [
-        Entry(
-            bean=str(row["bean"]),
-            intent_path=row["intent_path"],
-            kind=row.get("kind", "new"),
-            checkpoint=row.get("checkpoint"),
-            blocked_by=tuple(str(bean) for bean in row.get("blocked_by", [])),
-            target_worktree=row.get("target_worktree", DEFAULT_TARGET_WORKTREE),
-            own_pr=row.get("own_pr"),
-        )
-        for row in rows
-    ]
-
-
-def read_queue(path: Path) -> list[Entry]:
-    if not path.exists():
-        return []
-    return parse_queue(path.read_text())
-
-
-def write_queue(path: Path, entries: Iterable[Entry]) -> None:
-    rows = [
-        {key: value for key, value in vars(entry).items() if value not in (None, ())}
-        | {"blocked_by": list(entry.blocked_by)}
-        for entry in entries
-    ]
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(rows, indent=2) + "\n")
-    temporary.replace(path)
-
-
-def flow_key(line: str) -> str | None:
-    if FLOW_SCRIPT not in line:
-        return None
-    try:
-        tokens = shlex.split(line)
-    except ValueError:
-        return None
-    positional, checkpoint = None, None
-    start = next((index for index, token in enumerate(tokens) if token.endswith(FLOW_SCRIPT)), None)
-    if start is None:
-        return None
-    index = start + 1
-    while index < len(tokens):
-        token = tokens[index]
-        if token in OPTIONS_WITH_VALUE:
-            if token == "--checkpoint" and index + 1 < len(tokens):
-                checkpoint = tokens[index + 1]
-            index += 2
-            continue
-        if not token.startswith("--") and positional is None:
-            positional = token
-        index += 1
-    return positional or checkpoint
-
-
-def live_flow_keys(lines: Iterable[str]) -> set[str]:
-    return {key for key in map(flow_key, lines) if key}
-
-
-def scope_of(intent_path: Path) -> list[str]:
-    return list(json.loads(intent_path.read_text()).get("scope", []))
-
-
-def slug_of(intent_path: Path) -> str:
-    return str(json.loads(intent_path.read_text()).get("slug", intent_path.stem))
-
-
-def plan_touch_set(root: Path, slug: str) -> set[str]:
-    files: set[str] = set()
-    for plan in root.glob(f"apps/*/flow-{slug}/plans/*/P-*.md"):
-        if plan.name.endswith("_calibration.md"):
-            continue
-        files |= touch_set_in_plan(plan.read_text())
-    return files
-
-
-def touch_set_in_plan(text: str) -> set[str]:
-    section = text.split(TOUCH_SET_HEADING, 1)
-    if len(section) < 2:
-        return set()
-    body = re.split(r"^## ", section[1], maxsplit=1, flags=re.MULTILINE)[0]
-    return set(re.findall(r"^\s*[-*]\s+`([^`]+)`", body, flags=re.MULTILINE))
-
-
-def flow_files(root: Path, intent_path: Path) -> set[str]:
-    resolved = intent_path if intent_path.is_absolute() else root / intent_path
-    if not resolved.exists():
-        return set()
-    return set(scope_of(resolved)) | plan_touch_set(root, slug_of(resolved))
-
-
-def paths_overlap(first: str, second: str) -> bool:
-    return first == second or fnmatch.fnmatch(first, second) or fnmatch.fnmatch(second, first)
-
-
-def first_overlap(files: Iterable[str], holders: Iterable[Holder]) -> tuple[str, str] | None:
-    for holder in holders:
-        for held in sorted(holder.files):
-            for mine in sorted(files):
-                if paths_overlap(mine, held):
-                    return mine, holder.label
-    return None
-
-
-def intent_failure(root: Path, entry: Entry) -> str | None:
-    path = Path(entry.intent_path)
-    resolved = path if path.is_absolute() else root / path
-    if not resolved.exists():
-        return "check:intent-missing"
-    try:
-        scope = scope_of(resolved)
-    except (json.JSONDecodeError, OSError):
-        return "check:intent-unreadable"
-    if not scope:
-        return "check:scope-empty"
-    if any(item.endswith("/") for item in scope):
-        return "check:scope-has-directory"
-    if entry.kind == "resume" and not (entry.checkpoint and (root / entry.checkpoint).exists()):
-        return "check:checkpoint-missing"
-    return None
-
-
-def open_blocker(root: Path, entry: Entry) -> str | None:
-    for bean in entry.blocked_by:
-        status = bean_status(root, bean)
-        if status not in CLOSED_BEAN_STATUSES:
-            return bean
-    return None
-
-
-def bean_status(root: Path, bean: str) -> str | None:
-    for path in sorted((root / ".beans").glob(f"*-{bean}-*.md")):
-        match = re.search(r"^status:\s*(\S+)", path.read_text(), flags=re.MULTILINE)
-        if match:
-            return match.group(1).strip("\"'")
-    return None
-
-
-def flow_argv(environment: Environment, entry: Entry) -> list[str]:
-    argv = [
-        "uv",
-        "run",
-        "python",
-        FLOW_SCRIPT_PATH,
-        entry.intent_path,
-        "--target-worktree",
-        entry.target_worktree,
-        "--agent",
-        environment.agent,
-        "--model",
-        environment.model,
-        "--no-wait-on-overlap",
-    ]
-    if entry.kind == "resume":
-        return [*argv, "--checkpoint", str(entry.checkpoint)]
-    return [*argv, "--bean", entry.bean]
-
-
-def flow_log_path(environment: Environment, entry: Entry) -> Path:
-    intent = Path(entry.intent_path)
-    resolved = intent if intent.is_absolute() else environment.root / intent
-    slug = slug_of(resolved) if resolved.exists() else entry.bean
-    return environment.root / "todo" / f"flow-{slug}.log"
-
-
-def parked_holders(environment: Environment, entries: list[Entry], live_keys: set[str]) -> list[tuple[Entry, Holder]]:
-    return [
-        (entry, Holder(f"parked:{entry.bean}", frozenset(flow_files(environment.root, Path(entry.intent_path)))))
-        for entry in entries
-        if entry.kind == "resume" and entry.intent_path not in live_keys
-    ]
-
-
-def live_holders(environment: Environment, keys: set[str]) -> list[Holder]:
-    return [
-        Holder(f"live:{Path(key).stem}", frozenset(flow_files(environment.root, Path(key)))) for key in sorted(keys)
-    ]
-
-
-def pull_request_holders(pr_files: dict[int, list[str]], entry: Entry) -> list[Holder]:
-    return [Holder(f"pr:{number}", frozenset(files)) for number, files in pr_files.items() if number != entry.own_pr]
-
-
-def hold_reason(
-    environment: Environment,
-    entry: Entry,
-    live_keys: set[str],
-    launched_count: int,
-    reserved: list[Holder],
-    pr_holders: list[Holder],
-) -> str | None:
-    if entry.intent_path in live_keys or entry.checkpoint in live_keys:
-        return "already-live"
-    if len(live_keys) + launched_count >= environment.cap:
-        return "cap"
-    blocker = open_blocker(environment.root, entry)
-    if blocker:
-        return f"blocked_by:{blocker}"
-    failure = intent_failure(environment.root, entry)
-    if failure:
-        return failure
-    overlap = first_overlap(flow_files(environment.root, Path(entry.intent_path)), [*reserved, *pr_holders])
-    return f"overlap:{overlap[0]}:{overlap[1]}" if overlap else None
-
-
-def ordered(entries: list[Entry]) -> list[Entry]:
-    return sorted(entries, key=lambda entry: entry.kind != "resume")
 
 
 def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult, list[Entry]]:

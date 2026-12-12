@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0626
 title: "new_bean.py omits Acceptance Criteria section causing run_holon_flow pre-flight exit 2"
-status: todo
+status: completed
 type: bug
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - beans
   - preflight
 created_at: 2026-11-27T10:55:04Z
-updated_at: 2026-11-27T10:56:02Z
+updated_at: 2026-12-07T10:40:13Z
 ---
 
 ## Notes
@@ -37,8 +37,20 @@ updated_at: 2026-11-27T10:56:02Z
 
 ## Acceptance Criteria
 
-- [ ] `uv run python .agents/scripts/new_bean.py` emits a `## Acceptance Criteria` section in every newly generated bean
-      file.
-- [ ] `uv run pytest` passes for harness script tests verifying the new skeleton and acceptance-heading validation.
+- [x] `uv run python .agents/scripts/new_bean.py` emits a `## Acceptance` section in every newly generated bean file
+      (standardised from `## Acceptance Criteria` in `bd24e40` to satisfy `check_beans.py` / `intent_coverage.py`).
+- [x] `uv run pytest` passes for harness script tests verifying the new skeleton and acceptance-heading validation.
 
 ## Resolution
+
+Solved in harness commit `bd24e40` (bean `0750`) and verified on `HEAD` (`169af9d`):
+
+- `.agents/scripts/new_bean.py` (`skeleton()`) emits a top-level `## Acceptance` section between `## Notes` and
+  `## Resolution` in every generated bean file.
+- `.agents/scripts/check_beans.py` (`LAYOUT_FROM = 761`, invoked on staged blobs by
+  `.agents/scripts/staged_validation.py` at pre-commit) enforces top-level `## Acceptance` with items in
+  `todo`/`in-progress` beans, and `.agents/skills/holon_flow/scripts/intent_coverage.py` accepts `## Acceptance`
+  headings.
+- Verified by
+  `tests/test_harness_commit.py::test_new_bean_skeleton_has_a_top_level_acceptance_section_between_notes_and_resolution`,
+  `tests/test_harness_commit.py::test_new_bean_skeleton_is_valid_and_clock_stamped`, and `tests/test_check_beans.py`.

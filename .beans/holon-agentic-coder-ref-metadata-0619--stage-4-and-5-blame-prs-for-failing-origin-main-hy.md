@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0619
 title: "Stage 4 and 5 blame PRs for failing origin/main hygiene baseline and withdraw approvals"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - ci
   - holon-agentic-coder
 created_at: 2026-11-27T07:49:17Z
-updated_at: 2026-11-27T16:18:16Z
+updated_at: 2026-12-01T03:50:32Z
 ---
 
 ## Notes
@@ -50,6 +50,10 @@ updated_at: 2026-11-27T16:18:16Z
 - parked 2026-11-27 (`stage4-main-baseline-guard`): halted in Stage 3 after 2 re-plans on omitted
   `flow/lazy_exports_review.py` (`CF-0067`); expanded intent scope upfront to all 11 modules and queued behind Bean
   `0607` (`lazy_exports_review.py`) and Bean `0535` (`flow/review/loop.py`).
+- parked 2026-12-01 (`stage4-main-baseline-guard`, resumed 2026-12-01T00:24:00Z): resume from checkpoint refused at
+  Stage 3 admission by the executor, which found the plan tip (`P-1795823749-ANA-G4N`, cut from `47fab56d1`) stale
+  against origin/main (`148b0c90c`) and not a descendant. Worktree, branches and checkpoint kept; re-cut from
+  origin/main needed (CF-0061).
 
 ## Acceptance Criteria
 
@@ -63,3 +67,24 @@ updated_at: 2026-11-27T16:18:16Z
   `uv run pytest`, `uv run task lint` passes, and self-explaining code invariant holds.
 
 ## Resolution
+
+Delivered via [PR #462](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/462) and merged into `main`
+(`d70cb875`):
+
+- **Key Architectural Deliverables**: `flow/review/main_baseline_guard.py` checks `origin/main`'s `hygiene`/`unit`
+  status before Stage 4/5 syncs it into an approved PR and before `FIND-CI` routing; inherited failures are classified
+  `blocked_on: "main-baseline-failing"` (`ci_failure_routing.py`) instead of PR defects; `consensus_withdrawal.py` stops
+  a broken `main` from withdrawing existing consensus; the resolver is not dispatched onto unrelated `main` modules.
+- **Verification & Tests**: `tests/flow/review/test_main_baseline_guard.py` plus additions to
+  `test_ci_failure_routing.py`, `test_loop.py`, `test_sync_points.py`, `test_consensus_withdrawal.py`. PR head
+  `ba5a17e4` CI green (unit on macOS and Ubuntu, integration, hygiene, workspace survival, CodeQL). Merge-commit CI:
+  `Test - Unit` and `Test - Stress` green.
+- **Holon Flow Traversal**: all 5 stages completed (intent, plan, execute, review at consensus APPROVED on `de664ef2`,
+  calibrate `ev=45.54`). `pr_readiness.py --record`: consensus=ok, calibration=ok, pipeline=ok; no outstanding gates.
+
+Acceptance criteria: all three items delivered.
+
+## Flow status
+
+- parked 2026-11-30T23:15:26Z: flow `stage4-main-baseline-guard` stopped on antigravity-agent quota (RESOURCE_EXHAUSTED,
+  resets ~2026-12-03T10:53Z); resume from checkpoint. No PR open.

@@ -10,7 +10,7 @@ tags:
   - holon-agentic-coder
   - concurrency
 created_at: 2026-11-23T15:20:54Z
-updated_at: 2026-11-26T22:58:29Z
+updated_at: 2026-12-09T14:42:29Z
 ---
 
 ## Problem
@@ -41,6 +41,12 @@ reason in its log.
 ## Notes
 
 - Related: Bean 0360 (duplicate P- branch after an interrupted plan stage), Bean 0385 (empty flow log).
+- 2026-12-09T14:42:29Z: Audit 2026-12-09T14:37:43Z (docs/ecosystem-audit-report-2026-12-09T14-37-43Z.md): a second
+  wrapper RESUME of hac-timing-rerun-pr-own-paths (bean 0428) started at 13:02:30Z while the first run was still in
+  Stage 3 (pid 52455). The engine lock refused it ("another holon flow run holds intent") after the wrapper had spent
+  7.1 s of preflight (runner-image, base-ci, prerequisites) and printed a "Flow execution stopped ... resume manually"
+  block into the live flow log. The engine lock works; the wrapper should read the run lock first and exit with a
+  one-line "already running" without writing a stop/resume block.
 
 ## Occurrence (2026-11-24, bean 0387)
 

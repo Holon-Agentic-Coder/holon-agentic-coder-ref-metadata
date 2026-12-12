@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+from harness_shell import git
+
+REMOTE_MAIN = "refs/remotes/origin/main"
+FETCH_REFSPEC = f"+refs/heads/main:{REMOTE_MAIN}"
+FETCH_ATTEMPTS = 5
+MERGE_ATTEMPTS = 2
+RETRY_SECONDS = 2.0
+LOCK_CONTENTION = (
+    "cannot lock ref",
+    ".lock': file exists",
+    "unable to create",
+    "unable to update local ref",
+    "another git process seems to be running",
+)
+
+
+class SyncError(RuntimeError):
+    pass
+
+
+def is_lock_contention(output: str) -> bool:
+    lowered = output.lower()
+    return any(marker in lowered for marker in LOCK_CONTENTION)
+
+
+def fetch_main(
+    repo: Path | str,
+    attempts: int = FETCH_ATTEMPTS,
+    delay: float = RETRY_SECONDS,
+    sleep: Callable[[float], object] = time.sleep,
+) -> None:
+    for attempt in range(1, attempts + 1):
+        done = git(repo, "fetch", "--no-write-fetch-head", "origin", FETCH_REFSPEC)
+        if done.returncode == 0:
+            return
+        output = done.stderr + done.stdout
+        if attempt == attempts or not is_lock_contention(output):
+            raise SyncError(f"git fetch origin main failed: {output.strip()}")
+        sleep(delay * attempt)
+
+
+def fast_forward(
+    repo: Path | str,
+    attempts: int = MERGE_ATTEMPTS,
+    delay: float = RETRY_SECONDS,
+    sleep: Callable[[float], object] = time.sleep,
+) -> None:
+    for attempt in range(1, attempts + 1):
+        done = git(repo, "merge", "--ff-only", REMOTE_MAIN)
+        if done.returncode == 0:
+            return
+        output = done.stderr + done.stdout
+        if attempt == attempts or not is_lock_contention(output):
+            raise SyncError(f"git merge --ff-only origin/main failed: {output.strip()}")
+        sleep(delay * attempt)
+
+
+def head_of(repo: Path | str, ref: str) -> str:
+    return git(repo, "rev-parse", ref).stdout.strip()
+
+
+def sync_main_worktree(repo: Path | str, sleep: Callable[[float], object] = time.sleep) -> str:
+    branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    if branch != "main":
+        raise SyncError(f"{repo} is on {branch or 'no branch'!r}, not main; restore it before syncing")
+    fetch_main(repo, sleep=sleep)
+    fast_forward(repo, sleep=sleep)
+    if head_of(repo, "HEAD") != head_of(repo, REMOTE_MAIN):
+        raise SyncError(f"{repo} is not identical to origin/main after the fast-forward")
+    return head_of(repo, "HEAD")
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Fast-forward main worktrees to origin/main without reading the shared FETCH_HEAD."
+    )
+    parser.add_argument("worktrees", nargs="+", type=Path)
+    args = parser.parse_args(argv)
+    failed = False
+    for worktree in args.worktrees:
+        try:
+            print(f"{worktree}: {sync_main_worktree(worktree)[:12]}")
+        except SyncError as error:
+            print(error, file=sys.stderr)
+            failed = True
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,734 @@
+{
+  "overrides": {
+    "0798": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 7 / 9: Redaction & Determinism (9.4 / 9.5)",
+      "notes": "READY PR #652 (`c8ace989`, APPROVED 3/3, 18/18 CI green, calibrated): prevents `redaction.py` masking `-v` bind-mount container paths on keyword suffixes."
+    },
+    "0799": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 10 / 12: Antigravity Telemetry (8.1 / 8.1)",
+      "notes": "In-flight flow (`hac-stream-json-tool-call-counts`): tally per-turn stream-JSON tool-call/error events so `tool_call_failure_rate` stops showing `NOT_MEASURED`."
+    },
+    "0713": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 2: HAC Modularity (8.6, gap 0.9)",
+      "notes": "Slices 1–10 merged (`#663`, `#667` latest); Slice 12 (`PR #670`) READY; Slices 11 (`#673`) & 13 (`#671`) active (`<3%` target; `224` wrappers)."
+    },
+    "0802": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 8 / 12: Stage 5 Cancel Rerun (9.7 / 8.2)",
+      "notes": "Active flow (`PR #664`): re-trigger cancelled `Merged-head CI` runs mid-poll instead of waiting full `1800 s` budget and aborting."
+    },
+    "0807": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 7 / 8 / 11 / 12: Harness Main CI & Preflight",
+      "notes": "New (`15-57-19Z` audit): ignore `schedule` workflow runs & pre-step `steps: []` runner-capacity cancels in `main_ci_check.py` / `flow_base_ci.py` (`0806` root cause)."
+    },
+    "0808": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 8 / 11 / 12: Harness Base-CI Pending Budget",
+      "notes": "New (`15-57-19Z` audit): complete `0803` harness half — update `flow_base_ci.py` `600 s -> 1200 s` (`HOLON_BASE_CI_PENDING_SECONDS`) + resume starting-base grace."
+    },
+    "0810": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 12: Stage 4 DiffGate Reuse (8.2, gap 1.3)",
+      "notes": "New (`15-57-19Z` audit): skip re-running 3-reviewer ensemble in `loop_iteration.py` when `diff_gate_holds` on `PENDING_CI` resume / CI retries (`~72m` churn) + configurable CI wait budget."
+    },
+    "0809": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 8 / 12: HAC Base-CI Schedule Filter (9.7 / 8.2)",
+      "notes": "New (`15-57-19Z` audit): exclude `schedule` workflow suites from `ci_head_checks.probe_head_checks` / `base_ci_gate.py` on `origin/main`."
+    },
+    "0771": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 10 / 12: Stage 4 Review Auditability (8.1)",
+      "notes": "In-flight flow (`hac-terminal-review-iteration`): include prior review iterations' findings and resolver dispositions in the terminal GitHub PR review."
+    },
+    "0797": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Aspect 10 / 12: Stage 3 Ratchet Diagnostics (8.1 / 8.1)",
+      "notes": "READY PR #654 (`0ce7c19b`, APPROVED 3/3, 18/18 CI green, calibrated): labels ratchet vs scan-root files clearly in Stage 3 overlap refusals."
+    },
+    "0530": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 4 / 6: Coherence Clean Code & Seams (9.4 / 9.4)",
+      "notes": "COH PR #151 (`e3cbfe3a`) merged & superseded #148 closed; COH PR #153 (`82c36d0f`, `experimental/` package move) is READY (12/12 CI green); CLI arg parsing cleanup remains."
+    },
+    "0386": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 7: Verification & Determinism (9.4)",
+      "notes": "HAC PR #644 (`5c6cb3a9`, `test_backgrounded_sleep` timeout) READY / awaiting post-merge sync onto `98aa0409`; serial review-test order dependence & docs remain."
+    },
+    "0747": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 3: Complexity (HAC 9.4, gap 0.1)",
+      "notes": "Active Slice 5a (`PR #672`, Stage 5 running); `check_no_harness_references.py` nesting 5 & `22` `PLR0913`/`PLR0915` `# noqa` escapes remain."
+    },
+    "0533": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 4 / 6: Clean Code & Seams (8.9 / 8.9)",
+      "notes": "PR #638 (`8cd3911d`) removed `sys.version_info >= (3, 12)` and scoped `HOLON_AGENT_PROVIDER`; `_support_legacy_repo_dir`, `HOLON_AGENT_KEY`/`plan_support` `os.environ`, & 56-module mypy baseline remain."
+    },
+    "0767": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 12: Loop Efficiency (8.1, gap 1.4)",
+      "notes": "Halted in Stage 2 (`plan_touch_set_missing` after 90 s planner stall kill); awaits maintainer go-ahead to drop `P-1796606795` and resume with `HOLON_TURN_STALL_SECONDS=600`."
+    },
+    "0796": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 11 / 12: Harness Launch Readiness (9.4 / 8.1)",
+      "notes": "Audit `07-21-49Z` confirmed pre-`0796` launches parked `34.7m` on PR #634; check `whole_tree_ratchets.json` in `launch_readiness.py` before Stage 1 launch."
+    },
+    "0795": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 11 / 12: Flow PR Lifecycle (9.4 / 8.1)",
+      "notes": "Automate reverting halted non-draft PRs back to draft (`gh pr ready --undo`) and posting an on-hold comment referencing the superseding PR (`HAC #622`/`COH #148/#149` now closed)."
+    },
+    "0790": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 11: COH Self-Improvement (9.1, gap 0.4)",
+      "notes": "Audit #1 recommendation (`07-21-49Z`): Coherence `held_out_pass_at_1` stays saturated at `1.0 (35/35)` on `20a311a7`; add new real open-defect tasks."
+    },
+    "0792": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 11 / 12: Post-Merge Prune Automation (8.1)",
+      "notes": "`post_merge_prune.py` `--supersedes` / renamed `-v2` slug matching + `--close-superseded` (stale `COH #148/#149`, `HAC #622` now closed manually)."
+    },
+    "0793": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 12: Stage 4 Quota Efficiency (8.1 / 8.7)",
+      "notes": "Skip wasted `chore(review)` CI heads on Stage 4 `FAILED` quota aborts & reuse surviving `APPROVED` reviewers."
+    },
+    "0794": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 11 / 12: Harness Launch Readiness (9.4 / 8.1)",
+      "notes": "Verify `Proposed companions`, split-sibling symbol refs, & Stage 1 `assumption_*` schema in `launch_readiness.py` (`CF-0146..0149`)."
+    },
+    "0384": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 8 / 12: Stage 2 & Review Stall Budget (8.2)",
+      "notes": "Slice 1c v2 (`PR #668`, `container_env` `HOLON_AGENT` + `budget_limits`) Stage 5 calibrated; Slice 2 Stage 4 review-loop stall non-iteration-counting remains."
+    },
+    "0811": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 10 / 12: Live Antigravity Tool Telemetry (8.3 / 8.2)",
+      "notes": "New (`15-57-19Z` audit): capture real `agy 1.5.25` stream-JSON lines so `0799` `tool_call_count` / `tool_call_failure_rate` stop emitting `null`."
+    },
+    "0812": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Aspect 2: Shallow-Wrapper Ratchet (8.6, gap 0.9)",
+      "notes": "New (`15-57-19Z` audit): tighten `scripts/check_shallow_wrappers.py` `310` ceiling after `#662/#665` regressed `222 -> 224`."
+    },
+    "0800": {
+      "priority": "**P0**",
+      "impact": "Medium",
+      "sizing": "XS",
+      "domain": "Aspect 9 / 11: Harness Audit Accuracy (9.5 / 9.4)",
+      "notes": "New from `07-21-49Z` audit: restrict `measure_agent_loop.py` `skip_review_commit_mentions` `--grep` scan to last `window=50` commits (stops `7` stale historical matches)."
+    },
+    "0791": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 11 / 12: Harness Self-Improvement (9.4 / 8.1)",
+      "notes": "Audit `07-21-49Z`: `6/6` PRs batch-certified, while detached `hac-measure-s2` remains; enforce `--verify-sweep` open-PR check, prune leaked worktrees, fix `4->8` cap doc."
+    },
+    "0403": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 12: Loop Efficiency (HAC 8.1, COH 8.7)",
+      "notes": "Audit `07-21-49Z`: bookkeeping/sync fell `42.6% -> 34.8%` (`24/69`) with `0` cancels; `Analyze (python)` (`93s–132s`) & remaining COH gate still gate Stage 5."
+    },
+    "0383": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 12: Loop Efficiency / Stage 5 (8.1 / 8.7)",
+      "notes": "Audit `07-21-49Z`: `6/6` S5 runs `<=3.25m`, yet calibration-only heads still wait `81.7s–130.7s` exclusively for `Analyze (python)` (`93s–132s`)."
+    },
+    "0775": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 12: Harness Pre-Flight (8.1, gap 1.4)",
+      "notes": "Automate remaining `launch_readiness.py` checks from `CF-0134..CF-0149` (image freshness, parked touch sets, prettier pinning); `4/4` post-`02:35Z` launches clean."
+    },
+    "0739": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 11 / 12: Stage 5 Self-Improvement (9.4 / 8.1)",
+      "notes": "AC4 complete on COH (`#145`); HAC slice 2 (read PR state before merged-head CI/conflict push) unblocked now `HAC #631` (`0443` v2) merged."
+    },
+    "0636": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 10: HAC Observability (8.1, gap 1.4)",
+      "notes": "Largest HAC telemetry regression (`07-21-49Z`): `903` pending ledger fragments (`10,436` rows); blocked only on maintainer configuring `HOLON_LEDGER_BOT_TOKEN`."
+    },
+    "0620": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 10: COH Observability (7.8, gap 1.7)",
+      "notes": "Largest Coherence gap (`1.7`): `261` pending fragments (`2,510` rows) + `16` chronological inversions; blocked on `HOLON_LEDGER_BOT_TOKEN`."
+    },
+    "0746": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Aspect 2: HAC Modularity (8.4, gap 1.1)",
+      "notes": "Largest structural HAC modularity gap: `17` non-test modules `>350L` (`15` `>400L`; `turns.py` `891L`, `local_llm`, `review_ensemble` first); needs budget auth or re-scope."
+    },
+    "0531": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Aspect 1: HAC Architecture (8.9, gap 0.6)",
+      "notes": "PR #642 (`de54ca82`, Slice 9) replaced `ExecutionRun` 5-mixin inheritance with composition; sole remaining `15`-module `flow <-> entrypoint` SCC (`flow` hub `fan_in=160`) & pure `FlowContext` remain."
+    },
+    "0412": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 10: Observability & Audit Logs (8.1 / 7.8)",
+      "notes": "PR #651 (`98aa0409`) landed per-reviewer `elapsed_seconds` logging & serialization; Stage 3 LLM/pytest split, git push, & target PR merge step timings remain."
+    },
+    "0637": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 2: COH Modularity (9.3, gap 0.2)",
+      "notes": "COH holds `5` stale module-budget overrides (`9` shrinkable); needs maintainer budget authorization before flow launch."
+    },
+    "0537": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 2: HAC Modularity (8.4, gap 1.1)",
+      "notes": "Retire HAC's legacy re-export shims, `6` stale budget overrides (`10` shrinkable), and `conftest` allowlist."
+    },
+    "0379": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Aspect 1 / 4: HAC Architecture & Clean Code (8.9 / 8.9)",
+      "notes": "PR #626 moved `runners/__init__.py`; only `flow/__init__.py` logic remains to complete zero-logic `__init__.py` invariant."
+    },
+    "0223": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "L",
+      "domain": "Aspect 4 / 6: Clean Code & Seams (8.9 / 8.9)",
+      "notes": "Audit HAC's `75` direct `os.getenv` reads and CLI flag overlap into unified `env_registry` resolution."
+    },
+    "0270": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 6: HAC Extensibility (8.9, gap 0.6)",
+      "notes": "Replace hardcoded runner model tables with dynamic per-harness model discovery."
+    },
+    "0759": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 7: Verification (HAC 9.4, gap 0.1)",
+      "notes": "Measure `test_flakiness_rate` and `patch_to_verdict_latency_seconds` (`NOT_MEASURED` in `07-21-49Z` audit) to lift HAC Verification `9.4 -> 9.5+`."
+    },
+    "0748": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Aspect 10: Observability & Tokens (8.1, gap 1.4)",
+      "notes": "PR #621 merged token capture (`tokens_median` now `132,132.0` on `4.8%` HAC / `88,117.0` on `9.1%` COH); keep open for Claude spend-limit AC2 verification."
+    },
+    "0714": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Aspect 11: Self-Improvement Calibration (HAC 9.4)",
+      "notes": "Calibration anchor merged; keep open for AC2 observation until HAC `ev_error_median` (`12.825` in `07-21-49Z`) drops `< 5`."
+    },
+    "0629": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 10: Observability & Tokens (8.1)",
+      "notes": "PR #641 (`85164a08`, Slice 3) rendered `actual.tokens` & `actual.duration_seconds` in `CalibrationReport`; `FlowContext`/checkpoint token & wall-time persistence remains."
+    },
+    "0772": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Aspect 10: Ledger Hygiene (8.1)",
+      "notes": "Stop Stage 4 writing duplicate reviewer and finding rows to `executions.jsonl` on each iteration."
+    },
+    "0777": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 12: Stage 4 Loop Efficiency (7.4)",
+      "notes": "Merge moved PR base into branch before Stage 4 resolver runs so GitHub merge-ref CI failures reproduce locally."
+    },
+    "0630": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Aspect 11 / 12: Flow Self-Recovery (`finish-more`)",
+      "notes": "Tracks invariant `finish-more-than-you-start`: make `holon flow` self-recover and auto-resume broken stages without halting."
+    },
+    "0255": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Aspect 12: Stage 4 Streaming Resolvers (7.4)",
+      "notes": "Launch per-issue resolvers as pipeline/review failures stream in instead of waiting for full-suite completion."
+    },
+    "0404": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Aspect 12: CI Timing Gate Flake (7.4)",
+      "notes": "Stop 600s `macos-latest` timing ceiling failing PRs on runner variance alongside `0403` and `0405`."
+    },
+    "0405": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 12: Test Suite Pipeline Time (7.4)",
+      "notes": "Prune slow redundant unit tests inflating Stage 4/5 CI wait times (`docs/ecosystem-audit-report` loop bottleneck)."
+    },
+    "0400": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 12: Slowest CI Jobs (7.4)",
+      "notes": "Shorten the slowest CI workflow jobs setting Stage 4/5 wait latency across every flow."
+    },
+    "0408": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 12: Pre-Push Local Gate (7.4)",
+      "notes": "Run CI hygiene/lint checks locally before every push so formatting/hygiene misses stop costing full CI pipelines."
+    },
+    "0409": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 12: No-Op Review Skip (7.4)",
+      "notes": "Skip redundant ensemble re-reviews after resolver rejects findings or makes zero code edits."
+    },
+    "0410": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 12: Conflict Magnet Removal (7.4)",
+      "notes": "Remove generated README/env doc conflict magnets that serialize unrelated concurrent flows."
+    },
+    "0414": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Aspect 11 / 12: Mid-Turn Scope Guard (9.2 / 7.4)",
+      "notes": "Catch out-of-touch-set edits during the executor turn instead of wasting Stage 3 after completion."
+    },
+    "0418": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 12: Re-Plan Preservation (7.4)",
+      "notes": "Preserve passing execution commits on touch-set expansion and decompose re-plan failures cleanly."
+    },
+    "0590": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 11: Flow-Generated Intents (9.2)",
+      "notes": "Eliminates manual intent-drafting churn (`CF-0148`/`CF-0149` class) by deriving intents from beans inside the flow."
+    },
+    "0589": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Aspect 11: Intent Coverage Gate",
+      "notes": "Completes invariant `intent-covers-bean-acceptance` check coverage in `intent_coverage.py`."
+    },
+    "0591": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 11: Split-Flow Coverage Ledger",
+      "notes": "Single ledger and bounded exclusions across split bean slices (`CF-0035` / `intent-coverage`)."
+    },
+    "0592": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 11 / 12: Automated Slot Keeper (9.2 / 7.4)",
+      "notes": "Drive 8-slot flow backfill and unlaunchable queue reasons deterministically via `slot_keeper.py`."
+    },
+    "0593": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 11: Intent Assumptions & Risks",
+      "notes": "Tighten schema assumption/risk validation in flow-generated intents (`0590`)."
+    },
+    "0562": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 11: Harness Invariant Umbrella",
+      "notes": "Umbrella: back every `.agents/invariants.yml` hard rule with an automated CI/hook check."
+    },
+    "0566": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 11: Tool-Enforced Git Safety",
+      "notes": "Completes `git-safety` invariant checks beyond prompt preambles (`git_guard.py` / hooks)."
+    },
+    "0575": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 11: Registry Check Gaps",
+      "notes": "Close remaining `missing` / `partial` rows in `.agents/invariants.yml` (`sole-change-path`, `flow-concurrency`, `self-improvement-audit`, etc.)."
+    },
+    "0579": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Aspect 11: Clock-Read Timestamp Tooling",
+      "notes": "Complete `stamp.py` coverage across any remaining hand-edited record sites."
+    },
+    "0581": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 11: Shared Harness Writer",
+      "notes": "Eliminate shared-branch index collisions via `harness_commit.py` enforcement."
+    },
+    "0774": {
+      "priority": "**P1**",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Aspect 11 / 12: Audit Sweep Subset Check",
+      "notes": "Teach `main_ci_check.py` to accept green merged subsets of recorded batches cleanly."
+    },
+    "0391": {
+      "priority": "**P2**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 12: Ledger Sync Conflicts",
+      "notes": "Settle ledger-only merge conflicts mechanically after overlap waits."
+    },
+    "0392": {
+      "priority": "**P0**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 12: Resolver Historical Plans Guard (8.2)",
+      "notes": "Active flow v3 (`--supersedes 669`, 7-file scope incl. `plan_paths.py` after `CF-0152` `flow -> entrypoint` cycle ratchet)."
+    },
+    "0395": {
+      "priority": "**P2**",
+      "impact": "Medium",
+      "sizing": "L",
+      "domain": "Aspect 12: Overlap Pre-Execution",
+      "notes": "Execute Stage 3 work while waiting on an overlapping PR instead of idling."
+    },
+    "0396": {
+      "priority": "**P2**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 8 / 12: Detached Flow Lifetimes",
+      "notes": "Ensure every flow wrapper/process stays cleanly detached from driver subagent lifecycle."
+    },
+    "0381": {
+      "priority": "**P2**",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Aspect 8 / 12: Token-Reduction Resume Guard",
+      "notes": "Prevent bare `holon flow` resume leaving incompatible token-reduction `cache_control.ttl` active."
+    },
+    "0390": {
+      "priority": "**P2**",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Aspect 11 / 12: Single-Checkpoint Lock",
+      "notes": "Ensure exclusive checkpoint/bean locking against duplicate concurrent launches."
+    },
+    "0411": {
+      "priority": "**P2**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 11: Contradiction-Free Instructions",
+      "notes": "Reconcile harness guidance contradictions on runner switching, model ladders, and file sizes."
+    },
+    "0413": {
+      "priority": "**P2**",
+      "impact": "Medium",
+      "sizing": "L",
+      "domain": "Aspect 4 / 11: Reviewer Finding Feedforward",
+      "notes": "Feed recurring Stage 4 reviewer findings back into planner and executor prompts."
+    },
+    "0416": {
+      "priority": "**P2**",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Aspect 8 / 12: Run-247 Quota Reset Parsing",
+      "notes": "Fix relative quota reset tail scanning, seconds parsing, and keychain watcher lookup."
+    },
+    "0420": {
+      "priority": "**P1**",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Aspect 8 / 12: Mid-Run PR Merge Exit (9.7 / 8.1)",
+      "notes": "PR #646 (`d417af94`, Slice 1 `CancelledReruns` merged-PR guard) merged; remaining missing-branch guard in `flow/review/loop.py` and `flow/stages/execute.py` stays open."
+    },
+    "0735": {
+      "priority": "**P2**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 11 / 12: Pre-Existing Failure Triage",
+      "notes": "Inform planner and executor which failures are pre-existing on `main` and out of scope."
+    },
+    "0153": {
+      "priority": "**P2**",
+      "impact": "Medium",
+      "sizing": "XL",
+      "domain": "Aspect 5: Self-Explaining Code Sweep (at 9.8 / 9.6)",
+      "notes": "Target repos already exceed 9.5 (HAC `9.8`, COH `9.6`); sweep remaining non-`# why:` prose only on settled packages (`open_beans` in `invariants.yml`)."
+    },
+    "0181": {
+      "priority": "**P2**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 10: Canonical Ledger Branch Leaf",
+      "notes": "Keep `/_` strictly on branch refs and never inside ledger IDs."
+    },
+    "0340": {
+      "priority": "**P2**",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Aspect 2: Strict 200-Line Module Ceiling",
+      "notes": "Draft policy decision on stepping module budget ceiling toward 200L without overrides."
+    },
+    "0388": {
+      "priority": "**P2**",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Aspect 10: Stale Reporting Accuracy",
+      "notes": "Fix `bean-progress` stale `Halted` reporting while live containers run and automate triage freshness."
+    },
+    "0394": {
+      "priority": "**P2**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 12: Wait-Elimination Epic",
+      "notes": "Tracking umbrella for `0395`, `0400`, `0403` pipeline wait elimination."
+    },
+    "0402": {
+      "priority": "**P2**",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Aspect 8 / 12: Live-Flow-Safe Rebuilds",
+      "notes": "Keep post-merge image rebuilds isolated from running or starting flow containers."
+    }
+  },
+  "out_of_audit_scope": {
+    "0141": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "M",
+      "domain": "Out of Audit Scope (Local LLM)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): host vMLX prefill/decode tuning."
+    },
+    "0142": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "L",
+      "domain": "Out of Audit Scope (Local LLM)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): local Qwen3.8 vs Flash-Next benchmark."
+    },
+    "0215": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Out of Audit Scope (Issues Migration)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): beans-to-GitHub-Issues importer."
+    },
+    "0216": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "M",
+      "domain": "Out of Audit Scope (Issues Migration)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): `holon flow` GitHub Issues integration."
+    },
+    "0217": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Out of Audit Scope (Issues Migration)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): Coherence GitHub Issues labels/import."
+    },
+    "0218": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "M",
+      "domain": "Out of Audit Scope (Issues Migration)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): harness skill port & retirement."
+    },
+    "0317": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "M",
+      "domain": "Out of Audit Scope (Issues Migration)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): GitHub Projects v2 kanban board."
+    },
+    "0435": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "M",
+      "domain": "Out of Audit Scope (dev-env)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): dev-env dotfiles/Ansible improvements."
+    },
+    "0451": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "M",
+      "domain": "Out of Audit Scope (dev-env)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): dev-env CI bookkeeping gate."
+    },
+    "0350": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "M",
+      "domain": "Out of Audit Scope (Experimental Flag)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): experimental Claude Code mode flag."
+    },
+    "0352": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "M",
+      "domain": "Out of Audit Scope (Webhook Stopgap)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): `gh webhook forward` stopgap."
+    },
+    "0512": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "M",
+      "domain": "Out of Audit Scope (Webhook Automation)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): PR-merged webhook push daemon."
+    },
+    "0576": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "L",
+      "domain": "Out of Audit Scope (Web Dashboard)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): live push web UI for beans."
+    },
+    "0646": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Out of Audit Scope (Unused Agent)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): `agent-pi` npm TLS image failure."
+    },
+    "0658": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "XS",
+      "domain": "Out of Audit Scope (CLI Hint Hygiene)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): `gh` stdout event-listen hint strip."
+    },
+    "0231": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "XS",
+      "domain": "Out of Audit Scope (Cosmetic Nit)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): PR #124 cosmetic error-string nit."
+    },
+    "0269": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "XS",
+      "domain": "Out of Audit Scope (Cosmetic Nits)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): PR #158 minor wording/helper nits."
+    },
+    "0398": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "M",
+      "domain": "Out of Audit Scope (Unapproved Draft)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): speculative draft stacking on unmerged PR head."
+    },
+    "0488": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "XS",
+      "domain": "Out of Audit Scope (Cosmetic Display)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): hide non-flow worktree row in `bean-progress`."
+    },
+    "0603": {
+      "priority": "**P3**",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Out of Audit Scope (PR Formatting)",
+      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): PR title formatting polish for self-doc slices."
+    }
+  }
+}

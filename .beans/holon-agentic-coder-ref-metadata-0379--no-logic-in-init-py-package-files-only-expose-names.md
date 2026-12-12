@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0379
 title: "No logic in __init__.py: package files only expose public names"
-status: todo
+status: in-progress
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - hygiene
   - holon-agentic-coder
 created_at: 2026-11-23T09:30:00Z
-updated_at: 2026-11-23T09:30:00Z
+updated_at: 2026-12-07T01:20:11Z
 ---
 
 ## Rule (maintainer, 2026-11-23)
@@ -62,3 +62,46 @@ re-export, or are empty.
 - Large, mechanical, and touches the CLI entry points: run it on its own, not beside flows that edit `cli/` or
   `flow/__init__.py`, and likely as a split flow (cli, entrypoint/executor + cli/commands, flow, enforcement test).
 - The intent JSON must not mention bean ids or harness paths.
+- 2026-12-07T00:21:52Z: Launched Slice 2 flow hac-no-init-logic-runners (antigravity-agent/gemini-4-neon,
+  --no-wait-on-overlap) off green HAC main ef28e340; moves RUNNER_SPECS and runner_spec_for from runners/**init**.py
+  into runners/registry.py and drops runners/**init**.py from TRANSITIONAL_EXCEPTIONS.
+- 2026-12-07T01:20:11Z: Merged Slice 2 PR #626 (fcc79e0b, hac-no-init-logic-runners): moved RUNNER_SPECS and
+  runner_spec_for to runners/registry.py and removed runners/**init**.py from TRANSITIONAL_EXCEPTIONS; flow/**init**.py
+  remains for final slice. pr_readiness.py 626 --record: READY (head 46b41df0, consensus APPROVED on a12a1130, 18/18 CI
+  SUCCESS, calibrate=success).
+
+## Acceptance Criteria
+
+- [x] `sandbox_executor/cli/commands/__init__.py` and `sandbox_executor/entrypoint/executor/__init__.py` contain zero
+      function/class/constant definitions (all logic moved into submodules and cleanly re-exported).
+- [ ] `sandbox_executor/flow/__init__.py` and `sandbox_executor/runners/__init__.py` hold no business logic beyond their
+      package re-export / dispatch surfaces (tracked for final cleanup).
+- [x] An AST hygiene test (`tests/test_no_init_logic.py`) enforces that no `__init__.py` under `sandbox_executor/` adds
+      new logic/definitions, and `uv run pytest` + `uv run task lint` pass with self-explaining code.
+
+## Resolution
+
+- **Slice 1 ([PR #559](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/559), merged into `main` as
+  `c40b9e7cf63cbe89ad562e373fd78e73081c2e49`, `hac-no-init-logic-cli-executor`):** Completed all 5 stages
+  (`antigravity-agent` / `gemini-4-neon`), moving `discover()` out of `cli/commands/__init__.py` into
+  `cli/commands/discovery.py` and moving `main()` + constants (`OVER_BUDGET_EXIT_CODE`, `EXECUTOR_GIT_EMAIL`,
+  `EXECUTOR_GIT_NAME`, `EXECUTIONS_LEDGER_REL`) out of `entrypoint/executor/__init__.py` into
+  `entrypoint/executor/main.py` (with explicit `as` re-exports in both `__init__.py` files), plus adding the
+  `tests/test_no_init_logic.py` AST hygiene guard. Verified via `pr_readiness.py 559 --record` (`READY`, head
+  `e82a75562e279489eeaf66a447de9900fd2a4431`, consensus `APPROVED` on `6fd4f3de`, `18/18` CI `SUCCESS`, Stage 5
+  calibration `calibrate=success` at
+  `plans/I-1796341530-hac-no-init-logic-cli-executor/P-1796341557-ANA-G4N_calibration.md`, Predicted EV `25.64` / Actual
+  EV `33.91`, ΔEV `+8.27`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree
+  `flow-hac-no-init-logic-cli-executor`, local/remote `I-1796341530-hac-no-init-logic-cli-executor/*` branches, and
+  state file pruned. Remaining: `flow/__init__.py` and `runners/__init__.py`.
+- **Slice 2 ([PR #626](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/626), merged into `main` as
+  `fcc79e0bae614ed541c14f96260f15eb2ed28591`, `hac-no-init-logic-runners`):** Completed all 5 stages
+  (`antigravity-agent` / `gemini-4-neon`), moving `RUNNER_SPECS` and `runner_spec_for` out of
+  `apps/sandbox-executor/src/sandbox_executor/runners/__init__.py` into `runners/registry.py`, reducing
+  `runners/__init__.py` to pure re-exports plus `__all__`, removing `"runners/__init__.py"` from
+  `TRANSITIONAL_EXCEPTIONS` in `tests/test_no_init_logic.py`, and adding `test_runners_reexport_identity`. Verified via
+  `pr_readiness.py 626 --record` (`READY`, head `46b41df0b2aee719d992370eef77b65377dd0589`, consensus `APPROVED` on
+  `a12a1130`, `18/18` CI `SUCCESS`, Stage 5 calibration `calibrate=success` at
+  `plans/I-1796602987-hac-no-init-logic-runners/P-1796603022-ANA-G4N_calibration.md`,
+  `gates: consensus=ok, calibration=ok, pipeline=ok`; `uv run task test`: `13477 passed, 8 skipped, 0 failed`).
+  Remaining for final slice: `flow/__init__.py`.

@@ -1,7 +1,9 @@
 import json
 import sys
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any, Never
 
 SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
 if str(SCRIPT_DIR) not in sys.path:
@@ -13,11 +15,11 @@ NOW = datetime(2026, 11, 27, 5, 0, 0, tzinfo=UTC)
 
 
 class Harness:
-    def __init__(self, root, live=(), pr_files=None):
+    def __init__(self, root: Path, live: Iterable[str] = (), pr_files: dict[int, list[str]] | None = None) -> None:
         self.root = root
         self.live = list(live)
         self.pr_files = pr_files or {}
-        self.launches = []
+        self.launches: list[tuple[list[str], Path, Path]] = []
         self.environment = slot_keeper.Environment(
             root=root,
             process_lines=lambda: self.live,
@@ -26,20 +28,20 @@ class Harness:
             now=lambda: NOW,
         )
 
-    def intent(self, name, scope):
+    def intent(self, name: str, scope: list[str]) -> str:
         path = self.root / "todo" / f"intent-{name}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"slug": name, "scope": scope}))
         return f"todo/intent-{name}.json"
 
-    def entry(self, bean, name, scope, **fields):
+    def entry(self, bean: str, name: str, scope: list[str], **fields: Any) -> slot_keeper.Entry:
         return slot_keeper.Entry(bean=bean, intent_path=self.intent(name, scope), **fields)
 
-    def live_line(self, intent_path):
+    def live_line(self, intent_path: str) -> str:
         return f"python .agents/skills/holon_flow/scripts/run_holon_flow.py {intent_path} --bean 1 --agent a"
 
 
-def test_live_count_dedupes_wrapper_and_child_processes_by_intent():
+def test_live_count_dedupes_wrapper_and_child_processes_by_intent() -> None:
     lines = [
         "uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py todo/i-a.json --bean 1 --model m",
         "/venv/bin/python .agents/skills/holon_flow/scripts/run_holon_flow.py todo/i-a.json --bean 1 --model m",
@@ -52,7 +54,7 @@ def test_live_count_dedupes_wrapper_and_child_processes_by_intent():
     assert keys == {"todo/i-a.json", "todo/i-b.json", "todo/i-c.json", "grep"} - {"grep"}
 
 
-def test_live_4_cap_8_launches_disjoint_until_cap_and_logs_reason_for_each_held(tmp_path):
+def test_live_4_cap_8_launches_disjoint_until_cap_and_logs_reason_for_each_held(tmp_path: Path) -> None:
     harness = Harness(tmp_path)
     live = [harness.live_line(harness.intent(f"live{i}", [f"src/live{i}.py"])) for i in range(4)]
     harness.live = live
@@ -74,7 +76,7 @@ def test_live_4_cap_8_launches_disjoint_until_cap_and_logs_reason_for_each_held(
     assert [entry.bean for entry in remaining] == ["0558", "0559"]
 
 
-def test_cap_reached_holds_the_rest_with_reason_cap(tmp_path):
+def test_cap_reached_holds_the_rest_with_reason_cap(tmp_path: Path) -> None:
     harness = Harness(tmp_path)
     harness.live = [harness.live_line(harness.intent(f"live{i}", [f"src/live{i}.py"])) for i in range(7)]
     entries = [harness.entry("0001", "n1", ["a.py"]), harness.entry("0002", "n2", ["b.py"])]
@@ -83,7 +85,7 @@ def test_cap_reached_holds_the_rest_with_reason_cap(tmp_path):
     assert result.held == [("0002", "cap")]
 
 
-def test_open_pr_files_hold_a_candidate_and_own_pr_does_not(tmp_path):
+def test_open_pr_files_hold_a_candidate_and_own_pr_does_not(tmp_path: Path) -> None:
     harness = Harness(tmp_path, pr_files={7: ["src/a.py"], 9: ["src/z.py"]})
     blocked = harness.entry("0001", "n1", ["src/a.py"])
     own = harness.entry("0002", "n2", ["src/z.py"], own_pr=9)
@@ -92,7 +94,7 @@ def test_open_pr_files_hold_a_candidate_and_own_pr_does_not(tmp_path):
     assert result.launched == ["0002"]
 
 
-def test_plan_touch_set_of_a_live_flow_blocks_a_candidate(tmp_path):
+def test_plan_touch_set_of_a_live_flow_blocks_a_candidate(tmp_path: Path) -> None:
     harness = Harness(tmp_path)
     live_intent = harness.intent("liveone", ["src/declared.py"])
     plan_dir = tmp_path / "apps" / "repo" / "flow-liveone" / "plans" / "I-1-liveone"
@@ -106,7 +108,7 @@ def test_plan_touch_set_of_a_live_flow_blocks_a_candidate(tmp_path):
     assert result.launched == ["0002"]
 
 
-def test_parked_resume_reserves_files_and_launches_before_new_entries(tmp_path):
+def test_parked_resume_reserves_files_and_launches_before_new_entries(tmp_path: Path) -> None:
     harness = Harness(tmp_path)
     checkpoint = tmp_path / "todo" / "checkpoint.json"
     checkpoint.parent.mkdir(parents=True, exist_ok=True)
@@ -123,7 +125,7 @@ def test_parked_resume_reserves_files_and_launches_before_new_entries(tmp_path):
     assert len(remaining) == 2
 
 
-def test_resume_launches_with_checkpoint_and_never_when_already_live(tmp_path):
+def test_resume_launches_with_checkpoint_and_never_when_already_live(tmp_path: Path) -> None:
     harness = Harness(tmp_path)
     (tmp_path / "todo").mkdir(exist_ok=True)
     (tmp_path / "todo" / "checkpoint.json").write_text("{}")
@@ -141,7 +143,45 @@ def test_resume_launches_with_checkpoint_and_never_when_already_live(tmp_path):
     assert harness.launches == []
 
 
-def test_new_launch_passes_bean_agent_and_model(tmp_path):
+def _quota_parked_resume(harness: Harness, tmp_path: Path, resume_after: str) -> slot_keeper.Entry:
+    (tmp_path / "todo").mkdir(exist_ok=True)
+    (tmp_path / "todo" / "checkpoint.json").write_text(
+        json.dumps({"status": "parked_quota", "stage": "plan", "resume_after": resume_after})
+    )
+    return harness.entry("0010", "p10", ["src/p.py"], kind="resume", checkpoint="todo/checkpoint.json")
+
+
+def test_a_quota_parked_resume_waits_until_resume_after_and_holds_no_slot(tmp_path: Path) -> None:
+    harness = Harness(tmp_path)
+    later = slot_keeper.stamp(NOW + timedelta(minutes=30))
+    resume = _quota_parked_resume(harness, tmp_path, later)
+    fresh = harness.entry("0001", "n1", ["src/other.py"])
+    result, remaining = slot_keeper.run_pass(harness.environment, [fresh, resume])
+    assert result.held == [("0010", f"parked_quota:until:{later}")]
+    assert result.launched == ["0001"]
+    assert remaining == [resume]
+
+
+def test_a_quota_parked_resume_launches_from_its_checkpoint_once_resume_after_passes(tmp_path: Path) -> None:
+    harness = Harness(tmp_path)
+    resume = _quota_parked_resume(harness, tmp_path, slot_keeper.stamp(NOW - timedelta(minutes=1)))
+    result, remaining = slot_keeper.run_pass(harness.environment, [resume])
+    argv = harness.launches[0][0]
+    assert result.launched == ["0010"]
+    assert argv[argv.index("--checkpoint") + 1] == "todo/checkpoint.json"
+    assert remaining == []
+
+
+def test_a_checkpoint_without_quota_fields_or_unreadable_does_not_hold(tmp_path: Path) -> None:
+    harness = Harness(tmp_path)
+    (tmp_path / "todo").mkdir(exist_ok=True)
+    (tmp_path / "todo" / "checkpoint.json").write_text("{not json")
+    resume = harness.entry("0010", "p10", ["src/p.py"], kind="resume", checkpoint="todo/checkpoint.json")
+    result, _ = slot_keeper.run_pass(harness.environment, [resume])
+    assert result.launched == ["0010"]
+
+
+def test_new_launch_passes_bean_agent_and_model(tmp_path: Path) -> None:
     harness = Harness(tmp_path)
     slot_keeper.run_pass(harness.environment, [harness.entry("0042", "n42", ["src/a.py"])])
     argv = harness.launches[0][0]
@@ -154,7 +194,7 @@ def test_new_launch_passes_bean_agent_and_model(tmp_path):
     assert harness.launches[0][2] == tmp_path / "todo" / "flow-n42.log"
 
 
-def test_check_failures_are_held_with_a_reason(tmp_path):
+def test_check_failures_are_held_with_a_reason(tmp_path: Path) -> None:
     harness = Harness(tmp_path)
     directory = harness.entry("0001", "n1", ["src/pkg/"])
     empty = harness.entry("0002", "n2", [])
@@ -167,7 +207,7 @@ def test_check_failures_are_held_with_a_reason(tmp_path):
     ]
 
 
-def test_log_line_lists_only_this_pass_and_queue_drops_launched(tmp_path):
+def test_log_line_lists_only_this_pass_and_queue_drops_launched(tmp_path: Path) -> None:
     harness = Harness(tmp_path)
     queue = tmp_path / "todo" / "slot-queue.json"
     log = tmp_path / "todo" / "slot-keeper.log"
@@ -183,7 +223,7 @@ def test_log_line_lists_only_this_pass_and_queue_drops_launched(tmp_path):
     assert lines[1] == "2026-11-27T05:00:00Z live=1 cap=8 launched=- held=0002:overlap:src/a.py:live:intent-n1"
 
 
-def test_dry_run_launches_nothing_and_keeps_the_queue(tmp_path):
+def test_dry_run_launches_nothing_and_keeps_the_queue(tmp_path: Path) -> None:
     harness = Harness(tmp_path)
     queue = tmp_path / "todo" / "slot-queue.json"
     slot_keeper.write_queue(queue, [harness.entry("0001", "n1", ["src/a.py"])])
@@ -191,10 +231,10 @@ def test_dry_run_launches_nothing_and_keeps_the_queue(tmp_path):
     assert [entry.bean for entry in slot_keeper.read_queue(queue)] == ["0001"]
 
 
-def test_pull_request_lookup_failure_is_logged_not_swallowed(tmp_path):
+def test_pull_request_lookup_failure_is_logged_not_swallowed(tmp_path: Path) -> None:
     harness = Harness(tmp_path)
 
-    def broken():
+    def broken() -> Never:
         raise RuntimeError("gh pr list failed")
 
     harness.environment.open_pr_files = broken
@@ -205,7 +245,7 @@ def test_pull_request_lookup_failure_is_logged_not_swallowed(tmp_path):
     assert harness.launches == []
 
 
-def test_heartbeat_notice_after_120_seconds_without_a_pass(tmp_path):
+def test_heartbeat_notice_after_120_seconds_without_a_pass(tmp_path: Path) -> None:
     log = tmp_path / "slot-keeper.log"
     alerts = tmp_path / "slot-keeper-alerts.log"
     log.write_text("2026-11-27T05:00:00Z live=8 cap=8 launched=- held=-\n")
@@ -215,17 +255,17 @@ def test_heartbeat_notice_after_120_seconds_without_a_pass(tmp_path):
     assert "silent for 121s" in alerts.read_text()
 
 
-def test_heartbeat_notice_when_the_log_is_missing(tmp_path):
+def test_heartbeat_notice_when_the_log_is_missing(tmp_path: Path) -> None:
     assert slot_keeper.check_heartbeat(tmp_path / "none.log", tmp_path / "alerts", NOW) == 3
 
 
-def test_flow_state_change_triggers_a_pass_within_one_poll(tmp_path):
+def test_flow_state_change_triggers_a_pass_within_one_poll(tmp_path: Path) -> None:
     state_dir = tmp_path / ".subagent"
     state_dir.mkdir()
     passes = []
     ticks = {"count": 0}
 
-    def sleep(_):
+    def sleep(_: float) -> None:
         ticks["count"] += 1
         if ticks["count"] == 2:
             (state_dir / "flow_x_state.json").write_text("{}")
@@ -242,12 +282,12 @@ def test_flow_state_change_triggers_a_pass_within_one_poll(tmp_path):
     assert passes == [0, 2]
 
 
-def test_main_check_heartbeat_exit_code(tmp_path):
+def test_main_check_heartbeat_exit_code(tmp_path: Path) -> None:
     (tmp_path / "todo").mkdir()
     assert slot_keeper.main(["--root", str(tmp_path), "--check-heartbeat"]) == 3
 
 
-def test_script_has_no_docstrings_or_explanatory_comments():
+def test_script_has_no_docstrings_or_explanatory_comments() -> None:
     source = (SCRIPT_DIR / "slot_keeper.py").read_text().splitlines()
     comments = [line for line in source[1:] if line.strip().startswith("#") and not line.strip().startswith("# why:")]
     assert comments == []

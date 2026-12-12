@@ -1,0 +1,33 @@
+{
+  "Holon-Agentic-Coder/holon-coherence": [
+    {
+      "path": "src/holon_coherence/scrubbing.py",
+      "beans": ["0877", "0878", "0879", "0880"]
+    },
+    {
+      "path": "tests/test_scrubbing.py",
+      "beans": ["0877", "0878", "0879", "0880"]
+    },
+    {
+      "path": "src/holon_coherence/hybrid_cache.py",
+      "beans": ["0881"]
+    },
+    {
+      "path": "tests/test_hybrid_cache.py",
+      "beans": ["0881"]
+    },
+    {
+      "path": "src/holon_coherence/benchmark/*.py",
+      "beans": ["0877", "0878", "0879", "0880", "0881"]
+    },
+    {
+      "path": "tests/test_held_out_suite_tasks.py",
+      "beans": ["0877", "0878", "0879", "0880", "0881"]
+    },
+    {
+      "path": "tests/test_pass_at_1_benchmark.py",
+      "beans": ["0877", "0878", "0879", "0880", "0881"]
+    }
+  ],
+  "Holon-Agentic-Coder/holon-agentic-coder": []
+}
