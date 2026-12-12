@@ -70,7 +70,11 @@ def stamp(moment: datetime) -> str:
 
 def parse_queue(text: str) -> list[Entry]:
     data = json.loads(text)
-    rows = data["queue"] if isinstance(data, dict) else data
+    if isinstance(data, dict):
+        # why: queue files have arrived in both {"queue": ...} and {"entries": ...} shapes
+        rows = data["queue"] if "queue" in data else data.get("entries", [])
+    else:
+        rows = data
     return [
         Entry(
             bean=str(row["bean"]),

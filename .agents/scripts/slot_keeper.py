@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import time
+import traceback
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -264,7 +265,11 @@ def loop_forever(
     while max_ticks is None or ticks < max_ticks:
         finished, snapshot = flow_finished_since(snapshot, state_dir)
         if finished or clock() >= next_due:
-            run_one_pass()
+            try:
+                run_one_pass()
+            except Exception:
+                # why: a bad queue file or a flaky gh read must not kill the keeper loop
+                traceback.print_exc()
             next_due = clock() + interval_seconds
         ticks += 1
         sleep(TRIGGER_POLL_SECONDS)
