@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0535
 title: "Make RunnerSpec single-source runner registration and add GitForge Protocol + stage registry"
-status: in-progress
+status: completed
 type: task
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - extensibility
   - architecture
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-11-27T23:48:13Z
+updated_at: 2026-12-12T00:40:23Z
 ---
 
 ## Problem
@@ -81,3 +81,13 @@ modules.
   and checkpoint
   `apps/holon-agentic-coder/flow-hac-runnerspec-single-source/.holon/flow/checkpoint-hac-runnerspec-single-source.json`
   preserved for immediate resume once PR #428 merges.
+- **Slice 2 re-cut (merged):** [PR #460](`4f46380e`, 2026-12-01) delivered the expanded RunnerSpec single-source scope
+  (runners/, agent_defaults.py, launcher/mounts.py, launcher/antigravity_mounts.py, launcher/pi_mounts.py and their
+  tests).
+
+## Resolution
+
+Verified delivered on `holon-agentic-coder@16b39116` (2026-12-11 triage): AC #1 (mounts, defaults and model-discovery
+hooks read from `RunnerSpec` via `runners/spec.py` and `RUNNER_SPECS`) delivered by re-cut PR #460; AC #2 (registry
+stage dispatch and `GitForge`-typed PR/CI consumers) delivered by slice 1 PR #431. Closed during the 2026-12-11
+leftover-bean resumption sweep.
