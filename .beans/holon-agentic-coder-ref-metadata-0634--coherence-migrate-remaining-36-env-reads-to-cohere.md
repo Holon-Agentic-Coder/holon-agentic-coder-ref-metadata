@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0634
 title: "Coherence: migrate remaining 36 env reads to CoherenceSettings and bound wire-log disk"
-status: in-progress
+status: completed
 type: task
 priority: normal
 tags:
@@ -10,7 +10,7 @@ tags:
   - resilience
   - refactor
 created_at: 2026-11-27T12:12:09Z
-updated_at: 2026-11-27T23:50:58Z
+updated_at: 2026-12-12T00:32:58Z
 ---
 
 ## Notes
@@ -79,3 +79,9 @@ updated_at: 2026-11-27T23:50:58Z
   `commands/metrics.py`, `host_local.py`, `container/lifecycle.py`, and wire-log disk retention.
 
 ## Resolution
+
+Verified delivered on `holon-coherence@bcad21c86e` (2026-12-11 triage): no direct `os.getenv`/`os.environ` reads remain
+in `commands/ca.py`, `commands/metrics.py` or `host_local.py` (all route through `CoherenceSettings.from_env()`);
+`container/lifecycle.py` only writes an env var; wire-log disk retention is bounded by `_prune_oldest_turn_files` in
+`src/holon_coherence/proxy/wire_log_store.py`. Slice 1 merged as PR #91, slice 2 as PR #94; the remaining modules were
+migrated in subsequent merged PRs. Closed during the 2026-12-11 leftover-bean resumption sweep.
