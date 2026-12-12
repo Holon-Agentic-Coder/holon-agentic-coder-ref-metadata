@@ -60,8 +60,10 @@ These apply to every task. Each links to the file that holds the full rule.
   naming the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold comment for history
   (maintainer, 2026-12-09). See [holon-flow.md](.agents/holon-flow.md).
 - **One worktree per agent**, named for the flow or bean; the `main` worktrees are off-limits (never edit, stage, commit
-  or build in them). Hand-authored harness branches: squash once at the very end, never over commits you did not author;
-  never rewrite or force-push a flow branch. See [worktrees-and-git.md](.agents/worktrees-and-git.md).
+  or build in them). The metadata repository (`holon-agentic-coder-ref-metadata`) never uses nested `apps/` worktrees:
+  harness branches are checked out directly in the repository root (maintainer, 2026-12-12). Hand-authored harness
+  branches: squash once at the very end, never over commits you did not author; never rewrite or force-push a flow
+  branch. See [worktrees-and-git.md](.agents/worktrees-and-git.md).
 - **Tests**: only `uv run pytest`; never `unittest`, bare `pytest` or a `PYTHONPATH` override. See
   [engineering-rules.md](.agents/engineering-rules.md).
 - **Target repositories** never reference harness paths (`.beans/`, `todo/`, `.agents/`); keep exactly three append-only

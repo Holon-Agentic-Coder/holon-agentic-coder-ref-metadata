@@ -39,8 +39,10 @@ verbatim from `AGENTS.md`.
      `test1`, `worktree2`, or letter-suffixed names such as `resolve-a`, `calib-b`, `verify-0019-a` -- because
      `git worktree list` reports only path, commit and refname, so a cleanup pass cannot attribute a directory it cannot
      read. Delete the worktree as soon as its stated purpose is complete.
-   - When a harness change must not disturb the user's active checkout of this metadata repository, cut the worktree
-     under the git-ignored `apps/` tree instead: `apps/holon-agentic-coder-ref-metadata/{branch-dir}`.
+   - This metadata repository never uses nested `apps/` worktrees: harness branches are checked out **directly in the
+     repository root** (`git checkout {branch}`), and the root worktree returns to `main` when the branch is done
+     (maintainer, 2026-12-12). The `apps/holon-agentic-coder-ref-metadata/{branch-dir}` nested-worktree layout is
+     retired; `apps/` holds only the two target repositories and `local-llm-eval`.
    - Create it from the bare repository directory with
      `git worktree add --no-track -b {branch} ../{branch} origin/main`. Note that `../` resolves relative to
      `<project>/.git`, which is what places the checkout at `<project>/{branch}`.
