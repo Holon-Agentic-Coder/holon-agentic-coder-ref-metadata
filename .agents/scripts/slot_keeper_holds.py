@@ -27,12 +27,28 @@ def slug_of(intent_path: Path) -> str:
     return str(json.loads(intent_path.read_text()).get("slug", intent_path.stem))
 
 
+def _epoch_ts(epoch: Path) -> int:
+    try:
+        return int(epoch.name[2:].split("-", 1)[0])
+    except ValueError:
+        return -1
+
+
+def current_epoch_dir(plans: Path, slug: str) -> Path | None:
+    epochs = [d for d in plans.glob("I-*") if d.is_dir() and d.name.endswith(f"-{slug}")]
+    return max(epochs, key=_epoch_ts, default=None)
+
+
 def plan_touch_set(root: Path, slug: str) -> set[str]:
     files: set[str] = set()
-    for plan in root.glob(f"apps/*/flow-{slug}/plans/*/P-*.md"):
-        if plan.name.endswith("_calibration.md"):
+    for plans in root.glob(f"apps/*/flow-{slug}/plans"):
+        epoch = current_epoch_dir(plans, slug)
+        if epoch is None:
             continue
-        files |= touch_set_in_plan(plan.read_text())
+        for plan in epoch.glob("P-*.md"):
+            if plan.name.endswith("_calibration.md"):
+                continue
+            files |= touch_set_in_plan(plan.read_text())
     return files
 
 
