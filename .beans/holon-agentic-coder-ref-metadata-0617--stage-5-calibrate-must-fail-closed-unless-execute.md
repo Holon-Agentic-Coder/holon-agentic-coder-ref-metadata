@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0617
 title: "Stage 5 calibrate must fail closed unless execute succeeded and review consensus is posted"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - stage-5
   - holon-agentic-coder
 created_at: 2026-11-27T07:49:17Z
-updated_at: 2026-11-27T16:42:33Z
+updated_at: 2026-12-12T00:33:53Z
 ---
 
 ## Notes
@@ -52,6 +52,12 @@ updated_at: 2026-11-27T16:42:33Z
   `uv run pytest`, and `uv run task lint` passes cleanly; self-explaining code invariant holds.
 
 ## Flow Status
+
+Verified delivered on `holon-agentic-coder@16b39116` (2026-12-11 triage): `run_calibrate_stage` refuses with non-zero
+exit unless `execute` succeeded and `review` reached consensus approval (`_fail_closed`,
+`CalibrationSyncError`/`CalibrationFormatError`/`CalibrationSelfCheckError` paths discard the empty calibrated branch);
+`apps/sandbox-executor/tests/flow/test_stage5_fail_closed.py` covers the unreviewed, unexecuted, non-approved and
+unapproved-consensus refusals. Closed during the 2026-12-11 leftover-bean resumption sweep.
 
 - parked 2026-11-27T16:17:42Z: blocked by local flow `I-1795756527-stage1-requires-assumptions/P-1795795713-ANA-G4N/_`
   (`apps/holon-agentic-coder/flow-stage1-requires-assumptions`) on `apps/sandbox-executor/tests/flow/test_dispatch.py`,
