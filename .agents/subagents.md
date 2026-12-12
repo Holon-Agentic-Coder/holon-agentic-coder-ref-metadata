@@ -24,8 +24,43 @@ Subagent delegation in this ecosystem is primarily targeted towards the **Antigr
 - **Generic Coding Agent Compatibility**: Skill workflows (such as `pr-review-loop`) define generic subagent task
   contracts so any coding agent (Claude Code, Codex, Pi, OpenCodeInterpreter) can spin off subagents using its native
   delegation mechanism (child process, task tool, or isolated session), while retaining explicit AGY invocation
-  parameters for seamless native execution.
+  parameters for seamless native execution. Concrete spawn commands per runtime live in
+  [Dispatch Recipes](#dispatch-recipes-per-runtime).
 - **Subagent names**: see [Subagent names](#subagent-names).
+
+## Dispatch Recipes (per runtime)
+
+Pick the recipe matching the orchestrating agent's runtime. All recipes share the same contract: fresh context per
+child, the skill's brief as the child prompt, the child writes its artifact to the on-disk path named in the brief
+(report-first), and the orchestrator reads the verdict from that file, never from chat. On local runtimes (see
+[coordination.md §4](coordination.md#4-dispatch-concurrency-local-vs-hosted-runtimes)) children run strictly one at a
+time; on hosted runtimes they may run concurrently.
+
+| Runtime                   | Spawn mechanism            | Concrete form                                                                                                                                                                                 |
+| ------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Antigravity (AGY)         | `invoke_subagent` tool     | `invoke_subagent` with `TypeName: "self"` (write-capable) or `"research"` (read-only), `Model: "inherit"`, and the `#<PR> - <what>` role; completion arrives via reactive wakeup, never poll. |
+| Claude Code               | Task/Agent tool            | One Task per child with `subagent_type` set to a write-capable agent, the brief as the prompt, and the `#<PR> - <what>` name; completion on tool return.                                      |
+| Codex                     | `codex exec` child process | `timeout <budget_s> codex exec --full-auto "<brief>"` from the worktree root; completion on process exit.                                                                                     |
+| pi and any CLI-only agent | print-mode one-shot child  | `timeout <budget_s> pi -p --model <model> --provider <provider> "<brief>"` (see below).                                                                                                       |
+
+### pi child sessions (and other CLI-only agents)
+
+Runtimes without a subagent tool spawn children as one-shot print-mode processes:
+
+```bash
+timeout <budget_s> pi -p --model <model> --provider <provider> "<brief>" </dev/null
+```
+
+- Each invocation is a fresh context: never pass a prior child's output into the next child's prompt.
+- Pin `--model` and `--provider` to the same endpoint the orchestrator uses; on a local backend that means serial
+  dispatch only.
+- Wrap every child in `timeout` with a budget from the brief; a timeout is an infrastructure event handled by
+  [pr_review_loop/LOCAL_RUNTIME.md §5](skills/pr_review_loop/LOCAL_RUNTIME.md), not a review outcome.
+- Feed `</dev/null` so a child can never block on stdin.
+- Completion signal = process exit **plus** the on-disk report file the brief names. Exit without the file is `DEAD`,
+  not a vote.
+- Substitute the equivalent one-shot print mode of any other CLI-only agent (for example `claude -p`, `gemini -p`,
+  `opencode run`); the contract above is unchanged.
 
 ## Standing git-safety preamble
 

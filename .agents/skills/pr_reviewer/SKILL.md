@@ -94,12 +94,18 @@ subagents or isolated subagent contexts):
    - Spawn subagents (`Reviewer Subagent 1`, `Reviewer Subagent 2`, `Reviewer Subagent 3`) using your coding agent's
      native subagent delegation mechanism -- **concurrently on a hosted runtime, one-at-a-time on a local runtime** (see
      the note above and
-     [coordination.md section 4](../../coordination.md#4-dispatch-concurrency-local-vs-hosted-runtimes)):
+     [coordination.md section 4](../../coordination.md#4-dispatch-concurrency-local-vs-hosted-runtimes)). The concrete
+     spawn mechanism depends on the orchestrating runtime; use the matching recipe from
+     [subagents.md Dispatch Recipes](../../subagents.md#dispatch-recipes-per-runtime):
      - **In Antigravity (AGY)**: Call `invoke_subagent` with 3 entries, using `TypeName: "self"` (or
        `TypeName: "research"` for read-only review), `Model: "inherit"`, and distinct roles (`Reviewer Subagent 1`, `2`,
        `3`).
-     - **In other coding agents (Claude Code, Codex, Pi, OpenCodeInterpreter)**: Spawn 3 isolated child sessions or task
-       threads with the review prompt.
+     - **In Claude Code**: One Task per reviewer with a write-capable `subagent_type` and the distinct roles as agent
+       names.
+     - **In Codex, pi, or any CLI-only agent**: Spawn 3 isolated child sessions as one-shot print-mode processes per the
+       [pi child sessions recipe](../../subagents.md#pi-child-sessions-and-other-cli-only-agents)
+       (`timeout <budget_s> pi -p --model <model> --provider <provider> "<brief>" </dev/null`), serially on a local
+       runtime.
    - Each reviewer subagent receives the PR Title, Description, Code Diff, and system prompt from
      `.agents/prompts/pr_review_prompt.md`, along with any user-rejected recommendations or constraints retrieved from
      the ledger.

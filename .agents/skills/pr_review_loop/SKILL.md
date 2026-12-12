@@ -370,9 +370,10 @@ Before executing any loop setup or iteration steps, evaluate the **Re-Entrancy G
 - **Main Interactive Agent Delegation**: When the user (or a parent interactive session) invokes
   `/pr-review-loop <PR_URL_OR_NUMBER>`, the main interactive agent **MUST NOT execute the loop inline**. Instead:
   1. Resolve `<repo>`, PR number `<N>`, the target worktree path, and `<max_iterations>` (default `25`).
-  2. Immediately spawn a single background **PR Review Loop Orchestrator** subagent via `invoke_subagent` and return
-     control to the user in the same turn so the main agent remains responsive for concurrent work across other PRs or
-     tasks:
+  2. Immediately spawn a single background **PR Review Loop Orchestrator** subagent via the matching recipe from
+     [subagents.md Dispatch Recipes](../../subagents.md#dispatch-recipes-per-runtime) for the orchestrating runtime and
+     return control to the user in the same turn so the main agent remains responsive for concurrent work across other
+     PRs or tasks. In Antigravity (AGY) the spawn is:
 
      ```json
      {
@@ -382,6 +383,13 @@ Before executing any loop setup or iteration steps, evaluate the **Re-Entrancy G
        "Prompt": "You are the background PR Review Loop Orchestrator (`#<N> - review loop orchestrator`). Execute `.agents/skills/pr_review_loop/SKILL.md` for `<pr_url_or_number>` (worktree: `<worktree_path>`, max_iterations: `<max_iterations>`). Because you are already the spawned PR Review Loop Orchestrator subagent, pass the Step 0 re-entrancy guard and proceed directly to Step 1. Own the entire loop lifecycle (state tracking in `.subagent/`, Phase A dry-run review, Phase B 3-agent `pr-reviewer` ensemble consensus review, CI check verification, Phase C `pr-review-resolver` when `CHANGES_REQUESTED`, posting the final consensus review to GitHub upon `APPROVED`, and running Stage 5 `holon calibrate` for Holon flow PRs). Do NOT message the parent agent on intermediate iterations; call `send_message` to the parent agent ONLY ONCE upon terminal completion (`APPROVED` + calibrated) or an unresolvable terminal stop (`MAX_ITERATIONS_REACHED` / `DIVERGING`)."
      }
      ```
+
+     In runtimes without a subagent tool (Codex, pi, any CLI-only agent), the equivalent is a background one-shot
+     print-mode child per the [pi child sessions recipe](../../subagents.md#pi-child-sessions-and-other-cli-only-agents)
+     carrying the same `Prompt` text (for pi:
+     `timeout <budget_s> pi -p --model <model> --provider <provider> "<prompt>" </dev/null`, launched detached so the
+     parent stays responsive); a background flow orchestrator executing Stage 4 already passes the re-entrancy guard and
+     skips this spawn entirely.
 
   3. The spawned `#<N> - review loop orchestrator` subagent owns the entire loop lifecycle across all phases and
      iterations:
