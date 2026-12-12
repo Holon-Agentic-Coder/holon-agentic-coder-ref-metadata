@@ -5,6 +5,9 @@ import re
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TypedDict
+
+from harness_shell import utc_now as utc_now
 
 STRICT_UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 SKEW = timedelta(minutes=5)
@@ -12,7 +15,15 @@ MAX_BEFORE_WRITE = timedelta(hours=24)
 STRICT_FROM = datetime(2026, 11, 26, tzinfo=UTC)
 
 
-def parse_strict(value):
+class LineTimes(TypedDict):
+    times: list[datetime] | None
+    introduced: datetime | None
+
+
+BeanEntry = tuple[Path, str, LineTimes | None]
+
+
+def parse_strict(value: object) -> datetime | None:
     if not isinstance(value, str) or not STRICT_UTC.match(value):
         return None
     try:
@@ -21,7 +32,7 @@ def parse_strict(value):
         return None
 
 
-def parse_lenient(value):
+def parse_lenient(value: object) -> datetime | None:
     try:
         parsed = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
     except ValueError:
@@ -29,7 +40,15 @@ def parse_lenient(value):
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
-def stamp_problems(label, value, now, written_at=None, strict=True, introduced_at=None, late_write_exempt=False):
+def stamp_problems(
+    label: str,
+    value: object,
+    now: datetime,
+    written_at: datetime | None = None,
+    strict: bool = True,
+    introduced_at: datetime | None = None,
+    late_write_exempt: bool = False,
+) -> list[str]:
     parsed = parse_strict(value)
     if parsed is None:
         if strict:
@@ -50,12 +69,12 @@ def stamp_problems(label, value, now, written_at=None, strict=True, introduced_a
     return problems
 
 
-def is_shallow(repo):
+def is_shallow(repo: Path | str) -> bool:
     out = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=repo, capture_output=True, text=True)
     return out.stdout.strip() == "true"
 
 
-def blame_times(repo, rel_path, rev=None):
+def blame_times(repo: Path | str, rel_path: str, rev: str | None = None) -> list[datetime] | None:
     cmd = ["git", "blame", "--line-porcelain"] + ([rev] if rev else []) + ["--", rel_path]
     out = subprocess.run(cmd, cwd=repo, capture_output=True, text=True)
     if out.returncode != 0:
@@ -67,24 +86,32 @@ def blame_times(repo, rel_path, rev=None):
     ]
 
 
-def commit_times(repo):
+def merged_commits(repo: Path | str) -> set[str]:
+    out = subprocess.run(["git", "rev-list", "origin/main"], cwd=repo, capture_output=True, text=True)
+    return set(out.stdout.split()) if out.returncode == 0 else set()
+
+
+def commit_times(repo: Path | str) -> tuple[dict[str, datetime], dict[str, datetime], set[str]]:
     out = subprocess.run(
-        ["git", "log", "--name-only", "--format=@%ct"], cwd=repo, capture_output=True, text=True
+        ["git", "log", "--name-only", "--format=@%H %ct"], cwd=repo, capture_output=True, text=True
     ).stdout
-    latest, first = {}, {}
-    current = None
+    merged = merged_commits(repo)
+    latest: dict[str, datetime] = {}
+    first: dict[str, datetime] = {}
+    introduced_merged: set[str] = set()
+    current: datetime
     for line in out.splitlines():
         if line.startswith("@"):
-            current = datetime.fromtimestamp(int(line[1:]), UTC)
+            sha, stamp = line[1:].split()
+            current, current_merged = datetime.fromtimestamp(int(stamp), UTC), sha in merged
         elif line.strip():
             latest.setdefault(line, current)
             first[line] = current
-    return latest, first
+            introduced_merged.discard(line)
+            if current_merged:
+                introduced_merged.add(line)
+    return latest, first, introduced_merged
 
 
-def utc_now():
-    return datetime.now(UTC)
-
-
-def repo_root_of(path):
+def repo_root_of(path: Path | str) -> Path:
     return Path(path).resolve().parents[1]

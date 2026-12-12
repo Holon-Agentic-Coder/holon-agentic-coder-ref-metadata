@@ -1,0 +1,152 @@
+from __future__ import annotations
+
+import json
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import combined_check
+from pr_readiness_evaluate import ReadinessReport
+
+
+def format_markdown(report: ReadinessReport) -> str:
+    short_head = report.head_sha[:8] if report.head_sha else "unknown"
+    if report.ready:
+        first_line = (
+            f"READY: PR #{report.pr_number} ({report.repo}) — head `{short_head}` "
+            "(gates: consensus=ok, calibration=ok, pipeline=ok)"
+        )
+    else:
+        reason_text = "; ".join(report.reasons)
+        gate_text = ", ".join(report.outstanding_gates)
+        first_line = f"not ready: {reason_text} (outstanding gates: {gate_text})"
+
+    review_sha_note = f" on `{report.review_head_sha[:8]}`" if report.review_head_sha else ""
+    cal_files_note = (
+        f" ({', '.join(f'`{path}`' for path in report.calibration_files)})" if report.calibration_files else ""
+    )
+    gates_note = "none" if report.ready else ", ".join(report.outstanding_gates)
+    head_sha = report.head_sha or "unknown"
+
+    lines = [
+        first_line,
+        "",
+        f"- **PR:** {report.url}",
+        f"- **Head SHA:** `{head_sha}` ({report.state}, `{report.mergeable}` / `{report.merge_state_status}`)",
+        f"- **Review Verdict:** `{report.review_verdict}`{review_sha_note}",
+        f"- **Stage 5 Calibration:** {report.calibration_state}{cal_files_note}",
+        f"- **Outstanding Gates:** {gates_note}",
+        "",
+        "| Job | State | Conclusion |",
+        "| --- | --- | --- |",
+    ]
+    if report.checks:
+        for row in report.checks:
+            lines.append(f"| `{row.job}` | `{row.state}` | `{row.conclusion}` |")
+    else:
+        lines.append("| `(none)` | `PENDING` | `PENDING` |")
+    return "\n".join(lines)
+
+
+def fetch_pr_data(repo: str, pr_number: int) -> dict[str, Any]:
+    fields = (
+        "number,url,state,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus,reviews,files,statusCheckRollup"
+    )
+    raw = subprocess.check_output(
+        ["gh", "pr", "view", str(pr_number), "--repo", repo, "--json", fields],
+        text=True,
+    )
+    return dict(json.loads(raw))
+
+
+def format_batch_line(reports: list[ReadinessReport], result: combined_check.CombinedResult | None) -> str:
+    numbers = " ".join(f"#{report.pr_number}" for report in reports)
+    not_ready = [f"#{report.pr_number}" for report in reports if not report.ready]
+    if result is None:
+        return f"batch not ready: {numbers}: no PR passed its own gates, combined check not run"
+    base = result.base_sha[:8]
+    merged = " ".join(f"#{number}" for number in result.merged)
+    if not result.green:
+        line = f"batch not ready: combined check red on origin/main `{base}` + {merged}: {result.reason}"
+        return f"{line}\n\n```\n{result.output_tail}\n```" if result.output_tail else line
+    flaky = f"; flaky (passed on rerun): {', '.join(result.flaky)}" if result.flaky else ""
+    if not_ready:
+        return (
+            f"batch not ready: {', '.join(not_ready)} not ready; combined check green for {merged} on `{base}`{flaky}"
+        )
+    return f"BATCH READY: {numbers} combined green on origin/main `{base}`{flaky}"
+
+
+def check_batch(
+    reports: list[ReadinessReport],
+    target_dir: Path,
+    suites: list[str],
+    combine: Callable[..., combined_check.CombinedResult] = combined_check.run,
+    ci_state: Callable[[str, str], str | None] = combined_check.main_ci_state,
+) -> tuple[bool, str, combined_check.CombinedResult | None]:
+    repos = {report.repo for report in reports}
+    if len(repos) != 1:
+        raise combined_check.CombinedCheckError(f"a batch covers one target repository, got {sorted(repos)}")
+    repo = repos.pop()
+    commands = combined_check.suite_commands(repo, suites)
+    candidates = [
+        combined_check.Candidate(report.pr_number, report.head_ref, report.head_sha)
+        for report in reports
+        if report.ready
+    ]
+    result = (
+        combined_check.cross_check_base_red(combine(target_dir, candidates, commands), repo, ci_state)
+        if candidates
+        else None
+    )
+    line = format_batch_line(reports, result)
+    return line.startswith("BATCH READY:"), line, result
+
+
+def _origin_main_sha(target_dir: Path) -> str:
+    if not target_dir.is_dir():
+        return ""
+    fetch = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(target_dir),
+            "fetch",
+            "--no-write-fetch-head",
+            "origin",
+            "+refs/heads/main:refs/remotes/origin/main",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if fetch.returncode != 0:
+        return ""
+    rev = subprocess.run(
+        ["git", "-C", str(target_dir), "rev-parse", "origin/main"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return rev.stdout.strip() if rev.returncode == 0 else ""
+
+
+def _format_sweep_report(result: dict[str, Any]) -> str:
+    base = str(result.get("base_sha") or "unknown")[:8]
+    ready_list = " ".join(f"#{n}" for n in result["ready_prs"])
+    if result["ok"]:
+        return "\n".join(
+            [
+                f"SWEEP VERIFIED: {ready_list} certified BATCH READY on origin/main `{base}`",
+                f"Merge list: {ready_list}",
+            ]
+        )
+    held_summary = " ".join(f"#{item['number']}" for item in result["held"])
+    lines = [
+        f"SWEEP BLOCKED: {held_summary} excluded on origin/main `{base}`",
+        f"Safe BATCH READY subset (merge only these): {ready_list or '(none)'}",
+    ]
+    for item in result["held"]:
+        lines.append(f"Held / excluded: #{item['number']} ({item['reason']})")
+    return "\n".join(lines)

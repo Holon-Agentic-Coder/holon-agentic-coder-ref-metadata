@@ -1,0 +1,107 @@
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+
+MAIN_WORKTREE = re.compile(r"(?:^|/)apps/(?:holon-agentic-coder|holon-coherence)/main(?:/|$)")
+FLOW_BRANCH = re.compile(r"^(?:[IPE]-|flow-)")
+FORCE_PUSH_CLUSTER = re.compile(r"^-[A-Za-z]*f[A-Za-z]*$")
+OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
+MUTATING_SUBCOMMANDS = {
+    "add",
+    "am",
+    "checkout",
+    "cherry-pick",
+    "clean",
+    "commit",
+    "merge",
+    "mv",
+    "pull",
+    "rebase",
+    "reset",
+    "restore",
+    "revert",
+    "rm",
+    "switch",
+}
+FAST_FORWARD_SUBCOMMANDS = {"merge", "pull"}
+STAGE_EVERYTHING = {"-A", "--all", ".", "./"}
+
+
+def is_flow_worktree(directory: str) -> bool:
+    if any(part.startswith("flow-") for part in directory.split("/")):
+        return True
+    if not os.path.isdir(directory):
+        return False
+    result = subprocess.run(
+        ["git", "-C", directory, "symbolic-ref", "--short", "-q", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return bool(FLOW_BRANCH.match(result.stdout.strip()))
+
+
+def resolve_directory(base: str, target: str) -> str:
+    return os.path.normpath(os.path.join(base, os.path.expanduser(target)))
+
+
+def check_git_tokens(tokens: list[str], cwd: str) -> str | None:
+    directory, index = _skip_git_options(tokens, cwd)
+    if index >= len(tokens):
+        return None
+    subcommand = tokens[index]
+    arguments = tokens[index + 1 :]
+    refusal = _history_refusal(subcommand, arguments)
+    if refusal:
+        return refusal
+    if _rebases(subcommand, arguments) and is_flow_worktree(directory):
+        return "rebasing a flow branch is forbidden: merge origin/main into it instead"
+    return _main_worktree_refusal(directory, subcommand, arguments)
+
+
+def _skip_git_options(tokens: list[str], cwd: str) -> tuple[str, int]:
+    directory = cwd
+    index = 1
+    while index < len(tokens) and tokens[index].startswith("-"):
+        option = tokens[index]
+        if option == "-C" and index + 1 < len(tokens):
+            directory = resolve_directory(directory, tokens[index + 1])
+        index += 2 if option in OPTIONS_WITH_VALUE else 1
+    return directory, index
+
+
+def _history_refusal(subcommand: str, arguments: list[str]) -> str | None:
+    if subcommand == "stash":
+        return "git stash is forbidden: the stash stack is shared by every worktree; use a patch file or a WIP commit"
+    if "--no-verify" in arguments or (subcommand == "commit" and "-n" in arguments):
+        return "--no-verify is forbidden: fix the hook failure or stop and report"
+    if subcommand == "add" and any(argument in STAGE_EVERYTHING for argument in arguments):
+        return "git add -A / --all / . is forbidden: stage explicit paths only"
+    if subcommand == "push" and any(_is_force_push_argument(argument) for argument in arguments):
+        return "force-push is forbidden: never rewrite published history"
+    return None
+
+
+def _is_force_push_argument(argument: str) -> bool:
+    return bool(
+        argument in ("--force", "--force-with-lease")
+        or argument.startswith("--force-with-lease=")
+        or argument.startswith("+")
+        or FORCE_PUSH_CLUSTER.match(argument)
+    )
+
+
+def _rebases(subcommand: str, arguments: list[str]) -> bool:
+    return subcommand == "rebase" or (
+        subcommand == "pull" and any(argument == "-r" or argument.startswith("--rebase") for argument in arguments)
+    )
+
+
+def _main_worktree_refusal(directory: str, subcommand: str, arguments: list[str]) -> str | None:
+    if not MAIN_WORKTREE.search(directory + "/") or subcommand not in MUTATING_SUBCOMMANDS:
+        return None
+    if subcommand in FAST_FORWARD_SUBCOMMANDS and "--ff-only" in arguments:
+        return None
+    return "a main worktree is never edited: only git merge --ff-only / git pull --ff-only may change it"

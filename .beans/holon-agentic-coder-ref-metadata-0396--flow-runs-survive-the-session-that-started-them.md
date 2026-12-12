@@ -10,7 +10,7 @@ tags:
   - harness
   - reliability
 created_at: 2026-11-24T08:30:00Z
-updated_at: 2026-11-26T05:25:00Z
+updated_at: 2026-12-09T11:04:40Z
 ---
 
 ## Problem
@@ -35,6 +35,12 @@ the watchers.
 - Logged from Bean 0394 (no unnecessary waiting in the holon flow), on the maintainer's word of 2026-11-24.
 - Harness-side first (the wrapper and the skill); an engine-side `holon flow --detach` can follow.
 - Related: Bean 0390 (two runners on one checkpoint), Bean 0385 (flow log empty while the wrapper waits).
+- 2026-12-09T11:04:40Z: Audit 2026-12-09T11:01:04Z: the Mac slept from about 06:05Z to 11:00Z (battery, lid closed).
+  Every subagent died, and with them four flow wrappers in Stage 3 (hac-tests-npm-offline,
+  hac-ratchets-config-schema-pin, hac-md-gate-no-floating-npx, hac-resolver-step-down-sticks). That is about 4.9 h idle
+  each, and nothing resumed them until a coordinator was restarted by hand at 11:00Z. The logs hold no exit record for
+  the dead runs. A supervisor outside the agent session would have resumed them on wake. Sleep detection and the battery
+  warning are bean 0862.
 
 ## Audit evidence, 2026-11-26 (flow time audit)
 

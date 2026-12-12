@@ -1,5 +1,16 @@
 #!/usr/bin/env python3
-"""Work out when a coding-agent usage limit (Claude, Antigravity, Codex, ...) resets from the message that announced it.
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from datetime import datetime, timedelta, tzinfo
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+CLI_DESCRIPTION = """\
+Work out when a coding-agent usage limit (Claude, Antigravity, Codex, ...) resets from the message that announced it.
 
 The limit message names the reset in one of a few shapes, for a session window, a daily window or a weekly window:
 
@@ -17,16 +28,6 @@ Prints JSON: reset, resume (reset + 1 min), seconds until then, and the window k
 matches this one, else "unknown". Each labelled message replaces the runner's entry. Exits 1 with
 {"resume_at": null} when no reset is named (credit exhaustion).
 """
-
-from __future__ import annotations
-
-import argparse
-import json
-import re
-import sys
-from datetime import datetime, timedelta, tzinfo
-from pathlib import Path
-from zoneinfo import ZoneInfo
 
 RESUME_DELAY = timedelta(minutes=1)
 REGISTRY_PATH = Path(__file__).resolve().parent.parent / "resets.json"
@@ -74,7 +75,7 @@ _TIME = r"(?P<hour>\d{1,2})(?::(?P<minute>\d{2}))?\s*(?P<ampm>am|pm)"
 def _zone(name: str | None) -> tzinfo | None:
     try:
         return ZoneInfo(name.strip()) if name else None
-    except Exception:  # noqa: BLE001 - an unknown zone name falls back to local time
+    except (KeyError, ValueError, OSError):
         return None
 
 
@@ -83,56 +84,77 @@ def _clock(match: re.Match[str]) -> tuple[int, int]:
     return hour, int(match.group("minute") or 0)
 
 
+def _relative_reset(rest: str, now: datetime | None) -> datetime | None:
+    relative = re.match(
+        r"in\s+(?:(?P<h>\d+)\s*h(?:ours?|rs?)?)?\s*(?:and\s*)?(?:(?P<m>\d+)\s*m(?:in(?:ute)?s?)?)?", rest, re.I
+    )
+    if not (relative and (relative.group("h") or relative.group("m"))):
+        return None
+    base = now or datetime.now().astimezone()
+    return base + timedelta(hours=int(relative.group("h") or 0), minutes=int(relative.group("m") or 0))
+
+
+def _current_time(rest: str, now: datetime | None) -> datetime:
+    zone_match = re.search(r"\((?P<tz>[^)]+)\)", rest)
+    zone = _zone(zone_match.group("tz")) if zone_match else None
+    if now:
+        return now.astimezone(zone) if zone else now
+    return datetime.now(zone) if zone else datetime.now().astimezone()
+
+
+def _month_day_reset(rest: str, current: datetime, hour: int, minute: int) -> datetime | None:
+    month_day = re.search(r"(?P<month>[A-Za-z]{3,9})\.?\s+(?P<day>\d{1,2})\b", rest)
+    if not (month_day and month_day.group("month").lower() in MONTHS):
+        return None
+    month, day = MONTHS[month_day.group("month").lower()], int(month_day.group("day"))
+    reset = current.replace(month=month, day=day, hour=hour, minute=minute, second=0, microsecond=0)
+    if reset <= current:
+        reset = reset.replace(year=reset.year + 1)
+    return reset
+
+
+def _weekday_reset(rest: str, current: datetime, hour: int, minute: int) -> datetime | None:
+    weekday = next((WEEKDAYS[w.lower()] for w in re.findall(r"[A-Za-z]+", rest) if w.lower() in WEEKDAYS), None)
+    if weekday is None:
+        return None
+    ahead = (weekday - current.weekday()) % 7
+    reset = (current + timedelta(days=ahead)).replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if reset <= current:
+        reset += timedelta(days=7)
+    return reset
+
+
+def _time_of_day_reset(current: datetime, hour: int, minute: int) -> datetime:
+    reset = current.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if reset <= current:
+        reset += timedelta(days=1)
+    return reset
+
+
 def parse_reset(message: str, now: datetime | None = None) -> datetime | None:
-    """Return the reset named in ``message`` (timezone-aware when the message names a zone), or None."""
     found = re.search(r"resets?\s+(?:at\s+)?(?P<rest>[^\n]*)", message, re.I)
     if not found:
         return None
     rest = found.group("rest").strip()
 
-    relative = re.match(
-        r"in\s+(?:(?P<h>\d+)\s*h(?:ours?|rs?)?)?\s*(?:and\s*)?(?:(?P<m>\d+)\s*m(?:in(?:ute)?s?)?)?", rest, re.I
-    )
-    if relative and (relative.group("h") or relative.group("m")):
-        base = now or datetime.now().astimezone()
-        return base + timedelta(hours=int(relative.group("h") or 0), minutes=int(relative.group("m") or 0))
+    relative = _relative_reset(rest, now)
+    if relative is not None:
+        return relative
 
-    zone_match = re.search(r"\((?P<tz>[^)]+)\)", rest)
-    zone = _zone(zone_match.group("tz")) if zone_match else None
-    current = (
-        now.astimezone(zone) if now and zone else (now or datetime.now(zone) if zone else datetime.now().astimezone())
-    )
-    if now and not zone:
-        current = now
+    current = _current_time(rest, now)
     time_match = re.search(_TIME, rest, re.I)
     hour, minute = _clock(time_match) if time_match else (0, 0)
 
-    month_day = re.search(r"(?P<month>[A-Za-z]{3,9})\.?\s+(?P<day>\d{1,2})\b", rest)
-    if month_day and month_day.group("month").lower() in MONTHS:
-        month, day = MONTHS[month_day.group("month").lower()], int(month_day.group("day"))
-        reset = current.replace(month=month, day=day, hour=hour, minute=minute, second=0, microsecond=0)
-        if reset <= current:
-            reset = reset.replace(year=reset.year + 1)
-        return reset
-
-    weekday = next((WEEKDAYS[w.lower()] for w in re.findall(r"[A-Za-z]+", rest) if w.lower() in WEEKDAYS), None)
-    if weekday is not None:
-        ahead = (weekday - current.weekday()) % 7
-        reset = (current + timedelta(days=ahead)).replace(hour=hour, minute=minute, second=0, microsecond=0)
-        if reset <= current:
-            reset += timedelta(days=7)
-        return reset
-
-    if time_match:
-        reset = current.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        if reset <= current:
-            reset += timedelta(days=1)
-        return reset
-    return None
+    dated = _month_day_reset(rest, current, hour, minute)
+    if dated is not None:
+        return dated
+    weekly = _weekday_reset(rest, current, hour, minute)
+    if weekly is not None:
+        return weekly
+    return _time_of_day_reset(current, hour, minute) if time_match else None
 
 
 def load_registry(path: Path = REGISTRY_PATH) -> dict[str, dict[str, str]]:
-    """Load each runner's last-seen reset ({runner: {label, reset_at}}); empty when absent or unreadable."""
     try:
         data = json.loads(path.read_text())
     except (OSError, ValueError):
@@ -145,7 +167,6 @@ def save_registry(registry: dict[str, dict[str, str]], path: Path = REGISTRY_PAT
 
 
 def parse_label(message: str) -> str | None:
-    """Return the window label the message names ("session", "weekly", "5-hour", ...), or None."""
     for found in re.finditer(r"\b(?P<label>[A-Za-z0-9-]+)\s+(?:usage\s+)?limit\b", message, re.I):
         label = found.group("label").lower()
         if label not in _NOT_LABELS:
@@ -153,20 +174,20 @@ def parse_label(message: str) -> str | None:
     return None
 
 
-def classify(label: str | None, reset: datetime, entry: dict[str, str] | None) -> tuple[str, str]:
-    """Return (kind, source): the message's own label, else the runner's entry label when its reset is this reset."""
+def classify_window(label: str | None, reset: datetime, entry: dict[str, str] | None) -> tuple[str, str]:
     if label:
         return label, "message"
     try:
         if entry and abs(datetime.fromisoformat(entry["reset_at"]) - reset) <= MATCH_TOLERANCE:
             return entry["label"], "registry"
     except (KeyError, ValueError, TypeError):
-        return "unknown", "none"  # a malformed registry entry names no label
+        return "unknown", "none"
     return "unknown", "none"
 
 
-def observe(registry: dict[str, dict[str, str]], runner: str, label: str, reset: datetime) -> dict[str, dict[str, str]]:
-    """Replace the runner's single entry with the labelled reset just seen."""
+def record_latest_reset(
+    registry: dict[str, dict[str, str]], runner: str, label: str, reset: datetime
+) -> dict[str, dict[str, str]]:
     return {**registry, runner: {"label": label, "reset_at": reset.isoformat()}}
 
 
@@ -174,7 +195,7 @@ def describe(
     message: str,
     now: datetime | None = None,
     runner: str | None = None,
-    registry: dict[str, dict[str, int]] | None = None,
+    registry: dict[str, dict[str, str]] | None = None,
 ) -> dict[str, object]:
     reset = parse_reset(message, now)
     if reset is None:
@@ -186,7 +207,7 @@ def describe(
     resume = reset + RESUME_DELAY
     seconds = max(0.0, (resume - clock).total_seconds())
     label = parse_label(message)
-    kind, source = classify(label, reset, (registry or {}).get(runner or ""))
+    kind, source = classify_window(label, reset, (registry or {}).get(runner or ""))
     return {
         "reset_at": reset.isoformat(),
         "resume_at": resume.isoformat(),
@@ -199,7 +220,7 @@ def describe(
 
 def _self_test() -> None:
     zone = ZoneInfo("Australia/Melbourne")
-    now = datetime(2026, 11, 12, 8, 0, tzinfo=zone)  # a Thursday
+    now = datetime(2026, 11, 12, 8, 0, tzinfo=zone)
     registry = {"claude": {"label": "weekly", "reset_at": "2026-11-17T06:00:00+11:00"}}
     cases = [
         ("resets 9:20am (Australia/Melbourne)", "2026-11-12T09:20", "unknown", "none"),
@@ -211,13 +232,14 @@ def _self_test() -> None:
         out = describe(message, now, "claude", registry)
         assert str(out["reset_at"]).startswith(expected), (message, out)
         assert (out["kind"], out["kind_source"]) == (kind, source), (message, out)
-    # Another runner, or none, has no learned resets: unknown rather than a guess.
     assert describe("resets 9:20am (Australia/Melbourne)", now, "codex", registry)["kind"] == "unknown"
     assert parse_label("You've reached your Fable limit") == "fable"
     assert parse_label("Rate limit reached, resets 5pm") is None
     reset = datetime(2026, 11, 17, 6, 0, tzinfo=zone)
-    assert observe({}, "codex", "weekly", reset) == {"codex": {"label": "weekly", "reset_at": reset.isoformat()}}
-    assert observe(registry, "claude", "session", reset)["claude"]["label"] == "session"
+    assert record_latest_reset({}, "codex", "weekly", reset) == {
+        "codex": {"label": "weekly", "reset_at": reset.isoformat()}
+    }
+    assert record_latest_reset(registry, "claude", "session", reset)["claude"]["label"] == "session"
     relative = describe("resets in 3 hours 20 minutes", now)
     assert relative["seconds_until_resume"] == 3 * 3600 + 20 * 60 + 60, relative
     assert describe("You've reached your Fable limit. Run /usage-credits to continue", now)["resume_at"] is None
@@ -225,7 +247,7 @@ def _self_test() -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("message", nargs="?", help="the usage-limit message text")
     parser.add_argument("--runner", help="runner name (claude, codex, antigravity, ...) whose last-seen resets to use")
     parser.add_argument(
@@ -243,7 +265,7 @@ def main() -> int:
     out = describe(args.message, runner=args.runner, registry=registry)
     if args.runner and out.get("label") and out["resume_at"] and not args.no_record:
         save_registry(
-            observe(registry, args.runner, str(out["label"]), datetime.fromisoformat(str(out["reset_at"]))),
+            record_latest_reset(registry, args.runner, str(out["label"]), datetime.fromisoformat(str(out["reset_at"]))),
             args.registry,
         )
     print(json.dumps(out))

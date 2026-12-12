@@ -1,5 +1,17 @@
 #!/usr/bin/env python3
-"""Resolve the append-only conflicts that need no judgement, inside a merge in progress.
+import argparse
+import json
+import subprocess
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+
+from harness_shell import git  # noqa: E402
+
+CLI_DESCRIPTION = """\
+Resolve the append-only conflicts that need no judgement, inside a merge in progress.
 
 Handles ``*.jsonl`` ledgers (the base branch's file kept byte for byte, only the branch's new rows appended by
 ``created_at``), the knowledge-base and wisdom ``index.json`` files (union of ``entries`` by ``kb_id`` or
@@ -8,23 +20,12 @@ differs only in ``created_ts``: the base branch's copy is kept. Both sides only 
 Every other conflicted path is listed and left untouched for a human-style decision.
 """
 
-import argparse
-import json
-import subprocess
-import sys
-from datetime import UTC, datetime
-
-
-def git(*args: str, cwd: str) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout
-
 
 def stage(n: int, path: str, cwd: str) -> str:
-    return git("show", f":{n}:{path}", cwd=cwd)
+    return git(cwd, "show", f":{n}:{path}", check=True).stdout
 
 
-def _stamp(line: str) -> datetime:
-    """Parse ``created_at`` (``Z`` or an offset) as UTC; a missing or unparsable value sorts first."""
+def _created_at_or_earliest(line: str) -> datetime:
     raw = json.loads(line).get("created_at") or ""
     try:
         parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
@@ -34,7 +35,6 @@ def _stamp(line: str) -> datetime:
 
 
 def merge_ledger_text(main_text: str, branch_text: str) -> tuple[str, int, int]:
-    """Keep main's text exactly as it is and append only the branch's rows that main lacks, by ``created_at``."""
     main = [line for line in main_text.splitlines() if line.strip()]
     ours = [line for line in branch_text.splitlines() if line.strip()]
     remaining: dict[str, int] = {}
@@ -47,13 +47,12 @@ def merge_ledger_text(main_text: str, branch_text: str) -> tuple[str, int, int]:
         else:
             extra.append(line)
 
-    extra.sort(key=_stamp)  # stable: equal stamps keep the branch's order
+    extra.sort(key=_created_at_or_earliest)  # why: the sort is stable, so equal stamps keep the branch's order
     head = main_text if main_text.endswith("\n") or not main_text else main_text + "\n"
     return head + "".join(line + "\n" for line in extra), len(main), len(extra)
 
 
 def merge_jsonl(path: str, cwd: str, base_stage: int = 3) -> tuple[int, int]:
-    """Merging origin/main into a branch: stage 3 is main (kept as is), stage 2 the branch; ``base_stage=2`` flips."""
     text, kept, added = merge_ledger_text(stage(base_stage, path, cwd), stage(5 - base_stage, path, cwd))
     with open(f"{cwd}/{path}", "w") as handle:
         handle.write(text)
@@ -80,7 +79,6 @@ def _without_created_ts(text: str) -> dict:
 
 
 def keep_base_copy_when_only_created_ts_differs(path: str, cwd: str) -> bool:
-    """Both sides added the same knowledge file; take the base branch's copy when nothing but ``created_ts`` differs."""
     try:
         same = _without_created_ts(stage(3, path, cwd)) == _without_created_ts(stage(2, path, cwd))
     except (subprocess.CalledProcessError, ValueError):
@@ -91,8 +89,24 @@ def keep_base_copy_when_only_created_ts_differs(path: str, cwd: str) -> bool:
     return same
 
 
+def _resolve_path(path: str, repo: str, base_stage: int) -> tuple[int, int] | None:
+    if path.endswith(".jsonl"):
+        return merge_jsonl(path, repo, base_stage)
+    if path.endswith("index.json") and "/kb/" in path:
+        return merge_kb_index(path, repo)
+    if path.endswith("index.json") and "/wisdom/" in path:
+        return merge_kb_index(path, repo, key="wb_id")
+    if (
+        path.startswith("holon-knowledge/")
+        and path.endswith(".json")
+        and keep_base_copy_when_only_created_ts_differs(path, repo)
+    ):
+        return 1, 0
+    return None
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("--repo", default=".", help="worktree with a merge in progress")
     parser.add_argument(
         "--base-stage",
@@ -102,25 +116,15 @@ def main() -> int:
         help="stage kept as is: 3 (default) merging origin/main into the branch, 2 merging the branch into main",
     )
     args = parser.parse_args()
-    conflicted = git("diff", "--name-only", "--diff-filter=U", cwd=args.repo).split()
+    conflicted = git(args.repo, "diff", "--name-only", "--diff-filter=U", check=True).stdout.split()
     left = []
     for path in conflicted:
-        if path.endswith(".jsonl"):
-            kept, added = merge_jsonl(path, args.repo, args.base_stage)
-        elif path.endswith("index.json") and "/kb/" in path:
-            kept, added = merge_kb_index(path, args.repo)
-        elif path.endswith("index.json") and "/wisdom/" in path:
-            kept, added = merge_kb_index(path, args.repo, key="wb_id")
-        elif (
-            path.startswith("holon-knowledge/")
-            and path.endswith(".json")
-            and keep_base_copy_when_only_created_ts_differs(path, args.repo)
-        ):
-            kept, added = 1, 0
-        else:
+        counts = _resolve_path(path, args.repo, args.base_stage)
+        if counts is None:
             left.append(path)
             continue
-        git("add", path, cwd=args.repo)
+        kept, added = counts
+        git(args.repo, "add", path, check=True)
         print(f"resolved {path}: {kept} from the base branch, {added} added from this branch")
     for path in left:
         print(f"NEEDS-JUDGEMENT {path}")

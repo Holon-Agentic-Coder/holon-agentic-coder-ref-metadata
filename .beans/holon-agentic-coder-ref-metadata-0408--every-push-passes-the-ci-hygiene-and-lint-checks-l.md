@@ -11,7 +11,7 @@ tags:
   - pipeline
   - holon-agentic-coder
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-11-27T07:50:33Z
+updated_at: 2026-12-03T11:42:19Z
 ---
 
 ## Why
@@ -103,3 +103,12 @@ gate, add ruff, `jq` and the growth check. A few seconds per turn.
   e.g. wrapping `$cost\_error = 0.18$`), which subsequently failed CI `Test - Hygiene` (`lint-md` with
   `prettier@3.10.1`) on `b734520fa` (`run 45960018737`, `07:40:39Z`). Confirms both the scoped-file Prettier requirement
   and the container/CI Prettier version parity gap.
+
+## Audit evidence, 2026-12-03 (fifth-merge audit, `#482`, `#496`, `#498`–`#501`)
+
+- **`PR #496` (`0531` Slice 3):** `execution_notes_format.py:format_execution_notes` (`_warn_prettier_skipped`) warned
+  instead of failing closed when Prettier failed inside the Stage 3 container (`CF-0097` `--pids-limit=512`), letting
+  Stage 3 commit unformatted `executions/E-1796268608-ANA-G4N.md` (`0987262b0`). That single unformatted Markdown file
+  failed `hygiene (ubuntu-latest)` across `3` consecutive CI heads (`0987262b0`, `45e3579f9`, `0d01c3b15`) and triggered
+  `FIND-CI-001` (`CF-0099` -> `44.0 min` Stage 4 churn until `2aab20c4a` reformatted it). Stage 3's pre-push hygiene
+  gate must fail closed on Prettier failures rather than committing unformatted `executions/E-*.md`.

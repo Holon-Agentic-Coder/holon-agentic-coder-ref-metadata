@@ -11,7 +11,7 @@ tags:
   - scope
   - holon-agentic-coder
 created_at: 2026-11-25T00:28:00Z
-updated_at: 2026-11-25T04:02:00Z
+updated_at: 2026-12-09T14:42:30Z
 ---
 
 ## Problem
@@ -62,6 +62,11 @@ Medium: Stage 4 resolver guard and `FIND-CI` filter in `sandbox_executor`, deliv
 - Related: Bean `0414` (Stage 3 touch-set enforcement), Bean `0419` (CI timing gate false failures), Bean `0407` (no
   full re-review when nothing reviewable changed), Bean `0392` (resolver repo-wide Prettier).
 - Target repo change through the Holon flow (`holon-agentic-coder`).
+- 2026-12-09T14:42:30Z: Audit 2026-12-09T14:37:43Z (docs/ecosystem-audit-report-2026-12-09T14-37-43Z.md): PR #713
+  iteration 3: Workspace survival (ubuntu-latest) on ledger head 89e819e0 failed only on the CI timing gate (suite 506 s
+  against a 334 s main median, runner load) and went to the resolver as a finding ("CI checks failed in iteration 3"),
+  because the iteration was not approved. On #715 the same timing-gate failure on an approved head was classed CI noise
+  and rerun. A timing-gate-only red should be classed noise whatever the verdict, so it never becomes resolver work.
 
 ## Audit evidence, 2026-11-25T04:02Z (self-improvement audit, fifth merge)
 

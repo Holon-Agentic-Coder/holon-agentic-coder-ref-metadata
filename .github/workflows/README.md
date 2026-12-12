@@ -8,6 +8,8 @@ This directory contains the CI/CD workflows for the `holon-agentic-coder-ref-met
   It executes repository hygiene verification:
   - Markdown formatting check via Prettier (`npx prettier --check "**/*.md"`).
   - Internal markdown links and navigation integrity validation (`node .agents/scripts/validate-links.js`).
+  - Type checks with mypy (`uv run mypy`) and ty (`uv run ty check --error-on-warning`) side by side; either one fails
+    the job.
 
 ## Standards Alignment
 

@@ -10,7 +10,7 @@ tags:
   - wrapper
   - coordinator-failure
 created_at: 2026-11-27T04:33:33Z
-updated_at: 2026-11-27T04:33:33Z
+updated_at: 2026-12-10T04:12:24Z
 ---
 
 ## Evidence
@@ -42,3 +42,17 @@ can fail again. Cost: a wrapper change (touch set: the wrapper and its test only
 ## Notes
 
 - Source: self-improvement audit 2026-11-27. Related: CF-0036, CF-0038, 0600, 0592.
+- 2026-12-10T00:34:14Z: Audit 2026-12-10T00:27:27Z (docs/ecosystem-audit-report-2026-12-10T00-27-27Z.md): CF-0181
+  (22:55Z) repeats CF-0177 (15:03Z): a flow wrapper launched as an unawaited promise; the rule was recorded and broken
+  again the same day. A rule in a brief does not hold; the wrapper (or a launch helper) must refuse to start when its
+  parent is not waiting on it. HAC home: the launcher (apps/sandbox-executor/src/sandbox_executor/launcher/) supervising
+  the flow as a detached process, so no caller lifetime matters (see 0396).
+- 2026-12-10T04:12:24Z: Audit 2026-12-10T04:08:38Z (docs/ecosystem-audit-report-2026-12-10T04-08-38Z.md): four more
+  repeats in about 90 minutes, all high priority. CF-0186: the 0829 wrapper was awaited with 7200000 ms and killed at
+  the 2 h mark during Stage 4; Stage 3 shows 6,839 s including the killed run. CF-0189: the 0867 wrapper was killed by
+  its script's own 2 h limit and the executor container ran orphaned for about 20 min (bean 0651). CF-0188: the 0747
+  wrapper was left as an unawaited promise and died 19 s in when its script threw; it was relaunched at 02:43Z. CF-0191:
+  the driver brief itself carried the 7200000 ms await. The rule text has now failed eight times (CF-0036, 0038, 0177,
+  0181, 0186, 0188, 0189, 0191), so only a self-detaching wrapper with a heartbeat will fix it. Large increment:
+  detachment and heartbeat in one turn. HAC home: launcher/ supervises the flow as a detached process, and holon flow
+  returns a run id at once.

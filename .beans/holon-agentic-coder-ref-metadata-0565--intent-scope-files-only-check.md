@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0565
 title: "Check: intent scope lists files only, never directories or globs"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - overlap
   - holon-agentic-coder
 created_at: 2026-11-26T23:09:56Z
-updated_at: 2026-11-27T00:57:36Z
+updated_at: 2026-12-04T02:39:53Z
 ---
 
 ## Instruction (maintainer, 2026-11-27 local)
@@ -46,3 +46,22 @@ Intent scope lists files. Directories and globs widen the touch set and block ev
 - Remaining: Stage 1 does not refuse an existing directory entry, because `validate_intent_questions` has no worktree
   and the code leaves that case to `intent-check`. The acceptance item "Stage 1 refuses such an intent the same way" is
   therefore partly delivered. Kept open for that item.
+- **Slice 2 ([PR #565](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/565), merged into `main` as
+  `9c134ece1cfaccd1bb5be795ba4772be388e0a23` at `2026-12-04T02:26:07Z`, `hac-stage1-refuse-dir-scope`):** Completed all
+  5 stages (`antigravity-agent` / `gemini-4-neon`), forwarding `worktree` from `IntentStage.validation_error()`
+  (`flow/stages/intent.py`) and `entrypoint/intent_creator.py:main()` through
+  `validate_intent_questions(..., worktree=...)` (`flow/intent_questions.py`) into `check_intent_payload` with hermetic
+  tests in `tests/flow/test_intent_questions.py` so Stage 1 refuses bare existing directory scope entries. Verified via
+  `pr_readiness.py 565 --record` (`READY`, head `6cc9f58dbeeb88a53c98812ca9e55796b246bf63`, consensus `APPROVED` on
+  `23019e89`, `18/18` CI `SUCCESS`, Stage 5 calibration `calibrate=success` at
+  `plans/I-1796343046-hac-stage1-refuse-dir-scope/P-1796343071-ANA-G4N_calibration.md`, Predicted EV `35.87` / Actual EV
+  `41.77`, ΔEV `+5.90`, `gates: consensus=ok, calibration=ok, pipeline=ok`). Worktree
+  `flow-hac-stage1-refuse-dir-scope`, local/remote `I-1796343046-hac-stage1-refuse-dir-scope/*` branches, and state file
+  pruned.
+
+## Resolution
+
+Delivered via [PR #363](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/363) (`cde6ea40`) and
+[PR #565](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/565)
+(`9c134ece1cfaccd1bb5be795ba4772be388e0a23`): both `holon intent-check` and Stage 1 (`IntentStage.validation_error` /
+`validate_intent_questions`) now refuse directory, trailing-slash, and glob scope entries identically.

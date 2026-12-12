@@ -59,16 +59,17 @@ stepping down model tiers, always resume through `holon flow <intent.json> --fro
   `RESOURCE_EXHAUSTED`, or HTTP 429/quota errors), **do not stop or block** as long as a lower-tier model on the same
   runner still has available credit. Automatically step down the fallback ladder and **continue the flow from the
   current stage/checkpoint** (reusing any already-pushed `I-.../_`, `P-.../_`, or `E-.../_` branch):
-  - **Claude (`claude-agent`) fallback ladder**: `claude-fable-5-2` (Fable 5.2; never the bare alias `fable`, which the
-    engine maps to `claude-opus-5-5`) $\rightarrow$ `claude-opus-5-5` (or `opus`) $\rightarrow$ `claude-sonnet-4-6` (or
-    `sonnet`) $\rightarrow$ `claude-haiku-4-5` (or `haiku`). Fable is the preferred top tier for flow stages
-    (maintainer, 2026-11-05); `holon` passes `--model` through to the runner verbatim, so no engine change is needed.
-  - **Antigravity (`antigravity-agent` in `holon` CLI) fallback ladder** (maintainer, 2026-11-24): use
-    `antigravity-agent` with `gemini-4-neon` for all Holon coding tasks until tokens run out, then fall back along
-    `gemini-4-neon` $\rightarrow$ `gemini-4-argon` $\rightarrow$ `gemini-4-hydrogen` $\rightarrow$ `gemini-3.8-flash`
-    (use bare model IDs without `-high` because `AntigravityRunner` passes `--effort ${HOLON_AGENT_EFFORT:-medium}`).
-  - **Antigravity (`invoke_subagent` in AGY runtime) fallback ladder**: `Model: "inherit"` / `"pro"` $\rightarrow$
-    `"flash"` $\rightarrow$ `"flash_lite"`.
+  - **Fallback ladder (every runner)**: top $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the runner at
+    time of use per [model-tiers.md](model-tiers.md) (`lowest_model.py --probe holon --runner <runner> --ladder`).
+    Launch on the first model of the ladder that answers (`--tier top --ladder --check-available`) and on a limit move
+    to the next model down the ladder, every top model before the middle tier. Pass the canonical id the probe prints,
+    never an alias; `holon` passes `--model` through to the runner verbatim, so no engine change is needed.
+  - **Antigravity (`antigravity-agent` in `holon` CLI)**: the probe cannot rank its codenamed models (no size marker and
+    no tier metadata in `holon models --json`), so it exits 1 there; follow the "Default Holon coding model" hard rule
+    in [AGENTS.md](../AGENTS.md) for this runner (use bare model ids without an effort suffix because
+    `AntigravityRunner` passes `--effort ${HOLON_AGENT_EFFORT:-medium}`).
+  - **AGY `invoke_subagent` fallback ladder**: `Model: "inherit"` first, then the same tier ladder with the tool's
+    `Model` options passed as `--candidates`.
   - **No Cross-Runner Switch** (maintainer, 2026-11-23): on a stuck or exhausted runner, stay on that runner's ladder
     and ask the maintainer before switching `--agent` between `claude-agent` and `antigravity-agent`. Never switch on
     your own; report the exhausted ladder and wait for the go-ahead.
@@ -133,6 +134,17 @@ Maintainer rules that every session follows when writing or running a flow:
 - **Diagnose a failed flow, stage or subagent immediately** (maintainer, 2026-11-12): read the log, checkpoint and
   worktree, reproduce if cheap, and report a confirmed root cause with the fix; never report the failure and ask whether
   to look. Separate confirmed from suspected.
+- **Halted PRs revert to draft with a takeover comment** (maintainer, 2026-12-07): whenever a flow halts with an open
+  PR, immediately revert it to draft (`gh pr ready --undo <pr>`) and post a comment stating it is on hold, referencing
+  the superseding PR once opened (tracked for engine automation in bean `0795`). Once such a PR is ready to merge
+  (approved, calibrated, CI green, MERGEABLE/CLEAN, not draft), whoever reports it ready also posts a "Ready to merge"
+  comment naming the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold comment for
+  history (maintainer, 2026-12-09).
+- **Auto-continue on resourcing failures & clear stale holds on resume** (maintainer, 2026-12-08): when tests or CI fail
+  during a flow, inspect the root cause instead of halting — resource/capacity/queue limits (`PENDING_CI`, pre-step
+  capacity cancels, runner OOM/timeout) auto-continue/retry, code/test defects stay in the resolver loop to fix, and
+  only genuine design/approach blocks or unrecoverable scope mismatches halt/revert to draft; once a held PR resumes and
+  completes, clear the stale hold comment.
 - **A flow whose PR conflicts with `main` at the end is not done** (maintainer, 2026-11-23): resolve it and rerun
   (`--from-stage calibrate` after a mechanical ledger merge, `--from-stage review` if the PR's own diff changed) until
   the PR is MERGEABLE and CLEAN. Never report it ready while it conflicts.

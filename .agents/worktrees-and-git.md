@@ -136,6 +136,10 @@ The git-safety and worktree rules are enforced by tooling; the brief text is onl
   `cp .agents/hooks/commit-msg "$(git rev-parse --git-common-dir)/hooks/commit-msg"`. The hygiene workflow runs the same
   check over every PR's commits. The target repositories' own `commit-msg` hooks are a flow job.
 - **Main worktrees**: `uv run python .agents/scripts/check_main_worktrees.py` asserts both `main` worktrees are on
-  `main`, clean (untracked `todo/` aside) and at or behind `origin/main`. The `post_pr_merge` skill runs it before and
-  after the fast-forward; the coordinator runs it after every subagent and records a violation in the failure ledger.
+  `main`, clean (any untracked file git does not ignore, `todo/` included, fails it) and at or behind `origin/main`, and
+  that their git-ignored tool state (`.venv`, `.mypy_cache`, `.pytest_cache`, `.ruff_cache`, `build`, `*.egg-info`, ...)
+  has not been created or changed since the baseline the check keeps in each worktree's git dir (`__pycache__` from the
+  editable CLI is not tool state). After investigating a reported change, `--accept-tool-state` records a new baseline.
+  The `post_pr_merge` skill runs it before and after the fast-forward; the coordinator runs it after every subagent and
+  records a violation in the failure ledger.
 - **Server side** (maintainer): branch protection forbidding force-push on flow branches and the harness branch.

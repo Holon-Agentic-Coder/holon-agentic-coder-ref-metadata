@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0223
 title: "Audit holon CLI flag / HOLON_* env var overlap: one resolution helper, logged source, uniform naming"
-status: todo
+status: in-progress
 type: task
 priority: normal
 tags:
@@ -10,7 +10,7 @@ tags:
   - holon-agentic-coder
   - documentation
 created_at: 2026-11-04T00:00:00Z
-updated_at: 2026-11-04T01:00:00Z
+updated_at: 2026-12-05T10:06:02Z
 ---
 
 ## Problem
@@ -78,8 +78,27 @@ Keep **both** layers — this is deliberate twelve-factor-style layering, not ac
 - Run through the Holon flow on holon-agentic-coder. Touches the `cli/` package and option helpers, so sequence with
   other `cli/` beans.
 
+## Acceptance Criteria
+
+- One env resolution helper reads registered variables at call time, logs which source won (env or default) without the
+  value, and replaces direct `os.getenv`/`os.environ` reads in the migrated modules.
+- One shared truthy parser decides every boolean env value read through the helper.
+- A guard test fails on any new direct `os.getenv`/`os.environ` read in `sandbox_executor` outside the helper, with a
+  shrink-only per-file allowlist for the reads not yet migrated.
+- Every paired flag and env option resolves flag > env > default through the helper, with a precedence test per paired
+  option.
+- Env names follow `HOLON_<FLAG_IN_SNAKE_CASE>`, with legacy names accepted through a deprecation window and tested.
+- `--help` derives the "env: HOLON_X does the same" sentence from the option registration for every paired option.
+- A reference table of every knob (flag, env, default, scope, precedence) is in the CLI docs.
+- The pre-flight hint no longer recommends `HOLON_AGENT_KEY` first for a Claude subscription token.
+
 ## Notes
 
 - Spawned from the 0221b end-to-end test: the pre-flight hint also recommends `HOLON_AGENT_KEY` first, which is exactly
   the route that fails for a Claude subscription token — fold that hint correction in here.
 - Related: 0172 (budget envs get explicit values/flags), 0219 (mandatory --agent/--model, merged), 0173 (layered .env).
+
+- Progress (`2026-12-05T10:05:49Z`): [HAC PR #587](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/587)
+  (`c86c9c5b23`) (`hac-env-reads-registry`, READY) merged 2026-12-05: registry-checked env resolution helper with shared
+  truthy parser and source logging; first batch of 16 reads in 8 modules migrated; AST guard with shrink-only allowlist.
+  Remaining: other direct reads, flag/env precedence, naming, `--help` derivation, knob table, pre-flight hint.

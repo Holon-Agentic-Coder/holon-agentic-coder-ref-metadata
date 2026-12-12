@@ -14,11 +14,11 @@ Subagent delegation in this ecosystem is primarily targeted towards the **Antigr
   editing, command execution), instructions, and credentials. Use `TypeName: "research"` for read-only exploratory
   research.
 - **Model Selection & Automatic Credit Fallback**: Set `Model: "inherit"` by default to inherit the parent agent's
-  active model configuration. If credit or quota runs out on the higher-level model (`"inherit"` / `"pro"`),
-  automatically fall back to `"flash"` and then `"flash_lite"` (and similarly step down `claude-fable-5-2` $\rightarrow$
-  `claude-opus-5-5` $\rightarrow$ `claude-sonnet-4-6` $\rightarrow$ `claude-haiku-4-5` or `gemini-4-neon` $\rightarrow$
-  `gemini-4-argon` $\rightarrow$ `gemini-4-hydrogen` $\rightarrow$ `gemini-3.8-flash` in `holon` CLI invocations) and
-  continue the flow or review loop from the current stage without discarding completed work.
+  active model configuration. If credit or quota runs out on the active model, step down the tier ladder: top
+  $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the runner at time of use per
+  [model-tiers.md](model-tiers.md) (`lowest_model.py --tier`/`--ladder`; pass the `invoke_subagent` `Model` options as
+  `--candidates`, and use `--probe holon --runner <runner>` for `holon` CLI invocations), and continue the flow or
+  review loop from the current stage without discarding completed work.
 - **Reactive Wakeup (Zero Polling)**: The AGY runtime automatically wakes up the parent agent upon subagent completion
   or message delivery. Never poll or loop on subagent status.
 - **Generic Coding Agent Compatibility**: Skill workflows (such as `pr-review-loop`) define generic subagent task
@@ -27,6 +27,9 @@ Subagent delegation in this ecosystem is primarily targeted towards the **Antigr
   parameters for seamless native execution. Concrete spawn commands per runtime live in
   [Dispatch Recipes](#dispatch-recipes-per-runtime).
 - **Subagent names**: see [Subagent names](#subagent-names).
+- **Brief builder**: start launch, resume, post-merge, review and audit briefs from
+  `uv run python .agents/scripts/make_brief.py <kind>`; it embeds the preamble below verbatim with live PR state and a
+  clock-read time (see [coordination.md](coordination.md)).
 
 ## Dispatch Recipes (per runtime)
 
@@ -80,6 +83,8 @@ Every subagent brief includes this block verbatim. It overrides any conflicting 
 - Clock-read UTC timestamps only: read every timestamp you write from `date -u +%Y-%m-%dT%H:%M:%SZ` at write time; never
   type, estimate, round or copy one, and never label a local time `Z`. Use `uv run python .agents/scripts/stamp.py`
   (`now`, `touch <bean-id>`, `created <bean-id>`, `ledger-append`) instead of typing a time.
+- Never restart, quit, update or prune Docker (engine, Desktop, or other flows' containers/images). The engine is shared
+  by every running flow; on a daemon failure stop your own flow and report.
 
 ---
 

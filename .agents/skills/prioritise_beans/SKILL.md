@@ -39,6 +39,13 @@ completion statistics, and generate a clean, Unix-standard Active Beans Triage a
 4. **Zero Synthetic Benchmarks & Data**:
    - All statistics, metrics, and estimates derive directly from authentic filesystem state in `.beans/`.
 
+5. **Ecosystem-Audit Self-Improvement Scope Only (maintainer, 2026-12-07)**:
+   - Priority tiers (`P0`–`P2`) and execution scheduling are strictly reserved for beans directly tied to self-improving
+     the Holon ecosystem as part of the 12-aspect ecosystem audit (`docs/ecosystem-audit-report-*.md`).
+   - Non-audit / unrelated beans (e.g., local LLM tuning, GitHub Issues/Projects migration, `dev-env`, experimental
+     flags, webhooks/dashboards, cosmetic nits) belong in `OUT_OF_AUDIT_SCOPE`, marked **`P3`**, and sorted strictly
+     after all audit beans.
+
 ---
 
 ## 🧹 Pre-Triage Audit: Close Solved and Deprecated Beans (Required)
@@ -82,20 +89,22 @@ npx prettier --write ".beans/bean-triage-prioritisation.md"
 
 ### Generator Maintenance (Required, Not Optional)
 
-`scripts/prioritise_beans.py` carries the Executive Summary lead-in and the **Key Milestones Completed** narrative as
-inline data. The generator will happily emit that narrative verbatim, so a run that only refreshes the statistics ships
-a stale history. Every run MUST therefore:
+`scripts/prioritise_beans_narrative.json` carries the Executive Summary lead-in and the **Key Milestones Completed**
+narrative, and `scripts/prioritise_beans_overrides.json` carries the `OVERRIDES` and `OUT_OF_AUDIT_SCOPE` tables
+(`scripts/prioritise_beans_data.py` loads both). The generator will happily emit that narrative verbatim, so a run that
+only refreshes the statistics ships a stale history. Every run MUST therefore:
 
 1. Add the newly completed beans to the milestones narrative (numbered items 1..N) and bump the
    `Key Milestones Completed (Beans AAAA – BBBB)` heading range.
-2. Add or refresh an entry in the `overrides` map for each bean that stays active, so its Impact / Sizing / Domain /
-   Notes cells read as a triage judgement rather than a truncated first paragraph.
+2. Add or refresh an entry in the `OVERRIDES` map of `prioritise_beans_overrides.json` for each bean that stays active,
+   so its Impact / Sizing / Domain / Notes cells read as a triage judgement rather than a truncated first paragraph.
 3. Nest milestone sub-bullets under items 10 and above with **four** spaces of indent (the ordered-item content column
    is 4 characters wide from `10.` onwards); three spaces makes Prettier detach the bullets into a loose sibling list.
-4. Reformat the script with the repository's own configuration and run the harness tests:
+4. Format the data files and scripts with the repository's own configuration and run the harness tests:
    ```bash
-   uvx ruff format .agents/skills/prioritise_beans/scripts/prioritise_beans.py
-   uvx ruff check .agents/skills/prioritise_beans/scripts/prioritise_beans.py
+   npx prettier --write .agents/skills/prioritise_beans/scripts/*.json
+   uv run ruff format .agents/skills/prioritise_beans/scripts/
+   uv run ruff check .agents/skills/prioritise_beans/scripts/
    uv run pytest -q
    ```
 

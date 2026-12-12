@@ -48,15 +48,21 @@ Unless `--no-sync` is specified, fetch the latest references and fast-forward tr
 `main`, free of tracked changes and identical to `origin/main`; the script stops with an error otherwise:
 
 ```bash
-git -C apps/holon-coherence/main fetch origin
-git -C apps/holon-coherence/main pull --ff-only origin main
+uv run python .agents/scripts/sync_main.py apps/holon-coherence/main
 ```
+
+Never `git pull` here: concurrent fetches in the same worktree rewrite its `FETCH_HEAD` between the pull's fetch and its
+merge ("Cannot fast-forward to multiple branches"). `sync_main.py` fetches `main` into `origin/main` without writing
+`FETCH_HEAD` (retrying on ref-lock contention), then runs `git merge --ff-only origin/main`; by hand that is
+`git fetch --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main` followed by
+`git merge --ff-only origin/main`. Concurrent installs (this skill and `install-holon`) serialise on
+`holon-install.lock`.
 
 ### Phase 3: Docker Image Build via Docker Buildx Bake
 
 Rebuild the `holon-coherence` Docker image with latest source and dependencies. The build never runs in the `main`
-worktree: the script builds from a temporary detached worktree (`build-images-<sha>`) at `origin/main` and removes it.
-By hand:
+worktree: the script builds from a temporary detached worktree (`build-images-<sha>-<pid>-<token>`, unique per run) at
+`origin/main` and removes it. By hand:
 
 ```bash
 git -C apps/holon-coherence/main worktree add --detach ../build-images-<sha> origin/main

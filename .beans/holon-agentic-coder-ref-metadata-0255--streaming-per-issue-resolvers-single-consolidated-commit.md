@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0255
 title: "Streaming per-issue resolvers during Stage 4 CI & review with single consolidated commit"
-status: todo
+status: in-progress
 type: feature
 priority: critical
 tags:
@@ -13,7 +13,7 @@ tags:
   - concurrency
   - holon-agentic-coder
 created_at: 2026-11-09T12:17:00Z
-updated_at: 2026-11-24T11:12:00Z
+updated_at: 2026-12-02T22:52:33Z
 ---
 
 ## Problem
@@ -76,6 +76,28 @@ resolver fixes into a single commit**:
      (`pending=0, failed=2`), resolver #1 is launched immediately at poll 1 without waiting for poll 3, resolver #2 is
      launched at poll 3, all pipelines are awaited, and both fixes are committed together in a single commit.
 
+## Acceptance Criteria
+
+1. The first failed check of a pipeline run starts the fixing work at once: the review loop does not wait for the
+   remaining checks of that run before the resolver begins.
+2. Before the resolver's fix is pushed, the flow waits until the pipeline run it is fixing has no pending check or the
+   CI wait budget is spent, so the push does not cancel that run.
+3. Every failed check of the fixed run that the resolver pass did not see is handed to the next resolver pass with its
+   check name, run and failed steps, without waiting for the new head's pipeline to report it again.
+4. The failure list of each fixed head (check name, run id, conclusion, failed steps) is carried in the checkpointed
+   review state, so a resumed flow and the next iteration read it from there and do not depend on the run still being
+   retrievable.
+5. Each recorded failure also carries its failing test ids and the tail of its log.
+6. A timing-gate, runner or cancelled failure is not handed to the resolver as a defect; it is rerun.
+7. `fail-fast` stays off on the test matrices, so a failed leg does not cancel its siblings.
+8. The resolver runs the tests in its own worktree before the push, so it confirms each fix without the pipeline.
+9. Reviewer findings that arrive while the resolver is working join the same push.
+10. Per-issue resolvers run in parallel in isolated worktrees, and all their fixes are verified together and committed
+    and pushed as one commit per iteration that answers every failure of the run.
+11. Hermetic tests cover a run where `Test - Hygiene` fails on poll 1 (`pending=2, failed=1`) and `Test - Unit` fails on
+    poll 3 (`pending=0, failed=2`): the resolver starts at poll 1, the push waits for poll 3, and both failures reach a
+    resolver pass without another pipeline run; `uv run pytest` passes.
+
 ## Notes
 
 - Target repository: `holon-agentic-coder`.
@@ -125,3 +147,49 @@ Consequences to design for (agent's notes):
 Measured motivation (self-improvement audit, 2026-11-24): the review stage carried 9.2 hours of idle time in three days;
 33 pipeline heads failed and each cost at least one more full run of about 8 minutes; the median pull request took 6
 pipeline runs.
+
+## Progress (PR #469)
+
+Partial slice delivered via [PR #469](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/469), merged into
+`main` (`3e9960ad`); readiness at merge: head `2d628e5a`, consensus ok, Stage 5 calibration ok, every PR check passed.
+All 5 flow stages completed.
+
+- Pre-push settle (`flow/review/fixed_run_failures.py`): the resolver's push waits for the fixed run's pending checks
+  under the CI wait budget, so the push no longer cancels the run (AC 2).
+- Per-head failure record in `review_state['fixed_runs']` (check name, run id, conclusion, failed steps,
+  classification), carried in the checkpoint (AC 4, without test ids or log tails).
+- Unseen defect failures of the fixed run are handed to the next pass as one `FIND-CI-<iter>-RUN` row; timing-gate,
+  runner and cancelled failures are recorded but never handed (AC 3, AC 6 in part: no rerun yet).
+
+Remaining: failing test ids and log tails per failure (AC 5), reviewer findings joining the same push (AC 9), parallel
+per-issue resolvers with one consolidated commit (AC 10), the poll-1/poll-3 hermetic scenario (AC 11), and confirmation
+of AC 1, 7 and 8. Bean stays open.
+
+- **Intent-check companions (`fixed-run-logs-and-noise-rerun`):** `holon intent-check` reported 0 missing companions, 1
+  warning (`docs/git_flow.md` shared hub), and 48 advisory proposed companions; all 48 excluded because
+  `CiInspectionInputs.log_lookup` defaults to `None`, `ci_policy.summarise_ci_checks` keeps `NEUTRAL` passing, and
+  `run_review_loop` signature is unchanged, avoiding overlap with sibling lanes.
+
+## Progress (PR #473)
+
+Delivered via [PR #473](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/473), merged into `main`
+(`ff77b3bf`).
+
+- **Readiness (`pr_readiness.py --record`)**: head `3ca90661` (MERGED), Consensus `APPROVED` (`a8b7146a`), Stage 5
+  calibration `calibrate=success`
+  (`plans/I-1796129923-fixed-run-logs-and-noise-rerun/P-1796129958-CLA-CO5.5_calibration.md`),
+  `gates: consensus=ok, calibration=ok, pipeline=ok` (`16/16` CI checks `SUCCESS`).
+- **Key Deliverables**:
+  - **AC 5 (failing test IDs & log tails)**: `flow/github/stage5_test_failure.py` helpers wired via
+    `flow/review/fixed_run_failures.py` (`gh_failed_log_lookup`, redacted 25-line / 1500-char `log_tail` and
+    `failing_test_ids` surfaced in `FIND-CI-<iter>-RUN`), `flow/review/ci_inspection.py`
+    (`CiInspectionInputs.log_lookup`), and `flow/lazy_exports_review.py`.
+  - **AC 6 (timing/runner/cancelled reruns)**: `CANCELLED` and `STALE` checks treated as failed in
+    `flow/github/ci_policy.py`; per-run noise reruns across mixed classes and beside defects in
+    `flow/review/ci_noise_rerun.py` tracked in `review_state['ci_routing']['noise_rerun']` and excluded from
+    `FIND-CI-<iter>` in `flow/review/loop.py`; documented in `docs/git_flow.md`.
+- **Verification**: `uv run task lint` passed; `uv run task test` 11231 passed, 8 skipped.
+
+Bean stays `in-progress`. Remaining: AC 9 (reviewer findings joining the same push), AC 10 (parallel per-issue resolvers
+in isolated worktrees with one consolidated commit), and AC 11 (poll-1/poll-3 hermetic scenario), plus confirmation of
+AC 1, 7 and 8.

@@ -1,5 +1,66 @@
 #!/usr/bin/env python3
-"""Persistent GitHub event watcher for the harness (Bean 0182).
+from __future__ import annotations
+
+import argparse
+import contextlib
+import fcntl
+import json
+import os
+import sys
+import time
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from event_watcher_github import GhRunner, GitHubClient, GitHubError, Response, parse_include_output, run_gh  # noqa: E402
+from event_watcher_log import (  # noqa: E402
+    DEFAULT_KEEP,
+    DEFAULT_MAX_BYTES,
+    FAILED_CONCLUSIONS,
+    check_runs_path,
+    event_id,
+    load_json,
+    read_events,
+    rotate_if_needed,
+    rotated_paths_oldest_first,
+    summarise_check_runs,
+    write_json_atomic,
+)
+from wait_for import redact  # noqa: E402
+
+__all__ = [
+    "CLI_DESCRIPTION",
+    "DEFAULT_DIR",
+    "DEFAULT_KEEP",
+    "DEFAULT_MAX_BYTES",
+    "DEFAULT_REPOS",
+    "FAILED_CONCLUSIONS",
+    "GhRunner",
+    "GitHubClient",
+    "GitHubError",
+    "Response",
+    "Watcher",
+    "build_parser",
+    "check_runs_path",
+    "consume",
+    "default_events_dir",
+    "event_id",
+    "load_json",
+    "main",
+    "now_iso",
+    "parse_include_output",
+    "read_events",
+    "rotate_if_needed",
+    "rotated_paths_oldest_first",
+    "run_gh",
+    "summarise_check_runs",
+    "write_json_atomic",
+]
+
+
+CLI_DESCRIPTION = """\
+Persistent GitHub event watcher for the harness (Bean 0182).
 
 The watcher only detects and records; it never acts. It polls the open pull requests of the managed repositories with
 conditional requests (``If-None-Match`` / ETag, which GitHub does not count against the rate limit when nothing
@@ -20,26 +81,6 @@ Subcommands:
 Rules mapping events to harness actions live in ``.agents/watcher/README.md``. Every byte this script writes goes
 through ``wait_for.redact``.
 """
-
-from __future__ import annotations
-
-import argparse
-import contextlib
-import fcntl
-import hashlib
-import json
-import os
-import subprocess
-import sys
-import time
-from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass
-from datetime import UTC, datetime
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from wait_for import redact  # noqa: E402
-
 DEFAULT_REPOS: tuple[str, ...] = (
     "Holon-Agentic-Coder/holon-agentic-coder",
     "Holon-Agentic-Coder/holon-coherence",
@@ -47,171 +88,15 @@ DEFAULT_REPOS: tuple[str, ...] = (
 
 
 def default_events_dir(script: Path) -> Path:
-    """The harness ``.subagent/`` when run from ``.agents/scripts/``; ``./.subagent`` for a shallow install path."""
     parents = script.resolve().parents
     return parents[2] / ".subagent" if len(parents) > 2 else Path(".subagent")
 
 
 DEFAULT_DIR = default_events_dir(Path(__file__))
-DEFAULT_MAX_BYTES = 5 * 1024 * 1024
-DEFAULT_KEEP = 5
-
-FAILED_CONCLUSIONS = frozenset({"failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale"})
-
-GhRunner = Callable[[Sequence[str]], subprocess.CompletedProcess[str]]
 
 
 def now_iso() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def run_gh(args: Sequence[str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["gh", *args], capture_output=True, text=True, timeout=120, check=False)
-
-
-# --------------------------------------------------------------------------------------------------------------------
-# Conditional GitHub client
-# --------------------------------------------------------------------------------------------------------------------
-
-
-@dataclass
-class Response:
-    status: int
-    etag: str | None
-    body: object
-
-
-class GitHubError(RuntimeError):
-    """A request that returned neither 2xx nor 304."""
-
-
-def parse_include_output(text: str) -> tuple[int, dict[str, str], str]:
-    """Split ``gh api -i`` output into (status, lower-cased headers, body)."""
-    normalised = text.replace("\r\n", "\n")
-    head, _, body = normalised.partition("\n\n")
-    lines = head.split("\n")
-    status = 0
-    if lines and lines[0].startswith("HTTP/"):
-        parts = lines[0].split()
-        if len(parts) >= 2 and parts[1].isdigit():
-            status = int(parts[1])
-    headers: dict[str, str] = {}
-    for line in lines[1:]:
-        name, sep, value = line.partition(":")
-        if sep:
-            headers[name.strip().lower()] = value.strip()
-    return status, headers, body
-
-
-class GitHubClient:
-    """``gh api`` wrapper that remembers ETags per path and sends ``If-None-Match``."""
-
-    def __init__(self, etags: dict[str, str], runner: GhRunner = run_gh) -> None:
-        self.etags = etags
-        self.runner = runner
-
-    def get(self, path: str, conditional: bool = True) -> Response:
-        args = ["api", "-i", path]
-        etag = self.etags.get(path) if conditional else None
-        if etag:
-            args += ["-H", f"If-None-Match: {etag}"]
-        proc = self.runner(args)
-        status, headers, body = parse_include_output(proc.stdout or "")
-        if status == 304:
-            return Response(304, etag, None)
-        if not 200 <= status < 300:
-            detail = redact((proc.stderr or "").strip() or f"HTTP {status}")
-            raise GitHubError(f"GET {path} failed: {detail}")
-        new_etag = headers.get("etag")
-        if new_etag and conditional:
-            self.etags[path] = new_etag
-        try:
-            parsed = json.loads(body) if body.strip() else None
-        except json.JSONDecodeError as exc:
-            raise GitHubError(f"GET {path} returned invalid JSON") from exc
-        return Response(status, new_etag, parsed)
-
-
-# --------------------------------------------------------------------------------------------------------------------
-# Event log (append-only, size-rotated) and state
-# --------------------------------------------------------------------------------------------------------------------
-
-
-def rotated_paths(log_path: Path, keep: int) -> list[Path]:
-    """Oldest first: ``events.jsonl.<keep>`` ... ``events.jsonl.1``, then ``events.jsonl``."""
-    return [log_path.with_name(f"{log_path.name}.{i}") for i in range(keep, 0, -1)] + [log_path]
-
-
-def rotate_if_needed(log_path: Path, max_bytes: int, keep: int) -> None:
-    if not log_path.exists() or log_path.stat().st_size < max_bytes:
-        return
-    oldest = log_path.with_name(f"{log_path.name}.{keep}")
-    if oldest.exists():
-        oldest.unlink()
-    for i in range(keep - 1, 0, -1):
-        src = log_path.with_name(f"{log_path.name}.{i}")
-        if src.exists():
-            src.rename(log_path.with_name(f"{log_path.name}.{i + 1}"))
-    log_path.rename(log_path.with_name(f"{log_path.name}.1"))
-
-
-def read_events(log_path: Path, keep: int = DEFAULT_KEEP) -> Iterator[dict]:
-    for path in rotated_paths(log_path, keep):
-        if not path.exists():
-            continue
-        with path.open(encoding="utf-8") as handle:
-            for line in handle:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    yield json.loads(line)
-                except json.JSONDecodeError:
-                    continue  # a torn final line from a killed writer is skipped, not fatal
-
-
-def load_json(path: Path, default: dict) -> dict:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return default
-    except json.JSONDecodeError:
-        print(redact(f"warning: {path} is not valid JSON; starting from an empty state"), file=sys.stderr)
-        return default
-
-
-def write_json_atomic(path: Path, data: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f"{path.name}.partial")
-    tmp.write_text(redact(json.dumps(data, indent=2, sort_keys=True)) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
-
-
-def event_id(event_type: str, repo: str, pr: int, sha: str | None, key: str) -> str:
-    raw = f"{event_type}|{repo}|{pr}|{sha}|{key}"
-    return hashlib.sha256(raw.encode()).hexdigest()[:16]
-
-
-# --------------------------------------------------------------------------------------------------------------------
-# Watcher
-# --------------------------------------------------------------------------------------------------------------------
-
-
-def check_runs_path(repo: str, sha: str | None) -> str:
-    return f"repos/{repo}/commits/{sha}/check-runs?per_page=100"
-
-
-def summarise_check_runs(body: object) -> tuple[str, list[str]]:
-    """Aggregate check runs to ``ci_passed`` / ``ci_failed`` / ``ci_pending`` plus the failing job names."""
-    runs = body.get("check_runs", []) if isinstance(body, dict) else []
-    if not runs:
-        return "ci_pending", []
-    failing = sorted(r.get("name", "?") for r in runs if (r.get("conclusion") or "") in FAILED_CONCLUSIONS)
-    if failing:
-        return "ci_failed", failing
-    if any(r.get("status") != "completed" for r in runs):
-        return "ci_pending", []
-    return "ci_passed", []
 
 
 class Watcher:
@@ -239,11 +124,9 @@ class Watcher:
         self.client = GitHubClient(self.state["etags"], runner)
         self.emitted: list[dict] = []
 
-    # -- output ------------------------------------------------------------------------------------------------------
-
     def emit(self, event_type: str, repo: str, pr: int, sha: str | None, detail: dict, key: str = "") -> None:
         if repo not in self.state["baselined"]:
-            return  # first successful read of this repository records state silently
+            return  # why: the first read of a repository only records a baseline, so its existing PRs raise no events
         event = {
             "seq": self.state["next_seq"],
             "id": event_id(event_type, repo, pr, sha, key),
@@ -265,10 +148,7 @@ class Watcher:
             os.fsync(handle.fileno())
         self.emitted.append(event)
 
-    # -- polling -----------------------------------------------------------------------------------------------------
-
     def poll_once(self) -> list[dict]:
-        """Run one cycle over every repository and persist state. Returns the events emitted."""
         self.emitted = []
         for repo in self.repos:
             try:
@@ -300,7 +180,7 @@ class Watcher:
                 self.poll_ci(repo, int(number), entry)
                 self.poll_reviews(repo, int(number), entry)
             except GitHubError as exc:
-                # One unreadable PR must not hide the others; it is retried next cycle.
+                # why: one unreadable PR must not hide the others; it is retried next cycle
                 print(redact(f"{self.clock()} {repo}#{number}: {exc}"), file=sys.stderr, flush=True)
         if repo not in self.state["baselined"]:
             self.state["baselined"].append(repo)
@@ -351,13 +231,7 @@ class Watcher:
         entry["reviews"] = sorted(seen)
 
 
-# --------------------------------------------------------------------------------------------------------------------
-# Consumer
-# --------------------------------------------------------------------------------------------------------------------
-
-
 def consume(log_path: Path, cursor_path: Path, peek: bool = False, keep: int = DEFAULT_KEEP) -> list[dict]:
-    """Return events with ``seq`` above the cursor, oldest first, and advance the cursor unless ``peek``."""
     cursor = load_json(cursor_path, {"seq": 0}).get("seq", 0)
     events = [e for e in read_events(log_path, keep) if isinstance(e.get("seq"), int) and e["seq"] > cursor]
     events.sort(key=lambda e: e["seq"])
@@ -366,13 +240,8 @@ def consume(log_path: Path, cursor_path: Path, peek: bool = False, keep: int = D
     return events
 
 
-# --------------------------------------------------------------------------------------------------------------------
-# CLI
-# --------------------------------------------------------------------------------------------------------------------
-
-
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dir", type=Path, default=Path(os.environ.get("HOLON_EVENTS_DIR", DEFAULT_DIR)))
     sub = parser.add_subparsers(dest="command", required=True)
 

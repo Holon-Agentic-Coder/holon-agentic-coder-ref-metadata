@@ -14,6 +14,11 @@ description:
 > model name here. Name the subagent `#<N> - post-merge` (see
 > [subagents.md, "Subagent names"](../../subagents.md#subagent-names)).
 
+> [!NOTE] **Normally invoked by the merge-queue watcher**, once per batch of PRs merged since its last poll, without
+> waiting for the maintainer or the coordinator (see
+> [pr-merging.md](../../pr-merging.md#merge-queue-watcher-maintainer-2026-12-10)). Under the watcher: close a bean only
+> when every Acceptance item is delivered (note multi-slice beans instead), and prune with `--no-sweep`.
+
 This skill orchestrates the end-to-end post-merge lifecycle across the Holon ecosystem (`holon-agentic-coder`,
 `holon-coherence`, and `holon-agentic-coder-ref-metadata`) once a Pull Request is merged into `main`.
 
@@ -26,6 +31,9 @@ This skill orchestrates the end-to-end post-merge lifecycle across the Holon eco
    human maintainer merges the Pull Request on GitHub.
 2. **Deterministic Post-Merge Sequence**:
    - **Step 1: Sync Trunk (`main`)**: Fetch and fast-forward `origin/main` in the relevant `apps/<repo>/main` worktree.
+   - **Step 1b: Verify Main CI on the Merged Head (`main_ci_check.py`)**: Wait for the push-to-main workflows on the
+     last merged head; when red, bisect over the sweep to the breaking PR, log a critical bean and hold new launches on
+     that repository.
    - **Step 2: Ecosystem Image & CLI Rebuild (`install-holon` / `install-coherence`)**: Rebuild Docker images via Buildx
      Bake and reinstall CLI tools to `~/.local/bin/` so subsequent flows run against latest code.
    - **Step 3: Close Bean with Resolution**: Mark the corresponding bean in `.beans/` as `status: completed` and
@@ -49,7 +57,7 @@ Verify that the target PR is actually merged using the GitHub CLI:
 
 ```bash
 gh pr view <pr_number_or_url> --repo <owner>/<repo> --json state,mergedAt,mergeCommit
-uv run python .agents/scripts/pr_readiness.py <pr_number_or_url> --record
+uv run python .agents/scripts/pr_readiness.py <pr_number_or_url> --repo <owner/repo> --record
 ```
 
 Record the output of `pr_readiness.py --record` (head SHA, Stage 5 calibration presence, and merge-time CI check state)
@@ -60,20 +68,93 @@ Once confirmed merged, fetch and fast-forward `main` in the target repository. T
 or has tracked changes, do not paper over it: report it, because something ran in the `main` worktree.
 
 Run `uv run python .agents/scripts/check_main_worktrees.py` before the fast-forward and again after it; a non-zero exit
-means something ran in a `main` worktree, so report it and record it in the failure ledger instead of continuing.
+means something ran in a `main` worktree (including a created or changed git-ignored `.venv` or tool cache), so report
+it and record it in the failure ledger instead of continuing. Do not pass `--accept-tool-state` here; the coordinator
+re-baselines with it only after the violation is in the ledger.
 
 ```bash
-# For holon-agentic-coder
-git -C apps/holon-agentic-coder/main fetch origin
-git -C apps/holon-agentic-coder/main pull --ff-only origin main
-
-# For holon-coherence
-git -C apps/holon-coherence/main fetch origin
-git -C apps/holon-coherence/main pull --ff-only origin main
+uv run python .agents/scripts/sync_main.py apps/holon-agentic-coder/main
+uv run python .agents/scripts/sync_main.py apps/holon-coherence/main
 ```
+
+Never `git pull` here: concurrent fetches in the same worktree rewrite its `FETCH_HEAD` between the pull's fetch and its
+merge ("Cannot fast-forward to multiple branches"). `sync_main.py` fetches `main` into `origin/main` without writing
+`FETCH_HEAD` (retrying on ref-lock contention), then runs `git merge --ff-only origin/main`; by hand that is
+`git fetch --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main` followed by
+`git merge --ff-only origin/main`.
 
 Verify that `git -C apps/<repo>/main rev-parse HEAD` matches `mergeCommit.oid`. Step 4 also removes the flow's
 `flow-<slug>` worktree and its branch.
+
+---
+
+### Step 1b: Verify Main CI on the Merged Head (bean 0726)
+
+A sweep of PRs each green on its own base can still leave `main` red (2026-12-05: coherence #111 + #115, HAC #579 +
+#581). Check the push-to-main CI on the merged head before anything else builds on it. Pass every PR merged in this
+sweep, one `--pr` each:
+
+```bash
+uv run python .agents/scripts/main_ci_check.py --repo <owner>/<repo> --pr <N> [--pr <M> ...]
+```
+
+The script waits (bounded, `--timeout` seconds per commit, default 900) for the check runs on the last merged commit.
+
+- `MAIN GREEN` (exit 0): carry on.
+- `MAIN RED` (exit 1): it compares the sweep's base and each merge commit in merge order, names the first PR whose merge
+  commit is red (or says `origin/main was already red`), and logs one `critical` bug bean through `new_bean.py` with the
+  failing jobs and the breaking commit. It never logs a duplicate: when an open `critical` bean names the repository and
+  every failing job (or the open bean carrying the same breaking commit), or the bean given with `--known-bean <id>`, it
+  appends the new evidence (head, failing jobs, sweep) to that bean's Notes and reports it instead. Copy its
+  `HOLD LAUNCHES: <repo>` line into the report: the coordinator launches no new flow on that repository until the bean
+  is fixed, and Step 6 does not backfill on it. `run_holon_flow.py` enforces the hold: it refuses every launch and
+  resume on a red `main` except the repair flow (`--repairs-base <bean>`). Still finish Steps 2 to 5 and commit the new
+  bean in Step 6.
+- `main CI not confirmed` (exit 2): the head is still pending at the deadline. Never report it green; re-run the check
+  before Step 6 and report the pending state if it persists.
+- `MAIN CI CAPACITY-CANCELLED` (exit 2, printed at once, no wait): a job on the head completed as `cancelled` before it
+  got a runner (no runner, zero steps). It is not a code failure and no bean is logged. The line names each job with its
+  workflow run and job id and the `gh run rerun <run> --repo <owner>/<repo> --failed` command; run that, then re-run the
+  check. Never report the head green until the re-run passes.
+- `WARN: no BATCH READY verdict recorded for sweep ...`: a sweep of two or more PRs has no `ready` row on the same heads
+  in `.agents/ledger/batch-readiness.jsonl`. Copy the line into the report; the sweep's combined check is unaudited.
+
+---
+
+### Step 1c: Required Status Checks on `main` (bean 0866)
+
+`main` of each target repository must carry an active `required_status_checks` ruleset rule, or a PR can reach `main`
+while a check is still running or red. Run once per post-merge run:
+
+```bash
+uv run python .agents/scripts/check_required_checks.py
+```
+
+- `REQUIRED CHECKS OK` (exit 0) for both repositories: carry on.
+- `REQUIRED CHECKS MISSING` (exit 1): copy the line into the report. Do not halt the post-merge run and never edit a
+  ruleset from this skill; the maintainer owns rulesets. It stays red until beans `0869` and `0870` (`merge_group`
+  triggers) land and bean `0866` adds the rule: every merge goes through the merge queue, so a required check that does
+  not report on `merge_group` stalls the queue.
+
+---
+
+### Step 1d: One ty Version Across Repos (bean 0933)
+
+The harness, `holon-agentic-coder` and `holon-coherence` pin the same exact `ty` version (maintainer, 2026-12-10). A
+merge is when a target's pin can change, so run once per post-merge run:
+
+```bash
+uv run python .agents/scripts/check_ty_pins.py
+```
+
+It reads the harness `pyproject.toml` and each target's freshly fetched `origin/main:pyproject.toml` through
+`git -C apps/<repo>/.git`, never a main worktree checkout.
+
+- `TY PIN OK` and `TY NOT YET ADOPTED` (exit 0): carry on. A repo without `ty` yet is still on the side-by-side path of
+  the compatibility principle and does not fail.
+- `TY PINS DIFFER`, `TY PIN NOT EXACT`, `TY PIN AMBIGUOUS` or `TY PIN UNREADABLE` (exit 1): copy the line into the
+  report and log a bean to realign the pins through a flow (or a harness commit for the harness pin). Do not halt the
+  post-merge run.
 
 ---
 
@@ -122,6 +203,7 @@ Locate the bean corresponding to the merged work under `.beans/`.
    updated_at: <current_iso8601_timestamp>
    ```
 2. Add or update the `## Resolution` section:
+
    ```markdown
    ## Resolution
 
@@ -133,13 +215,31 @@ Locate the bean corresponding to the merged work under `.beans/`.
      completed successfully.
    ```
 
+   A figure quoted in the Resolution or in a bean note (a count, a score, a duration) comes from the flow's own
+   execution or calibration record, or from the audit snapshot; never a fresh run in a `main` worktree. When no record
+   holds the figure, measure it in a throwaway detached worktree
+   (`git -C apps/<repo>/main worktree add --detach ../measure-<name> origin/main`, removed afterwards). The command
+   guard (`.agents/scripts/git_guard.py`) refuses `python`, `uv run`, `pytest`, `make` or a repository script whose
+   working directory, `--project` or script path is inside `apps/<repo>/main` (bean 0839, CF-0163).
+
+3. If the closed bean is listed under `open_beans` in `.agents/invariants.yml`, update that entry in the same commit
+   (drop the bean, set `status: "enforced"` when nothing else is open, and add the merged PR's tests to `checks`).
+   `harness_commit.py` refuses a commit that closes a bean the registry still lists as open.
+
 ---
 
 ### Step 4: Clean Up PR Worktree & Branches
 
+Before removing any worktree, run the live-runner and checkpoint guard: verify
+`apps/<repo>/.git/holon-flow-run-<slug>.lock` is not held (`fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)` succeeds),
+`ps -A -o args=` shows no process naming the worktree path or `<slug>`, and (for any worktree whose PR is not
+`MERGED`/`CLOSED`) `.holon/flow/checkpoint-*.json` is not an active/parked checkpoint. Never remove a worktree held by a
+live runner, even after its PR merges.
+
 Remove the temporary worktree created for the flow/PR:
 
 ```bash
+# 0. Guard: confirm no live flock on apps/<repo>/.git/holon-flow-run-<slug>.lock and no live ps runner
 # 1. Remove the flow's worktree (`flow-<slug>`) or the PR worktree, and any leftover `build-images-<sha>` worktree
 git -C apps/<repo> worktree remove apps/<repo>/flow-<slug>
 git -C apps/<repo> worktree remove apps/<repo>/pr<N>-<slug>  # only if one was created
@@ -154,20 +254,50 @@ git -C apps/<repo> fetch origin --prune
 
 _Note: Never touch or remove `apps/<repo>/main`._
 
-#### 4a. The merged flow's branches and earlier attempts
+#### 4a. The merged flow's branches and earlier attempts (bean 0730)
 
-The squash merge leaves the flow's own branches behind; delete them, locally and on origin:
+The squash merge leaves the flow's own branches behind. Delete them with the prune script, never by hand (the 12-PR wave
+#518 to #548 skipped the hand commands and left 95 branches behind, CF-0119). Pass every PR merged in this sweep on that
+repository, one `--pr` each:
 
 ```bash
-# Every branch of the merged intent: I-<ts>-<slug>/_, its P-.../_ and E-.../_ children and /calibrated
-git -C apps/<repo> for-each-ref --format='%(refname:short)' "refs/heads/I-*-<slug>/" | xargs -n1 git -C apps/<repo> branch -D
-git -C apps/<repo> for-each-ref --format='%(refname:lstrip=3)' "refs/remotes/origin/I-*-<slug>/" | xargs -n1 git -C apps/<repo> push origin --delete
+uv run python .agents/scripts/post_merge_prune.py --repo apps/<repo> --pr <N> [--pr <M> ...] [--no-sweep] [--dry-run]
 ```
 
-Earlier attempts of the same bean (the same slug without its `-vN` suffix, e.g. `flow-layered-env-config` beside the
-merged `flow-layered-env-config-v2`) are superseded by the merge: remove their worktrees (`worktree remove --force` when
-the only leftovers are that attempt's own intent/plan/execution commits or ledger edits) and delete their `I-*-<slug>/`
-branches the same way.
+Pass `--no-sweep` whenever any other flow, driver or audit is live in the workspace (the usual case): the run then
+removes only the merged PRs' own flow files and review artifacts in the real harness root and leaves every other `todo/`
+file and `.subagent` archive alone (bean 0828). Never point the script at a scratch harness root to get that effect; it
+also switches off the scoped cleanup. The workspace-wide sweep belongs to the `clean-workspace` skill.
+
+For each `MERGED`/`CLOSED` PR it takes the `I-<ts>-<slug>/` prefix from the head ref and, scoped strictly to that
+prefix, removes the intent's worktrees and `flow-<slug>`, then deletes its `_`, `P-.../_`, `E-.../_` and `calibrated`
+branches locally and on origin. Earlier attempts of the same bean (the same slug with or without a `-vN` suffix and an
+older intent timestamp) are bundled to `todo/stale-worktree-backups/` first and then deleted the same way. It refuses an
+intent held by a live `holon-flow-run-<slug>.lock` `flock`, a live flow process, a parked or active checkpoint, or an
+open PR, and leaves it in place. It finishes with `fetch --prune` and re-lists local refs, origin heads and worktrees.
+
+After the branches, the same run cleans the harness `todo/` and `.subagent/` for every PR whose intents were not refused
+(maintainer, 2026-12-05; bean 0756), through the guarded cleanup in `clean_workspace.py`:
+
+- the flow's own `todo/` files: `flow-<slug>.log` and its `.log.attemptN` files for the merged intent and its earlier
+  attempts, and, only when the bean is `completed` (or `scrapped`), `intent-<bean>-<slug>.json` and
+  `intent-coverage-<bean>*.json`; a bean that stays open (more slices to run) keeps both;
+- without `--no-sweep` only: every other stale transient `todo/` file the guarded sweep already allows and the expired
+  `.subagent` archives of other PRs (also skipped when any intent was refused);
+- the PR's `.subagent/<repo>_pr<N>_*` review artifacts and `.subagent/flow_<slug>_state.json`, archived into
+  `.subagent/<repo>_pr<N>_archive/`.
+
+It never removes a file a live or parked flow or a held run lock references, a file modified within
+`--todo-recent-hours` (default 24), a file of a bean that is not completed, audit reports and baselines, the backup
+directories (`stale-worktree-backups/`, `post-merge-backups/`) or `local-llm-eval_*` files. Copy its `TODO REMOVED`,
+`TODO KEPT`, `SUBAGENT REMOVED`, `SUBAGENT KEPT` and `SWEEP:` lines (`SWEEP: skipped (--no-sweep)`,
+`SWEEP: skipped (an intent was refused)` or `SWEEP: <n> file(s)`) into the post-merge report; a `could not remove` line
+fails the run like a `REMAINING` ref.
+
+- `PRUNED CLEAN` (exit 0): carry on.
+- `REFUSED` / `REMAINING` (non-zero exit): a branch of a merged intent remains. The post-merge is **not complete**:
+  never report it complete. Report each `REFUSED` reason and `REMAINING` ref, resolve the cause (wait for the live run,
+  resume the parked flow, or have the maintainer close the open PR) and re-run the script until it exits 0.
 
 #### 4b. Delete stale plans (maintainer, 2026-11-23)
 
@@ -175,8 +305,11 @@ After every merge, any stale plan is deleted as well, whichever bean it belongs 
 plan** when all of these hold:
 
 - its branch is an intent or plan branch (`I-.../_` or `I-.../P-.../_`): no execution branch was ever cut from it;
-- it has no open pull request and no live process (`ps` shows no `holon flow` / `run_holon_flow.py` / role container
-  naming its slug);
+- it has no open pull request, no held `apps/<repo>/.git/holon-flow-run-<slug>.lock` (`fcntl.flock(LOCK_SH | LOCK_NB)`),
+  and no live process (`ps` shows no `holon flow` / `run_holon_flow.py` / role container naming its worktree or slug);
+- its `.holon/flow/checkpoint-*.json` is not a parked flow waiting to resume (`admission.status != "blocked"` /
+  `admission.state != "blocked"`), and it is not a freshly initialized `flow-<slug>` worktree at `origin/main` with an
+  active checkpoint;
 - `origin/main` has moved since it was cut (`git merge-base --is-ancestor origin/main HEAD` fails), so the plan was made
   against code that no longer exists.
 
@@ -190,8 +323,10 @@ bean's `todo/intent-*.json`; it is reused for the restart.
 Stale worktrees are cleaned up as well, not only stale plans. A flow worktree is **stale** when all of these hold:
 
 - it has no open pull request;
-- no live process uses it (`ps` shows no `holon flow`, `run_holon_flow.py`, role container or usage-limit waiter naming
-  its slug);
+- no live `apps/<repo>/.git/holon-flow-run-<slug>.lock` `flock` is held and no live process uses it (`ps` shows no
+  `holon flow`, `run_holon_flow.py`, role container or usage-limit waiter naming its worktree or slug);
+- its `.holon/flow/checkpoint-*.json` is not an active/parked `admission.status == "blocked"` checkpoint queued to
+  resume;
 - `origin/main` has moved since it was cut;
 - nothing has touched it for at least two hours (newest of its last commit and its `.holon/flow/checkpoint-*.json`
   mtime), so a flow that is merely between stages is never caught.

@@ -1,5 +1,3 @@
-"""The wrapper's output reaches a redirected log as it happens, not when the process exits (bean 0385)."""
-
 import subprocess
 import sys
 import time
@@ -19,7 +17,7 @@ code, _ = r.execute_flow_process(
 """
 
 
-def test_wrapper_and_child_lines_reach_redirected_log_before_exit(tmp_path):
+def test_wrapper_and_child_lines_reach_redirected_log_before_exit(tmp_path: Path) -> None:
     log = tmp_path / "flow.log"
     with log.open("w") as out:
         proc = subprocess.Popen(

@@ -9,7 +9,7 @@ tags:
   - instructions
   - agents
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-11-25T05:45:00Z
+updated_at: 2026-12-09T12:02:29Z
 ---
 
 ## Why
@@ -52,6 +52,17 @@ Fewer wrong launches and wrong fallbacks by subagents; one edit per future chang
 ## Cost
 
 Small harness-only edit.
+
+## Notes
+
+- 2026-12-09T12:02:29Z: Audit 2026-12-09T11:58:40Z: a haiku flow driver halted after the sleep on two session memory
+  notes: flow-model-fable.md still says every flow runs claude-fable-5-2 (superseded only in the MEMORY.md index line,
+  not in the note), and claude-agent-oauth-route.md named ~/.holon/secrets/claude-oauth-token, which is absent while
+  every claude-agent launch authenticates through the environment or keychain (preflight:auth-env ok, 0.1 s). Runner,
+  model and auth policy now live in four layers (AGENTS.md, .agents/*.md, skills, session memory). Add: one checked-in
+  runner policy (agent, model, ladder, valid-until, approval reference) that run_holon_flow.py reads as its default, so
+  briefs pass no model and drivers never decide model or auth from notes; the wrapper's auth-env pre-flight is the only
+  auth check a driver relies on.
 
 ## Audit evidence, 2026-11-25T05:45Z (self-improvement audit, fifth merge #288 to #299)
 

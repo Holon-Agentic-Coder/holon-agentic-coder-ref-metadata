@@ -1,9 +1,9 @@
-"""Unit tests for the GitHub event watcher (Bean 0182). No network: `gh api -i` is faked."""
-
 import json
 import subprocess
 import sys
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
+from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
 if str(SCRIPT_DIR) not in sys.path:
@@ -15,23 +15,21 @@ REPO = "Holon-Agentic-Coder/holon-coherence"
 PULLS = f"repos/{REPO}/pulls?state=open&per_page=100"
 
 
-def checks_path(sha):
+def checks_path(sha) -> str:
     return f"repos/{REPO}/commits/{sha}/check-runs?per_page=100"
 
 
-def reviews_path(pr):
+def reviews_path(pr) -> str:
     return f"repos/{REPO}/pulls/{pr}/reviews?per_page=100"
 
 
 class FakeGitHub:
-    """Serves `gh api -i` responses from a dict of path -> JSON body, honouring If-None-Match like GitHub."""
+    def __init__(self) -> None:
+        self.bodies: dict[str, Any] = {}
+        self.calls: list[tuple[str, str | None]] = []
+        self.fail: set[str] = set()
 
-    def __init__(self):
-        self.bodies = {}
-        self.calls = []
-        self.fail = set()
-
-    def __call__(self, args):
+    def __call__(self, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
         assert args[:2] == ["api", "-i"]
         path = args[2]
         sent = args[args.index("-H") + 1].split(": ", 1)[1] if "-H" in args else None
@@ -44,17 +42,19 @@ class FakeGitHub:
             return subprocess.CompletedProcess(args, 1, f"HTTP/2.0 304 Not Modified\r\nEtag: {etag}\r\n\r\n", "")
         return subprocess.CompletedProcess(args, 0, f"HTTP/2.0 200 OK\r\nEtag: {etag}\r\n\r\n{body}", "")
 
-    def set_open(self, *prs):
+    def set_open(self, *prs) -> None:
         self.bodies[PULLS] = [{"number": n, "head": {"sha": sha}} for n, sha in prs]
 
-    def set_checks(self, sha, *runs):
+    def set_checks(self, sha, *runs) -> None:
         self.bodies[checks_path(sha)] = {
             "total_count": len(runs),
             "check_runs": [{"name": n, "status": s, "conclusion": c} for n, s, c in runs],
         }
 
 
-def make_watcher(tmp_path, gh, **kwargs):
+def make_watcher(
+    tmp_path: Path, gh: Callable[[Sequence[str]], subprocess.CompletedProcess[str]], **kwargs: Any
+) -> event_watcher.Watcher:
     return event_watcher.Watcher(
         [REPO],
         tmp_path / "events.jsonl",
@@ -65,19 +65,19 @@ def make_watcher(tmp_path, gh, **kwargs):
     )
 
 
-def types(events):
+def types(events: Iterable[dict[str, Any]]) -> list[tuple[Any, Any, Any]]:
     return [(e["type"], e["pr"], e["sha"]) for e in events]
 
 
-def test_parse_include_output_handles_crlf_and_304():
+def test_parse_include_output_handles_crlf_and_304() -> None:
     status, headers, body = event_watcher.parse_include_output('HTTP/2.0 200 OK\r\nEtag: W/"x"\r\n\r\n[1]')
     assert (status, headers["etag"], body) == (200, 'W/"x"', "[1]")
     assert event_watcher.parse_include_output("HTTP/2.0 304 Not Modified\r\n\r\n")[0] == 304
     assert event_watcher.parse_include_output("")[0] == 0
 
 
-def test_summarise_check_runs():
-    def runs(*items):
+def test_summarise_check_runs() -> None:
+    def runs(*items: tuple[str, str, str | None]) -> dict[str, list[dict[str, str | None]]]:
         return {"check_runs": [{"name": n, "status": s, "conclusion": c} for n, s, c in items]}
 
     assert event_watcher.summarise_check_runs({"check_runs": []}) == ("ci_pending", [])
@@ -90,7 +90,7 @@ def test_summarise_check_runs():
     assert event_watcher.summarise_check_runs(failed) == ("ci_failed", ["b"])
 
 
-def test_first_cycle_is_a_silent_baseline_then_changes_emit(tmp_path):
+def test_first_cycle_is_a_silent_baseline_then_changes_emit(tmp_path) -> None:
     gh = FakeGitHub()
     gh.set_open((7, "aaa"))
     gh.set_checks("aaa", ("test", "in_progress", None))
@@ -110,7 +110,7 @@ def test_first_cycle_is_a_silent_baseline_then_changes_emit(tmp_path):
     assert checks_path("aaa") not in watcher.state["etags"]
 
 
-def test_unchanged_resources_are_conditional_and_silent(tmp_path):
+def test_unchanged_resources_are_conditional_and_silent(tmp_path) -> None:
     gh = FakeGitHub()
     gh.set_open((7, "aaa"))
     gh.set_checks("aaa", ("test", "completed", "success"))
@@ -121,7 +121,7 @@ def test_unchanged_resources_are_conditional_and_silent(tmp_path):
     assert gh.calls and all(sent is not None for _, sent in gh.calls)
 
 
-def test_merge_close_new_pr_and_reviews(tmp_path):
+def test_merge_close_new_pr_and_reviews(tmp_path) -> None:
     gh = FakeGitHub()
     gh.set_open((7, "aaa"), (8, "bbb"))
     gh.bodies[reviews_path(7)] = [{"id": 1, "state": "COMMENTED", "commit_id": "aaa", "user": {"login": "x"}}]
@@ -147,7 +147,7 @@ def test_merge_close_new_pr_and_reviews(tmp_path):
     assert set(watcher.state["prs"][REPO]) == {"9"}
 
 
-def test_state_survives_restart_without_duplicate_events(tmp_path):
+def test_state_survives_restart_without_duplicate_events(tmp_path) -> None:
     gh = FakeGitHub()
     gh.set_open((7, "aaa"))
     make_watcher(tmp_path, gh).poll_once()
@@ -158,7 +158,7 @@ def test_state_survives_restart_without_duplicate_events(tmp_path):
     assert restarted.state["next_seq"] == 3
 
 
-def test_errors_are_contained_per_pr(tmp_path, capsys):
+def test_errors_are_contained_per_pr(tmp_path, capsys) -> None:
     gh = FakeGitHub()
     gh.set_open((7, "aaa"), (8, "bbb"))
     watcher = make_watcher(tmp_path, gh)
@@ -169,7 +169,7 @@ def test_errors_are_contained_per_pr(tmp_path, capsys):
     assert "502" in capsys.readouterr().err
 
 
-def test_written_events_are_redacted(tmp_path):
+def test_written_events_are_redacted(tmp_path) -> None:
     token = "gh" + "p_" + "Z" * 36
     gh = FakeGitHub()
     gh.set_open((7, "aaa"))
@@ -180,7 +180,7 @@ def test_written_events_are_redacted(tmp_path):
     assert token not in (tmp_path / "events.jsonl").read_text()
 
 
-def test_rotation_and_consumer_cursor(tmp_path):
+def test_rotation_and_consumer_cursor(tmp_path) -> None:
     log = tmp_path / "events.jsonl"
     cursor = tmp_path / "cursor.json"
     gh = FakeGitHub()
@@ -203,17 +203,17 @@ def test_rotation_and_consumer_cursor(tmp_path):
     assert [e["type"] for e in event_watcher.consume(log, cursor, keep=2)][0] == "pr_closed"
 
 
-def test_read_events_skips_torn_lines(tmp_path):
+def test_read_events_skips_torn_lines(tmp_path) -> None:
     log = tmp_path / "events.jsonl"
     log.write_text('{"seq": 1}\n{"seq": 2\n')
     assert [e["seq"] for e in event_watcher.read_events(log)] == [1]
 
 
-def test_cli_watch_and_consume(tmp_path, capsys):
+def test_cli_watch_and_consume(tmp_path, capsys) -> None:
     gh = FakeGitHub()
     gh.set_open((7, "aaa"))
     args = ["--dir", str(tmp_path), "watch", "--repo", REPO, "--max-cycles", "2", "--interval", "0"]
-    sleeps = []
+    sleeps: list[float] = []
     assert event_watcher.main(args, runner=gh, sleep=sleeps.append) == 0
     assert sleeps == [0.0]
     assert (tmp_path / "events_watcher_state.json").exists()
@@ -221,13 +221,13 @@ def test_cli_watch_and_consume(tmp_path, capsys):
     assert capsys.readouterr().out == ""
 
 
-def test_default_events_dir_handles_shallow_install_paths():
+def test_default_events_dir_handles_shallow_install_paths() -> None:
     assert event_watcher.default_events_dir(Path("/app/event_watcher.py")) == Path(".subagent")
     harness = Path("/h/.agents/scripts/event_watcher.py")
     assert event_watcher.default_events_dir(harness) == Path("/h/.subagent")
 
 
-def test_failed_first_read_does_not_consume_the_baseline(tmp_path):
+def test_failed_first_read_does_not_consume_the_baseline(tmp_path) -> None:
     gh = FakeGitHub()
     gh.set_open((7, "aaa"))
     gh.fail.add(PULLS)

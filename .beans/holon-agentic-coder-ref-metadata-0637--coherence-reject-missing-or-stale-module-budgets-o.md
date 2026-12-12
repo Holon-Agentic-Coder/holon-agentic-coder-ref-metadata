@@ -9,7 +9,7 @@ tags:
   - hygiene
   - module-budgets
 created_at: 2026-11-27T15:53:29Z
-updated_at: 2026-11-28T00:03:58Z
+updated_at: 2026-12-08T10:23:13Z
 ---
 
 ## Notes
@@ -41,6 +41,31 @@ updated_at: 2026-11-28T00:03:58Z
   limits (`383L` / `222L`).
 - Cost: ~30 lines in `scripts/check_module_budgets.py` + `tests/test_module_budgets.py` + budget prune.
 
+### Audit evidence, 2026-12-05T11:51:47Z
+
+coherence@55c0576 now has **5** stale overrides (was 4): `providers/translation.py` 11/442 (left by #119, 440L split to
+an 11L facade), `proxy/dashboard.py` 9/383, `ab_testing/evaluation.py` 36/644, `commands/docker_ops.py` 172/221,
+`metrics/aggregation.py` 150/222; 6 more overrides are shrinkable. Every split flow leaves its own override behind; a
+split intent should prune its override in the same PR (the check already flags stale entries, but pruning needs the
+maintainer's budget-file authorisation).
+
+- 2026-12-05T13:53:01Z: Readiness check 2026-12-05 on coherence origin/main 5b3e6ef: AC #1/#3 already delivered (PR
+  #90). The only open item, AC #2, is a prune of holon-config/hygiene/module_budgets.json; still stale there:
+  proxy/dashboard.py 9/383, metrics/aggregation.py 152/222, commands/docker_ops.py 172/221, ab_testing/evaluation.py
+  36/644, providers/translation.py 11/442 (anthropic.py 243/673 also shrinkable). Every remaining slice must edit the
+  budget file, so no flow was launched: blocked on an explicit maintainer instruction for the budget-file change. A
+  prune only tightens, so verify_frozen_config passes without the module-budget-change label, but the intent still needs
+  a module_budget_change string recording that instruction.
+- 2026-12-08T10:23:13Z: parked 2026-12-08: readiness re-check on coherence origin/main d64ba57. AC #1/#3 still delivered
+  (PR #90: check_module_budgets.py fails on missing override targets and has --fail-on-stale-overrides). The only open
+  item, AC #2, is still undelivered and is a prune of holon-config/hygiene/module_budgets.json (file unchanged since
+  #55). Stale there now: proxy/dashboard.py 9/383, metrics/aggregation.py 154/222, commands/docker_ops.py 171/221,
+  ab_testing/evaluation.py 36/644, providers/translation.py 11/442; 12 more overrides shrinkable (e.g.
+  providers/anthropic.py 243/673, container/lifecycle.py 396/611). No slice avoids the budget file and the brief forbids
+  editing it, so no intent was written and no flow launched. Blocked on an explicit maintainer instruction naming the
+  prune (to be quoted in the intent's module_budget_change field); resume by launching a fresh single-file flow once
+  given. No open coherence PRs and no coherence flow worktrees at check time.
+
 ## Acceptance Criteria
 
 - [x] `scripts/check_module_budgets.py` fails immediately if `holon-config/hygiene/module_budgets.json` names a
@@ -66,5 +91,14 @@ updated_at: 2026-11-28T00:03:58Z
   stale override**. `uv run python scripts/check_module_budgets.py --fail-on-stale-overrides` currently exits `1` on
   `main` (`docker_ops.py` `174/221`, `metrics/aggregation.py` `150/222`, `proxy/dashboard.py` `9/383`). Include
   `commands/docker_ops.py` in Slice 2's prune list.
+- **Audit update (`2026-12-03`, `holon-coherence@3a23cfa`):** `--fail-on-stale-overrides` still fails on the same `3`
+  stale overrides (`commands/docker_ops.py` `172/221`, `metrics/aggregation.py` `150/222`, `proxy/dashboard.py`
+  `9/383`), plus `12` shrinkable overrides (`providers/anthropic.py` `621/673`, `providers/openai.py` `395/442`,
+  `proxy/addon.py` `267/316`, etc.).
+
+### Evidence (2026-12-05 fifth-merge audit, coherence `ad42272`)
+
+- Stale overrides rose 3 to 4: #111 split `ab_testing/evaluation.py` to 36 lines and left its 644 override; also
+  `proxy/dashboard.py` 9/383, `metrics/aggregation.py` 150/222, `commands/docker_ops.py` 172/221.
 
 ## Resolution

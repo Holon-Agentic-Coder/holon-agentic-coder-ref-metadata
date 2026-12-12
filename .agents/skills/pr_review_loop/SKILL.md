@@ -508,11 +508,10 @@ Execute the review pass in a clean, isolated subagent context.
   vote**. The pass is recorded `DEAD` in `passes[]` of `_state.json`, excluded from the vote, and re-cast on a
   write-capable child. In AGY, always use `TypeName: "self"` (inherits write tools); never use read-only types such as
   `TypeName: "research"`.
-- **Model**: Inherit the parent agent's model (`inherit`). If credit or quota runs out on `"inherit"` / `"pro"`,
-  automatically fall back along `Model: "inherit"` / `"pro"` $\rightarrow$ `"flash"` $\rightarrow$ `"flash_lite"` (and
-  similarly step down `claude-opus-5-5` $\rightarrow$ `claude-sonnet-4-6` $\rightarrow$ `claude-haiku-4-5` or
-  `gemini-4-neon` $\rightarrow$ `gemini-4-argon` $\rightarrow$ `gemini-4-hydrogen` $\rightarrow$ `gemini-3.8-flash`) and
-  continue the loop from the current iteration without losing completed work.
+- **Model**: Inherit the parent agent's model (`inherit`). If credit or quota runs out on it, step down the tier ladder:
+  top $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the runner at time of use per
+  [model-tiers.md](../../model-tiers.md) (`lowest_model.py --tier`/`--ladder`; in AGY pass the `invoke_subagent` `Model`
+  options as `--candidates`), and continue the loop from the current iteration without losing completed work.
 - **Prompt Instructions**:
   > Load and execute the `pr-reviewer` skill for `<pr_url_or_number>` in **Dry-Run Mode (`--dry-run`)** with
   > **Single-Agent Mode** enabled.
@@ -759,11 +758,10 @@ Execute the resolution pass in a clean, isolated subagent context.
   or child process to keep parent context clean and apply code fixes safely.
 - **Capabilities**: Child agent MUST possess file-writing and command execution tools (`write_to_file`,
   `replace_file_content`, `run_command`, or child equivalent). In AGY, always use `TypeName: "self"`.
-- **Model**: Inherit the parent agent's model (`inherit`). If credit or quota runs out on `"inherit"` / `"pro"`,
-  automatically fall back along `Model: "inherit"` / `"pro"` $\rightarrow$ `"flash"` $\rightarrow$ `"flash_lite"` (and
-  similarly step down `claude-opus-5-5` $\rightarrow$ `claude-sonnet-4-6` $\rightarrow$ `claude-haiku-4-5` or
-  `gemini-4-neon` $\rightarrow$ `gemini-4-argon` $\rightarrow$ `gemini-4-hydrogen` $\rightarrow$ `gemini-3.8-flash`) and
-  continue the loop from the current iteration without losing completed work.
+- **Model**: Inherit the parent agent's model (`inherit`). If credit or quota runs out on it, step down the tier ladder:
+  top $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the runner at time of use per
+  [model-tiers.md](../../model-tiers.md) (`lowest_model.py --tier`/`--ladder`; in AGY pass the `invoke_subagent` `Model`
+  options as `--candidates`), and continue the loop from the current iteration without losing completed work.
 - **Target Worktree**: Locate the target repository worktree under `apps/holon-agentic-coder/{branch}`,
   `apps/holon-coherence/{branch}`, or repository root.
 - **Prompt Instructions**:

@@ -1,5 +1,3 @@
-"""Unit tests for pr-review-loop convergence rules (Bean 0170) and orchestrator subagent delegation (Bean 0212)."""
-
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -9,8 +7,6 @@ COORDINATION_DOC = REPO_ROOT / ".agents" / "coordination.md"
 
 
 class TestPrReviewLoopConvergenceAndDelegation:
-    """Verify Step 0 orchestrator subagent delegation (Bean 0212) and Principle 12 convergence rules (Bean 0170)."""
-
     def test_pr_review_loop_defines_step_0_orchestrator_delegation(self) -> None:
         text = PR_REVIEW_LOOP_SKILL.read_text(encoding="utf-8")
 
@@ -23,7 +19,7 @@ class TestPrReviewLoopConvergenceAndDelegation:
         assert "MUST NOT execute the loop inline" in text
 
     def test_pr_review_loop_defines_reentrancy_guard_and_terminal_notification(self) -> None:
-        # Collapse whitespace so Prettier re-wrapping the prose cannot split a checked phrase.
+        # why: Prettier re-wraps the prose, so whitespace is collapsed before phrases are matched
         text = " ".join(PR_REVIEW_LOOP_SKILL.read_text(encoding="utf-8").split())
 
         assert "Re-Entrancy Guard" in text

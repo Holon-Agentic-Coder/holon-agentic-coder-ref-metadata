@@ -3,7 +3,7 @@
 title:
   "Stage 4 unchanged_streak keys on raw head_sha and ignores open findings, letting target sync / doc-only commits loop
   indefinitely"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -12,7 +12,7 @@ tags:
   - review-loop
   - convergence
 created_at: 2026-11-25T05:07:00Z
-updated_at: 2026-11-25T05:41:00Z
+updated_at: 2026-12-09T20:56:17Z
 ---
 
 # Stage 4 `unchanged_streak` keys on raw `head_sha` and ignores `open` findings, letting target sync / doc-only commits loop indefinitely
@@ -54,6 +54,25 @@ and resolver turns.
 3. Add unit tests covering `run_review_loop` convergence when `origin/main` merges or `executions/E-*.md`-only commits
    advance `head_sha` while `R*-F*` findings stay `open`.
 
+## Acceptance
+
+- When consecutive iterations leave the same reviewer findings open with no change to the pull request's own code, Stage
+  4 halts cleanly for a maintainer decision instead of re-running the full ensemble.
+- A resolver 'applied' disposition whose only change is to execution notes or other bookkeeping is not counted as
+  progress.
+
+## Acceptance (slice 1: the no-convergence guard compares the pull request's own change)
+
+- The no-convergence guard counts an iteration as unchanged when the reviewer finding signatures and the pull request's
+  own change fingerprint are unchanged, so a merge of the target branch or a bookkeeping-only commit (execution notes,
+  plans, ledgers) no longer resets the streak, and three such iterations halt with 'rejected: no-convergence'.
+- A code change of the pull request's own resets the streak, and when no fingerprint can be computed the raw head sha
+  decides exactly as today.
+- The ledger-commit carry-over that reads prev_head_sha behaves exactly as today, and
+  apps/sandbox-executor/tests/flow/review/test_loop_state.py, apps/sandbox-executor/tests/flow/review/test_loop.py,
+  apps/sandbox-executor/tests/test_review_loop_resolver.py and
+  apps/sandbox-executor/tests/test_review_carried_findings.py pass unchanged.
+
 ## Expected gain
 
 Prevents `30–50+ min` stalled Stage 4 re-review loops (`49.6+ min` in `PR #308` Round 2 across 3 iterations) when
@@ -70,6 +89,19 @@ Small: fingerprint-based streak comparison in `flow/review/loop.py` + unit test,
 - Related: Bean `0407` (ledger-only sync shouldn't re-enter Stage 4), Bean `0439` (resolver scope guard), Bean `0450`
   (`review_local` `FIND-CI` churn feeding doc-only resolver commits).
 - Audit source: `2026-11-25T05:07Z` fifth-merge self-improvement audit.
+- 2026-12-09T12:49:19Z: Slice 1 drafted on HAC origin/main fb5e8073: todo/intent-0449-hac-convergence-pr-own-change.json
+  (touch set flow/review/loop_state.py, flow/review/loop_resolver_step.py,
+  tests/flow/review/test_convergence_pr_own_change.py new). The no-convergence streak (now
+  loop_state._advance_convergence_streak) still keyed on the raw reviewed head sha; the slice passes the PR-own approval
+  fingerprint as a change key (raw-sha fallback), keeping prev_head_sha for the ledger carry-over. Prototype: 5 new
+  tests plus 108 loop tests pass, task lint green; loop_state.py lands at exactly 350 lines. intent-check Missing none
+  (advisory only); launch_readiness exit 0; intent_coverage COVERED (escalation halt and doc-only applied items excluded
+  as later slices).
+- 2026-12-09T14:59:42Z: PR #718 (https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/718), head
+  8c42cc83484151cc9c707ac3037ccbec7d6cb397, review approved (3/3 claude-agent/claude-opus-5-5 reviewers, iteration 2),
+  calibrated (report plans/I-1796820471-hac-convergence-pr-own-change/P-1796823590-CLA-CO5.5_calibration.md, covers
+  execution head ef2d93be9bb6), CI success, MERGEABLE/CLEAN. Stage 4 iteration 1 had halted on an out-of-touch-set
+  resolver edit; resumed once from checkpoint.
 
 ## Audit evidence, 2026-11-25T05:41Z (self-improvement audit, fifth merge #295–#299)
 
@@ -78,3 +110,11 @@ Small: fingerprint-based streak comparison in `flow/review/loop.py` + unit test,
   workflow diff) and left `R2-F1` `"open"`. That doc-only commit plus target sync `8857f506` drove Stage 4 into **Iter 4
   (`05:16:46Z..05:21:18Z`)**, where Reviewer 3 reversed Iter 3 approval (`CHANGES_REQUESTED` `3/3`). Treating
   `"applied"` with an `executions/*.md`-only change as non-code progress prevents this loop from repeating past Iter 3.
+
+## Resolution
+
+Delivered via [PR #718](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/718): the no-convergence guard
+compares the pull request's own change fingerprint, so bookkeeping-only and target-sync commits no longer reset the
+streak.
+
+Merged into `main`: PR #718 (`182b517`).

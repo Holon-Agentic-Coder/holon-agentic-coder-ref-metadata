@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
-"""install_coherence.py
-
-Dedicated orchestrator script to build the holon-coherence Docker container image
-via Docker Buildx Bake and install/update the holon-coherence CLI via uv tool install.
-"""
-
 from __future__ import annotations
 
 import argparse
 import contextlib
+import os
+import secrets
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+
+import harness_lock  # noqa: E402
+import sync_main  # noqa: E402
+from harness_shell import run_echoed  # noqa: E402
+
+INSTALL_LOCK_NAME = "holon-install.lock"
+INSTALL_LOCK_SECONDS = 3600
 
 COLOR_BOLD = "\033[1m"
 COLOR_GREEN = "\033[1;32m"
@@ -36,25 +41,6 @@ def log_warn(msg: str) -> None:
 
 def log_error(msg: str) -> None:
     print(f"{COLOR_RED}ERROR:{COLOR_RESET} {msg}", file=sys.stderr)
-
-
-def run_cmd(
-    cmd: list[str],
-    cwd: Path | str | None = None,
-    dry_run: bool = False,
-    check: bool = True,
-) -> subprocess.CompletedProcess[str]:
-    cmd_str = " ".join(cmd)
-    if dry_run:
-        print(f"  [DRY-RUN] (cwd={cwd or '.'}) {cmd_str}")
-        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
-
-    print(f"  --> {cmd_str}")
-    res = subprocess.run(cmd, cwd=cwd, text=True, capture_output=False)
-    if check and res.returncode != 0:
-        log_error(f"Command failed with exit code {res.returncode}: {cmd_str}")
-        sys.exit(res.returncode)
-    return res
 
 
 def check_prerequisites() -> None:
@@ -90,49 +76,56 @@ def _git_out(repo_path: Path, *args: str) -> str:
 
 
 def sync_git_worktree(repo_path: Path, dry_run: bool = False) -> None:
-    """Fast-forward the ``main`` worktree to ``origin/main``, refusing to continue if it is not pristine.
-
-    The ``main`` worktree must stay on ``main``, identical to ``origin/main``: the editable CLI install runs the code in
-    it. If it is on another branch, has tracked changes or cannot fast-forward, stop instead of building from it.
-    """
     log_info(f"Syncing repository worktree at {repo_path}...")
-    run_cmd(["git", "fetch", "origin"], cwd=repo_path, dry_run=dry_run)
     if dry_run:
+        print(f"  [DRY-RUN] (cwd={repo_path}) git fetch origin main && git merge --ff-only origin/main")
         return
-    current_branch = _git_out(repo_path, "rev-parse", "--abbrev-ref", "HEAD")
-    if current_branch != "main":
-        log_error(
-            f"{repo_path} is on '{current_branch}', not 'main'. The main worktree must stay on main; restore it "
-            "(git checkout main) once nothing is using it, then re-run."
-        )
-        sys.exit(1)
     if _git_out(repo_path, "status", "--porcelain", "--untracked-files=no"):
         log_error(f"{repo_path} has uncommitted tracked changes; the main worktree must match origin/main.")
         sys.exit(1)
-    run_cmd(["git", "pull", "--ff-only", "origin", "main"], cwd=repo_path)
-    if _git_out(repo_path, "rev-parse", "HEAD") != _git_out(repo_path, "rev-parse", "origin/main"):
-        log_error(f"{repo_path} is not identical to origin/main after the fast-forward.")
+    try:
+        sync_main.sync_main_worktree(repo_path)
+    except sync_main.SyncError as error:
+        log_error(str(error))
         sys.exit(1)
     log_success(f"Synchronised {repo_path.parent.name}/main at origin/main.")
 
 
-@contextlib.contextmanager
-def build_worktree(repo_path: Path, dry_run: bool = False) -> Iterator[Path]:
-    """Yield a temporary detached worktree at ``origin/main`` to build images from, then remove it.
+def unique_build_path(repo_path: Path, sha: str) -> Path:
+    return repo_path.parent / f"build-images-{sha}-{os.getpid()}-{secrets.token_hex(3)}"
 
-    Image builds never run in the ``main`` worktree: they must not leave generated files or local state in it.
-    """
+
+@contextlib.contextmanager
+def build_worktree(repo_path: Path, dry_run: bool = False) -> Generator[Path]:
     if dry_run:
         yield repo_path
         return
     sha = _git_out(repo_path, "rev-parse", "--short", "origin/main")
-    build_path = repo_path.parent / f"build-images-{sha}"
-    run_cmd(["git", "worktree", "remove", "--force", str(build_path)], cwd=repo_path, check=False)
-    run_cmd(["git", "worktree", "add", "--detach", str(build_path), "origin/main"], cwd=repo_path)
+    build_path = unique_build_path(repo_path, sha)
     try:
+        run_echoed(
+            ["git", "worktree", "add", "--detach", str(build_path), "origin/main"], cwd=repo_path, on_failure=log_error
+        )
         yield build_path
     finally:
-        run_cmd(["git", "worktree", "remove", "--force", str(build_path)], cwd=repo_path, check=False)
+        run_echoed(
+            ["git", "worktree", "remove", "--force", str(build_path)], cwd=repo_path, check=False, on_failure=log_error
+        )
+        run_echoed(["git", "worktree", "prune"], cwd=repo_path, check=False, on_failure=log_error)
+
+
+@contextlib.contextmanager
+def install_lock(workspace_root: Path, dry_run: bool = False) -> Generator[None]:
+    if dry_run:
+        yield
+        return
+    with harness_lock.exclusive_lock(
+        workspace_root,
+        INSTALL_LOCK_NAME,
+        INSTALL_LOCK_SECONDS,
+        on_wait=lambda: log_info("Another holon install is running; waiting for it to finish..."),
+    ):
+        yield
 
 
 def build_image(repo_path: Path, no_cache: bool = False, dry_run: bool = False) -> None:
@@ -145,7 +138,7 @@ def build_image(repo_path: Path, no_cache: bool = False, dry_run: bool = False) 
     cmd = [str(build_script)]
     if no_cache:
         cmd.append("--no-cache")
-    run_cmd(cmd, cwd=repo_path, dry_run=dry_run)
+    run_echoed(cmd, cwd=repo_path, dry_run=dry_run, on_failure=log_error)
     log_success("holon-coherence Docker image built and loaded.")
 
 
@@ -155,7 +148,7 @@ def install_cli(package_path: Path, editable: bool = True, dry_run: bool = False
     if editable:
         cmd.append("--editable")
     cmd.append(str(package_path))
-    run_cmd(cmd, dry_run=dry_run)
+    run_echoed(cmd, dry_run=dry_run, on_failure=log_error)
     log_success("holon-coherence CLI installed into ~/.local/bin/.")
 
 
@@ -203,15 +196,16 @@ def main() -> None:
     log_info("Starting holon-coherence Installation Pipeline")
     check_prerequisites()
 
-    if not args.no_sync:
-        sync_git_worktree(coherence_path, dry_run=args.dry_run)
+    with install_lock(workspace_root, dry_run=args.dry_run):
+        if not args.no_sync:
+            sync_git_worktree(coherence_path, dry_run=args.dry_run)
 
-    if not args.skip_image:
-        with build_worktree(coherence_path, dry_run=args.dry_run) as build_path:
-            build_image(build_path, no_cache=args.no_cache, dry_run=args.dry_run)
+        if not args.skip_image:
+            with build_worktree(coherence_path, dry_run=args.dry_run) as build_path:
+                build_image(build_path, no_cache=args.no_cache, dry_run=args.dry_run)
 
-    if not args.skip_tool:
-        install_cli(coherence_path, editable=not args.non_editable, dry_run=args.dry_run)
+        if not args.skip_tool:
+            install_cli(coherence_path, editable=not args.non_editable, dry_run=args.dry_run)
 
     verify_installation(dry_run=args.dry_run)
     log_success("holon-coherence installation completed successfully.")

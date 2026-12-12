@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -83,18 +84,162 @@ ALLOWED = [
     "cd apps/holon-agentic-coder/flow-x && git commit -m x",
 ]
 
+RUNS_IN_MAIN = [
+    "cd apps/holon-agentic-coder/main && python scripts/check_shallow_wrappers.py",
+    "cd apps/holon-agentic-coder/main && python3 -c 'print(1)'",
+    "cd apps/holon-agentic-coder/main; uv run pytest",
+    "cd apps/holon-coherence/main && uv run python -m holon_coherence.benchmark",
+    "cd apps/holon-coherence/main/tests && pytest -q",
+    "cd apps/holon-agentic-coder/main && make lint",
+    "cd apps/holon-agentic-coder/main && uv sync",
+    "cd apps/holon-agentic-coder/main && ./scripts/pre_commit_check.py",
+    "cd apps/holon-agentic-coder/main && bash scripts/build.sh",
+    "pushd apps/holon-agentic-coder/main && uv run pytest",
+    "cd apps && cd holon-agentic-coder/main && python3 scripts/x.py",
+    "cd /work/harness/apps/holon-agentic-coder/flow-x && cd ../main && uv run pytest",
+    "uv --project apps/holon-agentic-coder/main run python scripts/check_shallow_wrappers.py",
+    "uv run --project apps/holon-agentic-coder/main python scripts/check_shallow_wrappers.py",
+    "uv run --project=apps/holon-coherence/main pytest",
+    "uv --directory /work/harness/apps/holon-coherence/main run pytest",
+    "uv run --directory apps/holon-coherence/main pytest",
+    "uv sync --project apps/holon-agentic-coder/main",
+    "uv run python apps/holon-agentic-coder/main/scripts/check_shallow_wrappers.py",
+    "uv run --no-sync python3 apps/holon-agentic-coder/main/scripts/check_shallow_wrappers.py --json",
+    "uv run --script apps/holon-agentic-coder/main/scripts/x.py",
+    "python3 apps/holon-agentic-coder/main/scripts/check_shallow_wrappers.py",
+    "python3.13 -u /work/harness/apps/holon-coherence/main/scripts/measure.py",
+    "uv run pytest apps/holon-agentic-coder/main/apps/sandbox-executor/tests",
+    "uv run pytest -q apps/holon-coherence/main/tests/test_x.py::test_y",
+    "uv run pytest --rootdir=apps/holon-coherence/main",
+    "python -m pytest apps/holon-coherence/main/tests",
+    "uv run python -m pytest apps/holon-coherence/main/tests",
+    "make -C apps/holon-agentic-coder/main lint",
+    "make -Capps/holon-agentic-coder/main lint",
+    "make --directory=apps/holon-agentic-coder/main lint",
+    "apps/holon-agentic-coder/main/scripts/check_shallow_wrappers.py",
+    "/work/harness/apps/holon-agentic-coder/main/.venv/bin/python -c 'print(1)'",
+    "bash apps/holon-agentic-coder/main/scripts/build.sh",
+    "sh -e apps/holon-coherence/main/scripts/build.sh",
+    "timeout 60 uv run pytest apps/holon-coherence/main/tests",
+    "timeout -k 5 60 python3 apps/holon-coherence/main/scripts/measure.py",
+    "env FOO=1 python3 apps/holon-coherence/main/scripts/measure.py",
+    "FOO=1 uv run --project apps/holon-coherence/main pytest",
+    "git status && uv run --project apps/holon-coherence/main pytest",
+    "echo $(python3 apps/holon-coherence/main/scripts/count.py)",
+    "bash -c 'cd apps/holon-coherence/main && uv run pytest'",
+    "git -C apps/holon-agentic-coder/main log --oneline | python3 apps/holon-agentic-coder/main/scripts/count.py",
+]
+
+ALLOWED_AROUND_MAIN = [
+    "uv run python .agents/scripts/sync_main.py apps/holon-agentic-coder/main",
+    "uv run python .agents/scripts/sync_main.py apps/holon-agentic-coder/main apps/holon-coherence/main",
+    "uv run python .agents/scripts/check_main_worktrees.py",
+    "python3 .agents/scripts/check_main_worktrees.py apps/holon-agentic-coder/main",
+    "uv run python .agents/scripts/main_ci_check.py --repo Holon-Agentic-Coder/holon-coherence --pr 159",
+    "uv run python .agents/scripts/post_merge_prune.py --repo apps/holon-agentic-coder --pr 690 --no-sweep",
+    "uv run python .agents/scripts/pr_readiness.py --target-dir apps/holon-agentic-coder/main 690",
+    "uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py todo/intent.json "
+    "--target-worktree apps/holon-agentic-coder/main",
+    "uv run python tool.py --project apps/holon-agentic-coder/main",
+    "uv tool install --force --reinstall --editable apps/holon-agentic-coder/main/apps/sandbox-executor",
+    "uv tool install --force --reinstall --editable apps/holon-coherence/main",
+    "cd apps/holon-coherence/main && uv tool install --force --reinstall --editable .",
+    "git -C apps/holon-agentic-coder/main fetch --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main",
+    "git -C apps/holon-agentic-coder/main merge --ff-only origin/main",
+    "git -C apps/holon-coherence/main pull --ff-only origin main",
+    "cd apps/holon-coherence/main && git pull --ff-only origin main",
+    "cd apps/holon-agentic-coder/main && git fetch origin && git merge --ff-only origin/main",
+    "git -C apps/holon-agentic-coder/main worktree add --detach ../measure-wrappers origin/main",
+    "git -C apps/holon-agentic-coder/main worktree list",
+    "git -C apps/holon-agentic-coder/main show HEAD:scripts/check_shallow_wrappers.py",
+    "git -C apps/holon-agentic-coder/main log --oneline -5",
+    "git -C apps/holon-agentic-coder/main status --porcelain",
+    "git -C apps/holon-agentic-coder/main rev-parse HEAD",
+    "cd apps/holon-agentic-coder/main && git log -1 && git status && git rev-parse HEAD && git show --stat",
+    "cat apps/holon-agentic-coder/main/pyproject.toml",
+    "ls apps/holon-agentic-coder/main",
+    "cd apps/holon-agentic-coder/main && ls && wc -l scripts/*.py",
+    "rg -n pattern apps/holon-agentic-coder/main/apps",
+    "grep -c python apps/holon-coherence/main/README.md",
+    "echo 'cd apps/holon-agentic-coder/main && uv run pytest'",
+    "git commit -m 'never run uv run --project apps/holon-agentic-coder/main pytest'",
+    "cd apps/holon-agentic-coder/measure-wrappers && uv run python scripts/check_shallow_wrappers.py",
+    "cd apps/holon-agentic-coder/flow-some-slug && uv run pytest apps/sandbox-executor/tests",
+    "uv run --project apps/holon-agentic-coder/flow-some-slug pytest",
+    "uv run pytest tests/test_git_guard.py tests/test_invariant_registry.py",
+    "uv run pytest -k main tests/test_sync_main.py",
+    "uv run python -m pytest tests -q",
+    "uv run python -c 'print(\"apps/holon-agentic-coder/main\")'",
+    "uv run python .agents/scripts/harness_commit.py 'harness: guard' .agents/scripts/git_guard.py",
+    "uv run python .agents/scripts/stamp.py note 0839 'ran in apps/holon-agentic-coder/main'",
+    "python3 .agents/scripts/install_git_hooks.py",
+    "npx prettier --write .agents/rules.md",
+    "make -C docs html",
+    "timeout 600 uv run pytest tests",
+    "cd /work/harness && uv run pytest",
+    "holon flow todo/intent.json",
+    "docker buildx bake -f apps/holon-agentic-coder/main/docker-bake.hcl",
+    "gh pr view 690 --repo Holon-Agentic-Coder/holon-agentic-coder",
+]
+
+
+@pytest.mark.parametrize("command", RUNS_IN_MAIN)
+def test_running_a_script_in_a_main_worktree_is_refused_and_names_a_detached_worktree(command) -> None:
+    reason = git_guard.check_command(command, HARNESS)
+    assert reason is not None
+    assert "throwaway detached worktree" in reason
+    assert "worktree add --detach" in reason
+
+
+@pytest.mark.parametrize("command", ALLOWED_AROUND_MAIN)
+def test_read_only_fast_forward_and_install_commands_around_main_still_pass(command) -> None:
+    assert git_guard.check_command(command, HARNESS) is None
+
+
+@pytest.mark.parametrize(
+    "command", ["python3 scripts/x.py", "uv run pytest", "pytest", "make lint", "./scripts/x.py", "uv sync"]
+)
+def test_a_runner_with_a_main_worktree_as_cwd_is_refused(command) -> None:
+    assert git_guard.check_command(command, MAIN_CODER) is not None
+    assert git_guard.check_command(command, MAIN_COHERENCE + "/tests") is not None
+    assert git_guard.check_command(command, FLOW) is None
+    assert git_guard.check_command(f"cd {FLOW} && {command}", MAIN_CODER) is None
+
+
+def test_the_post_merge_skill_commands_pass_from_the_harness_root() -> None:
+    skill = (REPO_ROOT / ".agents" / "skills" / "post_pr_merge" / "SKILL.md").read_text()
+    fenced = [block.split("\n", 1)[1] for block in skill.split("```bash")[1:]]
+    commands = [line for block in fenced for line in block.split("```", 1)[0].splitlines() if line.strip()]
+    assert any("sync_main.py apps/holon-agentic-coder/main" in command for command in commands)
+    refused = [command for command in commands if git_guard.check_command(command, str(REPO_ROOT)) is not None]
+    assert refused == []
+
+
+def test_the_post_merge_skill_names_the_sources_of_a_bean_note_figure() -> None:
+    skill = (REPO_ROOT / ".agents" / "skills" / "post_pr_merge" / "SKILL.md").read_text()
+    assert "execution or calibration record" in " ".join(skill.split())
+    assert "audit snapshot" in skill
+    assert "never a fresh run in a `main` worktree" in " ".join(skill.split())
+
+
+def test_hook_refuses_a_script_run_in_a_main_worktree() -> None:
+    result = run_hook("uv run --project apps/holon-agentic-coder/main pytest", HARNESS)
+    assert result.returncode == 2
+    assert "throwaway detached worktree" in result.stderr
+    assert run_hook("uv run python .agents/scripts/sync_main.py apps/holon-agentic-coder/main", HARNESS).returncode == 0
+
 
 @pytest.mark.parametrize("command", BLOCKED)
-def test_blocked_forms(command):
+def test_blocked_forms(command) -> None:
     assert git_guard.check_command(command, HARNESS) is not None
 
 
 @pytest.mark.parametrize("command", ALLOWED)
-def test_allowed_forms(command):
+def test_allowed_forms(command) -> None:
     assert git_guard.check_command(command, HARNESS) is None
 
 
-def test_cwd_inside_main_worktree_blocks_mutation():
+def test_cwd_inside_main_worktree_blocks_mutation() -> None:
     assert git_guard.check_command("git commit -m x", MAIN_CODER) is not None
     assert git_guard.check_command("git checkout other", MAIN_COHERENCE + "/src") is not None
     assert git_guard.check_command("git pull --ff-only origin main", MAIN_CODER) is None
@@ -102,11 +247,11 @@ def test_cwd_inside_main_worktree_blocks_mutation():
     assert git_guard.check_command("git status", MAIN_CODER) is None
 
 
-def test_cd_out_of_main_worktree_allows_mutation():
+def test_cd_out_of_main_worktree_allows_mutation() -> None:
     assert git_guard.check_command("cd /work/harness && git commit -m x", MAIN_CODER) is None
 
 
-def test_rebase_blocked_in_flow_worktree_by_path():
+def test_rebase_blocked_in_flow_worktree_by_path() -> None:
     assert git_guard.check_command("git rebase origin/main", FLOW) is not None
     assert git_guard.check_command("git pull --rebase", FLOW) is not None
     assert git_guard.check_command("git -C " + FLOW + " rebase origin/main", HARNESS) is not None
@@ -114,8 +259,8 @@ def test_rebase_blocked_in_flow_worktree_by_path():
 
 
 @pytest.fixture
-def repository(tmp_path):
-    def create(branch):
+def repository(tmp_path: Path) -> Callable[[str], str]:
+    def create(branch: str) -> str:
         path = tmp_path / branch.replace("/", "_")
         path.mkdir()
         subprocess.run(["git", "init", "-q", "-b", branch, str(path)], check=True)
@@ -125,17 +270,19 @@ def repository(tmp_path):
 
 
 @pytest.mark.parametrize("branch", ["I-1795-slug/P-1795-X/_", "I-1795-slug/_", "flow-slug"])
-def test_rebase_blocked_on_flow_branch_by_name(repository, branch):
+def test_rebase_blocked_on_flow_branch_by_name(repository, branch) -> None:
     path = repository(branch)
     assert git_guard.check_command("git rebase origin/main", path) is not None
 
 
-def test_rebase_allowed_on_harness_branch(repository):
+def test_rebase_allowed_on_harness_branch(repository) -> None:
     path = repository("docs/harness-20261127")
     assert git_guard.check_command("git rebase origin/main", path) is None
 
 
-def run_hook(command, cwd, environment=None):
+def run_hook(
+    command: str, cwd: str | Path, environment: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd}
     return subprocess.run(
         [sys.executable, str(SCRIPT_DIR / "git_guard.py"), "--hook"],
@@ -147,13 +294,13 @@ def run_hook(command, cwd, environment=None):
     )
 
 
-def test_hook_exits_two_with_reason_on_violation():
+def test_hook_exits_two_with_reason_on_violation() -> None:
     result = run_hook("git stash", HARNESS)
     assert result.returncode == 2
     assert "git stash" in result.stderr
 
 
-def test_hook_exits_zero_on_clean_command_and_other_tools():
+def test_hook_exits_zero_on_clean_command_and_other_tools() -> None:
     assert run_hook("git status", HARNESS).returncode == 0
     other = subprocess.run(
         [sys.executable, str(SCRIPT_DIR / "git_guard.py"), "--hook"],
@@ -165,11 +312,11 @@ def test_hook_exits_zero_on_clean_command_and_other_tools():
     assert other.returncode == 0
 
 
-def test_hook_bypass_is_environment_only():
+def test_hook_bypass_is_environment_only() -> None:
     assert run_hook("git stash", HARNESS, {"HOLON_GIT_GUARD_BYPASS": "1"}).returncode == 0
 
 
-def test_project_settings_register_the_hook():
+def test_project_settings_register_the_hook() -> None:
     settings = json.loads((REPO_ROOT / ".claude" / "settings.json").read_text())
     entries = settings["hooks"]["PreToolUse"]
     commands = [hook["command"] for entry in entries if entry["matcher"] == "Bash" for hook in entry["hooks"]]
@@ -177,14 +324,14 @@ def test_project_settings_register_the_hook():
 
 
 @pytest.fixture
-def wrapper_repository(tmp_path):
+def wrapper_repository(tmp_path: Path) -> Path:
     path = tmp_path / "work"
     path.mkdir()
     subprocess.run(["git", "init", "-q", "-b", "scratch", str(path)], check=True)
     return path
 
 
-def run_wrapper(arguments, cwd):
+def run_wrapper(arguments: list[str], cwd: str | Path) -> subprocess.CompletedProcess[str]:
     environment = {key: value for key, value in os.environ.items() if key != "HOLON_GIT_GUARD_BYPASS"}
     environment["PATH"] = f"{WRAPPER.parent}:{environment['PATH']}"
     return subprocess.run(
@@ -196,13 +343,13 @@ def run_wrapper(arguments, cwd):
     "arguments",
     [["stash"], ["add", "-A"], ["add", "."], ["commit", "--no-verify", "-m", "x"], ["push", "--force"], ["push", "-f"]],
 )
-def test_wrapper_refuses_forbidden_forms(wrapper_repository, arguments):
+def test_wrapper_refuses_forbidden_forms(wrapper_repository, arguments) -> None:
     result = run_wrapper(arguments, wrapper_repository)
     assert result.returncode == 1
     assert "git-guard blocked" in result.stderr
 
 
-def test_wrapper_passes_allowed_forms_to_real_git(wrapper_repository):
+def test_wrapper_passes_allowed_forms_to_real_git(wrapper_repository) -> None:
     (wrapper_repository / "a.txt").write_text("a")
     assert run_wrapper(["add", "a.txt"], wrapper_repository).returncode == 0
     status = run_wrapper(["status", "--porcelain"], wrapper_repository)
@@ -210,6 +357,6 @@ def test_wrapper_passes_allowed_forms_to_real_git(wrapper_repository):
     assert "A  a.txt" in status.stdout
 
 
-def test_wrapper_refuses_mutation_in_main_worktree(wrapper_repository):
+def test_wrapper_refuses_mutation_in_main_worktree(wrapper_repository) -> None:
     result = run_wrapper(["-C", "/work/harness/apps/holon-agentic-coder/main", "commit", "-m", "x"], wrapper_repository)
     assert result.returncode == 1

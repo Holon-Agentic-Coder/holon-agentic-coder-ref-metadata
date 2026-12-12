@@ -11,7 +11,7 @@ tags:
   - credentials
   - reliability
 created_at: 2026-11-24T11:05:00Z
-updated_at: 2026-11-24T11:05:00Z
+updated_at: 2026-12-01T12:47:36Z
 ---
 
 ## Why
@@ -53,3 +53,10 @@ Prevents early/missed quota wakeups and broken `watch_limits.py` relaunches afte
 
 Small harness-only change in `.agents/skills/holon_flow/scripts/run_holon_flow.py`, `.agents/skills/run_247/scripts/`,
 and `tests/`.
+
+### Update (2026-12-01 session-start audit)
+
+- `.agents/skills/run_247/scripts/watch_limits.py:47-52` `LIMIT_RE` also omits `monthly spend limit` / `spend limit`
+  (already matched in `run_holon_flow.py:69-70` and `preflight.py:55`), so the running `watch_limits.py` daemon misses
+  `"You've hit your monthly spend limit"` stops in flow logs. Add `spend(?:ing)?\s+limit` (or `monthly spend limit`) to
+  `LIMIT_RE` alongside the keychain/antigravity fixes.

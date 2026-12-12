@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0527
 title: "Unify provider detection, make ProviderFormat extensible, and break import cycles"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - extensibility
   - refactor
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-11-27T23:50:58Z
+updated_at: 2026-12-05T11:53:53Z
 ---
 
 ## Problem
@@ -95,3 +95,55 @@ multiple modules, while circular imports connect `parsers/` ↔ `providers/` and
   `commands/docker_ops.py <-> commands/endpoints.py` circular import. Bean remains `in-progress` for remaining
   `payload_cleaner` <-> `providers/` `TYPE_CHECKING` back-edges, `hybrid_cache` <-> `proxy` cycle, and `in_container`
   consolidation.
+- **Progress (2026-12-01):** [PR #97](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/97)
+  (`coherence-cleaner-protocol`, merge commit `b1baf074`, head `d4eee22d`, review `APPROVED`, calibration `ok`) merged
+  into `main`, adding the structural `ContextCleaner` Protocol in `providers/base.py` so `providers/` and
+  `reduction_passes.py` no longer import `payload_cleaner`. Remaining before close: `tests/test_import_cycle_ratchet.py`
+  still baselines `payload_cleaner <-> providers` (2/4) and `reduction_passes <-> payload_cleaner` (1/1), so the
+  zero-cycle acceptance item is not enforced by an automated test yet; `hybrid_cache <-> proxy` (1/1) remains open. Bean
+  stays `in-progress`.
+- **Progress (2026-12-03):** [PR #104](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/104)
+  (`coherence-hybrid-cache-cycle`, merge commit `28507d4335afa0c2f27c76505ea9e9f3fab3a247`, head `dabc899bad`,
+  `2026-12-03T02:42:12Z`, `pr_readiness.py 104 --record` = `READY`, `APPROVED` on `57fc42cd`, `10/10` CI `SUCCESS`,
+  calibrated at `plans/I-1796129536-coherence-hybrid-cache-cycle/P-1796129558-CLA-CO5.5_calibration.md`) merged into
+  `main`, extracting `src/holon_coherence/scrubbing.py`, breaking the `hybrid_cache <-> proxy` cycle, and dropping
+  `tests/test_import_cycle_ratchet.py:BASELINE_CYCLE_EDGES` to `{}`; pruned worktree
+  `flow-coherence-hybrid-cache-cycle`. Bean stays `in-progress` for `1` remaining module-level AST cycle reported by
+  `ecosystem-audit` (`cycles=1` at `28507d433`) and `in_container` consolidation (deferred while focusing on
+  `holon-agentic-coder`).
+
+- Progress (`2026-12-05T10:05:49Z`):
+  [coherence PR #114](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/114) (`e94576c28f`)
+  (`coh-provider-format`, READY) merged 2026-12-05: last module-level cycle (`commands/docker_ops.py` package import)
+  broken, AST/Tarjan test `tests/test_module_import_cycles.py` pins zero SCCs, `route_local_target` local-protocol
+  adaptation is registry-driven. Remaining for AC 3: `payload_cleaner.py` `_is_clean_user_message` still branches on
+  `provider == "gemini"`/`"anthropic"` (legacy wrapper, overlaps 0530 shim retirement).
+- Progress (`2026-12-05T11:27:03Z`): verified on coherence `origin/main` `a58dc6d`: AC 1 (PR #84) and AC 2 (PR #114)
+  delivered; AC 3 open only for `payload_cleaner.py` `JSONContextCleaner._is_clean_user_message`, which has zero callers
+  in `src/` and `tests/` (dead code; AST scan finds no other provider-name string compare in `src/`). Flow
+  `coh-provider-name-branch-guard` (claude-agent/opus) launched: deletes the dead method and adds an allowlist-free AST
+  guard `tests/providers/test_no_provider_name_branches.py`. The "2 unimported packages" note is an audit false
+  positive: `proxy.normalise` and `proxy.translation` are imported via their submodules by `mitm_addon.py`,
+  `proxy/__init__.py` and `proxy/steps/*`; metric bug logged as bean 0738, no coherence change needed.
+- Progress (`2026-12-05T11:35:48Z`):
+  [coherence PR #123](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/123)
+  (`coh-provider-name-branch-guard`, head `cb43bdff`) READY: review APPROVED 3/3 on iteration 1 (0 findings, 0 nits),
+  calibrated (`plans/I-1796469825-coh-provider-name-branch-guard/P-1796469848-CLA-CO5.5_calibration.md`, Predicted EV
+  -0.03 / Actual EV 0.14), 12/12 CI SUCCESS, MERGEABLE/CLEAN. Closes AC 3 on merge; awaiting maintainer merge.
+
+## Resolution
+
+Delivered via [PR #123](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/123) and merged into `main`
+(`f8e80b4`, 2026-12-05T11:46:46Z), completing the slices #84, #87, #92, #97, #104 and #114:
+
+- **Key Architectural Deliverables**: AC 1 single provider-detection path (#84); AC 2 zero import cycles pinned by
+  `tests/test_module_import_cycles.py` (#114) and `tests/test_import_cycle_ratchet.py` (#104); AC 3 #123 deleted the
+  dead `JSONContextCleaner._is_clean_user_message` (last provider-name string branch) and added the allowlist-free AST
+  guard `tests/providers/test_no_provider_name_branches.py`. The audit's "2 unimported packages" item
+  (`proxy.normalise`, `proxy.translation`) was a false positive of the audit metric, fixed in bean 0738 (re-measured 0).
+  `in_container` consolidation was a proposed change, not an acceptance criterion.
+- **Verification & Tests**: `pr_readiness.py 123 --record` READY: head `d72f92c1`, APPROVED on `f97a94b0`, 12/12 CI
+  SUCCESS; main CI green on the sweep head (`main_ci_check.py`).
+- **Holon Flow Traversal**: flow `coh-provider-name-branch-guard` ran all 5 stages; calibration
+  `plans/I-1796469825-coh-provider-name-branch-guard/P-1796469848-CLA-CO5.5_calibration.md` (Predicted EV -0.03 / Actual
+  EV 0.14).

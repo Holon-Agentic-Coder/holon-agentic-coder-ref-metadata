@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,38 +30,45 @@ def unquote(value: str) -> str:
 
 
 def load_registry(path: Path = REGISTRY_PATH) -> list[dict]:
-    lines = path.read_text().splitlines()
+    return parse_registry(path.read_text(), path.name)
+
+
+def parse_registry(text: str, name: str = REGISTRY_PATH.name) -> list[dict]:
+    lines = text.splitlines()
     if not lines or lines[0] != "invariants:":
-        raise ValueError(f"{path.name}: first line must be 'invariants:'")
+        raise ValueError(f"{name}: first line must be 'invariants:'")
     entries: list[dict] = []
     current_list: list | None = None
     for number, line in enumerate(lines[1:], start=2):
-        if not line.strip():
-            continue
-        if start := ENTRY_START.match(line):
-            entries.append({start.group(1): unquote(start.group(2))})
-            current_list = None
-        elif field := FIELD.match(line):
-            key, value = field.group(1), field.group(2)
-            if not entries:
-                raise ValueError(f"line {number}: field before the first entry")
-            if key in LIST_FIELDS:
-                entries[-1][key] = []
-                current_list = entries[-1][key]
-                if value not in (None, "[]"):
-                    raise ValueError(f"line {number}: list field '{key}' takes block items or []")
-                if value == "[]":
-                    current_list = None
-            else:
-                entries[-1][key] = unquote(value or "")
-                current_list = None
-        elif item := LIST_ITEM.match(line):
-            if current_list is None:
-                raise ValueError(f"line {number}: list item outside a list field")
-            current_list.append(unquote(item.group(1)))
-        else:
-            raise ValueError(f"line {number}: unsupported syntax: {line!r}")
+        if line.strip():
+            current_list = _parse_registry_line(entries, current_list, number, line)
     return entries
+
+
+def _parse_registry_line(entries: list[dict], current_list: list | None, number: int, line: str) -> list | None:
+    if start := ENTRY_START.match(line):
+        entries.append({start.group(1): unquote(start.group(2))})
+        return None
+    if field := FIELD.match(line):
+        if not entries:
+            raise ValueError(f"line {number}: field before the first entry")
+        return _set_field(entries[-1], field.group(1), field.group(2), number)
+    if item := LIST_ITEM.match(line):
+        if current_list is None:
+            raise ValueError(f"line {number}: list item outside a list field")
+        current_list.append(unquote(item.group(1)))
+        return current_list
+    raise ValueError(f"line {number}: unsupported syntax: {line!r}")
+
+
+def _set_field(entry: dict, key: str, value: str | None, number: int) -> list | None:
+    if key not in LIST_FIELDS:
+        entry[key] = unquote(value or "")
+        return None
+    entry[key] = []
+    if value not in (None, "[]"):
+        raise ValueError(f"line {number}: list field '{key}' takes block items or []")
+    return None if value == "[]" else entry[key]
 
 
 def hard_rule_titles(agents_text: str) -> list[str]:
@@ -68,10 +76,14 @@ def hard_rule_titles(agents_text: str) -> list[str]:
     return [match.group(1) for line in section.splitlines() if (match := HARD_RULE_TITLE.match(line))]
 
 
+def status_in_bean_text(text: str) -> str | None:
+    found = re.search(r"^status:\s*(\S+)", text, re.MULTILINE)
+    return found.group(1) if found else None
+
+
 def bean_status(bean_number: str, beans_directory: Path = BEANS_DIRECTORY) -> str | None:
     for path in beans_directory.glob(f"*-{bean_number}--*.md"):
-        found = re.search(r"^status:\s*(\S+)", path.read_text(), re.MULTILINE)
-        return found.group(1) if found else None
+        return status_in_bean_text(path.read_text())
     return None
 
 
@@ -161,6 +173,10 @@ def entry_problems(entry: dict, root: Path = ROOT) -> list[str]:
 
 
 def open_bean_problems(entry: dict, beans_directory: Path = BEANS_DIRECTORY) -> list[str]:
+    return open_bean_problems_by(entry, lambda bean: bean_status(bean, beans_directory))
+
+
+def open_bean_problems_by(entry: dict, status_of: Callable[[str], str | None]) -> list[str]:
     name = entry.get("id", "<no id>")
     if entry.get("status") not in {"missing", "partial"}:
         return []
@@ -169,7 +185,7 @@ def open_bean_problems(entry: dict, beans_directory: Path = BEANS_DIRECTORY) -> 
         return [f"{name}: {entry.get('status')} without an open bean"]
     problems = []
     for bean in beans:
-        status = bean_status(bean, beans_directory)
+        status = status_of(bean)
         if status is None:
             problems.append(f"{name}: bean {bean} does not exist")
         elif status in CLOSED_BEAN_STATUSES:

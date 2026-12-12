@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0545
 title: "Backfill picker launches flows that park at admission; pre-check touch sets and record each pick"
-status: todo
+status: in-progress
 type: task
 priority: medium
 tags:
@@ -10,7 +10,7 @@ tags:
   - backfill
   - holon-agentic-coder
 created_at: 2026-11-26T21:10:00Z
-updated_at: 2026-11-26T21:10:00Z
+updated_at: 2026-12-09T05:21:03Z
 ---
 
 ## Problem
@@ -56,3 +56,38 @@ the plan.
 - The dry run exits non-zero and names the blocker for the 2026-11-26 `admission-remote-in-flight` intent against open
   PR #342.
 - A launch log with one entry per pick exists and is read by the post-merge skill.
+
+## Acceptance (engine slice: admission dry run for a draft intent)
+
+- The dry run exits non-zero and names the blocker for a draft intent whose scope shares a file with an open pull
+  request; a hermetic test covers it with a fake open pull request.
+- The dry run exits 0 for a disjoint scope and writes no admission record, lock, checkpoint, branch or ledger row.
+- decide_admission without the new parameter behaves exactly as before; the existing admission tests pass unchanged.
+- 'holon admission-check --help' is listed by 'holon --help' and says that the plan may widen the touch set.
+- uv run pytest and uv run task lint pass.
+
+## Notes
+
+- 2026-12-08T11:46:18Z: Fifth-merge audit (2026-12-08T11-41-21Z): three more picks that could not launch or parked at
+  once, each caught only after a driver subagent was spawned: CF-0157 (0747 s5b, whole-tree ratchet path,
+  launch_readiness exit 1), CF-0158 (0637, noted as blocked on a maintainer instruction; repeats CF-0137), CF-0160
+  (0823, refused at Stage 3 admission after 159.3 s, parked 23.5 min). overlap-scheduling is now 24 and readiness-check
+  16 of 162 ledger rows. Proposed addition: the picker runs launch_readiness.py on a draft intent and reads the latest
+  note of the bean for a recorded blocker before any driver is spawned, and records the pick with its verdict. The audit
+  ranks this high (a recorded rule broken again).
+- 2026-12-08T23:50:38Z: Engine slice drafted on HAC origin/main bc9eec7d:
+  todo/intent-0545-hac-admission-check-dry-run.json (touch set flow/admission_decision.py,
+  cli/commands/admission_check.py new, tests/flow/test_admission_scope_dry_run.py new,
+  tests/cli/test_admission_check_cli.py new). Design: a read-only command holon admission-check INTENT runs
+  decide_admission with the draft scope as its touch set (new keyword own), exit 1 naming the blocker. A separate
+  command, not a flag on holon flow, keeps cli/commands/flow.py out of the touch set. Not prototyped. The launch log
+  item stays harness-side. launch_readiness exit 1 only on the solo whole-tree-ratchet flow hac-complexity-final-s5b (it
+  holds the scan roots until it lands); exit 0 with --exclude-slug hac-complexity-final-s5b. holon intent-check: Missing
+  none, no violation, exit 1 on advisory companion proposals only; intent_coverage COVERED
+  (todo/intent-coverage-0545.json). Pairwise disjoint from the other nine drafted HAC intents. Not launched.
+- 2026-12-09T04:33:06Z: PR #703 head e51746efbaff approved, calibrated, CI green, MERGEABLE/CLEAN; model claude-opus-5-5
+  (Fable quota step-down)
+- 2026-12-09T05:21:03Z: Post-merge 2026-12-09: PR #703 merged (engine part: holon admission-check dry-run command; merge
+  commit 9011e896). Still open: acceptance item 1 (dry run against the 2026-11-26 admission-remote-in-flight intent
+  exits non-zero naming the blocker for open PR #342; no run is recorded) and item 2 (launch log with one entry per
+  pick, read by the post-merge skill; the picker is not in PR #703). Stays in-progress.

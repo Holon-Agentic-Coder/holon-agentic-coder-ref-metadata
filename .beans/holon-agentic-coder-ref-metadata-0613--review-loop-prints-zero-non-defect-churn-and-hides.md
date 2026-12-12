@@ -9,7 +9,7 @@ tags:
   - observability
   - holon-agentic-coder
 created_at: 2026-11-27T05:18:43Z
-updated_at: 2026-11-27T07:50:33Z
+updated_at: 2026-12-05T14:58:51Z
 ---
 
 ## Notes
@@ -48,5 +48,9 @@ updated_at: 2026-11-27T07:50:33Z
   (`hygiene`) blocked consensus, without naming the CI blocker in the verdict line.
 - `todo/flow-self-doc-tests-51.log` (`05:59:16Z`) still printed
   `Non-defect churn: target merge 0, bookkeeping 0, CI noise 0` despite target-sync merges (`a572af8d`, `3ee72bf9`).
+- 2026-12-05T14:58:51Z: Audit 2026-12-05T14-54-27Z evidence: flows hac-resolver-flaky-rerun (#603) and
+  hac-heldout-open-defects (#606) each ran a full re-review on an unchanged diff after a resolver rejected every
+  finding, yet both logs end with "Non-defect churn: target merge 0, bookkeeping 0, CI noise 0"; a rejected-finding
+  re-review is not counted as churn.
 
 ## Resolution

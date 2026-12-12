@@ -1,9 +1,10 @@
-"""Spend-limit step-down (bean 0434) and the wrapper's completion gate and state file (bean 0417). No real gh calls."""
-
 import json
 import subprocess
 import sys
+from collections.abc import Iterator, Sequence
+from datetime import datetime
 from pathlib import Path
+from typing import Any, Never
 
 import pytest
 
@@ -16,7 +17,9 @@ import run_holon_flow as rhf  # noqa: E402
 SPEND = "You've hit your monthly spend limit. Switch to another model to continue."
 
 
-def _flow(monkeypatch, tmp_path, outputs, with_checkpoint=True):
+def _flow(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, outputs: list[tuple[int, str]], with_checkpoint: bool = True
+) -> tuple[int, list[list[str]], list[datetime], Path]:
     intent = tmp_path / "intent.json"
     intent.write_text(json.dumps({"slug": "demo", "goal": "g"}))
     worktree = tmp_path / "flow-demo"
@@ -25,27 +28,39 @@ def _flow(monkeypatch, tmp_path, outputs, with_checkpoint=True):
         chk = worktree / ".holon/flow/checkpoint-demo.json"
         chk.parent.mkdir(parents=True)
         chk.write_text(json.dumps({"completed_stages": ["intent", "plan"]}))
-    runs, waits, outcome = [], [], {}
-    results = iter(outputs)
+    runs: list[list[str]] = []
+    waits: list[datetime] = []
+    outcome: dict[str, object] = {}
+    results: Iterator[tuple[int, str]] = iter(outputs)
+
+    def fake_engine(cmd: list[str], **kwargs: object) -> tuple[int, str]:
+        runs.append(cmd)
+        return next(results)
+
+    def fake_wait(reset: datetime, slug: str) -> None:
+        waits.append(reset)
+
     monkeypatch.setattr(rhf, "run_prerequisites_check", lambda w: None)
     monkeypatch.setattr(rhf, "build_flow_env", lambda agent: {})
     monkeypatch.setattr(rhf, "verify_pr_and_calibration", lambda *a, **k: {"ok": True, "problems": []})
-    monkeypatch.setattr(rhf, "wait_for_limit_reset", lambda reset, slug: waits.append(reset))
-    monkeypatch.setattr(rhf, "execute_flow_process", lambda cmd, **k: runs.append(cmd) or next(results))
+    monkeypatch.setattr(rhf, "wait_for_limit_reset", fake_wait)
+    monkeypatch.setattr(rhf, "execute_flow_process", fake_engine)
     code = rhf.run_flow(intent, worktree, "claude-agent", "claude-fable-5-2", outcome=outcome)
     return code, runs, waits, worktree
 
 
-def test_the_spend_limit_message_is_a_quota_error():
+def test_the_spend_limit_message_is_a_quota_error() -> None:
     assert rhf.is_quota_error("noise\n" + SPEND + "\n")
     assert rhf.is_quota_error("You've hit your monthly spend limit.")
 
 
-def test_a_spend_limit_only_in_the_head_of_the_output_is_ignored():
+def test_a_spend_limit_only_in_the_head_of_the_output_is_ignored() -> None:
     assert not rhf.is_quota_error(SPEND + "\n" + "ok\n" * 300)
 
 
-def test_a_spend_limit_without_a_reset_steps_down_and_resumes_from_the_checkpoint(monkeypatch, tmp_path):
+def test_a_spend_limit_without_a_reset_steps_down_and_resumes_from_the_checkpoint(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     code, runs, waits, worktree = _flow(monkeypatch, tmp_path, [(1, SPEND), (0, "")])
     assert code == 0 and waits == []
     assert runs[0][runs[0].index("--model") + 1] == "claude-fable-5-2"
@@ -54,25 +69,38 @@ def test_a_spend_limit_without_a_reset_steps_down_and_resumes_from_the_checkpoin
     assert runs[1][runs[1].index("--checkpoint") + 1] == str(worktree / ".holon/flow/checkpoint-demo.json")
 
 
-def test_a_spend_limit_naming_a_reset_is_waited_out_on_the_same_model(monkeypatch, tmp_path):
+def test_a_spend_limit_naming_a_reset_is_waited_out_on_the_same_model(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     code, runs, waits, _ = _flow(monkeypatch, tmp_path, [(1, SPEND + " Resets in 51m58s"), (0, "")])
     assert code == 0 and len(waits) == 1
     assert all(r[r.index("--model") + 1] == "claude-fable-5-2" for r in runs)
 
 
-# --- completion gate ---------------------------------------------------------------------------------------------
-
-PR = {"number": 7, "headRefName": "flow/demo", "title": "demo", "url": "https://x/pull/7", "state": "OPEN"}
+PR: dict[str, object] = {
+    "number": 7,
+    "headRefName": "flow/demo",
+    "title": "demo",
+    "url": "https://x/pull/7",
+    "state": "OPEN",
+}
 
 
 class FakeGh:
-    def __init__(self, prs=(PR,), diff="a.py\nI-1_calibration.md\n", view=None, checks=(), fail=None):
+    def __init__(
+        self,
+        prs: Sequence[dict[str, object]] = (PR,),
+        diff: str = "a.py\nI-1_calibration.md\n",
+        view: dict[str, str] | None = None,
+        checks: Sequence[Sequence[dict[str, str]]] = (),
+        fail: str | None = None,
+    ) -> None:
         self.prs, self.diff, self.fail = list(prs), diff, fail
         self.view = view or {"mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN"}
-        self.checks = [list(c) for c in checks] or [[]]
+        self.checks: list[list[dict[str, str]]] = [list(c) for c in checks] or [[]]
         self.polls = 0
 
-    def __call__(self, cmd, **kwargs):
+    def __call__(self, cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
         assert cmd[0] == "gh", cmd
         sub = cmd[1:3]
         if self.fail == "list" and sub == ["pr", "list"]:
@@ -90,12 +118,12 @@ class FakeGh:
         return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
 
 
-def _verify(monkeypatch, tmp_path, gh, **kw):
+def _verify(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, gh: FakeGh, **kw: Any) -> dict:
     monkeypatch.setattr(rhf.subprocess, "run", gh)
     return rhf.verify_pr_and_calibration(tmp_path, "demo", sleep=lambda s: None, checks_timeout=90, **kw)
 
 
-def test_a_complete_pull_request_passes(monkeypatch, tmp_path):
+def test_a_complete_pull_request_passes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     result = _verify(monkeypatch, tmp_path, FakeGh())
     assert result["ok"] and result["problems"] == [] and result["calibration"] == ["I-1_calibration.md"]
 
@@ -111,17 +139,19 @@ def test_a_complete_pull_request_passes(monkeypatch, tmp_path):
         (FakeGh(prs=[{**PR, "state": "CLOSED"}]), "closed"),
     ],
 )
-def test_each_missing_deliverable_fails(monkeypatch, tmp_path, gh, needle):
+def test_each_missing_deliverable_fails(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, gh: FakeGh, needle: str
+) -> None:
     result = _verify(monkeypatch, tmp_path, gh)
     assert not result["ok"] and any(needle in p for p in result["problems"])
 
 
-def test_a_merged_pull_request_is_a_clean_finish(monkeypatch, tmp_path):
+def test_a_merged_pull_request_is_a_clean_finish(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     result = _verify(monkeypatch, tmp_path, FakeGh(prs=[{**PR, "state": "MERGED"}], diff=""))
     assert result["ok"] and result["merge_state"] == "MERGED"
 
 
-def test_pending_checks_are_waited_for_then_pass(monkeypatch, tmp_path):
+def test_pending_checks_are_waited_for_then_pass(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     pending = [{"name": "unit (macos-latest)", "state": "PENDING", "bucket": "pending"}]
     done = [{"name": "unit (macos-latest)", "state": "SUCCESS", "bucket": "pass"}]
     gh = FakeGh(checks=[pending, pending, done])
@@ -129,21 +159,23 @@ def test_pending_checks_are_waited_for_then_pass(monkeypatch, tmp_path):
     assert result["ok"] and gh.polls == 3 and result["checks"] == done
 
 
-def test_checks_still_pending_at_the_bound_fail(monkeypatch, tmp_path):
+def test_checks_still_pending_at_the_bound_fail(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     pending = [{"name": "unit", "state": "PENDING", "bucket": "pending"}]
     result = _verify(monkeypatch, tmp_path, FakeGh(checks=[pending]))
     assert not result["ok"] and any("pending checks" in p for p in result["problems"])
 
 
-def test_dry_run_verifies_nothing(monkeypatch, tmp_path):
-    def boom(*a, **k):
+def test_dry_run_verifies_nothing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    def boom(*a: object, **k: object) -> Never:
         raise AssertionError("gh must not run")
 
     monkeypatch.setattr(rhf.subprocess, "run", boom)
     assert rhf.verify_pr_and_calibration(tmp_path, "demo", dry_run=True)["ok"]
 
 
-def test_a_flow_that_exits_0_with_an_incomplete_pull_request_exits_1(monkeypatch, tmp_path):
+def test_a_flow_that_exits_0_with_an_incomplete_pull_request_exits_1(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     intent = tmp_path / "intent.json"
     intent.write_text(json.dumps({"slug": "demo", "goal": "g"}))
     worktree = tmp_path / "flow-demo"
@@ -155,10 +187,7 @@ def test_a_flow_that_exits_0_with_an_incomplete_pull_request_exits_1(monkeypatch
     assert rhf.run_flow(intent, worktree, "claude-agent", "claude-opus-5-5") == 1
 
 
-# --- state file --------------------------------------------------------------------------------------------------
-
-
-def test_the_state_file_records_the_outcome(tmp_path):
+def test_the_state_file_records_the_outcome(tmp_path: Path) -> None:
     worktree = tmp_path / "flow-demo"
     chk = worktree / ".holon/flow/checkpoint-demo.json"
     chk.parent.mkdir(parents=True)
@@ -185,7 +214,7 @@ def test_the_state_file_records_the_outcome(tmp_path):
     assert state["next_action"] == "maintainer merges the pull request"
 
 
-def test_the_state_file_of_a_failed_flow_names_the_problems(tmp_path):
+def test_the_state_file_of_a_failed_flow_names_the_problems(tmp_path: Path) -> None:
     outcome = {"verification": {"ok": False, "problems": ["No pull request found"], "pr": None}}
     state = rhf.build_flow_state("demo", 1, outcome, None)
     assert state["status"] == "failed" and state["pr_number"] is None

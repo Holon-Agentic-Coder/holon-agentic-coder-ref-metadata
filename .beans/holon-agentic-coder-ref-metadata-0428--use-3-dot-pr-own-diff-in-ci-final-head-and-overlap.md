@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0428
 title: "Use PR-own 3-dot diff instead of 2-dot diff in ci_final_head and touch-set inspection"
-status: todo
+status: in-progress
 type: bug
 priority: medium
 tags:
@@ -11,7 +11,7 @@ tags:
   - diff
   - holon-agentic-coder
 created_at: 2026-11-24T13:00:00Z
-updated_at: 2026-11-24T13:00:00Z
+updated_at: 2026-12-09T14:35:52Z
 ---
 
 ## Why
@@ -50,6 +50,39 @@ misclassifying a clean merged head as having code edits when only `main` moved.
    `main` commits are never misattributed to an open branch.
 3. Add a regression test in `tests/test_calibrate_final_head_ci.py` where `origin/main` merges code commits into a
    bookkeeping-unchanged PR and a timing-gate failure still triggers `_retry_timing_noise`.
+
+## Notes
+
+- 2026-12-09T12:49:23Z: Slice 1 drafted on HAC origin/main fb5e8073: todo/intent-0428-hac-timing-rerun-pr-own-paths.json
+  (touch set flow/github/ci_final_head_rerun.py, tests/flow/github/test_final_head_pr_own_paths.py new).
+  _eligible_run_ids still used the two-dot approved..head diff, so a post-approval merge of main made a timing-only
+  final-head failure ineligible for the rerun. New _pr_own_changed_paths: net diff intersected with first-parent
+  non-merge commit paths plus merge conflict resolutions (git log --cc); _git_changed_paths unchanged for
+  review_restart. Prototype: 7 new tests, 69 related pass, task lint green. intent-check Missing none (1 advisory);
+  launch_readiness exit 0; intent_coverage COVERED (three-dot touch-set inspection excluded as a later slice).
+- 2026-12-09T13:41:19Z: PR #717 (https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/717), head
+  b3b11ba99abfff2b183cd7996ac29278e0c8f70d, Stage 4 approved (3 reviewers APPROVED 0/0/0), calibrated
+  (plans/I-1796820107-hac-timing-rerun-pr-own-paths/P-1796820138-CLA-CO5.5_calibration.md in PR diff), CI CLEAN
+  MERGEABLE, model claude-opus-5-5 on claude-agent
+- 2026-12-09T14:35:52Z: PR #717 merged 2026-12-09T13:51:11Z (merge 2e34eba8) delivers slice 1 (final-head timing rerun
+  judges PR-own changes). Acceptance item 1 (three-dot touch-set inspection of open branches) is still open; bean stays
+  in-progress.
+
+## Acceptance
+
+- Touch-set and overlap inspection of an open branch uses the three-dot diff against the target branch, so commits that
+  only arrived from main are never attributed to the branch.
+
+## Acceptance (slice 1: the final-head timing-gate rerun judges only the pull request's own changes)
+
+- A timing-gate-only failure on the final head is rerun when the only changes since the approved head are a merge of the
+  target branch plus bookkeeping commits: content that arrived only from the target branch no longer counts as a code
+  change.
+- A code change of the pull request's own after approval, in a normal commit or as a conflict resolution inside a merge
+  commit, still makes the failure ineligible for the rerun, and a git failure still fails closed.
+- _git_changed_paths and every caller of it other than _eligible_run_ids behave exactly as today, and
+  apps/sandbox-executor/tests/test_final_head_timing_rerun.py and
+  apps/sandbox-executor/tests/test_calibrate_final_head_ci.py pass unchanged.
 
 ## Expected gain
 

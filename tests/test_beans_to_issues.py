@@ -1,8 +1,8 @@
-"""Tests for the beans-to-issues importer. Fixtures are real bean files copied from .beans/; no GitHub call is made."""
-
 import json
+import subprocess
 import sys
 from pathlib import Path
+from typing import Never
 
 SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
 if str(SCRIPT_DIR) not in sys.path:
@@ -18,7 +18,6 @@ def bean_file(bid: str) -> Path:
 
 
 def corpus(tmp_path: Path, ids: list[str], edits: dict[str, list[tuple[str, str]]] | None = None) -> Path:
-    """Copy real beans into tmp_path, optionally rewriting frontmatter lines to open them."""
     d = tmp_path / "beans"
     d.mkdir()
     for bid in ids:
@@ -30,14 +29,14 @@ def corpus(tmp_path: Path, ids: list[str], edits: dict[str, list[tuple[str, str]
     return d
 
 
-def test_real_corpus_parses_and_every_open_bean_has_a_title():
+def test_real_corpus_parses_and_every_open_bean_has_a_title() -> None:
     beans = b.load_beans(BEANS)
     open_beans = [x for x in beans.values() if x["fm"].get("status") in b.OPEN_STATUSES]
     assert open_beans
     assert all(isinstance(x["fm"].get("title"), str) and x["fm"]["title"] for x in open_beans)
 
 
-def test_folded_multiline_title_is_joined():
+def test_folded_multiline_title_is_joined() -> None:
     bean = b.parse_bean(bean_file("0153"))
     assert bean["fm"]["title"].startswith("Remove comments and docstrings") and "\n" not in bean["fm"]["title"]
 
@@ -54,7 +53,7 @@ def synthetic_bean(d: Path, n: int, priority: str | None) -> str:
     return bid
 
 
-def test_priority_labels_and_the_invalid_medium_maps_to_p2(tmp_path):
+def test_priority_labels_and_the_invalid_medium_maps_to_p2(tmp_path) -> None:
     d = tmp_path / "beans"
     d.mkdir()
     cases = {"critical": "P0", "high": "P1", "normal": "P2", "medium": "P2", "low": "P3", None: "P2", "bogus": "P2"}
@@ -69,7 +68,7 @@ def test_priority_labels_and_the_invalid_medium_maps_to_p2(tmp_path):
     assert plan["fidelity"]["priority"]["defaulted"] == 2
 
 
-def test_labels_drop_routing_tags_and_carry_type_priority_status():
+def test_labels_drop_routing_tags_and_carry_type_priority_status() -> None:
     plan = b.build_plan(b.load_beans(BEANS))
     for iss in plan["issues"].values():
         assert not set(iss["labels"]) & b.ROUTING_TAGS
@@ -80,7 +79,7 @@ def test_labels_drop_routing_tags_and_carry_type_priority_status():
     assert len(in_progress) == sum(1 for i in plan["issues"] if beans[i]["fm"]["status"] == "in-progress")
 
 
-def test_no_harness_references_survive_in_any_payload():
+def test_no_harness_references_survive_in_any_payload() -> None:
     plan = b.build_plan(b.load_beans(BEANS))
     known = set(b.load_beans(BEANS))
     for bid, iss in plan["issues"].items():
@@ -91,7 +90,7 @@ def test_no_harness_references_survive_in_any_payload():
         assert not b.residual_refs(text, known), bid
 
 
-def test_references_to_migrated_beans_become_placeholders_and_others_are_reworded():
+def test_references_to_migrated_beans_become_placeholders_and_others_are_reworded() -> None:
     out = b.strip_text(
         "See Beans 0215-0217 and holon-agentic-coder-ref-metadata-0333, also 0376.",
         migrated={"0216", "0376"},
@@ -102,12 +101,12 @@ def test_references_to_migrated_beans_become_placeholders_and_others_are_reworde
     )
 
 
-def test_self_reference_and_paths_are_removed():
+def test_self_reference_and_paths_are_removed() -> None:
     out = b.strip_text("Plan in todo/plan-0376.md and .beans/x.md, bean 0376.", set(), known={"0376"}, self_id="0376")
     assert out == "Plan in [harness path] and [harness path], this issue."
 
 
-def test_routing_by_tag_and_not_migrated_list():
+def test_routing_by_tag_and_not_migrated_list() -> None:
     plan = b.build_plan(b.load_beans(BEANS))
     beans = b.load_beans(BEANS)
     for bid, iss in plan["issues"].items():
@@ -119,8 +118,7 @@ def test_routing_by_tag_and_not_migrated_list():
     assert len(plan["issues"]) + len(nm) == plan["open_total"]
 
 
-def test_dependencies_accept_every_key_spelling_and_parent_becomes_sub_issue(tmp_path):
-    # 0122 is the real parent of 0124 and 0125; open the three and give 0124 the other spellings.
+def test_dependencies_accept_every_key_spelling_and_parent_becomes_sub_issue(tmp_path) -> None:
     open_ = ("status: completed", "status: todo")
     d = corpus(
         tmp_path,
@@ -141,12 +139,12 @@ def test_dependencies_accept_every_key_spelling_and_parent_becomes_sub_issue(tmp
         },
     )
     plan = b.build_plan(b.load_beans(d))
-    assert ("0124", "0125") in plan["blocked_by"]  # blocked-by
-    assert ("0125", "0126") in plan["blocked_by"]  # blocks: 0126 blocks 0125
+    assert ("0124", "0125") in plan["blocked_by"]
+    assert ("0125", "0126") in plan["blocked_by"]
     assert ("0122", "0124") in plan["sub_issues"] and ("0122", "0125") in plan["sub_issues"]
 
 
-def test_edges_to_unmigrated_beans_are_dropped_and_reported():
+def test_edges_to_unmigrated_beans_are_dropped_and_reported() -> None:
     plan = b.build_plan(b.load_beans(BEANS))
     migrated = set(plan["issues"])
     assert all(
@@ -157,8 +155,8 @@ def test_edges_to_unmigrated_beans_are_dropped_and_reported():
     assert all(a in plan["issues"] and c in plan["issues"] for a, c in plan["blocked_by"])
 
 
-def test_dry_run_writes_files_and_calls_no_gh(tmp_path, monkeypatch):
-    def boom(*a, **k):
+def test_dry_run_writes_files_and_calls_no_gh(tmp_path, monkeypatch) -> None:
+    def boom(*a, **k) -> Never:
         raise AssertionError("dry run must not call gh")
 
     monkeypatch.setattr(b.subprocess, "run", boom)
@@ -174,10 +172,13 @@ def test_dry_run_writes_files_and_calls_no_gh(tmp_path, monkeypatch):
 
 
 class FakeGh:
-    def __init__(self):
-        self.calls, self.n = [], 0
+    def __init__(self) -> None:
+        self.calls: list[tuple[list[str], str | None]] = []
+        self.n = 0
 
-    def __call__(self, cmd, capture_output, text, input=None):
+    def __call__(
+        self, cmd: list[str], capture_output: bool, text: bool, input: str | None = None
+    ) -> subprocess.CompletedProcess[str]:
         self.calls.append((cmd, input))
         out = ""
         if cmd[1:3] == ["issue", "create"]:
@@ -185,10 +186,10 @@ class FakeGh:
             out = f"https://github.com/{b.ORG}/x/issues/{self.n}"
         elif cmd[1] == "api" and "--jq" in cmd:
             out = "9001"
-        return type("R", (), {"returncode": 0, "stdout": out, "stderr": ""})()
+        return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
 
 
-def test_apply_is_idempotent_creates_labels_first_and_links_second(tmp_path):
+def test_apply_is_idempotent_creates_labels_first_and_links_second(tmp_path) -> None:
     open_ = ("status: completed", "status: todo")
     tag = ("tags:", "tags:\n  - holon-agentic-coder")
     d = corpus(

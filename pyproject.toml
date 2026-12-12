@@ -9,9 +9,56 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "mypy>=1.13",
     "pytest>=8.0.0",
     "ruff>=0.8.0",
+    "ty==1.4.0",
 ]
+
+[tool.mypy]
+python_version = "3.12"
+files = [".agents", "tests"]
+mypy_path = [
+    ".agents/scripts",
+    ".agents/skills/bean_progress/scripts",
+    ".agents/skills/clean_workspace/scripts",
+    ".agents/skills/ecosystem_audit/scripts",
+    ".agents/skills/holon_flow/scripts",
+    ".agents/skills/install_coherence/scripts",
+    ".agents/skills/install_holon/scripts",
+    ".agents/skills/prioritise_beans/scripts",
+    ".agents/skills/resolve_conflict/scripts",
+    ".agents/skills/run_247/scripts",
+    "tests",
+]
+explicit_package_bases = true
+check_untyped_defs = true
+ignore_missing_imports = true
+warn_unused_ignores = true
+exclude = ["/__pycache__/"]
+
+[tool.ty.environment]
+python-version = "3.12"
+extra-paths = [
+    ".agents/scripts",
+    ".agents/skills/bean_progress/scripts",
+    ".agents/skills/clean_workspace/scripts",
+    ".agents/skills/ecosystem_audit/scripts",
+    ".agents/skills/holon_flow/scripts",
+    ".agents/skills/install_coherence/scripts",
+    ".agents/skills/install_holon/scripts",
+    ".agents/skills/prioritise_beans/scripts",
+    ".agents/skills/resolve_conflict/scripts",
+    ".agents/skills/run_247/scripts",
+    "tests",
+]
+
+[tool.ty.src]
+include = [".agents", "tests"]
+exclude = ["**/__pycache__"]
+
+[tool.ty.terminal]
+error-on-warning = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -29,8 +76,17 @@ exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
+select = ["E", "F", "I", "UP", "B", "SIM", "BLE", "S110", "S112", "TID251", "C90", "ANN201", "ANN202", "ANN204", "ANN205", "ANN206"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"unittest".msg = "tests run only through uv run pytest; use pytest fixtures and monkeypatch"
+"unittest.mock".msg = "tests run only through uv run pytest; use monkeypatch and tests/call_stub.py"
 
 [tool.ruff.lint.per-file-ignores]
-# Data-heavy generator: its narrative strings are long prose, not code, and Prettier owns the generated Markdown.
+# why: data-heavy generator; its narrative strings are long prose, not code, and Prettier owns the generated Markdown
 ".agents/skills/prioritise_beans/scripts/prioritise_beans.py" = ["E501"]
+# why: run_flow is being ported into holon-agentic-coder (bean 0887) rather than refactored in place
+".agents/skills/holon_flow/scripts/run_holon_flow.py" = ["C901"]

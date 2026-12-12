@@ -1,21 +1,31 @@
 import json
 import sys
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any, Never
 
 SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import pr_readiness  # noqa: E402
+import pytest  # noqa: E402
+
+Candidate = pr_readiness.combined_check.Candidate
+
+
+@pytest.fixture(autouse=True)
+def isolated_batch_ledger(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(pr_readiness.batch_ledger, "LEDGER", tmp_path / "batch-readiness.jsonl")
 
 
 def _sample_pr(
     *,
-    reviews=None,
-    files=None,
-    checks=None,
-    head_sha="abcdef1234567890",
-):
+    reviews: list[dict[str, Any]] | None = None,
+    files: list[dict[str, Any]] | None = None,
+    checks: list[dict[str, Any]] | None = None,
+    head_sha: str = "abcdef1234567890",
+) -> dict[str, Any]:
     return {
         "number": 455,
         "url": "https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/455",
@@ -50,7 +60,7 @@ def _sample_pr(
     }
 
 
-def test_ready_pr_formats_ready_line_and_exits_zero(capsys):
+def test_ready_pr_formats_ready_line_and_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
     code = pr_readiness.main(
         ["https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/455"], fetcher=lambda r, n: _sample_pr()
     )
@@ -62,7 +72,7 @@ def test_ready_pr_formats_ready_line_and_exits_zero(capsys):
     assert "| `unit (ubuntu-latest)` | `COMPLETED` | `SUCCESS` |" in out
 
 
-def test_pending_ci_prints_not_ready_ci_pending_and_exits_one(capsys):
+def test_pending_ci_prints_not_ready_ci_pending_and_exits_one(capsys: pytest.CaptureFixture[str]) -> None:
     data = _sample_pr(
         checks=[
             {"name": "unit (ubuntu-latest)", "status": "COMPLETED", "conclusion": "SUCCESS"},
@@ -78,7 +88,7 @@ def test_pending_ci_prints_not_ready_ci_pending_and_exits_one(capsys):
     assert "| `unit (macos-latest, shard 1 of 2)` | `IN_PROGRESS` | `PENDING` |" in out
 
 
-def test_failed_ci_prints_not_ready_ci_failed_and_exits_one(capsys):
+def test_failed_ci_prints_not_ready_ci_failed_and_exits_one(capsys: pytest.CaptureFixture[str]) -> None:
     data = _sample_pr(
         checks=[
             {"name": "hygiene (ubuntu-latest)", "status": "COMPLETED", "conclusion": "FAILURE"},
@@ -92,7 +102,7 @@ def test_failed_ci_prints_not_ready_ci_failed_and_exits_one(capsys):
     assert "pipeline" in first_line
 
 
-def test_missing_calibration_report_prints_not_ready(capsys):
+def test_missing_calibration_report_prints_not_ready(capsys: pytest.CaptureFixture[str]) -> None:
     data = _sample_pr(files=[{"path": "apps/sandbox-executor/src/sandbox_executor/touch_set.py"}])
     code = pr_readiness.main(["455"], fetcher=lambda r, n: data)
     first_line = capsys.readouterr().out.splitlines()[0]
@@ -101,7 +111,7 @@ def test_missing_calibration_report_prints_not_ready(capsys):
     assert "outstanding gates: calibration" in first_line
 
 
-def test_missing_consensus_review_prints_not_ready(capsys):
+def test_missing_consensus_review_prints_not_ready(capsys: pytest.CaptureFixture[str]) -> None:
     data = _sample_pr(reviews=[])
     code = pr_readiness.main(["455"], fetcher=lambda r, n: data)
     first_line = capsys.readouterr().out.splitlines()[0]
@@ -110,7 +120,7 @@ def test_missing_consensus_review_prints_not_ready(capsys):
     assert "consensus" in first_line
 
 
-def test_combined_missing_calibration_and_pending_ci(capsys):
+def test_combined_missing_calibration_and_pending_ci(capsys: pytest.CaptureFixture[str]) -> None:
     data = _sample_pr(
         files=[{"path": "README.md"}],
         checks=[{"name": "unit (macos-latest)", "status": "QUEUED", "conclusion": None}],
@@ -123,10 +133,10 @@ def test_combined_missing_calibration_and_pending_ci(capsys):
     assert "calibration, pipeline" in first_line
 
 
-def test_url_parsing_json_and_record_flag(capsys):
-    seen = []
+def test_url_parsing_json_and_record_flag(capsys: pytest.CaptureFixture[str]) -> None:
+    seen: list[tuple[str, int]] = []
 
-    def fetcher(repo, num):
+    def fetcher(repo: str, num: int) -> dict[str, Any]:
         seen.append((repo, num))
         return _sample_pr(checks=[])
 
@@ -141,10 +151,144 @@ def test_url_parsing_json_and_record_flag(capsys):
     assert payload["outstanding_gates"] == ["pipeline"]
 
 
-def test_checkpoint_must_show_completed_calibration(tmp_path, capsys):
+def test_checkpoint_must_show_completed_calibration(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     cp = tmp_path / "checkpoint.json"
     cp.write_text(json.dumps({"current_stage": "review"}), encoding="utf-8")
     code = pr_readiness.main(["455", "--checkpoint", str(cp)], fetcher=lambda r, n: _sample_pr())
     first_line = capsys.readouterr().out.splitlines()[0]
     assert code == 1
     assert "Stage 5 calibration missing" in first_line
+
+
+def _batch_result(green: bool, breaking: int | None = None) -> pr_readiness.combined_check.CombinedResult:
+    return pr_readiness.combined_check.CombinedResult(
+        green=green,
+        base_sha="feedface12345678",
+        merged=(455, 456),
+        reason="combined suites green" if green else "adding PR #456 turns the combined suites red",
+        breaking_pr=breaking,
+    )
+
+
+def _two_prs(repo: str, number: int) -> dict[str, Any]:
+    data = _sample_pr(head_sha=f"{number}abcdef")
+    data["number"] = number
+    return data
+
+
+def test_a_batch_of_ready_prs_is_not_ready_when_the_combined_check_is_red(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    seen: list[tuple[Path, list[int], list[str]]] = []
+
+    def combine(
+        target_dir: Path, candidates: Sequence[Candidate], commands: dict[str, str]
+    ) -> pr_readiness.combined_check.CombinedResult:
+        seen.append((target_dir, [c.number for c in candidates], sorted(commands)))
+        return _batch_result(False, breaking=456)
+
+    code = pr_readiness.main(["455", "456", "--target-dir", str(tmp_path)], fetcher=_two_prs, combine=combine)
+    out = capsys.readouterr().out
+    assert code == 1
+    assert out.count("READY: PR #") == 2
+    assert "batch not ready: combined check red" in out
+    assert "PR #456" in out.splitlines()[-1]
+    assert seen == [(tmp_path, [455, 456], ["integration", "unit"])]
+
+
+def test_a_batch_is_ready_only_when_every_pr_is_ready_and_the_combined_check_is_green(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    code = pr_readiness.main(
+        ["455", "456", "--target-dir", str(tmp_path)], fetcher=_two_prs, combine=lambda *a: _batch_result(True)
+    )
+    assert code == 0
+    assert capsys.readouterr().out.splitlines()[-1].startswith("BATCH READY: #455 #456")
+
+
+def test_a_combined_check_that_cannot_run_fails_closed(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    def broken(*arguments: object) -> Never:
+        raise pr_readiness.combined_check.CombinedCheckError("git fetch failed")
+
+    code = pr_readiness.main(["455", "456", "--target-dir", str(tmp_path)], fetcher=_two_prs, combine=broken)
+    assert code == 1
+    assert "batch not ready: combined check could not run: git fetch failed" in capsys.readouterr().out
+
+
+def test_a_batch_with_a_pr_not_ready_merges_only_the_ready_ones_and_stays_not_ready(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    def fetch(repo: str, number: int) -> dict[str, Any]:
+        data = _two_prs(repo, number)
+        if number == 456:
+            data["reviews"] = []
+        return data
+
+    merged: list[int] = []
+
+    def combine(
+        target_dir: Path, candidates: Sequence[Candidate], commands: dict[str, str]
+    ) -> pr_readiness.combined_check.CombinedResult:
+        merged.extend(c.number for c in candidates)
+        return _batch_result(True)
+
+    code = pr_readiness.main(["455", "456", "--target-dir", str(tmp_path)], fetcher=fetch, combine=combine)
+    assert code == 1
+    assert merged == [455]
+    assert "batch not ready: #456 not ready" in capsys.readouterr().out
+
+
+def test_a_single_pr_with_combined_runs_the_check(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    calls: list[list[int]] = []
+
+    def combine(
+        target_dir: Path, candidates: Sequence[Candidate], commands: dict[str, str]
+    ) -> pr_readiness.combined_check.CombinedResult:
+        calls.append([c.number for c in candidates])
+        return _batch_result(False, breaking=455)
+
+    code = pr_readiness.main(["455", "--combined", "--target-dir", str(tmp_path)], fetcher=_two_prs, combine=combine)
+    assert code == 1
+    assert calls == [[455]]
+
+
+def test_a_flaky_test_is_named_in_the_verdict_and_the_ledger_row(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    ledger = tmp_path / "batch-readiness.jsonl"
+    flaky = pr_readiness.combined_check.CombinedResult(
+        True, "feedface12345678", (455, 456), "combined suites green", flaky=("tests/test_a.py::test_b",)
+    )
+    code = pr_readiness.main(
+        ["455", "456", "--target-dir", str(tmp_path)], fetcher=_two_prs, combine=lambda *a: flaky, ledger=ledger
+    )
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert code == 0
+    assert last.endswith("; flaky (passed on rerun): tests/test_a.py::test_b")
+    row = json.loads(ledger.read_text())
+    assert row["flaky"] == ["tests/test_a.py::test_b"]
+    assert "flaky (passed on rerun)" in row["summary"]
+
+
+def test_a_red_base_with_green_main_ci_and_a_teardown_error_is_reported_local_only(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    red_base = pr_readiness.combined_check.CombinedResult(
+        False,
+        "feedface12345678",
+        (455, 456),
+        "origin/main itself is red",
+        base_red=True,
+        output_tail="ERROR tests/test_a.py::test_b - PermissionError: [Errno 13] Permission denied",
+    )
+    code = pr_readiness.main(
+        ["455", "456", "--target-dir", str(tmp_path)],
+        fetcher=_two_prs,
+        combine=lambda *a: red_base,
+        ledger=tmp_path / "batch-readiness.jsonl",
+        ci_state=lambda repo, sha: "green",
+    )
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "local-only failure" in out
+    assert "origin/main itself is red" not in out
