@@ -121,3 +121,12 @@ long as the base is unsorted, the rule "interleave by `created_at`" and the rule
 - `utc_now_z` is importable from every writer's module without a circular import; validated by import tests.
 - The hygiene check belongs in the target repository's existing check scripts and CI, not a new mechanism; validated at
   planning time by locating where `normalise_ledgers.py --check` is run.
+
+## Notes (2026-12-12)
+
+- First pi-runner flow launch (local oMLX `Qwen4-35B-A3B-oQ4e-mtp`) reached Stage 4 and halted at iteration 1 with
+  `touch_set_violation` (CF-0077 pattern): review findings R3-F1/R3-F2 correctly named six additional `created_at`
+  writer files outside the intent scope — `entrypoint/executor/run.py` (stamps `run.timestamp_str`, consumed as
+  `created_at` by `executor/outcome.py` and `executor/sub_intents.py`), `entrypoint/intent_creator.py`,
+  `entrypoint/planner_helpers.py`, and `flow/admission_state.py`. PR #797 closed; intent re-cut with the expanded
+  22-file scope and the flow relaunched.
