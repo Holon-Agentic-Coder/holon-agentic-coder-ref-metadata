@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-12T00:48:50Z
-updated_at: 2026-12-12T00:48:50Z
+updated_at: 2026-12-12T03:44:32Z
 ---
 
 ## Notes
@@ -29,3 +29,13 @@ with a dummy `HOLON_AGENT_KEY`, restore once the container starts.
 
 Fix candidates: drop the antigravity session mounts for the intent-creator role entirely (it never invokes agy), or
 mount the session read-write / order tmpfs before the bind, or skip nesting tmpfs under ro binds on darwin.
+
+## Acceptance Criteria
+
+- A `--agent pi` flow starts Stage 1 on macOS with no Antigravity session anywhere and no `HOLON_AGENT_KEY` workaround:
+  the intent-creator container launches without any Antigravity session bind or tmpfs mounts, since the intent-creator
+  never invokes the antigravity runner.
+- The antigravity runner itself keeps its session mounts exactly as specified on its own `RunnerSpec`; only the
+  intent-creator role dispatch stops inheriting the antigravity mount profile.
+- Tests cover the intent-creator dispatch producing zero Antigravity session mounts and the antigravity runner still
+  producing them; existing antigravity mount and role-dispatch tests stay green and `uv run pytest` is green.
