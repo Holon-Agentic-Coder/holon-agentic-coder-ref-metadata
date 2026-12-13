@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0909
 title: "HAC calibration scores EV per PR on a capped scale, so splitting one improvement inflates EV per slot-hour"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - ev
   - holon-agentic-coder
 created_at: 2026-12-10T06:51:12Z
-updated_at: 2026-12-10T08:31:17Z
+updated_at: 2026-12-13T22:02:02Z
 ---
 
 ## Notes
@@ -36,6 +36,8 @@ ledger).
   predicted_impact on delivery. Its home files (calibration/actual.py, calibration_ev.py, calibration/report.py, planner
   EV) are free, but flow/stages/calibrate.py and stage5.py are held by running/queued flows. Next drafter: design the
   metric field first (intent schema + planner + calibrator), then cut one slice.
+- 2026-12-13T22:02:02Z: Launched hac-calibration-proportional-ev on pi-agent / Qwen4-35B-A3B-oQ4e-mtp (13 files, 0
+  overlap); Stage 3 passed first try, now in Stage 4 review.
 
 ## Acceptance
 

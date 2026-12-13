@@ -12,7 +12,7 @@ tags:
   - stage-5
   - ledger
 created_at: 2026-12-10T05:31:39Z
-updated_at: 2026-12-13T21:19:47Z
+updated_at: 2026-12-13T22:02:02Z
 ---
 
 ## Notes
@@ -73,6 +73,8 @@ flow/review/consensus_withdrawal.py, flow/calibrate_sync.py, flow/review/merged_
   CI on 1b54be0b: Test - Unit still queued at 11:49Z; engine rebuild not yet run. Bean stays in-progress.
 - 2026-12-13T21:19:47Z: Launched hac-commit-pending-ledger-rows on pi-agent / Qwen4-35B-A3B-oQ4e-mtp (3 files, 0
   overlap).
+- 2026-12-13T22:02:02Z: HAC PR #810 (hac-commit-pending-ledger-rows, head f2d415e8) READY: 3/3 APPROVED (0/0/0) iter 1,
+  calibrated, 18/18 CI green, MERGEABLE/CLEAN.
 
 ## Acceptance
 

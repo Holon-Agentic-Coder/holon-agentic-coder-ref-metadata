@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-10T14:32:47Z
-updated_at: 2026-12-13T21:19:47Z
+updated_at: 2026-12-13T22:02:02Z
 ---
 
 ## Notes
@@ -19,6 +19,8 @@ HAC home: the engine's flow run lock (release removes the file; a stale-lock swe
 - 2026-12-13T20:12:36Z: Launched hac-flow-run-lock-cleanup on pi-agent / Qwen4-35B-A3B-oQ4e-mtp (5 files, 0 overlap).
 - 2026-12-13T21:19:47Z: Draft PR #809 halted in Stage 4 (CF-0223: R1-F2/R2-F2 requested consolidating _dead_pid into
   tests/flow/helpers.py outside scope); on-hold comment posted and re-cut v2 being drafted.
+- 2026-12-13T22:02:02Z: Launched v2 re-cut hac-flow-run-lock-cleanup-v2 (--supersedes 809, 6 files including
+  tests/flow/helpers.py and _same_file sweep guard) on pi-agent / Qwen4-35B-A3B-oQ4e-mtp; currently in Stage 3.
 
 ## Acceptance
 

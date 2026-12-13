@@ -1,18 +1,18 @@
 # Holon Ecosystem Bean Triage and Prioritisation Matrix
 
-**Last Updated:** 2026-12-13 21:49:51 UTC
+**Last Updated:** 2026-12-13 22:02:04 UTC
 
 ## Executive Summary
 
 Current `main` heads: `holon-agentic-coder` at `b20be12b`, `holon-coherence` at `8ca0908`. Open PRs (live from `gh`):
-`holon-agentic-coder`: 2 open (#809, #810); `holon-coherence`: 0 open.
+`holon-agentic-coder`: 3 open (#809, #810, #811); `holon-coherence`: 0 open.
 
 - **Total Tracked Beans**: 945 (excluding template)
-- **Completed**: 775 (82.0%)
+- **Completed**: 778 (82.3%)
 - **Scrapped / Superseded**: 25 (2.6%)
-- **Active**: 145 (15.3%), of which 51 are in progress, 92 are todo and 2 are draft
-- **Untouched critical/high harness beans**: 7 (oldest 20d22h: 0270 (20d22h), 0482 (17d16h), 0550 (16d22h), 0593
-  (16d20h), 0476 (5h23m), 0948 (5m), 0950 (5m))
+- **Active**: 142 (15.0%), of which 52 are in progress, 88 are todo and 2 are draft
+- **Untouched critical/high harness beans**: 5 (oldest 20d23h: 0270 (20d23h), 0482 (17d16h), 0550 (16d23h), 0593
+  (16d20h), 0476 (5h35m))
 
 Dates below are UTC, as in `gh`, the bean timestamps and the milestones.
 
@@ -1297,9 +1297,6 @@ images/CLI to `98aa0409`. Superseded drafts `COH #148`, `COH #149`, and `HAC #62
 | **P2**   | draft       | Medium |   S    | 0340   | Revisit the module budget: implications of a strict 200-line default with no overrides                                                                                   | Aspect 2: Strict 200-Line Module Ceiling            | Draft policy decision on stepping module budget ceiling toward 200L without overrides.                                                                                                                  |
 | **P2**   | todo        | Medium |   M    | 0394   | No unnecessary waiting anywhere in the holon flow: recommendations                                                                                                       | Aspect 12: Wait-Elimination Epic                    | Tracking umbrella for `0395`, `0400`, `0403` pipeline wait elimination.                                                                                                                                 |
 | **P2**   | todo        | Medium |   M    | 0402   | A post-merge image rebuild does not disturb flows that are running or starting                                                                                           | Aspect 8 / 12: Live-Flow-Safe Rebuilds              | Keep post-merge image rebuilds isolated from running or starting flow containers.                                                                                                                       |
-| **P1**   | todo        |  High  |   M    | 0950   | Harness: release flow slot before verify:batch-readiness in run_holon_flow.py                                                                                            | Flow / Architecture                                 |                                                                                                                                                                                                         |
-| **P1**   | todo        |  High  |   M    | 0949   | Harness: measure idle_slot_h against effective runtime cap instead of hardcoded 8 in check_slot_utilisation.py                                                           | Flow / Architecture                                 |                                                                                                                                                                                                         |
-| **P1**   | todo        |  High  |   M    | 0948   | Ecosystem audit: split GraphQL CI query in gh_ci_fetch.py so flake_rate and patch_to_verdict_latency_seconds measure on HAC and Coherence                                | Flow / Architecture                                 |                                                                                                                                                                                                         |
 | **P1**   | todo        |  High  |   M    | 0947   | HAC: include **init**.py re-exports and ancestor edges in test_import_cycle.py                                                                                           | Flow / Architecture                                 |                                                                                                                                                                                                         |
 | **P1**   | todo        |  High  |   M    | 0946   | HAC: add holon watch-merges command in flow/github                                                                                                                       | Flow / Architecture                                 |                                                                                                                                                                                                         |
 | **P1**   | todo        |  High  |   M    | 0945   | HAC: review ensemble retries a single failed reviewer on transient provider or tool errors before halting Stage 4                                                        | Flow / Architecture                                 |                                                                                                                                                                                                         |
@@ -1309,7 +1306,7 @@ images/CLI to `98aa0409`. Superseded drafts `COH #148`, `COH #149`, and `HAC #62
 | **P1**   | in-progress |  High  |   M    | 0928   | Engine base CI gate refuses on queued push-run legs of a main SHA the merge queue already tested green                                                                   | Flow / Architecture                                 |                                                                                                                                                                                                         |
 | **P1**   | in-progress |  High  |   M    | 0927   | Flow runs leave holon-flow-run-*.lock files behind in the target git dirs                                                                                                | Flow / Architecture                                 |                                                                                                                                                                                                         |
 | **P1**   | in-progress |  High  |   M    | 0916   | HAC ledger re-records intent rows that differ only in created_at, blocking lossless promotion                                                                            | Ledger / Observability                              |                                                                                                                                                                                                         |
-| **P1**   | todo        | Medium |   M    | 0909   | HAC calibration scores EV per PR on a capped scale, so splitting one improvement inflates EV per slot-hour                                                               | Build / DevEx                                       |                                                                                                                                                                                                         |
+| **P1**   | in-progress | Medium |   M    | 0909   | HAC calibration scores EV per PR on a capped scale, so splitting one improvement inflates EV per slot-hour                                                               | Build / DevEx                                       |                                                                                                                                                                                                         |
 | **P1**   | todo        |  High  |   L    | 0908   | Investigate maximising impact and expected value per slot-hour while minimising entropy and risk                                                                         | Architecture / Quality                              |                                                                                                                                                                                                         |
 | **P1**   | in-progress | Medium |   M    | 0904   | Engine leaves its own pending ledger rows uncommitted, so the next Stage 4 target sync and every resume refuse a dirty worktree                                          | Build / DevEx                                       |                                                                                                                                                                                                         |
 | **P1**   | in-progress |  High  |   M    | 0898   | Host-wide limit of two concurrent full-suite pytest runs across drafters and flow Stage 3 (CF-0185)                                                                      | Flow / Architecture                                 |                                                                                                                                                                                                         |
@@ -1410,8 +1407,8 @@ No parked flows on disk.
 
 Derived directly from active `.beans/` files (no completed or scrapped beans):
 
-1. **Finish In-Progress Work (46 active):** `0713`, `0386`, `0747`, `0403`, `0636`, `0620`, `0746`, `0531`.
-2. **Next Ready Beans (81 todo, showing top 8):**
+1. **Finish In-Progress Work (47 active):** `0713`, `0386`, `0747`, `0403`, `0636`, `0620`, `0746`, `0531`.
+2. **Next Ready Beans (77 todo, showing top 8):**
    - `0812` (**P1**): HAC check_shallow_wrappers static ceiling 310 allows new shallow wrappers to regress
    - `0537` (**P1**): Retire legacy re-export shims, stale budget overrides, conftest allowlist, and allow # WHY
      comments
