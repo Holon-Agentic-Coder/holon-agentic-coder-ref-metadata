@@ -108,6 +108,23 @@ def test_plan_touch_set_of_a_live_flow_blocks_a_candidate(tmp_path: Path) -> Non
     assert result.launched == ["0002"]
 
 
+def test_historical_epoch_plans_do_not_block_a_candidate(tmp_path: Path) -> None:
+    harness = Harness(tmp_path)
+    live_intent = harness.intent("liveone", ["src/declared.py"])
+    plans = tmp_path / "apps" / "repo" / "flow-liveone" / "plans"
+    stale = plans / "I-1-liveone"
+    stale.mkdir(parents=True)
+    (stale / "P-1.md").write_text("# Plan\n\n## Touch Set\n\n- `src/stale.py`\n\n## Next\n")
+    current = plans / "I-2-liveone"
+    current.mkdir(parents=True)
+    (current / "P-2.md").write_text("# Plan\n\n## Touch Set\n\n- `src/current.py`\n\n## Next\n")
+    harness.live = [harness.live_line(live_intent)]
+    entries = [harness.entry("0001", "n1", ["src/stale.py"]), harness.entry("0002", "n2", ["src/current.py"])]
+    result, _ = slot_keeper.run_pass(harness.environment, entries)
+    assert result.held == [("0002", "overlap:src/current.py:live:intent-liveone")]
+    assert result.launched == ["0001"]
+
+
 def test_parked_resume_reserves_files_and_launches_before_new_entries(tmp_path: Path) -> None:
     harness = Harness(tmp_path)
     checkpoint = tmp_path / "todo" / "checkpoint.json"
