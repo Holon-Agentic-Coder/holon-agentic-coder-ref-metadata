@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -32,6 +34,8 @@ from pr_readiness_report import (
     fetch_pr_data,
     format_batch_line,
     format_markdown,
+    report_superseded_message,
+    superseded_message,
 )
 
 __all__ = [
@@ -218,7 +222,56 @@ def main(
     if len(reports) == 1 and not args.combined:
         return _single_pr_exit_code(reports[0], args.record)
 
-    return _run_batch(args, reports, combine, ledger, ci_state)
+    return _run_batch(args, reports, combine, ledger, ci_state, fetcher, list_open_prs, open_prs_fn)
+
+
+def _refresh_superseded(
+    reports: Sequence[ReadinessReport],
+    fetcher: Callable[[str, int], dict[str, Any]],
+    list_open_prs: Callable[[str], list[dict[str, Any]]] | None,
+    open_prs_fn: Callable[[str], list[dict[str, Any]]],
+) -> str | None:
+    if initial := report_superseded_message(reports):
+        return initial
+    items: list[dict[str, Any]] = []
+    if fetcher is fetch_pr_data and list_open_prs is not None:
+        by_num = {int(item.get("number") or 0): item for item in open_prs_fn(reports[0].repo)}
+        items = [by_num[r.pr_number] for r in reports if r.pr_number in by_num]
+        return superseded_message(items)
+    for report in reports:
+        with contextlib.suppress(subprocess.CalledProcessError, OSError, ValueError):
+            items.append(fetcher(report.repo, report.pr_number))
+    return superseded_message(items)
+
+
+def _record_batch_row(
+    reports: list[ReadinessReport],
+    ledger: Path | None,
+    batch_ready: bool,
+    line: str,
+    result: combined_check.CombinedResult | None,
+    verdict: str | None,
+    started_at: str,
+    ended_at: str,
+) -> Path:
+    resolved_ledger = ledger or batch_ledger.LEDGER
+    heads = [(report.pr_number, report.head_sha) for report in reports]
+    row = batch_ledger.batch_row(
+        reports[0].repo,
+        heads,
+        result.base_sha if result else None,
+        batch_ready,
+        line,
+        result.flaky if result else (),
+        verdict=verdict,
+        started_at=started_at,
+        ended_at=ended_at,
+        failed_tests=result.failed_tests if result else (),
+        first_error=result.first_error if result else "",
+        environment=result.environment_cause if result else None,
+    )
+    batch_ledger.append(row, resolved_ledger)
+    return resolved_ledger
 
 
 def _run_batch(
@@ -227,22 +280,40 @@ def _run_batch(
     combine: Callable[..., combined_check.CombinedResult],
     ledger: Path | None,
     ci_state: Callable[[str, str], str | None],
+    fetcher: Callable[[str, int], dict[str, Any]] = fetch_pr_data,
+    list_open_prs: Callable[[str], list[dict[str, Any]]] | None = None,
+    open_prs_fn: Callable[[str], list[dict[str, Any]]] = lambda _repo: [],
 ) -> int:
+    started_at = batch_ledger.stamp.current_stamp()
+
+    def check_superseded() -> str | None:
+        return _refresh_superseded(reports, fetcher, list_open_prs, open_prs_fn)
+
     target_dir = args.target_dir or combined_check.default_target_dir(reports[0].repo)
-    try:
-        batch_ready, line, result = check_batch(
-            reports, target_dir, args.suites or list(combined_check.DEFAULT_SUITES), combine, ci_state
-        )
-    except combined_check.CombinedCheckError as error:
-        batch_ready, line, result = False, f"batch not ready: combined check could not run: {error}", None
-    ledger = ledger or batch_ledger.LEDGER
-    heads = [(report.pr_number, report.head_sha) for report in reports]
-    row = batch_ledger.batch_row(
-        reports[0].repo, heads, result.base_sha if result else None, batch_ready, line, result.flaky if result else ()
-    )
-    batch_ledger.append(row, ledger)
+    verdict: str | None = None
+    result: combined_check.CombinedResult | None = None
+    if pre_superseded := check_superseded():
+        batch_ready, line, verdict = False, pre_superseded, batch_ledger.SUPERSEDED
+    else:
+        try:
+            batch_ready, line, result = check_batch(
+                reports,
+                target_dir,
+                args.suites or list(combined_check.DEFAULT_SUITES),
+                combine,
+                ci_state,
+                is_superseded=check_superseded,
+            )
+        except combined_check.CombinedCheckError as error:
+            batch_ready, line, result = False, f"batch not ready: combined check could not run: {error}", None
+        if (post_superseded := check_superseded()) or (result is not None and result.superseded):
+            batch_ready, line, verdict = False, post_superseded or line, batch_ledger.SUPERSEDED
+        elif result is not None and result.environment_cause:
+            batch_ready, verdict = False, batch_ledger.ENVIRONMENT
+    ended_at = batch_ledger.stamp.current_stamp()
+    resolved_ledger = _record_batch_row(reports, ledger, batch_ready, line, result, verdict, started_at, ended_at)
     print()
-    print(f"Batch verdict recorded in {ledger}")
+    print(f"Batch verdict recorded in {resolved_ledger}")
     print(line)
     return 0 if (batch_ready or args.record) else 1
 

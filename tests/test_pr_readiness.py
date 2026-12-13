@@ -470,3 +470,114 @@ def test_ready_requires_open_non_draft_mergeable_clean(
     assert code == 1
     assert not first_line.startswith("READY:")
     assert expected_fragment in first_line
+
+
+def test_0864_batch_superseded_before_run_records_superseded_and_skips_tests(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    ledger = tmp_path / "batch-readiness.jsonl"
+
+    def fetch_merged(repo: str, number: int) -> dict[str, Any]:
+        data = _two_prs(repo, number)
+        if number == 456:
+            data["state"] = "MERGED"
+            data["mergedAt"] = "2026-12-09T05:08:58Z"
+        return data
+
+    def forbid_combine(*_a: object, **_k: object) -> Never:
+        raise AssertionError("combine must not run when a PR is already merged")
+
+    code = pr_readiness.main(
+        ["455", "456", "--target-dir", str(tmp_path)],
+        fetcher=fetch_merged,
+        combine=forbid_combine,
+        ledger=ledger,
+    )
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "batch superseded: #456 merged at 2026-12-09T05:08:58Z" in out
+    rows = pr_readiness.batch_ledger.rows(ledger)
+    assert len(rows) == 1
+    assert rows[0]["verdict"] == "superseded"
+    assert "started_at" in rows[0] and "ended_at" in rows[0]
+
+
+def test_0864_batch_merged_while_running_records_superseded_not_red(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    ledger = tmp_path / "batch-readiness.jsonl"
+    calls = {"456": 0}
+
+    def fetch_merging(repo: str, number: int) -> dict[str, Any]:
+        data = _two_prs(repo, number)
+        if number == 456:
+            calls["456"] += 1
+            if calls["456"] >= 3:
+                data["state"] = "MERGED"
+                data["mergedAt"] = "2026-12-09T05:09:10Z"
+        return data
+
+    def deleted_branch_combine(*_a: object, **_k: object) -> Never:
+        raise pr_readiness.combined_check.CombinedCheckError("git fetch failed: couldn't find remote ref")
+
+    code = pr_readiness.main(
+        ["455", "456", "--target-dir", str(tmp_path)],
+        fetcher=fetch_merging,
+        combine=deleted_branch_combine,
+        ledger=ledger,
+    )
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "batch superseded: #456 merged at 2026-12-09T05:09:10Z" in out
+    rows = pr_readiness.batch_ledger.rows(ledger)
+    assert len(rows) == 1
+    assert rows[0]["verdict"] == "superseded"
+    assert rows[0]["verdict"] != "not-ready"
+
+
+def test_0864_environment_failure_and_red_details_recorded_in_ledger_with_times(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    ledger = tmp_path / "batch-readiness.jsonl"
+    env_result = pr_readiness.combined_check.CombinedResult(
+        green=False,
+        base_sha="feedface12345678",
+        merged=(455, 456),
+        reason="environment failure: TLS certificate verification (UNABLE_TO_VERIFY_LEAF_SIGNATURE)",
+        failed_tests=("tests/test_prettier.py::test_format",),
+        first_error="E   RuntimeError: UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+        environment_cause="TLS certificate verification (UNABLE_TO_VERIFY_LEAF_SIGNATURE)",
+    )
+    code_env = pr_readiness.main(
+        ["455", "456", "--target-dir", str(tmp_path)],
+        fetcher=_two_prs,
+        combine=lambda *_a, **_k: env_result,
+        ledger=ledger,
+    )
+    out_env = capsys.readouterr().out
+    assert code_env == 1
+    assert "batch environment:" in out_env
+
+    red_result = pr_readiness.combined_check.CombinedResult(
+        green=False,
+        base_sha="feedface12345678",
+        merged=(455, 456),
+        reason="adding PR #456 turns the combined suites red",
+        breaking_pr=456,
+        failed_tests=("tests/test_a.py::test_x",),
+        first_error="E   AssertionError: boom",
+    )
+    code_red = pr_readiness.main(
+        ["455", "456", "--target-dir", str(tmp_path)],
+        fetcher=_two_prs,
+        combine=lambda *_a, **_k: red_result,
+        ledger=ledger,
+    )
+    assert code_red == 1
+    rows = pr_readiness.batch_ledger.rows(ledger)
+    assert [row["verdict"] for row in rows] == ["environment", "not-ready"]
+    assert rows[0]["environment"] == "TLS certificate verification (UNABLE_TO_VERIFY_LEAF_SIGNATURE)"
+    assert rows[0]["started_at"] and rows[0]["ended_at"]
+    assert rows[1]["failed_tests"] == ["tests/test_a.py::test_x"]
+    assert rows[1]["first_error"] == "E   AssertionError: boom"
+    assert "tests/test_a.py::test_x" in rows[1]["summary"]

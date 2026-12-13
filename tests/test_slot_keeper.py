@@ -534,7 +534,7 @@ def test_own_pr_is_auto_detected_by_slug_and_avoids_self_overlap(tmp_path: Path)
 
 
 def test_script_has_no_docstrings_or_explanatory_comments() -> None:
-    for name in ("slot_keeper.py", "slot_keeper_holds.py", "slot_keeper_queue.py"):
+    for name in ("slot_keeper.py", "slot_keeper_holds.py", "slot_keeper_queue.py", "slot_keeper_wake.py"):
         source = (SCRIPT_DIR / name).read_text().splitlines()
         comments = [
             line for line in source[1:] if line.strip().startswith("#") and not line.strip().startswith("# why:")
@@ -578,3 +578,50 @@ def test_0628_slot_keeper_blocks_on_disk_parked_touch_set_outside_queue(
     assert "src/flow/stages/plan.py:disk-parked:parked-0216" in reason
     assert "Oldest unblocked chain head: flow parked-0216" in reason
     assert "Oldest unblocked chain head: flow parked-0216" in capsys.readouterr().err
+
+
+def test_0862_slot_keeper_resumes_stale_dead_flow_after_wake_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import slot_keeper_wake
+
+    harness = Harness(tmp_path)
+    intent_rel = harness.intent("0862-sleep", ["src/sleep.py"])
+    wt = tmp_path / "apps" / "holon-agentic-coder" / "flow-0862-sleep"
+    (wt / ".git").mkdir(parents=True)
+    (wt / ".git" / "holon-flow-run-0862-sleep.lock").write_text(
+        json.dumps({"pid": 999998, "slug": "0862-sleep", "run_id": "r1"}), encoding="utf-8"
+    )
+    chk = wt / ".holon" / "flow" / "checkpoint-0862-sleep.json"
+    chk.parent.mkdir(parents=True)
+    chk.write_text(json.dumps({"current_stage": "execute", "completed_stages": ["intent", "plan"]}), encoding="utf-8")
+
+    state_dir = tmp_path / ".subagent"
+    state_dir.mkdir()
+    state_file = state_dir / "flow_0862-sleep_state.json"
+    state_file.write_text(
+        json.dumps(
+            {
+                "slug": "0862-sleep",
+                "status": "running",
+                "exit_code": None,
+                "pid": 999999,
+                "heartbeat_at": slot_keeper.stamp(NOW - timedelta(minutes=10)),
+                "worktree": str(wt),
+                "intent_path": intent_rel,
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(slot_keeper_wake.flow_recovery, "is_pid_dead", lambda pid: pid >= 999998)
+
+    first, _ = slot_keeper.run_pass(harness.environment, [])
+    assert first.launched == ["0862"]
+    argv = harness.launches[0][0]
+    assert "--checkpoint" in argv
+    assert argv[argv.index("--checkpoint") + 1].endswith("checkpoint-0862-sleep.json")
+
+    harness.launches.clear()
+    second, _ = slot_keeper.run_pass(harness.environment, [])
+    assert second.launched == []
+    assert harness.launches == []

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import inspect
 import json
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,7 @@ from pr_readiness_evaluate import ReadinessReport
 
 PR_FIELDS = (
     "number,url,state,isDraft,baseRefName,headRefName,headRefOid,"
-    "mergeable,mergeStateStatus,reviews,files,statusCheckRollup"
+    "mergeable,mergeStateStatus,mergedAt,closedAt,reviews,files,statusCheckRollup"
 )
 
 
@@ -79,15 +80,58 @@ def fetch_open_prs(repo: str) -> list[dict[str, Any]]:
     return list(json.loads(raw or "[]"))
 
 
+def superseded_message(pr_items: Sequence[Mapping[str, Any]]) -> str | None:
+    parts: list[str] = []
+    for item in pr_items:
+        state = str(item.get("state") or "").upper()
+        number = item.get("number")
+        if state == "MERGED":
+            ts = item.get("mergedAt")
+            parts.append(f"#{number} merged at {ts}" if ts else f"#{number} merged")
+        elif state == "CLOSED":
+            ts = item.get("closedAt")
+            parts.append(f"#{number} closed at {ts}" if ts else f"#{number} closed")
+    return f"batch superseded: {', '.join(parts)}" if parts else None
+
+
+def report_superseded_message(reports: Sequence[ReadinessReport]) -> str | None:
+    parts: list[str] = []
+    for report in reports:
+        if report.state == "MERGED":
+            ts = f" at {report.merged_at}" if report.merged_at else ""
+            parts.append(f"#{report.pr_number} merged{ts}")
+        elif report.state == "CLOSED":
+            ts = f" at {report.closed_at}" if report.closed_at else ""
+            parts.append(f"#{report.pr_number} closed{ts}")
+    return f"batch superseded: {', '.join(parts)}" if parts else None
+
+
+def _red_details(result: combined_check.CombinedResult) -> str:
+    parts: list[str] = []
+    if result.failed_tests:
+        shown = ", ".join(result.failed_tests[:5])
+        extra = f" (+{len(result.failed_tests) - 5} more)" if len(result.failed_tests) > 5 else ""
+        parts.append(f"failed: {shown}{extra}")
+    if result.first_error:
+        parts.append(f"error: {result.first_error}")
+    return f" ({'; '.join(parts)})" if parts else ""
+
+
 def format_batch_line(reports: list[ReadinessReport], result: combined_check.CombinedResult | None) -> str:
     numbers = " ".join(f"#{report.pr_number}" for report in reports)
     not_ready = [f"#{report.pr_number}" for report in reports if not report.ready]
     if result is None:
         return f"batch not ready: {numbers}: no PR passed its own gates, combined check not run"
+    if result.superseded:
+        return result.reason
     base = result.base_sha[:8]
     merged = " ".join(f"#{number}" for number in result.merged)
+    details = _red_details(result)
+    if result.environment_cause:
+        line = f"batch environment: origin/main `{base}` + {merged}: {result.reason}{details}"
+        return f"{line}\n\n```\n{result.output_tail}\n```" if result.output_tail else line
     if not result.green:
-        line = f"batch not ready: combined check red on origin/main `{base}` + {merged}: {result.reason}"
+        line = f"batch not ready: combined check red on origin/main `{base}` + {merged}: {result.reason}{details}"
         return f"{line}\n\n```\n{result.output_tail}\n```" if result.output_tail else line
     flaky = f"; flaky (passed on rerun): {', '.join(result.flaky)}" if result.flaky else ""
     if not_ready:
@@ -97,12 +141,25 @@ def format_batch_line(reports: list[ReadinessReport], result: combined_check.Com
     return f"BATCH READY: {numbers} combined green on origin/main `{base}`{flaky}"
 
 
+def _invoke_combine(
+    combine: Callable[..., combined_check.CombinedResult],
+    target_dir: Path,
+    candidates: list[combined_check.Candidate],
+    commands: dict[str, str],
+    is_superseded: Callable[[], str | None] | None,
+) -> combined_check.CombinedResult:
+    if is_superseded is not None and "is_superseded" in inspect.signature(combine).parameters:
+        return combine(target_dir, candidates, commands, is_superseded=is_superseded)
+    return combine(target_dir, candidates, commands)
+
+
 def check_batch(
     reports: list[ReadinessReport],
     target_dir: Path,
     suites: list[str],
     combine: Callable[..., combined_check.CombinedResult] = combined_check.run,
     ci_state: Callable[[str, str], str | None] = combined_check.main_ci_state,
+    is_superseded: Callable[[], str | None] | None = None,
 ) -> tuple[bool, str, combined_check.CombinedResult | None]:
     repos = {report.repo for report in reports}
     if len(repos) != 1:
@@ -115,7 +172,9 @@ def check_batch(
         if report.ready
     ]
     result = (
-        combined_check.cross_check_base_red(combine(target_dir, candidates, commands), repo, ci_state)
+        combined_check.cross_check_base_red(
+            _invoke_combine(combine, target_dir, candidates, commands, is_superseded), repo, ci_state
+        )
         if candidates
         else None
     )

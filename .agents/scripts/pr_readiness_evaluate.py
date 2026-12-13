@@ -46,6 +46,8 @@ class ReadinessReport:
     reasons: tuple[str, ...]
     ready: bool
     is_draft: bool = False
+    merged_at: str = ""
+    closed_at: str = ""
 
 
 def parse_pr_target(target: str, repo: str = DEFAULT_REPO) -> tuple[str, int]:
@@ -201,6 +203,8 @@ def evaluate_pr(
         reasons=tuple(reasons),
         ready=not outstanding,
         is_draft=is_draft,
+        merged_at=str(data.get("mergedAt") or ""),
+        closed_at=str(data.get("closedAt") or ""),
     )
 
 

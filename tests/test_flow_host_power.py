@@ -2,11 +2,13 @@ import json
 import subprocess
 import sys
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from types import TracebackType
 from typing import Never
 
 import host_power
+import host_sleep
 import pytest
 import run_holon_flow as rhf
 
@@ -243,3 +245,90 @@ def test_a_config_load_refusal_does_not_park_the_flow_as_an_overlap(tmp_path: Pa
 def test_a_touch_set_overlap_refusal_keeps_its_overlap_label() -> None:
     assert "refused for a touch-set overlap" in rhf.admission_refusal_message(OVERLAP_REFUSAL)
     assert "refused for a touch-set overlap" not in rhf.admission_refusal_message(CONFIG_LOAD_REFUSAL)
+
+
+def test_0862_battery_warning_logged_on_battery_and_none_on_ac() -> None:
+    batt_out = "Now drawing from 'Battery Power'\n -InternalBattery-0 70%; discharging\n"
+    ac_out = "Now drawing from 'AC Power'\n -InternalBattery-0 100%; charged\n"
+
+    def run_batt(cmd: list[str], **_k: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 0, stdout=batt_out, stderr="")
+
+    def run_ac(cmd: list[str], **_k: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 0, stdout=ac_out, stderr="")
+
+    assert (
+        host_sleep.battery_power_warning(platform="darwin", which=lambda n: "/usr/bin/pmset", run_cmd=run_batt)
+        == host_sleep.BATTERY_WARNING
+    )
+    assert (
+        host_sleep.battery_power_warning(platform="darwin", which=lambda n: "/usr/bin/pmset", run_cmd=run_ac) is None
+    )
+    assert (
+        host_sleep.battery_power_warning(platform="linux", which=lambda n: "/usr/bin/pmset", run_cmd=run_batt) is None
+    )
+
+
+def test_0862_heartbeat_detects_five_minute_gap_and_logs_pmset_sleep_wake(tmp_path: Path) -> None:
+    state_path = tmp_path / "flow_demo_state.json"
+    state_path.write_text(json.dumps({"slug": "demo", "status": "running"}), encoding="utf-8")
+    steps = rhf.StepLog()
+    steps.start("stage:execute")
+    outcome: dict[str, object] = {"step_log": steps}
+    times = iter(
+        [
+            datetime(2026, 12, 9, 6, 0, 0, tzinfo=UTC),
+            datetime(2026, 12, 9, 6, 1, 0, tzinfo=UTC),
+            datetime(2026, 12, 9, 11, 0, 10, tzinfo=UTC),
+        ]
+    )
+    pmset_log = (
+        "2026-12-09 17:05:12 +1100 Sleep               \tEntering Sleep state due to 'Clamshell Sleep'\n"
+        "2026-12-09 17:05:15 +1100 Wake Requests       \tignored request\n"
+        "2026-12-09 22:00:05 +1100 Wake                \tWake from Deep Idle\n"
+    )
+    warnings: list[str] = []
+    hb = host_sleep.FlowHeartbeat(
+        state_path,
+        "demo",
+        outcome,
+        None,
+        warnings.append,
+        wall_clock=lambda: next(times),
+        pmset_log_reader=lambda: pmset_log,
+    )
+    hb.tick()
+    assert warnings == []
+    hb.tick()
+    assert warnings == ["host slept 2026-12-09T06:05:12Z -> 2026-12-09T11:00:05Z"]
+    saved = json.loads(state_path.read_text(encoding="utf-8"))
+    assert saved["heartbeat_at"] == "2026-12-09T11:00:10Z"
+    assert saved["current_stage"] == "execute"
+    assert saved["current_step"] == "stage:execute"
+
+
+def test_0862_resume_logs_dead_run_stage_step_and_last_heartbeat(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    state_dir = tmp_path / ".subagent"
+    state_dir.mkdir()
+    (state_dir / "flow_demo_state.json").write_text(
+        json.dumps(
+            {
+                "slug": "demo",
+                "status": "running",
+                "exit_code": None,
+                "pid": 999999,
+                "heartbeat_at": "2026-12-09T06:04:00Z",
+                "current_stage": "execute",
+                "current_step": "stage:execute",
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(host_sleep.flow_recovery, "is_pid_dead", lambda pid: pid == 999999)
+    monkeypatch.setattr(rhf, "battery_power_warning", lambda: host_sleep.BATTERY_WARNING)
+    _main_with_recorded_hold(monkeypatch, tmp_path, ["--from-stage", "execute"])
+    out = capsys.readouterr().out
+    assert host_sleep.BATTERY_WARNING in out
+    assert "previous run died at execute/stage:execute after 2026-12-09T06:04:00Z" in out

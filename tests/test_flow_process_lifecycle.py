@@ -238,3 +238,97 @@ def test_reap_orphaned_containers_only_reaps_dead_holder_and_runs_on_next_launch
     assert ["stop", "--time", "5", "dead-cid-1", "dead-cid-2"] in docker_calls
     assert ["rm", "-f", "dead-cid-1", "dead-cid-2"] in docker_calls
     assert all("live-run-99" not in " ".join(c) for c in docker_calls)
+
+
+def test_0605_detach_returns_quickly_prints_pid_and_log_and_child_survives_parent_exit(tmp_path: Path) -> None:
+    log_path = tmp_path / "todo" / "flow-detach.log"
+    marker = tmp_path / "child-finished.txt"
+    pid_out = tmp_path / "child.pid"
+    fake_wrapper = tmp_path / "fake_wrapper.py"
+    fake_wrapper.write_text(
+        "import os, pathlib, sys, time\n"
+        f"pathlib.Path({str(pid_out)!r}).write_text(str(os.getpid()))\n"
+        "time.sleep(0.3)\n"
+        "val = os.environ.get('HOLON_FLOW_DETACHED', '') + ':' + ' '.join(sys.argv[1:])\n"
+        f"pathlib.Path({str(marker)!r}).write_text(val)\n",
+        encoding="utf-8",
+    )
+    parent_code = (
+        "import pathlib, sys\n"
+        "import flow_process\n"
+        f"pid = flow_process.detach_flow_process(pathlib.Path({str(fake_wrapper)!r}), "
+        f"['intent.json', '--detach', '--bean', '0605'], pathlib.Path({str(log_path)!r}))\n"
+        "print(f'pid={pid}', flush=True)\n"
+    )
+    start = time.monotonic()
+    done = subprocess.run(
+        [sys.executable, "-c", parent_code],
+        capture_output=True,
+        text=True,
+        timeout=600,
+        check=True,
+    )
+    elapsed = time.monotonic() - start
+    assert elapsed < 5.0
+    assert "pid=" in done.stdout
+    child_pid = int(done.stdout.strip().split("pid=", 1)[1])
+    try:
+        deadline = time.monotonic() + 10.0
+        while time.monotonic() < deadline and not marker.is_file():
+            time.sleep(0.05)
+        assert marker.is_file()
+        assert marker.read_text(encoding="utf-8") == "1:intent.json --bean 0605"
+    finally:
+        if not flow_recovery.is_pid_dead(child_pid):
+            os.kill(child_pid, signal.SIGKILL)
+
+
+def test_0605_wrapper_subprocess_refuses_foreground_tty_and_allows_dry_run(tmp_path: Path) -> None:
+    import pty
+    import threading
+
+    intent = tmp_path / "intent.json"
+    intent.write_text(json.dumps({"slug": "fgdemo", "goal": "g"}), encoding="utf-8")
+    wrapper = Path(rhf.__file__).resolve()
+    master, slave = pty.openpty()
+    output_chunks: list[bytes] = []
+
+    def drain_pty() -> None:
+        while True:
+            try:
+                chunk = os.read(master, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            output_chunks.append(chunk)
+
+    reader = threading.Thread(target=drain_pty, daemon=True)
+    reader.start()
+    try:
+        proc = subprocess.Popen(
+            [sys.executable, str(wrapper), str(intent), "--model", "m"],
+            stdin=slave,
+            stdout=slave,
+            stderr=slave,
+            close_fds=True,
+        )
+    finally:
+        os.close(slave)
+    try:
+        returncode = proc.wait(timeout=15)
+        reader.join(timeout=2)
+    finally:
+        os.close(master)
+    text = b"".join(output_chunks).decode("utf-8", errors="replace")
+    assert returncode == 2
+    assert "Refusing a foreground TTY flow run" in text
+
+    dry = subprocess.run(
+        [sys.executable, str(wrapper), str(intent), "--model", "m", "--dry-run"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    assert "Refusing a foreground TTY flow run" not in dry.stderr

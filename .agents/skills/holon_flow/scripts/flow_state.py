@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from harness_shell import utc_stamp
+from host_sleep import current_stage_and_step
 
 
 def _git_branch(worktree: Path) -> str | None:
@@ -91,24 +92,35 @@ def build_running_state(
     pr: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     stages = _checkpoint_stages(worktree, slug)
-    start_time = str(outcome.setdefault("start_time", utc_stamp()))
-    return {
+    now_stamp = utc_stamp()
+    start_time = str(outcome.setdefault("start_time", now_stamp))
+    steps = outcome["step_log"].steps if outcome.get("step_log") else []
+    current_stage, current_step = current_stage_and_step(steps, stages)
+    state: dict[str, Any] = {
         "slug": slug,
         "status": "running",
         "exit_code": None,
         "pid": os.getpid(),
         "start_time": start_time,
+        "heartbeat_at": now_stamp,
         "resuming": resuming,
         "pr_number": pr.get("number") if pr else None,
         "pr_url": pr.get("url") if pr else None,
         "stage_reached": stages[-1] if stages else None,
+        "current_stage": current_stage,
+        "current_step": current_step,
         "completed_stages": stages,
         "agent": agent,
         "model": model,
         "next_action": "monitor running flow",
         "log_path": str(outcome["log_path"]) if outcome.get("log_path") else None,
-        "steps": outcome["step_log"].steps if outcome.get("step_log") else [],
+        "worktree": str(worktree) if worktree else None,
+        "intent_path": str(outcome["intent"]) if outcome.get("intent") else None,
+        "steps": steps,
     }
+    if outcome.get("battery_warning"):
+        state["battery_warning"] = outcome["battery_warning"]
+    return state
 
 
 def write_running_state(

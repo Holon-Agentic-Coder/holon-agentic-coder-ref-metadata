@@ -4,10 +4,11 @@ import contextlib
 import os
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import FrameType
@@ -15,6 +16,7 @@ from typing import IO, Any
 
 SHUTDOWN_GRACE_SECONDS = 15.0
 POLL_INTERVAL_SECONDS = 0.03
+DETACHED_ENV = "HOLON_FLOW_DETACHED"
 
 
 @dataclass(frozen=True)
@@ -239,3 +241,26 @@ def execute_flow_process(
             resolved_shutdown(signum, combined)
         return 128 + signum, combined
     return returncode, combined
+
+
+def detach_flow_process(
+    script_path: Path,
+    raw_argv: Sequence[str],
+    log_path: Path,
+    *,
+    popen: Callable[..., Any] = subprocess.Popen,
+    environ: Mapping[str, str] | None = None,
+) -> int:
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    child_argv = [arg for arg in raw_argv if arg != "--detach"]
+    child_env = {**(os.environ if environ is None else environ), DETACHED_ENV: "1"}
+    with log_path.open("ab") as log_handle:
+        proc = popen(
+            [sys.executable, str(script_path), *child_argv],
+            stdin=subprocess.DEVNULL,
+            stdout=log_handle,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+            env=child_env,
+        )
+    return int(proc.pid)

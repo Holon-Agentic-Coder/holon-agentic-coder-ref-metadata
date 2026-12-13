@@ -75,6 +75,7 @@ from slot_keeper_queue import (
     stamp,
     write_queue,
 )
+from slot_keeper_wake import mark_wake_resumed, stale_wake_resume_entries
 
 HARNESS_ROOT = harness_bootstrap.ROOT
 
@@ -99,6 +100,23 @@ DEFAULT_REPOS = ("Holon-Agentic-Coder/holon-agentic-coder", "Holon-Agentic-Coder
 TRIGGER_POLL_SECONDS = 5
 
 
+def _with_wake_resumes(
+    environment: Environment, active: list[Entry], live_keys: set[str]
+) -> tuple[list[Entry], dict[str, tuple[str, int]]]:
+    state_dir = environment.root / ".subagent"
+    wake_map = stale_wake_resume_entries(environment.root, state_dir, live_keys, environment.now())
+    if not wake_map:
+        return active, {}
+    existing_paths = {entry.intent_path for entry in active}
+    wake_entries = [entry for intent, (entry, _pid) in wake_map.items() if intent not in existing_paths]
+    wake_pids = {
+        entry.intent_path: (entry_slug(environment.root, entry), pid)
+        for intent, (entry, pid) in wake_map.items()
+        if intent not in existing_paths
+    }
+    return [*wake_entries, *active], wake_pids
+
+
 def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult, list[Entry]]:
     live_keys = live_flow_keys(environment.process_lines())
     result = PassResult(stamp(environment.now()), len(live_keys), environment.cap)
@@ -112,12 +130,14 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
             result.dropped.append((entry.bean, dropped))
             continue
         active.append(entry)
+    work_list, wake_pids = _with_wake_resumes(environment, active, live_keys)
     reserved = live_holders(environment, live_keys)
     parked = parked_holders(environment, active, live_keys)
     remaining: list[Entry] = []
     launched_count = 0
     resolved_model = environment.model
-    for entry in active:
+    for entry in work_list:
+        is_wake = entry.intent_path in wake_pids
         own_parked = [holder for held_entry, holder in parked if held_entry is not entry]
         disk_parked, chain_head = disk_parked_holders(environment, entry, live_keys, pr_heads, merged_heads)
         own_prs = matching_own_prs(entry, entry_slug(environment.root, entry), pr_heads, environment.root)
@@ -130,13 +150,17 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
                 reason = f"{reason} ({chain_head})"
                 print(f"{entry.bean}: {reason}", file=sys.stderr)
             result.held.append((entry.bean, reason))
-            remaining.append(entry)
+            if not is_wake:
+                remaining.append(entry)
             continue
         if resolved_model is None:
             resolved_model = default_model(environment.agent)
         own_pr = own_prs[-1] if own_prs else None
         argv = flow_argv(environment, entry, own_pr=own_pr, model=resolved_model)
         environment.launch(argv, environment.root, flow_log_path(environment, entry))
+        if is_wake:
+            slug_name, dead_pid = wake_pids[entry.intent_path]
+            mark_wake_resumed(environment.root / ".subagent", slug_name, dead_pid, environment.now())
         launched_count += 1
         result.launched.append(entry.bean)
         reserved.append(

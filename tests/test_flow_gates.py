@@ -216,3 +216,25 @@ def test_0671_run_preflight_probe_invokes_holon_python_and_parses_status(
     assert outcome.status == "ok"
     assert seen_cmds[0][0] == sys.executable
     assert "run_preflight_probe" in seen_cmds[0][2]
+
+
+def test_0605_foreground_run_refusal_blocks_tty_unless_foreground_detach_dry_run_or_detached() -> None:
+    class FakeStream:
+        def __init__(self, tty: bool) -> None:
+            self._tty = tty
+
+        def isatty(self) -> bool:
+            return self._tty
+
+    tty = FakeStream(True)
+    pipe = FakeStream(False)
+    refusal = flow_gates.foreground_run_refusal(environ={}, stdin=tty, stdout=tty)
+    assert refusal is not None and "--detach" in refusal and "--foreground" in refusal
+    assert flow_gates.foreground_run_refusal(environ={}, stdin=pipe, stdout=tty) is not None
+    assert flow_gates.foreground_run_refusal(environ={}, stdin=pipe, stdout=pipe) is None
+    assert flow_gates.foreground_run_refusal(foreground=True, environ={}, stdin=tty, stdout=tty) is None
+    assert flow_gates.foreground_run_refusal(detach=True, environ={}, stdin=tty, stdout=tty) is None
+    assert flow_gates.foreground_run_refusal(dry_run=True, environ={}, stdin=tty, stdout=tty) is None
+    assert (
+        flow_gates.foreground_run_refusal(environ={"HOLON_FLOW_DETACHED": "1"}, stdin=tty, stdout=tty) is None
+    )

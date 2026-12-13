@@ -3,7 +3,7 @@
 title:
   "Batch readiness combined check runs the full suite locally for 70 min, lands after the merge and gives a red with no
   failing tests"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - merge
   - readiness
 created_at: 2026-12-09T11:03:47Z
-updated_at: 2026-12-09T12:46:38Z
+updated_at: 2026-12-13T16:07:52Z
 ---
 
 ## Notes
@@ -72,3 +72,15 @@ and 0856 (npm TLS on this host).
 - Hermetic tests under `uv run pytest` cover the superseded path and the environment classification.
 
 ## Resolution
+
+- Added pre- and post-run PR state checks in `pr_readiness.py` (`_refresh_superseded`) and `flow_batch_readiness.py`,
+  plus `is_superseded` mid-run abort in `combined_check.py`, recording `verdict: "superseded"` with
+  `batch superseded: ...` and running no tests on merged/closed heads.
+- Added failing test ID and first error line extraction (`first_error_line`) plus known host environment failure
+  classification (`classify_environment_failure` in `combined_check_classify.py` for `UNABLE_TO_VERIFY_LEAF_SIGNATURE`,
+  `ENOTFOUND`, npm registry, and Docker daemon), recording environment failures under `verdict: "environment"` in
+  `batch_ledger.py`.
+- Added throwaway merge-branch CI verification (`run_throwaway_branch_ci` / `resolve_ci_verdict` pushing and cleaning up
+  `batch/<n1>-<n2>-...`) and affected-tests fallback (`affected_suite_commands` in `combined_check_ci.py`), recording
+  `started_at` and `ended_at` in every `batch-readiness.jsonl` row.
+- Added hermetic tests in `tests/test_combined_check.py` and `tests/test_pr_readiness.py`.

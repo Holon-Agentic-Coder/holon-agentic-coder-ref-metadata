@@ -12,7 +12,7 @@ import stamp
 ROOT = Path(__file__).resolve().parents[2]
 RELATIVE_LEDGER = Path(".agents") / "ledger" / "batch-readiness.jsonl"
 LEDGER = ROOT / RELATIVE_LEDGER
-READY, NOT_READY = "ready", "not-ready"
+READY, NOT_READY, SUPERSEDED, ENVIRONMENT = "ready", "not-ready", "superseded", "environment"
 _GREEN_SUBSET_RE = re.compile(r"combined check green for ((?:#\d+\s*)+)")
 
 
@@ -27,16 +27,35 @@ def batch_row(
     ready: bool,
     summary: str,
     flaky: Sequence[str] = (),
+    *,
+    verdict: str | None = None,
+    started_at: str | None = None,
+    ended_at: str | None = None,
+    failed_tests: Sequence[str] = (),
+    first_error: str = "",
+    environment: str | None = None,
 ) -> dict[str, Any]:
-    row = {
+    row: dict[str, Any] = {
         "recorded_at": stamp.current_stamp(),
         "repo": repo,
         "prs": [{"number": number, "head_sha": head} for number, head in heads],
         "base_sha": base_sha,
-        "verdict": READY if ready else NOT_READY,
+        "verdict": verdict or (READY if ready else NOT_READY),
         "summary": summary.splitlines()[0],
     }
-    return {**row, "flaky": list(flaky)} if flaky else row
+    if started_at:
+        row["started_at"] = started_at
+    if ended_at:
+        row["ended_at"] = ended_at
+    if flaky:
+        row["flaky"] = list(flaky)
+    if failed_tests:
+        row["failed_tests"] = list(failed_tests)
+    if first_error:
+        row["first_error"] = first_error
+    if environment:
+        row["environment"] = environment
+    return row
 
 
 def append(row: Mapping[str, Any], ledger: Path = LEDGER) -> None:

@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 
+import flow_fallback
 import flow_quota
 
 AUTH_ENV = "HOLON_MAINTAINER_AUTH"
@@ -18,7 +19,48 @@ BUDGET_FILE = "module_budgets.json"
 NEVER_ALLOWED = ("skip_review",)
 MAINTAINER_ONLY = ("skip_preflight", "allow_overlap")
 DEFAULT_RUNNER = "antigravity-agent"
-DEFAULT_RUNNER_MODEL = "gemini-4-neon"
+DEFAULT_RUNNER_TIER = "top"
+
+
+def _default_runner_model() -> str:
+    return flow_fallback.resolve_tier_model(DEFAULT_RUNNER, DEFAULT_RUNNER_TIER) or DEFAULT_RUNNER_TIER
+
+
+def _stream_is_tty(stream: object) -> bool:
+    isatty = getattr(stream, "isatty", None)
+    if not callable(isatty):
+        return False
+    try:
+        return bool(isatty())
+    except (OSError, ValueError):
+        return False
+
+
+def foreground_run_refusal(
+    *,
+    foreground: bool = False,
+    detach: bool = False,
+    dry_run: bool = False,
+    environ: Mapping[str, str] | None = None,
+    stdin: object | None = None,
+    stdout: object | None = None,
+) -> str | None:
+    if foreground or detach or dry_run:
+        return None
+    env = os.environ if environ is None else environ
+    if env.get("HOLON_FLOW_DETACHED") == "1":
+        return None
+    in_stream = sys.stdin if stdin is None else stdin
+    out_stream = sys.stdout if stdout is None else stdout
+    if env.get("PYTEST_CURRENT_TEST") and not _stream_is_tty(in_stream):
+        return None
+    if _stream_is_tty(in_stream) or _stream_is_tty(out_stream):
+        return (
+            "Refusing a foreground TTY flow run: a foreground caller timeout kills the flow mid-stage. "
+            "Pass --detach to launch detached in the background (writing log path and PID and returning at once), "
+            "or pass --foreground for an explicit maintainer terminal run."
+        )
+    return None
 
 
 def maintainer_authorised(environ: Mapping[str, str] | None = None, home: Path | None = None) -> bool:
@@ -114,20 +156,21 @@ def non_default_runner_refusal(
 ) -> str | None:
     if agent == DEFAULT_RUNNER or maintainer_authorised(environ, home):
         return None
-    marker = flow_quota.read_active_quota_marker(DEFAULT_RUNNER, DEFAULT_RUNNER_MODEL, home=home, now=now, env=env)
+    default_model = _default_runner_model()
+    marker = flow_quota.read_active_quota_marker(DEFAULT_RUNNER, default_model, home=home, now=now, env=env)
     if marker is not None:
         return None
-    outcome = (probe or run_preflight_probe)(DEFAULT_RUNNER, DEFAULT_RUNNER_MODEL)
+    outcome = (probe or run_preflight_probe)(DEFAULT_RUNNER, default_model)
     if outcome.status == "ok":
         return (
-            f"Refusing non-default runner {agent!r}: {DEFAULT_RUNNER} / {DEFAULT_RUNNER_MODEL} passes "
+            f"Refusing non-default runner {agent!r}: {DEFAULT_RUNNER} / {default_model} passes "
             f"run_preflight_probe; use --agent {DEFAULT_RUNNER} or authorise with {AUTH_ENV} matching "
             f"~/{AUTH_TOKEN_FILE}."
         )
     if outcome.status == "quota_exhausted":
         flow_quota.record_quota_marker(
             DEFAULT_RUNNER,
-            DEFAULT_RUNNER_MODEL,
+            default_model,
             reset_at=outcome.reset_at,
             account_wide=outcome.account_wide,
             excerpt=outcome.output,

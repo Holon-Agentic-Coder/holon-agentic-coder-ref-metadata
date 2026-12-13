@@ -33,6 +33,8 @@ AWAIT_RULE = (
 WRAPPER_CHECKS = {
     "forbidden_flag_refusal": "--skip-review is always refused; --skip-preflight and --allow-overlap need the "
     "maintainer's recorded authorisation",
+    "foreground_run_refusal": "refuses a foreground TTY flow run unless --foreground or --detach is passed "
+    "(preserving non-TTY/background launches and --dry-run)",
     "target_mismatch_refusal": "the intent scope belongs to the --target-worktree repository",
     "budget_change_refusal": "an intent touching the module budget file carries the maintainer's instruction",
     "coverage_refusal": "every bean acceptance item is covered, mapped or excluded in todo/intent-coverage-<bean>"

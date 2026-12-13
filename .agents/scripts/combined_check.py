@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import os
-import re
 import shlex
 import shutil
 import signal
@@ -12,26 +11,51 @@ import threading
 import time
 from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import combined_check_ci
 import main_ci_check
+from combined_check_classify import (
+    ERROR_LINE_LIMIT,
+    FAILED_NODE,
+    INFRA_FAILURE,
+    OUTPUT_TAIL_LINES,
+    SHORT_SUMMARY_HEADER,
+    CombinedResult,
+    SuiteOutcome,
+    classify_environment_failure,
+    cross_check_base_red,
+    failed_node_ids,
+    failure_summary,
+    first_error_line,
+    main_ci_state,
+)
 from harness_shell import git, git_checked
+
+__all__ = [
+    "ERROR_LINE_LIMIT",
+    "FAILED_NODE",
+    "INFRA_FAILURE",
+    "OUTPUT_TAIL_LINES",
+    "SHORT_SUMMARY_HEADER",
+    "CombinedCheckError",
+    "CombinedResult",
+    "SuiteOutcome",
+    "classify_environment_failure",
+    "cross_check_base_red",
+    "failed_node_ids",
+    "failure_summary",
+    "first_error_line",
+    "main_ci_check",
+    "main_ci_state",
+]
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE_BRANCH = "main"
 WORKTREE_PREFIX = "combined-check-"
 STALE_WORKTREE_SECONDS = 3600
-OUTPUT_TAIL_LINES = 40
-ERROR_LINE_LIMIT = 40
-SHORT_SUMMARY_HEADER = re.compile(r"^=+ short test summary info =+$")
-FAILED_NODE = re.compile(r"^(?:FAILED|ERROR) (.+?)(?: - .*)?$")
-INFRA_FAILURE = re.compile(
-    r"ERROR at (?:setup|teardown) of|PermissionError|ConnectionError|TimeoutError|BrokenPipeError|"
-    r"Errno \d+|docker|rmtree",
-    re.IGNORECASE,
-)
 SUITES = {
     "holon-agentic-coder": {
         "unit": 'uv sync --locked && uv run pytest -n auto -q -m "not integration_test and not stress"',
@@ -62,64 +86,8 @@ class Candidate:
     head_sha: str
 
 
-@dataclass(frozen=True)
-class CombinedResult:
-    green: bool
-    base_sha: str
-    merged: tuple[int, ...]
-    reason: str
-    breaking_pr: int | None = None
-    base_red: bool = False
-    output_tail: str = ""
-    flaky: tuple[str, ...] = ()
-    local_only: bool = False
-
-
-@dataclass(frozen=True)
-class SuiteOutcome:
-    green: bool
-    detail: str = ""
-    flaky: tuple[str, ...] = ()
-
-
 def pytest_rerun_command(node_ids: Sequence[str]) -> str:
     return "uv run pytest -q -rfE " + " ".join(shlex.quote(node) for node in node_ids)
-
-
-def failed_node_ids(output: str) -> tuple[str, ...] | None:
-    nodes = [match.group(1) for match in map(FAILED_NODE.match, output.splitlines()) if match]
-    if not nodes or any("::" not in node for node in nodes):
-        return None
-    return tuple(dict.fromkeys(nodes))
-
-
-def failure_summary(output: str) -> str:
-    lines = output.splitlines()
-    start = next((index for index, line in enumerate(lines) if SHORT_SUMMARY_HEADER.match(line)), len(lines))
-    errors = [line for line in lines[:start] if line.startswith("E ")][-ERROR_LINE_LIMIT:]
-    kept = errors + lines[start:]
-    return "\n".join(kept if kept else lines[-OUTPUT_TAIL_LINES:])
-
-
-def main_ci_state(repo: str, sha: str) -> str | None:
-    try:
-        return main_ci_check.commit_ci(main_ci_check.gh_api, repo, sha).state
-    except (subprocess.CalledProcessError, OSError, ValueError, KeyError):
-        return None
-
-
-def cross_check_base_red(
-    result: CombinedResult, repo: str, ci_state: Callable[[str, str], str | None] = main_ci_state
-) -> CombinedResult:
-    if not result.base_red or not INFRA_FAILURE.search(result.output_tail):
-        return result
-    if ci_state(repo, result.base_sha) != main_ci_check.GREEN:
-        return result
-    reason = (
-        f"local-only failure: push-to-main CI on `{result.base_sha[:8]}` is green and the local failure "
-        "is a teardown/infra error (local-env-red)"
-    )
-    return replace(result, base_red=False, local_only=True, reason=reason)
 
 
 def suite_commands(repo: str, names: Sequence[str] = DEFAULT_SUITES) -> dict[str, str]:
@@ -208,15 +176,17 @@ def run_suites(
         output = done.stdout + done.stderr
         failed = failed_node_ids(output)
         if failed is None:
-            return SuiteOutcome(False, f"{name} suite failed (exit {done.returncode})\n{failure_summary(output)}")
+            summary = failure_summary(output)
+            detail = f"{name} suite failed (exit {done.returncode})\n{summary}"
+            return SuiteOutcome(False, detail, first_error=first_error_line(summary))
         rerun = shell(worktree, rerun_command(failed))
         if rerun.returncode != 0:
             summary = failure_summary(rerun.stdout + rerun.stderr)
-            return SuiteOutcome(
-                False,
+            detail = (
                 f"{name} suite failed (exit {done.returncode}) and its {len(failed)} failed tests "
-                f"failed again on rerun\n{summary}",
+                f"failed again on rerun\n{summary}"
             )
+            return SuiteOutcome(False, detail, failed_tests=failed, first_error=first_error_line(summary))
         flaky.extend(failed)
     return SuiteOutcome(True, flaky=tuple(flaky))
 
@@ -275,11 +245,62 @@ def _worktree_signal_cleanup(cleanup: Callable[[], None]) -> Generator[None]:
             signal.signal(sig, old)
 
 
+def _run_in_worktree(
+    repo_dir: Path,
+    worktree: Path,
+    base_sha: str,
+    candidates: Sequence[Candidate],
+    commands: dict[str, str],
+    rerun_command: Callable[[Sequence[str]], str],
+    is_superseded: Callable[[], str | None] | None,
+    ci_runner: Callable[..., tuple[str, tuple[str, ...] | str, str] | None] | None,
+    affected_only: bool,
+) -> CombinedResult:
+    numbers = tuple(c.number for c in candidates)
+    git_output(repo_dir, "worktree", "add", "--quiet", "--detach", str(worktree), base_sha)
+    conflict = merge_prefix(worktree, base_sha, candidates)
+    if conflict is not None:
+        return CombinedResult(
+            False,
+            base_sha,
+            numbers,
+            f"PR #{conflict} does not merge onto origin/main plus the PRs before it",
+            breaking_pr=conflict,
+        )
+    if is_superseded is not None and (reason := is_superseded()) is not None:
+        return CombinedResult(False, base_sha, numbers, reason, superseded=True)
+    ci_fn = ci_runner or combined_check_ci.resolve_ci_verdict
+    if (ci_runner is not None or any("pytest" in c and "-m " in c for c in commands.values())) and (
+        verdict := ci_fn(worktree, repo_dir, base_sha, numbers, is_superseded=is_superseded)
+    ) is not None:
+        return combined_check_ci.ci_verdict_result(base_sha, numbers, verdict)
+    effective = combined_check_ci.affected_suite_commands(worktree, base_sha, commands, force=affected_only)
+    outcome = run_suites(worktree, effective, rerun_command)
+    if outcome.green:
+        return CombinedResult(True, base_sha, numbers, "combined suites green", flaky=outcome.flaky)
+    return combined_check_ci.bisect_or_env_result(
+        worktree,
+        base_sha,
+        candidates,
+        effective,
+        rerun_command,
+        outcome,
+        is_superseded,
+        merge_prefix=merge_prefix,
+        run_suites=run_suites,
+        first_red_prefix=first_red_prefix,
+    )
+
+
 def run(
     repo_dir: Path,
     candidates: Sequence[Candidate],
     commands: dict[str, str],
     rerun_command: Callable[[Sequence[str]], str] = pytest_rerun_command,
+    *,
+    is_superseded: Callable[[], str | None] | None = None,
+    ci_runner: Callable[..., tuple[str, tuple[str, ...] | str, str] | None] | None = None,
+    affected_only: bool = False,
 ) -> CombinedResult:
     if not candidates:
         raise CombinedCheckError("no ready PRs to combine")
@@ -287,7 +308,6 @@ def run(
         raise CombinedCheckError("no suites to run")
     prune_stale_worktrees(repo_dir)
     base_sha = fetch_candidates(repo_dir, candidates)
-    numbers = tuple(c.number for c in candidates)
     scratch = Path(tempfile.mkdtemp(prefix=WORKTREE_PREFIX))
     worktree = scratch / "tree"
 
@@ -298,40 +318,16 @@ def run(
 
     with _worktree_signal_cleanup(cleanup):
         try:
-            git_output(repo_dir, "worktree", "add", "--quiet", "--detach", str(worktree), base_sha)
-            conflict = merge_prefix(worktree, base_sha, candidates)
-            if conflict is not None:
-                return CombinedResult(
-                    False,
-                    base_sha,
-                    numbers,
-                    f"PR #{conflict} does not merge onto origin/main plus the PRs before it",
-                    breaking_pr=conflict,
-                )
-            outcome = run_suites(worktree, commands, rerun_command)
-            if outcome.green:
-                return CombinedResult(True, base_sha, numbers, "combined suites green", flaky=outcome.flaky)
-            detail = outcome.detail
-
-            def prefix_is_green(count: int) -> bool:
-                return (
-                    merge_prefix(worktree, base_sha, candidates[:count]) is None
-                    and run_suites(worktree, commands, rerun_command).green
-                )
-
-            first_red = first_red_prefix(len(candidates), prefix_is_green)
-            if first_red == 0:
-                return CombinedResult(
-                    False, base_sha, numbers, "origin/main itself is red", base_red=True, output_tail=detail
-                )
-            breaking = candidates[first_red - 1].number
-            return CombinedResult(
-                False,
+            return _run_in_worktree(
+                repo_dir,
+                worktree,
                 base_sha,
-                numbers,
-                f"adding PR #{breaking} turns the combined suites red",
-                breaking_pr=breaking,
-                output_tail=detail,
+                candidates,
+                commands,
+                rerun_command,
+                is_superseded,
+                ci_runner,
+                affected_only,
             )
         finally:
             cleanup()

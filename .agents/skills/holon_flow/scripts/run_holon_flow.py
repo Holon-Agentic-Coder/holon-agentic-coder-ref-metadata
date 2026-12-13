@@ -24,9 +24,9 @@ from flow_env import AuthRouteMissing, build_flow_env
 from flow_failure import CODE_HALT_MESSAGE, exit_failure_text, is_code_halt
 from flow_fallback import resolve_model_arg
 from flow_fallback import resolve_next_model as fallback_next_model
-from flow_gates import budget_change_refusal, forbidden_flag_refusal, non_default_runner_refusal
+from flow_gates import budget_change_refusal, forbidden_flag_refusal, foreground_run_refusal, non_default_runner_refusal
+from flow_process import DETACHED_ENV, detach_flow_process, execution_hooks
 from flow_process import execute_flow_process as _run_engine_process
-from flow_process import execution_hooks
 from flow_quota import (
     LIMIT_WAIT_EXCEEDED_EXIT_CODE,
     is_account_wide_quota,
@@ -52,6 +52,7 @@ from flow_worktree import refresh_stale_flow_worktree
 from gh_retry import gh_error_tail, run_gh_with_retry
 from harness_shell import utc_stamp
 from host_power import host_kept_awake
+from host_sleep import FlowHeartbeat, battery_power_warning, dead_run_message, mark_dead_run_interrupted
 from intent_coverage import coverage_refusal, full_suite_refusal
 from launch_readiness import (
     assumption_schema_refusal,
@@ -835,10 +836,17 @@ def run_flow(
     confirm_adopt_plan: bool = False,
     retire_plans: tuple[str, ...] = (),
     accept_resume_failures: tuple[str, ...] = (),
+    foreground: bool = False,
+    detach: bool = False,
 ) -> int:
     outcome = outcome if outcome is not None else {}
+    outcome.setdefault("intent", str(intent_path))
     steps = outcome.setdefault("step_log", StepLog())
     steps.start("preflight")
+    fg_refusal = foreground_run_refusal(foreground=foreground, detach=detach, dry_run=dry_run)
+    if fg_refusal:
+        log_error(fg_refusal)
+        return 2
     flag_refusal = forbidden_flag_refusal(
         {"skip_review": skip_review, "skip_preflight": skip_preflight, "allow_overlap": allow_overlap}
     )
@@ -1013,6 +1021,11 @@ def run_flow(
     with steps.step("preflight:worktree"):
         target_worktree = resolve_flow_worktree(target_worktree, slug, dry_run=dry_run)
     if not dry_run:
+        if not outcome.get("dead_run_logged"):
+            if dead_msg := dead_run_message(_effective_state_dir(), slug):
+                log_warn(dead_msg)
+                outcome["dead_run_logged"] = True
+            mark_dead_run_interrupted(target_worktree, slug)
         reaped = reap_orphaned_containers(target_worktree, slug)
         if reaped:
             log_info(f"Reaped {len(reaped)} orphaned container(s) for flow '{slug}': {', '.join(reaped)}")
@@ -1025,231 +1038,245 @@ def run_flow(
     current_checkpoint = checkpoint
     current_allow_overlap = allow_overlap
 
+    state_path: Path | None = None
     if not dry_run:
         with contextlib.suppress(Exception):
-            write_running_state(
+            state_path = write_running_state(
                 slug, outcome, target_worktree, current_agent, current_model, resuming, _effective_state_dir()
             )
+    with contextlib.ExitStack() as hb_stack:
+        if state_path is not None and not dry_run:
+            hb_stack.enter_context(FlowHeartbeat(state_path, slug, outcome, target_worktree, log_warn))
+        while True:
+            cmd = ["holon", "flow", str(effective_intent_path)]
+            cmd.extend(["--target-worktree", str(target_worktree)])
+            cmd.extend(["--agent", current_agent])
+            cmd.extend(["--model", current_model])
 
-    while True:
-        cmd = ["holon", "flow", str(effective_intent_path)]
-        cmd.extend(["--target-worktree", str(target_worktree)])
-        cmd.extend(["--agent", current_agent])
-        cmd.extend(["--model", current_model])
+            if current_from_stage:
+                cmd.extend(["--from-stage", current_from_stage])
+            if current_checkpoint:
+                cmd.extend(["--checkpoint", str(current_checkpoint)])
+            if current_allow_overlap:
+                cmd.append("--allow-overlap")
+            for number in supersedes:
+                cmd += ["--supersedes", str(number)]
+            if skip_preflight:
+                cmd.append("--skip-preflight")
 
-        if current_from_stage:
-            cmd.extend(["--from-stage", current_from_stage])
-        if current_checkpoint:
-            cmd.extend(["--checkpoint", str(current_checkpoint)])
-        if current_allow_overlap:
-            cmd.append("--allow-overlap")
-        for number in supersedes:
-            cmd += ["--supersedes", str(number)]
-        if skip_preflight:
-            cmd.append("--skip-preflight")
+            log_stage(f"Launching Holon Flow: {slug} (Agent: {current_agent}, Model: {current_model})")
 
-        log_stage(f"Launching Holon Flow: {slug} (Agent: {current_agent}, Model: {current_model})")
-
-        try:
-            with steps.step("preflight:auth-env"):
-                flow_env = None if dry_run else build_flow_env(current_agent)
-        except AuthRouteMissing as exc:
-            log_error(str(exc))
-            return 1
-        steps.end("preflight")
-
-        def check_stage_prettier(
-            stage: str, status: str, agent_name: str = current_agent, model_name: str = current_model
-        ) -> None:
-            if not dry_run and stage in ("execute", "review"):
-                with contextlib.suppress(Exception):
-                    write_running_state(
-                        slug, outcome, target_worktree, agent_name, model_name, resuming, _effective_state_dir()
-                    )
-            if not dry_run and status == "success" and stage in ("plan", "execute"):
-                prettier_err = prettier_check_refusal(target_worktree)
-                if prettier_err:
-                    log_error(prettier_err)
-                    outcome.setdefault("prettier_errors", []).append(prettier_err)
-
-        def on_signal_shutdown(
-            signum: int, _output: str, agent_name: str = current_agent, model_name: str = current_model
-        ) -> None:
-            completed = [
-                str(step["step"]).removeprefix("stage:")
-                for step in steps.steps
-                if str(step.get("step", "")).startswith("stage:") and step.get("status") == "success"
-            ]
-            active = next(
-                (
-                    str(step["step"]).removeprefix("stage:")
-                    for step in reversed(steps.steps)
-                    if str(step.get("step", "")).startswith("stage:") and step.get("status") == "running"
-                ),
-                None,
-            )
-            save_interrupted_checkpoint(target_worktree, slug, intent_data, agent_name, model_name, completed, active)
-            reap_orphaned_containers(target_worktree, slug)
-            outcome["halt_kind"] = "signal"
-            outcome["signal_interrupted"] = True
-
-        def poll_run_id(child_pid: int) -> bool:
-            return bool(record_active_run_id(target_worktree, slug, child_pid))
-
-        log_path_obj = Path(outcome["log_path"]) if outcome.get("log_path") else None
-        engine_log = log_path_obj.with_suffix(".engine.log") if log_path_obj is not None else None
-        run_step = f"holon-run:{current_agent}:{current_model}"
-        steps.start(run_step)
-        with execution_hooks(
-            engine_log=engine_log,
-            on_poll=None if dry_run else poll_run_id,
-            on_signal_shutdown=on_signal_shutdown,
-        ):
-            returncode, output = execute_flow_process(
-                cmd, dry_run=dry_run, env=flow_env, on_line=engine_stage_tracker(steps, check_stage_prettier)
-            )
-        steps.end_matching("stage:", "interrupted")
-        steps.end(run_step, f"exit {returncode}")
-        outcome.update(slug=slug, output=output, agent=current_agent, model=current_model, worktree=target_worktree)
-
-        if outcome.get("signal_interrupted"):
-            log_error(f"Holon flow '{slug}' interrupted by signal (exit {returncode}); checkpoint saved.")
-            return returncode
-
-        if returncode == 0:
-            if not dry_run:
-                clear_run_record(target_worktree, slug)
-            log_success(f"Holon flow for '{slug}' completed successfully!")
-            with steps.step("verify"):
-                verification = verify_pr_and_calibration(target_worktree, slug, dry_run=dry_run)
-            outcome["verification"] = verification
-            if not verification["ok"]:
-                log_error(
-                    "The flow exited 0 but its deliverables are incomplete: " + "; ".join(verification["problems"])
-                )
+            try:
+                with steps.step("preflight:auth-env"):
+                    flow_env = None if dry_run else build_flow_env(current_agent)
+            except AuthRouteMissing as exc:
+                log_error(str(exc))
                 return 1
-            pr = verification.get("pr") or {}
-            if not dry_run and pr.get("number") and verification.get("merge_state") != "MERGED":
-                with steps.step("verify:batch-readiness"):
-                    batch = record_batch_readiness(target_worktree, int(pr["number"]), log=log_info)
-                outcome["batch_readiness"] = batch
-                if batch.get("status") == "not_ready" and batch.get("verdict_line"):
-                    log_warn(str(batch["verdict_line"]))
-            return 0
+            steps.end("preflight")
 
-        log_error(f"Holon flow exited with non-zero code {returncode}.")
+            def check_stage_prettier(
+                stage: str, status: str, agent_name: str = current_agent, model_name: str = current_model
+            ) -> None:
+                if not dry_run and stage in ("execute", "review"):
+                    with contextlib.suppress(Exception):
+                        write_running_state(
+                            slug, outcome, target_worktree, agent_name, model_name, resuming, _effective_state_dir()
+                        )
+                if not dry_run and status == "success" and stage in ("plan", "execute"):
+                    prettier_err = prettier_check_refusal(target_worktree)
+                    if prettier_err:
+                        log_error(prettier_err)
+                        outcome.setdefault("prettier_errors", []).append(prettier_err)
 
-        # why: --allow-overlap moves the plan tip and discards partial work; overriding admission is the caller's call
-        # why: a touch-set overlap clears once the overlapping PRs merge or close, so it is waited out, not overridden
-        if "or rerun with --allow-overlap" in output and not current_allow_overlap:
-            refusal = next((line.strip() for line in output.splitlines() if "Stage 3 refused" in line), "")
-            if wait_on_overlap and is_overlap_refusal(output) and not dry_run:
+            def on_signal_shutdown(
+                signum: int, _output: str, agent_name: str = current_agent, model_name: str = current_model
+            ) -> None:
+                completed = [
+                    str(step["step"]).removeprefix("stage:")
+                    for step in steps.steps
+                    if str(step.get("step", "")).startswith("stage:") and step.get("status") == "success"
+                ]
+                active = next(
+                    (
+                        str(step["step"]).removeprefix("stage:")
+                        for step in reversed(steps.steps)
+                        if str(step.get("step", "")).startswith("stage:") and step.get("status") == "running"
+                    ),
+                    None,
+                )
+                save_interrupted_checkpoint(
+                    target_worktree, slug, intent_data, agent_name, model_name, completed, active
+                )
+                reap_orphaned_containers(target_worktree, slug)
+                outcome["halt_kind"] = "signal"
+                outcome["signal_interrupted"] = True
+
+            def poll_run_id(child_pid: int) -> bool:
+                return bool(record_active_run_id(target_worktree, slug, child_pid))
+
+            log_path_obj = Path(outcome["log_path"]) if outcome.get("log_path") else None
+            engine_log = log_path_obj.with_suffix(".engine.log") if log_path_obj is not None else None
+            run_step = f"holon-run:{current_agent}:{current_model}"
+            steps.start(run_step)
+            with execution_hooks(
+                engine_log=engine_log,
+                on_poll=None if dry_run else poll_run_id,
+                on_signal_shutdown=on_signal_shutdown,
+            ):
+                returncode, output = execute_flow_process(
+                    cmd, dry_run=dry_run, env=flow_env, on_line=engine_stage_tracker(steps, check_stage_prettier)
+                )
+            steps.end_matching("stage:", "interrupted")
+            steps.end(run_step, f"exit {returncode}")
+            outcome.update(slug=slug, output=output, agent=current_agent, model=current_model, worktree=target_worktree)
+
+            if outcome.get("signal_interrupted"):
+                log_error(f"Holon flow '{slug}' interrupted by signal (exit {returncode}); checkpoint saved.")
+                return returncode
+
+            if returncode == 0:
+                if not dry_run:
+                    clear_run_record(target_worktree, slug)
+                log_success(f"Holon flow for '{slug}' completed successfully!")
+                with steps.step("verify"):
+                    verification = verify_pr_and_calibration(target_worktree, slug, dry_run=dry_run)
+                outcome["verification"] = verification
+                if not verification["ok"]:
+                    log_error(
+                        "The flow exited 0 but its deliverables are incomplete: " + "; ".join(verification["problems"])
+                    )
+                    return 1
+                pr = verification.get("pr") or {}
+                if not dry_run and pr.get("number") and verification.get("merge_state") != "MERGED":
+                    with steps.step("verify:batch-readiness"):
+                        batch = record_batch_readiness(target_worktree, int(pr["number"]), log=log_info)
+                    outcome["batch_readiness"] = batch
+                    if batch.get("status") == "not_ready" and batch.get("verdict_line"):
+                        log_warn(str(batch["verdict_line"]))
+                return 0
+
+            log_error(f"Holon flow exited with non-zero code {returncode}.")
+
+            # why: --allow-overlap moves the plan tip and discards partial work; overriding admission is caller's call
+            # why: a touch-set overlap clears once overlapping PRs merge/close, so wait it out rather than override
+            if "or rerun with --allow-overlap" in output and not current_allow_overlap:
+                refusal = next((line.strip() for line in output.splitlines() if "Stage 3 refused" in line), "")
+                if wait_on_overlap and is_overlap_refusal(output) and not dry_run:
+                    if refusal:
+                        print(refusal)
+                    numbers = parse_overlapping_prs(output)
+                    with steps.step("overlap-wait"):
+                        if numbers:
+                            wait_for_overlapping_prs(numbers, target_worktree, overlap_poll_seconds)
+                        else:
+                            log_warn(
+                                f"The overlap is a local flow with no pull request; re-checking admission in "
+                                f"{overlap_poll_seconds} s."
+                            )
+                            time.sleep(overlap_poll_seconds)
+                    chk_path = target_worktree / f".holon/flow/checkpoint-{slug}.json"
+                    if chk_path.exists():
+                        current_checkpoint = chk_path
+                        current_from_stage = None
+                    else:
+                        current_from_stage = "execute"
+                    log_info("Overlap cleared; resuming Stage 3 (admission is checked again).")
+                    continue
+                log_error(admission_refusal_message(output))
                 if refusal:
                     print(refusal)
-                numbers = parse_overlapping_prs(output)
-                with steps.step("overlap-wait"):
-                    if numbers:
-                        wait_for_overlapping_prs(numbers, target_worktree, overlap_poll_seconds)
-                    else:
-                        log_warn(
-                            f"The overlap is a local flow with no pull request; re-checking admission in "
-                            f"{overlap_poll_seconds} s."
-                        )
-                        time.sleep(overlap_poll_seconds)
-                chk_path = target_worktree / f".holon/flow/checkpoint-{slug}.json"
-                if chk_path.exists():
-                    current_checkpoint = chk_path
-                    current_from_stage = None
-                else:
-                    current_from_stage = "execute"
-                log_info("Overlap cleared; resuming Stage 3 (admission is checked again).")
-                continue
-            log_error(admission_refusal_message(output))
-            if refusal:
-                print(refusal)
-            return returncode
-
-        if is_code_halt(output):
-            log_error(CODE_HALT_MESSAGE)
-            outcome["halt_kind"] = "code"
-        elif auto_fallback and is_quota_error(output):
-            log_warn("Detected model credit, quota, or session limit exhaustion.")
-            failure_text = exit_failure_text(output)
-            # why: maintainer rule 2026-11-11: a named reset within the wait bound is waited out on the same model
-            reset = parse_limit_reset(failure_text)
-            if reset is not None:
-                exceeded = limit_wait_exceeded_message(current_agent, current_model, reset, limit_wait_max_seconds())
-                if exceeded is not None:
-                    account_wide = is_provider_wide_quota_error(output) or is_account_wide_quota(failure_text)
-                    record_quota_marker(
-                        current_agent,
-                        current_model,
-                        reset_at=reset,
-                        account_wide=account_wide,
-                        excerpt=failure_text,
-                    )
-                    log_error(exceeded)
-                    return LIMIT_WAIT_EXCEEDED_EXIT_CODE
-                chk_path = target_worktree / f".holon/flow/checkpoint-{slug}.json"
-                if chk_path.exists():
-                    current_checkpoint = chk_path
-                    current_from_stage = None
-                with steps.step("limit-wait"):
-                    wait_for_limit_reset(reset, slug)
-                log_info("Usage limit window reset; resuming the flow from its checkpoint.")
-                continue
-            if is_provider_wide_quota_error(output):
-                record_quota_marker(
-                    current_agent, current_model, reset_at=None, account_wide=True, excerpt=failure_text
-                )
-                log_warn(
-                    "Provider-wide quota exhaustion detected; stopping without stepping down "
-                    "to sibling models on the same provider."
-                )
                 return returncode
-            record_quota_marker(current_agent, current_model, reset_at=None, account_wide=False, excerpt=failure_text)
-            fallback = resolve_next_model(current_agent, current_model)
-            if fallback:
-                next_agent, next_model = fallback
-                log_info(
-                    f"Applying AGENTS.md fallback ladder: stepping down to Agent='{next_agent}', Model='{next_model}'."
+
+            if is_code_halt(output):
+                log_error(CODE_HALT_MESSAGE)
+                outcome["halt_kind"] = "code"
+            elif auto_fallback and is_quota_error(output):
+                log_warn("Detected model credit, quota, or session limit exhaustion.")
+                failure_text = exit_failure_text(output)
+                # why: maintainer rule 2026-11-11: a named reset within the wait bound is waited out on the same model
+                reset = parse_limit_reset(failure_text)
+                if reset is not None:
+                    exceeded = limit_wait_exceeded_message(
+                        current_agent, current_model, reset, limit_wait_max_seconds()
+                    )
+                    if exceeded is not None:
+                        account_wide = is_provider_wide_quota_error(output) or is_account_wide_quota(failure_text)
+                        record_quota_marker(
+                            current_agent,
+                            current_model,
+                            reset_at=reset,
+                            account_wide=account_wide,
+                            excerpt=failure_text,
+                        )
+                        log_error(exceeded)
+                        return LIMIT_WAIT_EXCEEDED_EXIT_CODE
+                    chk_path = target_worktree / f".holon/flow/checkpoint-{slug}.json"
+                    if chk_path.exists():
+                        current_checkpoint = chk_path
+                        current_from_stage = None
+                    with steps.step("limit-wait"):
+                        wait_for_limit_reset(reset, slug)
+                    log_info("Usage limit window reset; resuming the flow from its checkpoint.")
+                    continue
+                if is_provider_wide_quota_error(output):
+                    record_quota_marker(
+                        current_agent, current_model, reset_at=None, account_wide=True, excerpt=failure_text
+                    )
+                    log_warn(
+                        "Provider-wide quota exhaustion detected; stopping without stepping down "
+                        "to sibling models on the same provider."
+                    )
+                    return returncode
+                record_quota_marker(
+                    current_agent, current_model, reset_at=None, account_wide=False, excerpt=failure_text
                 )
+                fallback = resolve_next_model(current_agent, current_model)
+                if fallback:
+                    next_agent, next_model = fallback
+                    log_info(
+                        f"Applying AGENTS.md fallback ladder: stepping down to "
+                        f"Agent='{next_agent}', Model='{next_model}'."
+                    )
 
-                chk_path = target_worktree / f".holon/flow/checkpoint-{slug}.json"
-                if chk_path.exists():
-                    current_checkpoint = chk_path
-                    current_from_stage = None
-                    log_info(f"Resuming from checkpoint: {current_checkpoint}")
-                else:
-                    log_info("No checkpoint found; continuing with intent specification.")
+                    chk_path = target_worktree / f".holon/flow/checkpoint-{slug}.json"
+                    if chk_path.exists():
+                        current_checkpoint = chk_path
+                        current_from_stage = None
+                        log_info(f"Resuming from checkpoint: {current_checkpoint}")
+                    else:
+                        log_info("No checkpoint found; continuing with intent specification.")
 
-                current_agent = next_agent
-                current_model = next_model
-                continue
+                    current_agent = next_agent
+                    current_model = next_model
+                    continue
 
-        if quota_park := quota_park_of(read_checkpoint(target_worktree, slug)):
-            reset_raw = quota_park.get("reset_at")
-            reset_dt = datetime.fromisoformat(reset_raw.replace("Z", "+00:00")) if isinstance(reset_raw, str) else None
-            record_quota_marker(
-                current_agent,
-                current_model,
-                reset_at=reset_dt,
-                account_wide=is_provider_wide_quota_error(output) or is_account_wide_quota(output),
-                excerpt=exit_failure_text(output),
-            )
-        log_warn("Flow execution stopped. To resume this flow manually, use:")
-        chk_path = target_worktree / f".holon/flow/checkpoint-{slug}.json"
-        if chk_path.exists():
-            print(
-                f"\n  holon flow {intent_path} --target-worktree {target_worktree} "
-                f"--agent {current_agent} --model {current_model} --checkpoint {chk_path}\n"
-            )
-        else:
-            print(
-                f"\n  holon flow {intent_path} --target-worktree {target_worktree} "
-                f"--agent {current_agent} --model {current_model} --from-stage <stage>\n"
-            )
-        return returncode
+            if quota_park := quota_park_of(read_checkpoint(target_worktree, slug)):
+                reset_raw = quota_park.get("reset_at")
+                reset_dt = (
+                    datetime.fromisoformat(reset_raw.replace("Z", "+00:00"))
+                    if isinstance(reset_raw, str)
+                    else None
+                )
+                record_quota_marker(
+                    current_agent,
+                    current_model,
+                    reset_at=reset_dt,
+                    account_wide=is_provider_wide_quota_error(output) or is_account_wide_quota(output),
+                    excerpt=exit_failure_text(output),
+                )
+            log_warn("Flow execution stopped. To resume this flow manually, use:")
+            chk_path = target_worktree / f".holon/flow/checkpoint-{slug}.json"
+            if chk_path.exists():
+                print(
+                    f"\n  holon flow {intent_path} --target-worktree {target_worktree} "
+                    f"--agent {current_agent} --model {current_model} --checkpoint {chk_path}\n"
+                )
+            else:
+                print(
+                    f"\n  holon flow {intent_path} --target-worktree {target_worktree} "
+                    f"--agent {current_agent} --model {current_model} --from-stage <stage>\n"
+                )
+            return returncode
 
 
 def _calibration_done(target_worktree: Path, slug: str) -> bool:
@@ -1404,7 +1431,7 @@ def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | 
     blocking_flows = parse_overlapping_local_flows(output) if parked else []
     blockers = (blocking_prs, blocking_flows) if parked else None
     batch = outcome.get("batch_readiness") or {}
-    return {
+    state = {
         "slug": slug,
         "status": flow_status(exit_code, quota_park, parked),
         "exit_code": exit_code,
@@ -1431,6 +1458,9 @@ def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | 
         "next_action": _flow_next_action(slug, exit_code, outcome, worktree, quota_park, blockers),
         **_flow_log_fields(outcome),
     }
+    if outcome.get("battery_warning"):
+        state["battery_warning"] = outcome["battery_warning"]
+    return state
 
 
 def write_flow_state(
@@ -1559,11 +1589,25 @@ def main() -> None:
         action="store_true",
         help="Simulate execution without running docker or mutating git state.",
     )
+    parser.add_argument(
+        "--foreground",
+        action="store_true",
+        help="Allow running in an interactive foreground terminal.",
+    )
+    parser.add_argument(
+        "--detach",
+        action="store_true",
+        help="Detach the flow into a background session, print PID and log path, and exit.",
+    )
 
     args = parser.parse_args()
 
     # why: redirected to a file, stdout is block-buffered and the log stays empty until exit
     enable_line_buffering()
+
+    if fg_err := foreground_run_refusal(foreground=args.foreground, detach=args.detach, dry_run=args.dry_run):
+        log_error(fg_err)
+        sys.exit(2)
 
     target_omitted = args.target_worktree is None
     if target_omitted:
@@ -1575,8 +1619,11 @@ def main() -> None:
         sys.exit(2)
     args.model = resolved_model
 
-    outcome: dict = {"step_log": StepLog()}
     log_slug = None if args.dry_run else flow_log_slug(args.intent)
+    if _maybe_detach(args, log_slug):
+        sys.exit(0)
+
+    outcome: dict = {"step_log": StepLog()}
     flow_log = None
     if log_slug is not None:
         try:
@@ -1588,6 +1635,7 @@ def main() -> None:
         log_warn(
             f"No --target-worktree given; defaulting to {DEFAULT_TARGET_WORKTREE}. Pass --target-worktree explicitly."
         )
+    _log_host_preflight(args, outcome, log_slug)
     try:
         with contextlib.ExitStack() as held:
             if not args.dry_run:
@@ -1598,6 +1646,28 @@ def main() -> None:
         if flow_log is not None:
             flow_log.close()
     sys.exit(exit_code)
+
+
+def _maybe_detach(args: argparse.Namespace, log_slug: str | None) -> bool:
+    if not args.detach or args.dry_run or args.foreground or os.environ.get(DETACHED_ENV) == "1":
+        return False
+    slug_label = log_slug or args.intent.stem
+    log_dir = Path(os.environ.get(LOG_DIR_ENV) or LOG_DIR)
+    log_path = log_dir / f"flow-{slug_label}.log"
+    pid = detach_flow_process(Path(__file__).resolve(), sys.argv[1:], log_path)
+    print(f"Detached flow '{slug_label}' in background: pid={pid}, log={log_path}")
+    return True
+
+
+def _log_host_preflight(args: argparse.Namespace, outcome: dict, log_slug: str | None) -> None:
+    if args.dry_run:
+        return
+    if battery_warn := battery_power_warning():
+        outcome["battery_warning"] = battery_warn
+        log_warn(battery_warn)
+    if log_slug is not None and (dead_msg := dead_run_message(_effective_state_dir(), log_slug)):
+        log_warn(dead_msg)
+        outcome["dead_run_logged"] = True
 
 
 def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
@@ -1622,6 +1692,8 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         confirm_adopt_plan=args.confirm_adopt_plan,
         retire_plans=tuple(args.retire_plan or ()),
         accept_resume_failures=tuple(args.accept_resume_failure or ()),
+        foreground=bool(getattr(args, "foreground", False)),
+        detach=bool(getattr(args, "detach", False)),
     )
     outcome["step_log"].close_open("stopped")
     outcome.setdefault("intent", str(args.intent))
