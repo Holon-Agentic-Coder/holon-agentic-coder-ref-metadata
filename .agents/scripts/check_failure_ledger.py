@@ -57,7 +57,8 @@ def check_lines(
         stamp = timestamps.parse_strict(obj["created_at"])
         if stamp and previous and stamp < previous:
             errors.append(
-                f"line {n}: created_at {obj['created_at']} precedes the previous row (ledger must be ordered)"
+                f"line {n}: created_at {obj['created_at']} precedes the previous row "
+                f"(ledger must be ordered; {timestamps.STAMP_HELPER})"
             )
         previous = stamp or previous
     return errors

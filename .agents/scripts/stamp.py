@@ -17,6 +17,8 @@ import timestamps  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 BEANS = ROOT / ".beans"
+AUDITS = BEANS / "self-improvement-audits.md"
+ENTRIES_HEADING = "## Entries"
 LEDGER = check_failure_ledger.LEDGER
 STAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 LEDGER_FIELDS = ("failure", "my_part", "cost", "rule")
@@ -100,6 +102,27 @@ def append_note(path: Path, text: str, stamp: str) -> None:
     set_frontmatter_stamp(path, "updated_at", stamp)
 
 
+def append_audit_entry(title: str, stamp: str, audits: Path | None = None, body: Sequence[str] = ()) -> str:
+    cleaned = " ".join(title.split())
+    if not cleaned:
+        raise SystemExit("stamp: empty audit title")
+    target = AUDITS if audits is None else audits
+    lines = target.read_text(encoding="utf-8").split("\n")
+    heading = next((i for i, line in enumerate(lines) if line.strip() == ENTRIES_HEADING), None)
+    if heading is None:
+        raise SystemExit(f"stamp: {target.name} has no '{ENTRIES_HEADING}' section")
+    first_entry = next((i for i in range(heading + 1, len(lines)) if lines[i].strip()), len(lines))
+    body_lines = [line.rstrip() for line in body if line.strip()]
+    block = ["", f"### {stamp} — {cleaned}"]
+    if body_lines:
+        block.extend(["", *body_lines])
+    if first_entry < len(lines):
+        block.append("")
+    lines[heading + 1 : first_entry] = block
+    target.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+    return stamp
+
+
 def ledger_rows(ledger: Path = LEDGER) -> list[dict[str, Any]]:
     return [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines() if line.strip()]
 
@@ -174,6 +197,9 @@ def build_parser() -> argparse.ArgumentParser:
         ledger.add_argument(f"--{name.replace('_', '-')}", dest=name, required=True)
     ledger.add_argument("--hac-home", dest="hac_home", default=None)
     ledger.add_argument("--ref", dest="refs", action="append", default=[])
+    audit = commands.add_parser("audit-entry")
+    audit.add_argument("title")
+    audit.add_argument("--bullet", dest="bullets", action="append", default=[])
     return parser
 
 
@@ -212,12 +238,17 @@ def _run_ledger_append(args: argparse.Namespace) -> str:
     return append_ledger_row(args.category, fields, args.refs, hac_home=args.hac_home)["id"]
 
 
+def _run_audit_entry(args: argparse.Namespace) -> str:
+    return append_audit_entry(args.title, current_stamp(), body=args.bullets)
+
+
 _COMMAND_RUNNERS = {
     "now": _run_now,
     "touch": _run_touch,
     "created": _run_created,
     "status": _run_status,
     "note": _run_note,
+    "audit-entry": _run_audit_entry,
 }
 
 

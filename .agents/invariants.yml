@@ -155,6 +155,8 @@ invariants:
       - "test:tests/test_stamp.py::test_unknown_category_is_refused_and_ledger_untouched"
       - "test:tests/test_stamp.py::test_touch_command_updates_only_updated_at"
       - "test:tests/test_stamp.py::test_touch_finds_the_bean_when_other_slugs_mention_its_id"
+      - "test:tests/test_stamp.py::test_audit_entry_prepends_clock_stamped_heading_and_passes_check_audits"
+      - "test:tests/test_stamp.py::test_timestamp_failure_messages_name_stamp_helper"
       - "hook:.agents/hooks/pre-commit"
       - "workflow:.github/workflows/test-hygiene.yml#hygiene"
       - "test:tests/test_check_beans.py::test_bean_0550_invented_times_fail_before_cleanup"
@@ -499,7 +501,7 @@ invariants:
       - "Single commit and bean-id path"
     status: "partial"
     open_beans:
-      - "0581"
+      - "0575"
     runs_at:
       - "pre-commit"
       - "on-demand"
@@ -510,6 +512,25 @@ invariants:
       - "hook:.agents/hooks/pre-commit"
       - "test:tests/test_harness_commit.py::test_bad_staged_ledger_row_is_refused_and_unstaged"
       - "test:tests/test_harness_commit.py::test_concurrent_allocations_across_processes_get_distinct_ids"
+      - "test:tests/test_harness_commit.py::test_concurrent_commits_serialise_under_the_lock"
+      - "test:tests/test_harness_commit.py::test_mismatched_staged_file_is_refused_and_preserved"
+  - id: "hooks-validate-staged-blobs"
+    agents_rules: []
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "pre-commit"
+      - "ci"
+    checks:
+      - "hook:.agents/hooks/pre-commit"
+      - "script:.agents/scripts/staged_validation.py"
+      - "script:.agents/scripts/check_commit_replay.py"
+      - "workflow:.github/workflows/test-hygiene.yml#hygiene"
+      - "test:tests/test_staged_validation.py::test_pre_commit_hook_fails_when_bad_ledger_row_is_staged_and_working_tree_is_fixed"
+      - "test:tests/test_staged_validation.py::test_pre_commit_hook_fails_when_valid_staged_file_differs_from_working_tree"
+      - "test:tests/test_staged_validation.py::test_pre_commit_hook_runs_head_validators_ignoring_unstaged_validator_edits"
+      - "test:tests/test_staged_validation.py::test_commit_replay_catches_bad_row_fixed_in_later_commit"
+      - "test:tests/test_staged_validation.py::test_hygiene_workflow_runs_commit_replay_on_pull_requests"
   - id: "hooks-installed"
     agents_rules: []
     status: "partial"

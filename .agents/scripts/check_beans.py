@@ -107,13 +107,13 @@ def _stamp_field_problems(name: str, parsed: dict, now: datetime, line_times, ex
         if key not in fields:
             continue
         if key in quoted:
-            problems.append(f"{name}: {key} must be an unquoted RFC3339 UTC timestamp")
+            problems.append(f"{name}: {key} must be an unquoted RFC3339 UTC timestamp ({timestamps.STAMP_HELPER})")
             continue
         found, values[key] = stamp_problems(key, fields[key], parsed["positions"][key], now, line_times, exempt)
         problems += [f"{name}: {p}" for p in found]
     created, updated = values.get("created_at"), values.get("updated_at")
     if created and updated and updated < created:
-        problems.append(f"{name}: updated_at precedes created_at")
+        problems.append(f"{name}: updated_at precedes created_at ({timestamps.STAMP_HELPER})")
     return problems
 
 
