@@ -124,6 +124,27 @@ def test_intent_scope_drops_the_new_marker_and_generated_ledger_files() -> None:
     assert launch_readiness.intent_files(intent) == {"src/a.py", "src/b.py"}
 
 
+def test_source_and_test_modules_under_ledger_directories_are_kept_for_overlap(
+    tmp_path: Path, fake_gh: Callable[..., None], capsys: pytest.CaptureFixture[str]
+) -> None:
+    kept_paths = [
+        "apps/sandbox-executor/src/sandbox_executor/ledger/route.py",
+        "tests/test_ledger_route.py",
+    ]
+    exempted = [
+        "holon-knowledge/ledger/intents.jsonl",
+        "holon-knowledge/ledger/pending/executions/I-1.jsonl",
+        "plans/I-1/P-2.md",
+        "executions/E-3.md",
+    ]
+    assert launch_readiness.kept([*kept_paths, *exempted]) == set(kept_paths)
+    fake_gh(prs=[open_pr(200, "I-1-other/P-2-X/_")], files={"200": kept_paths})
+    repo = make_repo(tmp_path / "apps" / "target" / "main").parent
+    assert launch_readiness.main(["--repo", str(repo), "--files", *kept_paths]) == 1
+    out = capsys.readouterr().out
+    assert "route.py: PR #200" in out and "test_ledger_route.py: PR #200" in out
+
+
 def test_an_open_pr_holding_a_file_is_named_and_exits_one(
     tmp_path: Path, fake_gh: Callable[..., None], capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -852,4 +873,3 @@ def test_cf_0149_dropped_proposed_companion_refused_and_acknowledged(
     ]
     intent_path.write_text(json.dumps(intent_data))
     assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path)]) == 0
-

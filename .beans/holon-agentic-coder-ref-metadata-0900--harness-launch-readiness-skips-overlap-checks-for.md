@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0900
 title: "Harness: launch_readiness skips overlap checks for source files under any ledger/ directory"
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-10T02:48:34Z
-updated_at: 2026-12-10T02:48:42Z
+updated_at: 2026-12-13T14:19:26Z
 ---
 
 ## Notes
@@ -24,3 +24,9 @@ silently exempts source code.
   expects both kept for the overlap check.
 
 ## Resolution
+
+Updated `generated()` in `.agents/scripts/launch_readiness_paths.py` so it only exempts paths under `GENERATED_PREFIXES`
+(`plans/`, `executions/`, `holon-knowledge/` including `holon-knowledge/ledger/` rows and pending fragments), instead of
+dropping any source or test path containing `ledger/`. Added a regression test in `tests/test_launch_readiness.py`
+verifying `apps/sandbox-executor/src/sandbox_executor/ledger/route.py` and `tests/test_ledger_route.py` are kept for
+overlap checks while generated artefacts are exempted.

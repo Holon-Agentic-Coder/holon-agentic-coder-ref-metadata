@@ -14,7 +14,7 @@ GLOB_CHARACTERS = frozenset("*?[")
 
 
 def generated(path: str) -> bool:
-    return path.startswith(GENERATED_PREFIXES) or "ledger/" in path or path.endswith("ledger")
+    return any(path == prefix.rstrip("/") or path.startswith(prefix) for prefix in GENERATED_PREFIXES)
 
 
 def clean_path(entry: str) -> str:
