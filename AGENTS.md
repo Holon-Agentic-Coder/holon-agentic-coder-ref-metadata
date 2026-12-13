@@ -87,7 +87,10 @@ These apply to every task. Each links to the file that holds the full rule.
   sets) to keep up to 8 flows running (maintainer, 2026-11-24; raised from 4 to 8 on 2026-11-27 because flows run with
   much less friction). A blocked flow (Stage 3 overlap refusal or waiting on another flow's PR) does not hold a slot:
   park it, backfill at once, and resume parked flows from their checkpoint ahead of new beans (maintainer, 2026-11-26).
-  See [coordination.md](.agents/coordination.md) and [pr-merging.md](.agents/pr-merging.md).
+  Every launcher shares the workspace-wide exclusive-create registry under `.subagent/flows/` (checked by
+  `run_holon_flow.py` across all sessions and runtimes; waiting wrappers do not count against the cap, and
+  timing-measurement flows take an exclusive host slot). See [coordination.md](.agents/coordination.md) and
+  [pr-merging.md](.agents/pr-merging.md).
 - **Finish more than you start**: always prioritise resuming and finishing existing in-flight, parked, or halted beans
   and PRs ahead of starting new beans. Never start a new bean while any existing in-flight, parked, or halted flow can
   be resumed, unblocked, or re-scoped into an open slot. When a Holon flow breaks mid-lifecycle, manually kick off its

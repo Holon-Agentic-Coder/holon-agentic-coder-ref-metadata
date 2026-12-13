@@ -16,7 +16,7 @@ class FlakyGh:
         self.calls: dict[str, int] = {}
 
     def __call__(self, cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        sub = cmd[2]
+        sub = "diff" if cmd[1] == "api" else cmd[2]
         self.calls[sub] = self.calls.get(sub, 0) + 1
         if sub == self.flaky and self.calls[sub] <= self.failures:
             if self.stderr == "timeout":
@@ -24,7 +24,7 @@ class FlakyGh:
             return subprocess.CompletedProcess(cmd, 1, stdout="", stderr=self.stderr)
         out = {
             "list": json.dumps([PR]),
-            "diff": "a.py\nI-1_calibration.md\n",
+            "diff": json.dumps([[{"filename": "a.py"}, {"filename": "I-1_calibration.md"}]]),
             "view": json.dumps({"mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN"}),
             "checks": "[]",
         }[sub]

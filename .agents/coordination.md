@@ -74,7 +74,13 @@ interactive session remains responsive:
   and honouring dependencies, solo-sweep rules, and disjoint touch sets. Once a target-repo PR merges, backfill open
   slots up to 8 by launching the next highest-priority ready bean via `holon-flow`.
   - **Slots must always be doing work (maintainer, 2026-11-26)**: only flows that are executing, reviewing or
-    calibrating count toward the 4; check this on every progress report and after every merge.
+    calibrating count toward the 8-slot cap (`DEFAULT_CAP`); check this on every progress report and after every merge.
+    Multiple sessions share the workspace-wide exclusive-create claim registry under `.subagent/flows/` (each claim
+    records session, PID, runtime, bean, slug, worktree, log path, and phase, is removed on exit, and is taken over when
+    its PID is dead). Waiting wrappers (`phase: waiting`) do not count toward the cap, and timing-measurement flows
+    (`--exclusive-host-slot` or timing acceptance) take an exclusive host slot with no other live engine. Use
+    `run_holon_flow.py --list`, `--attach <slug>`, and `--stop <slug>` to inspect, tail, or cleanly stop any supervised
+    flow across sessions.
   - **Park blocked flows**: a flow refused at Stage 3 admission on a touch-set overlap, or otherwise waiting on another
     flow's PR, does not hold a slot. Stop only that flow's own wrapper/poll loop, keep its worktree, branches and
     checkpoint, note on its bean

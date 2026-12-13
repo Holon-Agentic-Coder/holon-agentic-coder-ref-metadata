@@ -55,6 +55,10 @@ WRAPPER_CHECKS = {
     "after Stage 2 and Stage 3",
     "launch_admission_refusal": "refuses when 8 live flows are already running (cap=8, CF-0187) or the same intent is "
     "already live",
+    "registry_admission_refusal": "refuses when 8 live non-waiting engines or an exclusive timing flow holds the "
+    "workspace-wide .subagent/flows registry",
+    "active_runner_refusal": "refuses before preflight or log write when the slug already has a live runner claim or "
+    "engine lock",
     "quota_probe_refusal": "honours any active quota marker under ~/.holon/ without probing, else runs a one-turn "
     "runner probe and refuses when quota is exhausted",
     "non_default_runner_refusal": "refuses non-antigravity-agent runners while the default runner and top-tier coding "

@@ -20,6 +20,20 @@ from typing import IO, Any
 
 from flow_base_ci import base_ci_refusal, flow_base_branch, starting_base_sha_for_worktree
 from flow_batch_readiness import record_batch_readiness
+from flow_control import (
+    active_runner_refusal,
+    attach_flow_log,
+    format_flow_list,
+    list_supervised_flows,
+    stop_supervised_flow,
+)
+from flow_docker import (
+    active_docker_stage,
+    docker_stage_context,
+    is_docker_daemon_error,
+    resolve_flow_stage,
+    wait_for_docker_daemon,
+)
 from flow_env import AuthRouteMissing, build_flow_env
 from flow_failure import CODE_HALT_MESSAGE, exit_failure_text, is_code_halt
 from flow_fallback import resolve_model_arg
@@ -51,6 +65,14 @@ from flow_recovery import (
     record_active_run_id,
     resumable_checkpoint_for_launch,
     save_interrupted_checkpoint,
+)
+from flow_registry import (
+    FlowClaimError,
+    claim_flow,
+    is_timing_measurement_intent,
+    registry_admission_refusal,
+    release_flow_claim,
+    update_flow_claim_phase,
 )
 from flow_runs import record_flow_run
 from flow_state import find_live_branch_pr, write_running_state
@@ -445,7 +467,7 @@ def resolve_next_model(agent: str, current_model: str) -> tuple[str, str] | None
     return fallback_next_model(agent, current_model, warn=log_warn)
 
 
-def run_prerequisites_check(target_worktree: Path) -> None:
+def run_prerequisites_check(target_worktree: Path, stage: str | None = None) -> None:
     log_info("Validating system prerequisites...")
 
     holon_bin = shutil.which("holon")
@@ -457,15 +479,11 @@ def run_prerequisites_check(target_worktree: Path) -> None:
         sys.exit(1)
     log_success(f"Found holon CLI at: {holon_bin}")
 
+    resolved_stage = stage if stage is not None else active_docker_stage()
     try:
-        res = subprocess.run(
-            ["docker", "info"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if res.returncode != 0:
-            log_error("Docker daemon is not running. Please start Docker.")
+        ready, docker_err = wait_for_docker_daemon(stage=resolved_stage, log=log_info, warn=log_warn)
+        if not ready:
+            log_error(docker_err or "Docker daemon is not running. Please start Docker.")
             sys.exit(1)
         log_success("Docker daemon is running.")
     except FileNotFoundError:
@@ -597,6 +615,85 @@ def wait_for_pending_checks(
         waited += poll
 
 
+def _pr_repo_slug(url: object) -> str:
+    match = re.match(r"^https?://[^/]+/([^/]+/[^/]+)/pull/\d+", str(url or ""))
+    return match.group(1) if match else "{owner}/{repo}"
+
+
+def _parse_api_pr_files(raw: str) -> list[str] | None:
+    try:
+        payload = json.loads(raw or "[]")
+    except ValueError:
+        return None
+    if not isinstance(payload, list):
+        return None
+    pages = payload if (payload and isinstance(payload[0], list)) else [payload]
+    return [
+        str(item["filename"])
+        for page in pages
+        if isinstance(page, list)
+        for item in page
+        if isinstance(item, dict) and item.get("filename")
+    ]
+
+
+def _git_diff_pr_files(target_worktree: Path, base_ref: str, head_sha: str) -> list[str] | None:
+    if not (target_worktree / ".git").exists() or not head_sha:
+        return None
+    has_head = subprocess.run(
+        ["git", "-C", str(target_worktree), "cat-file", "-e", f"{head_sha}^{{commit}}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    fetch_refs = [f"+refs/heads/{base_ref}:refs/remotes/origin/{base_ref}"]
+    if has_head.returncode != 0:
+        fetch_refs.append(head_sha)
+    subprocess.run(
+        ["git", "-C", str(target_worktree), "fetch", "--no-write-fetch-head", "origin", *fetch_refs],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    for base_spec in (f"origin/{base_ref}", base_ref):
+        diff = subprocess.run(
+            ["git", "-C", str(target_worktree), "diff", "--name-only", f"{base_spec}...{head_sha}"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if diff.returncode == 0:
+            return [line for line in diff.stdout.splitlines() if line]
+    return None
+
+
+def _fetch_pr_changed_paths(
+    target_worktree: Path,
+    pr_number: int,
+    pr: dict[str, Any],
+    info: dict[str, Any] | None,
+    sleep: Callable[[float], None] | None,
+) -> tuple[list[str] | None, str]:
+    repo = _pr_repo_slug(pr.get("url"))
+    api_res = run_gh_with_retry(
+        ["api", f"repos/{repo}/pulls/{pr_number}/files", "--paginate", "--slurp"],
+        target_worktree,
+        sleep=sleep,
+        warn=log_warn,
+    )
+    changed = info.get("changedFiles") if isinstance(info, dict) else None
+    api_files = _parse_api_pr_files(api_res.stdout) if api_res.returncode == 0 else None
+    if api_files is not None and (not isinstance(changed, int) or len(api_files) >= changed):
+        return api_files, ""
+    base_ref = str((info or {}).get("baseRefName") or "main")
+    head_sha = str((info or {}).get("headRefOid") or pr.get("headRefName") or "")
+    git_files = _git_diff_pr_files(target_worktree, base_ref, head_sha)
+    if git_files is not None:
+        return git_files, ""
+    detail = gh_error_tail(api_res) if api_res.returncode != 0 else "PR file list truncated"
+    return None, detail
+
+
 def verify_pr_and_calibration(
     target_worktree: Path,
     slug: str,
@@ -646,16 +743,19 @@ def verify_pr_and_calibration(
         problem(f"PR #{pr_number} is closed without merging.")
         return result
 
-    diff_res = run_gh_with_retry(
-        ["pr", "diff", str(pr_number), "--name-only"], target_worktree, sleep=sleep, warn=log_warn
+    info = _gh_json(
+        ["pr", "view", str(pr_number), "--json", "mergeable,mergeStateStatus,baseRefName,headRefOid,changedFiles"],
+        target_worktree,
+        sleep,
     )
-    if diff_res.returncode != 0:
+    changed_paths, diff_detail = _fetch_pr_changed_paths(target_worktree, pr_number, pr, info, sleep)
+    if changed_paths is None:
         problem(
-            f"Could not read the diff of PR #{pr_number} ({gh_error_tail(diff_res)}); "
+            f"Could not read the diff of PR #{pr_number} ({diff_detail}); "
             "the calibration report is unverified."
         )
     else:
-        result["calibration"] = [f for f in diff_res.stdout.splitlines() if "_calibration.md" in f]
+        result["calibration"] = [f for f in changed_paths if "_calibration.md" in f]
         if result["calibration"]:
             log_success(f"Calibration report included in PR diff: {', '.join(result['calibration'])}")
         else:
@@ -664,7 +764,6 @@ def verify_pr_and_calibration(
                 "Ensure Stage 5 calibration was committed and pushed to the PR branch."
             )
 
-    info = _gh_json(["pr", "view", str(pr_number), "--json", "mergeable,mergeStateStatus"], target_worktree, sleep)
     if info is not None:
         result["mergeable"], result["merge_state"] = info.get("mergeable"), info.get("mergeStateStatus")
         log_info(f"PR #{pr_number} Mergeable: {result['mergeable']}, State: {result['merge_state']}")
@@ -848,6 +947,7 @@ def run_flow(
     accept_resume_failures: tuple[str, ...] = (),
     foreground: bool = False,
     detach: bool = False,
+    exclusive_host_slot: bool = False,
 ) -> int:
     outcome = outcome if outcome is not None else {}
     outcome.setdefault("intent", str(intent_path))
@@ -865,6 +965,12 @@ def run_flow(
         return 2
     intent_data = parse_intent_file(intent_path)
     slug: str = intent_data["slug"]
+    if not dry_run:
+        with steps.step("preflight:active-runner"):
+            active_err = active_runner_refusal(target_worktree, slug, state_dir=_effective_state_dir())
+        if active_err:
+            log_error(active_err)
+            return 2
     directories = directory_scope_entries(intent_data.get("scope"), target_worktree)
     if directories:
         log_error(
@@ -968,9 +1074,12 @@ def run_flow(
             log_error(scope_err)
             return 2
 
+    timing_exclusive = is_timing_measurement_intent(intent_data, exclusive_flag=exclusive_host_slot)
     if not dry_run:
         with steps.step("preflight:launch-cap"):
-            cap_err = launch_admission_refusal(intent_path)
+            cap_err = launch_admission_refusal(intent_path) or registry_admission_refusal(
+                _effective_state_dir(), slug, timing_exclusive=timing_exclusive
+            )
         if cap_err:
             log_error(cap_err)
             return 2
@@ -1061,7 +1170,10 @@ def run_flow(
         reaped = reap_orphaned_containers(target_worktree, slug)
         if reaped:
             log_info(f"Reaped {len(reaped)} orphaned container(s) for flow '{slug}': {', '.join(reaped)}")
-    with steps.step("preflight:prerequisites"):
+    with (
+        steps.step("preflight:prerequisites"),
+        docker_stage_context(resolve_flow_stage(target_worktree, slug, from_stage, checkpoint)),
+    ):
         run_prerequisites_check(target_worktree)
 
     current_agent = agent
@@ -1071,12 +1183,30 @@ def run_flow(
     current_allow_overlap = allow_overlap
 
     state_path: Path | None = None
+    claimed = False
     if not dry_run:
+        try:
+            claim_flow(
+                _effective_state_dir(),
+                slug,
+                bean=bean,
+                worktree=target_worktree,
+                intent_path=intent_path,
+                log_path=outcome.get("log_path"),
+                phase="running",
+                timing_exclusive=timing_exclusive,
+            )
+            claimed = True
+        except FlowClaimError as exc:
+            log_error(str(exc))
+            return 2
         with contextlib.suppress(Exception):
             state_path = write_running_state(
                 slug, outcome, target_worktree, current_agent, current_model, resuming, _effective_state_dir()
             )
     with contextlib.ExitStack() as hb_stack:
+        if claimed:
+            hb_stack.callback(release_flow_claim, _effective_state_dir(), slug)
         if state_path is not None and not dry_run:
             hb_stack.enter_context(FlowHeartbeat(state_path, slug, outcome, target_worktree, log_warn))
         last_preflight_ok_at: float | None = None
@@ -1212,14 +1342,18 @@ def run_flow(
                         print(refusal)
                     log_info(f"Stage 3 overlap refusal recorded: blockers=[{pr_desc}], files=[{file_desc}]")
                     with steps.step("overlap-wait"):
-                        if numbers:
-                            wait_for_overlapping_prs(numbers, target_worktree, overlap_poll_seconds)
-                        else:
-                            log_warn(
-                                f"The overlap is a local flow with no pull request; re-checking admission in "
-                                f"{overlap_poll_seconds} s."
-                            )
-                            time.sleep(overlap_poll_seconds)
+                        update_flow_claim_phase(_effective_state_dir(), slug, "waiting")
+                        try:
+                            if numbers:
+                                wait_for_overlapping_prs(numbers, target_worktree, overlap_poll_seconds)
+                            else:
+                                log_warn(
+                                    f"The overlap is a local flow with no pull request; re-checking admission in "
+                                    f"{overlap_poll_seconds} s."
+                                )
+                                time.sleep(overlap_poll_seconds)
+                        finally:
+                            update_flow_claim_phase(_effective_state_dir(), slug, "running")
                     chk_path = target_worktree / f".holon/flow/checkpoint-{slug}.json"
                     if chk_path.exists():
                         current_checkpoint = chk_path
@@ -1267,7 +1401,11 @@ def run_flow(
                         current_checkpoint = chk_path
                         current_from_stage = None
                     with steps.step("limit-wait"):
-                        wait_for_limit_reset(reset, slug)
+                        update_flow_claim_phase(_effective_state_dir(), slug, "waiting")
+                        try:
+                            wait_for_limit_reset(reset, slug)
+                        finally:
+                            update_flow_claim_phase(_effective_state_dir(), slug, "running")
                     log_info("Usage limit window reset; resuming the flow from its checkpoint.")
                     continue
                 if is_provider_wide_quota_error(output):
@@ -1301,6 +1439,26 @@ def run_flow(
                     current_agent = next_agent
                     current_model = next_model
                     continue
+
+            if not dry_run and is_docker_daemon_error(output):
+                docker_stage = resolve_flow_stage(target_worktree, slug, current_from_stage, current_checkpoint)
+                with steps.step("docker-wait"):
+                    update_flow_claim_phase(_effective_state_dir(), slug, "waiting")
+                    try:
+                        ready, docker_err = wait_for_docker_daemon(stage=docker_stage, log=log_info, warn=log_warn)
+                    finally:
+                        update_flow_claim_phase(_effective_state_dir(), slug, "running")
+                if ready:
+                    chk_path = target_worktree / f".holon/flow/checkpoint-{slug}.json"
+                    if chk_path.exists():
+                        current_checkpoint = chk_path
+                        current_from_stage = None
+                    else:
+                        current_from_stage = docker_stage
+                    log_info(f"Docker daemon recovered; resuming flow from stage '{docker_stage}'.")
+                    continue
+                log_error(docker_err or f"Docker daemon is not running before stage '{docker_stage}'.")
+                return returncode
 
             if is_outage_give_up(output):
                 outcome["outage_give_up"] = True
@@ -1566,13 +1724,43 @@ def write_flow_state(
     return path
 
 
-def main() -> None:
+def _handle_control_flags(args: argparse.Namespace) -> int | None:
+    state_dir = _effective_state_dir()
+    if getattr(args, "list_flows", False):
+        entries = list_supervised_flows(state_dir, root=state_dir.parent)
+        print(json.dumps(entries, indent=2) if getattr(args, "as_json", False) else format_flow_list(entries))
+        return 0
+    if attach_slug := getattr(args, "attach", None):
+        return attach_flow_log(
+            state_dir,
+            attach_slug,
+            root=state_dir.parent,
+            follow=not getattr(args, "no_follow", False),
+            tail_lines=getattr(args, "lines", 50),
+        )
+    if stop_slug := getattr(args, "stop", None):
+        ok, msg = stop_supervised_flow(state_dir, stop_slug, wait_seconds=getattr(args, "wait", 15.0))
+        print(msg, file=sys.stdout if ok else sys.stderr)
+        return 0 if ok else 1
+    return None
+
+
+def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run and monitor the 5-stage Holon flow from a subagent or terminal.")
     parser.add_argument(
         "intent",
+        nargs="?",
         type=Path,
+        default=None,
         help="Path to intent JSON specification file.",
     )
+    parser.add_argument("--list", dest="list_flows", action="store_true", help="List supervised flows and exit.")
+    parser.add_argument("--attach", type=str, metavar="SLUG", help="Attach to the log of a supervised flow.")
+    parser.add_argument("--stop", type=str, metavar="SLUG", help="Ask a supervised flow to stop cleanly.")
+    parser.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output for --list.")
+    parser.add_argument("--no-follow", action="store_true", help="Print log tail without following on --attach.")
+    parser.add_argument("--lines", type=int, default=50, help="Lines of log tail to show on --attach.")
+    parser.add_argument("--wait", type=float, default=15.0, help="Seconds to wait for shutdown on --stop.")
     parser.add_argument(
         "--target-worktree",
         type=Path,
@@ -1692,8 +1880,34 @@ def main() -> None:
         action="store_true",
         help="Detach the flow into a background session, print PID and log path, and exit.",
     )
+    parser.add_argument(
+        "--exclusive-host-slot",
+        action="store_true",
+        help="Require an exclusive host slot (no other live engines) for timing measurements.",
+    )
+    return parser
 
+
+def _open_main_flow_log(args: argparse.Namespace, log_slug: str | None, outcome: dict) -> FlowLog | None:
+    if log_slug is None:
+        return None
+    try:
+        flow_log = open_flow_log(log_slug, sys.argv, resuming=bool(args.checkpoint or args.from_stage))
+        outcome["log_path"] = flow_log.path
+        return flow_log
+    except OSError as exc:
+        log_warn(f"Could not open the flow log: {exc}")
+        return None
+
+
+def main() -> None:
+    parser = _build_arg_parser()
     args = parser.parse_args()
+
+    if (ctrl_rc := _handle_control_flags(args)) is not None:
+        sys.exit(ctrl_rc)
+    if args.intent is None:
+        parser.error("the following arguments are required: intent")
 
     # why: redirected to a file, stdout is block-buffered and the log stays empty until exit
     enable_line_buffering()
@@ -1713,17 +1927,16 @@ def main() -> None:
     args.model = resolved_model
 
     log_slug = None if args.dry_run else flow_log_slug(args.intent)
+    if log_slug is not None and (
+        active_err := active_runner_refusal(args.target_worktree, log_slug, _effective_state_dir())
+    ):
+        print(active_err, file=sys.stderr)
+        sys.exit(2)
     if _maybe_detach(args, log_slug):
         sys.exit(0)
 
     outcome: dict = {"step_log": StepLog()}
-    flow_log = None
-    if log_slug is not None:
-        try:
-            flow_log = open_flow_log(log_slug, sys.argv, resuming=bool(args.checkpoint or args.from_stage))
-            outcome["log_path"] = flow_log.path
-        except OSError as exc:
-            log_warn(f"Could not open the flow log: {exc}")
+    flow_log = _open_main_flow_log(args, log_slug, outcome)
     if target_omitted:
         log_warn(
             f"No --target-worktree given; defaulting to {DEFAULT_TARGET_WORKTREE}. Pass --target-worktree explicitly."
@@ -1787,6 +2000,7 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         accept_resume_failures=tuple(args.accept_resume_failure or ()),
         foreground=bool(getattr(args, "foreground", False)),
         detach=bool(getattr(args, "detach", False)),
+        exclusive_host_slot=bool(getattr(args, "exclusive_host_slot", False)),
     )
     outcome["step_log"].close_open("stopped")
     outcome.setdefault("intent", str(args.intent))

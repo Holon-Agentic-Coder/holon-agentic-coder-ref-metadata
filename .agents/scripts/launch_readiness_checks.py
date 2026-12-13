@@ -11,6 +11,7 @@ from pathlib import Path
 
 import harness_bootstrap
 import check_slot_utilisation
+import flow_registry
 import intent_coverage
 from harness_shell import git_stdout
 from launch_readiness_hygiene import (
@@ -256,6 +257,28 @@ def _other_process_lines() -> list[str]:
     return lines
 
 
+def _state_dir() -> Path:
+    override = os.environ.get("HOLON_FLOW_STATE_DIR")
+    return Path(override) if override else HARNESS_ROOT / ".subagent"
+
+
+def _exclude_waiting_keys(live: set[str]) -> set[str]:
+    claims = [
+        claim
+        for claim in flow_registry.list_live_claims(_state_dir())
+        if claim.get("phase") == "waiting"
+    ]
+    if not claims:
+        return live
+    waiting_intents = {str(c["intent_path"]) for c in claims if c.get("intent_path")}
+    waiting_slugs = {str(c["slug"]) for c in claims if c.get("slug")}
+    return {
+        key
+        for key in live
+        if key not in waiting_intents and not any(key.endswith(f"checkpoint-{slug}.json") for slug in waiting_slugs)
+    }
+
+
 def launch_admission_refusal(
     candidate_intent: str | Path | None = None,
     *,
@@ -263,7 +286,7 @@ def launch_admission_refusal(
     process_lines: Iterable[str] | None = None,
 ) -> str | None:
     lines = list(process_lines) if process_lines is not None else _other_process_lines()
-    live = check_slot_utilisation.live_flow_keys(lines)
+    live = _exclude_waiting_keys(check_slot_utilisation.live_flow_keys(lines))
     resolved_cap = check_slot_utilisation.DEFAULT_CAP if cap is None else cap
     candidate = str(candidate_intent) if candidate_intent else None
     decision = check_slot_utilisation.check_launch_admission(live, candidate, cap=resolved_cap)

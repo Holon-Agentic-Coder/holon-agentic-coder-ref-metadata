@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0466
 title: "A flow stage that needs Docker aborts the moment the daemon is down instead of waiting"
-status: todo
+status: completed
 type: bug
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - preflight
   - docker
 created_at: 2026-11-25T22:49:00Z
-updated_at: 2026-11-25T22:49:00Z
+updated_at: 2026-12-13T16:43:44Z
 ---
 
 ## Problem
@@ -37,3 +37,14 @@ containers, so the skip hides that Docker is needed.
 ## Expected gain and cost
 
 Removes a manual resume for a seconds-long outage. Cost: a small retry loop in the wrapper pre-flight.
+
+## Resolution
+
+- Added `.agents/skills/holon_flow/scripts/flow_docker.py` (`wait_for_docker_daemon`, `resolve_flow_stage`,
+  `stage_needs_docker`, `is_docker_daemon_error`) retrying `docker info` up to 300 s at 15 s intervals for every
+  container-using stage including `calibrate`, naming the stage and `--from-stage <stage>` if the wait times out.
+- Wired into `run_prerequisites_check` and `run_flow` (both pre-flight and mid-run `is_docker_daemon_error` recovery,
+  resuming from checkpoint/stage once Docker returns) in `.agents/skills/holon_flow/scripts/run_holon_flow.py`.
+- Added unit tests in `tests/test_flow_docker.py`. Note: HAC engine already implements container-dispatch daemon wait in
+  `flow/dispatch_retry.py` (`_wait_for_engine`, 300 s) and `preflight_outage.py`, while `cli/preflight.py` skips only
+  the agent-runner probe for `calibrate`.
