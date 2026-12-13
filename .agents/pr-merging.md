@@ -94,7 +94,7 @@ checkpoint needing no reaction:
    Recommended Next Execution Sequence) and regenerate `.beans/bean-triage-prioritisation.md`.
 3. **Backfill open flow slots (up to 8 concurrent flows; maintainer, 2026-11-27, was 4)**: after updating beans and
    refreshing triage, first resume parked flows unblocked by this merge from their checkpoint (they take free slots
-   ahead of new beans; parked flows do not count toward the 4; maintainer, 2026-11-26). Then, if fewer than 4
+   ahead of new beans; parked flows do not count toward the 8; maintainer, 2026-11-26). Then, if fewer than 8
    `holon-flow` background subagents are active on hosted runtimes (local runtimes remain capped at 1), automatically
    pick up and launch the highest-priority ready bean from the refreshed triage (honouring `blocked_by`, solo-sweep
    rules, and pairwise-disjoint touch sets with active flows; at most one bean touching a shared hotspot such as

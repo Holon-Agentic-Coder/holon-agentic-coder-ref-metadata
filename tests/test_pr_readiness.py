@@ -292,3 +292,153 @@ def test_a_red_base_with_green_main_ci_and_a_teardown_error_is_reported_local_on
     assert code == 1
     assert "local-only failure" in out
     assert "origin/main itself is red" not in out
+
+
+def test_merged_and_closed_prs_are_reported_post_merge_due_and_never_ready(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    seen: list[tuple[str, int]] = []
+
+    def fetch_state(repo: str, number: int) -> dict[str, Any]:
+        seen.append((repo, number))
+        data = _sample_pr(head_sha=f"{number:040x}")
+        data["number"] = number
+        data["state"] = "MERGED" if number == 740 else "CLOSED"
+        return data
+
+    code_merged = pr_readiness.main(["740"], fetcher=fetch_state)
+    out_merged = capsys.readouterr().out
+    assert code_merged == 1
+    assert out_merged.splitlines()[0].startswith("post-merge due: PR #740")
+    assert "READY:" not in out_merged
+
+    code_closed = pr_readiness.main(["741", "--json"], fetcher=fetch_state)
+    payload = json.loads(capsys.readouterr().out)
+    assert code_closed == 1
+    assert payload["ready"] is False
+    assert payload["state"] == "CLOSED"
+    assert any("post-merge due" in reason for reason in payload["reasons"])
+    assert seen == [
+        ("Holon-Agentic-Coder/holon-agentic-coder", 740),
+        ("Holon-Agentic-Coder/holon-agentic-coder", 741),
+    ]
+
+    ledger = tmp_path / "batch-readiness.jsonl"
+    base_sha = "feedface" + "0" * 32
+    pr_readiness.batch_ledger.append(
+        pr_readiness.batch_ledger.batch_row(
+            "Holon-Agentic-Coder/holon-agentic-coder",
+            [(740, f"{740:040x}")],
+            base_sha,
+            True,
+            "BATCH READY: #740",
+        ),
+        ledger,
+    )
+    capsys.readouterr()
+    sweep_code = pr_readiness.main(
+        ["740", "--verify-sweep", "--target-dir", str(tmp_path)],
+        fetcher=fetch_state,
+        ledger=ledger,
+        base_sha_fn=lambda _: base_sha,
+    )
+    sweep_out = capsys.readouterr().out
+    assert sweep_code == 1
+    assert "SWEEP BLOCKED" in sweep_out
+    assert "post-merge due" in sweep_out
+
+
+def test_verify_sweep_blocks_omitted_ready_open_pr_unless_allow_partial_sweep(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    ledger = tmp_path / "batch-readiness.jsonl"
+    repo = "Holon-Agentic-Coder/holon-coherence"
+    base_sha = "94e7b768" + "0" * 32
+    heads = {143: "1" * 40, 145: "2" * 40, 146: "3" * 40, 147: "4" * 40, 148: "5" * 40}
+
+    def pr_payload(number: int, *, ready: bool = True, draft: bool = False) -> dict[str, Any]:
+        data = _sample_pr(head_sha=heads[number], reviews=None if ready else [])
+        data["number"] = number
+        data["isDraft"] = draft
+        return data
+
+    pr_readiness.batch_ledger.append(
+        pr_readiness.batch_ledger.batch_row(
+            repo, [(143, heads[143]), (146, heads[146])], base_sha, True, "BATCH READY: #143 #146"
+        ),
+        ledger,
+    )
+    capsys.readouterr()
+
+    open_prs = [
+        pr_payload(143, ready=True),
+        pr_payload(145, ready=True),
+        pr_payload(146, ready=True),
+        pr_payload(147, ready=False),
+        pr_payload(148, ready=True, draft=True),
+    ]
+    blocked_code = pr_readiness.main(
+        ["143", "146", "--repo", repo, "--verify-sweep", "--target-dir", str(tmp_path)],
+        fetcher=lambda _r, n: pr_payload(n),
+        ledger=ledger,
+        base_sha_fn=lambda _: base_sha,
+        list_open_prs=lambda _r: open_prs,
+    )
+    blocked_out = capsys.readouterr().out
+    assert blocked_code == 1
+    assert "SWEEP BLOCKED" in blocked_out
+    assert "Omitted ready open PR(s): #145" in blocked_out
+
+    allowed_code = pr_readiness.main(
+        ["143", "146", "--repo", repo, "--verify-sweep", "--allow-partial-sweep", "--target-dir", str(tmp_path)],
+        fetcher=lambda _r, n: pr_payload(n),
+        ledger=ledger,
+        base_sha_fn=lambda _: base_sha,
+        list_open_prs=lambda _r: open_prs,
+    )
+    allowed_out = capsys.readouterr().out
+    assert allowed_code == 0
+    assert "SWEEP VERIFIED: #143 #146" in allowed_out
+    assert "WARN: omitted ready open PR(s) #145 (--allow-partial-sweep)" in allowed_out
+
+
+def test_all_ready_certifies_and_verifies_all_ready_open_prs(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    ledger = tmp_path / "batch-readiness.jsonl"
+    repo = "Holon-Agentic-Coder/holon-coherence"
+    base_sha = "feedface12345678"
+
+    def pr_payload(number: int, *, ready: bool = True, draft: bool = False) -> dict[str, Any]:
+        data = _sample_pr(head_sha=f"{number:040x}", reviews=None if ready else [])
+        data["number"] = number
+        data["isDraft"] = draft
+        return data
+
+    open_prs = [
+        pr_payload(143, ready=True),
+        pr_payload(145, ready=True),
+        pr_payload(147, ready=False),
+        pr_payload(148, ready=True, draft=True),
+    ]
+    batch_code = pr_readiness.main(
+        ["--repo", repo, "--all-ready", "--target-dir", str(tmp_path)],
+        combine=lambda *_: pr_readiness.combined_check.CombinedResult(
+            True, base_sha, (143, 145), "combined suites green"
+        ),
+        ledger=ledger,
+        list_open_prs=lambda _r: open_prs,
+    )
+    batch_out = capsys.readouterr().out
+    assert batch_code == 0
+    assert "BATCH READY: #143 #145" in batch_out
+
+    verify_code = pr_readiness.main(
+        ["--repo", repo, "--all-ready", "--verify-sweep", "--target-dir", str(tmp_path)],
+        ledger=ledger,
+        base_sha_fn=lambda _: base_sha,
+        list_open_prs=lambda _r: open_prs,
+    )
+    verify_out = capsys.readouterr().out
+    assert verify_code == 0
+    assert "SWEEP VERIFIED: #143 #145" in verify_out

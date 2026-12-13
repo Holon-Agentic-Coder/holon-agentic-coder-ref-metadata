@@ -5,12 +5,17 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Sequence
+import threading
+import time
+from collections.abc import Callable, Generator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -19,6 +24,8 @@ from harness_shell import git, git_checked  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE_BRANCH = "main"
+WORKTREE_PREFIX = "combined-check-"
+STALE_WORKTREE_SECONDS = 3600
 OUTPUT_TAIL_LINES = 40
 ERROR_LINE_LIMIT = 40
 SHORT_SUMMARY_HEADER = re.compile(r"^=+ short test summary info =+$")
@@ -217,6 +224,60 @@ def run_suites(
     return SuiteOutcome(True, flaky=tuple(flaky))
 
 
+def _is_stale_combined_worktree(path: Path, max_age_seconds: float, current_time: float) -> bool:
+    scratch = path.parent
+    if not scratch.name.startswith(WORKTREE_PREFIX):
+        return False
+    if not path.exists():
+        return True
+    try:
+        return (current_time - scratch.stat().st_mtime) > max_age_seconds
+    except OSError:
+        return True
+
+
+def prune_stale_worktrees(
+    repo_dir: Path, max_age_seconds: float = STALE_WORKTREE_SECONDS, now: float | None = None
+) -> list[Path]:
+    listed = git(repo_dir, "worktree", "list", "--porcelain", env=merge_env())
+    if listed.returncode != 0:
+        return []
+    current_time = time.time() if now is None else now
+    pruned: list[Path] = []
+    for line in listed.stdout.splitlines():
+        if not line.startswith("worktree "):
+            continue
+        path = Path(line.removeprefix("worktree ").strip())
+        if not _is_stale_combined_worktree(path, max_age_seconds, current_time):
+            continue
+        git(repo_dir, "worktree", "remove", "--force", str(path), env=merge_env())
+        shutil.rmtree(path.parent, ignore_errors=True)
+        pruned.append(path)
+    git(repo_dir, "worktree", "prune", env=merge_env())
+    return pruned
+
+
+@contextmanager
+def _worktree_signal_cleanup(cleanup: Callable[[], None]) -> Generator[None]:
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    previous: dict[signal.Signals, Any] = {}
+
+    def handle(signum: int, _frame: Any) -> None:
+        cleanup()
+        raise SystemExit(128 + signum)
+
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        previous[sig] = signal.getsignal(sig)
+        signal.signal(sig, handle)
+    try:
+        yield
+    finally:
+        for sig, old in previous.items():
+            signal.signal(sig, old)
+
+
 def run(
     repo_dir: Path,
     candidates: Sequence[Candidate],
@@ -227,47 +288,53 @@ def run(
         raise CombinedCheckError("no ready PRs to combine")
     if not commands:
         raise CombinedCheckError("no suites to run")
+    prune_stale_worktrees(repo_dir)
     base_sha = fetch_candidates(repo_dir, candidates)
     numbers = tuple(c.number for c in candidates)
-    scratch = Path(tempfile.mkdtemp(prefix="combined-check-"))
+    scratch = Path(tempfile.mkdtemp(prefix=WORKTREE_PREFIX))
     worktree = scratch / "tree"
-    git_output(repo_dir, "worktree", "add", "--quiet", "--detach", str(worktree), base_sha)
-    try:
-        conflict = merge_prefix(worktree, base_sha, candidates)
-        if conflict is not None:
+
+    def cleanup() -> None:
+        git(repo_dir, "worktree", "remove", "--force", str(worktree), env=merge_env())
+        shutil.rmtree(scratch, ignore_errors=True)
+        git(repo_dir, "worktree", "prune", env=merge_env())
+
+    with _worktree_signal_cleanup(cleanup):
+        try:
+            git_output(repo_dir, "worktree", "add", "--quiet", "--detach", str(worktree), base_sha)
+            conflict = merge_prefix(worktree, base_sha, candidates)
+            if conflict is not None:
+                return CombinedResult(
+                    False,
+                    base_sha,
+                    numbers,
+                    f"PR #{conflict} does not merge onto origin/main plus the PRs before it",
+                    breaking_pr=conflict,
+                )
+            outcome = run_suites(worktree, commands, rerun_command)
+            if outcome.green:
+                return CombinedResult(True, base_sha, numbers, "combined suites green", flaky=outcome.flaky)
+            detail = outcome.detail
+
+            def prefix_is_green(count: int) -> bool:
+                return (
+                    merge_prefix(worktree, base_sha, candidates[:count]) is None
+                    and run_suites(worktree, commands, rerun_command).green
+                )
+
+            first_red = first_red_prefix(len(candidates), prefix_is_green)
+            if first_red == 0:
+                return CombinedResult(
+                    False, base_sha, numbers, "origin/main itself is red", base_red=True, output_tail=detail
+                )
+            breaking = candidates[first_red - 1].number
             return CombinedResult(
                 False,
                 base_sha,
                 numbers,
-                f"PR #{conflict} does not merge onto origin/main plus the PRs before it",
-                breaking_pr=conflict,
+                f"adding PR #{breaking} turns the combined suites red",
+                breaking_pr=breaking,
+                output_tail=detail,
             )
-        outcome = run_suites(worktree, commands, rerun_command)
-        if outcome.green:
-            return CombinedResult(True, base_sha, numbers, "combined suites green", flaky=outcome.flaky)
-        detail = outcome.detail
-
-        def prefix_is_green(count: int) -> bool:
-            return (
-                merge_prefix(worktree, base_sha, candidates[:count]) is None
-                and run_suites(worktree, commands, rerun_command).green
-            )
-
-        first_red = first_red_prefix(len(candidates), prefix_is_green)
-        if first_red == 0:
-            return CombinedResult(
-                False, base_sha, numbers, "origin/main itself is red", base_red=True, output_tail=detail
-            )
-        breaking = candidates[first_red - 1].number
-        return CombinedResult(
-            False,
-            base_sha,
-            numbers,
-            f"adding PR #{breaking} turns the combined suites red",
-            breaking_pr=breaking,
-            output_tail=detail,
-        )
-    finally:
-        git(repo_dir, "worktree", "remove", "--force", str(worktree), env=merge_env())
-        shutil.rmtree(scratch, ignore_errors=True)
-        git(repo_dir, "worktree", "prune", env=merge_env())
+        finally:
+            cleanup()

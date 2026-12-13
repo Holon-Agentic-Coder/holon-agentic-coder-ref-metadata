@@ -7,12 +7,19 @@ from pathlib import Path
 from typing import Any
 
 import combined_check
-from pr_readiness_evaluate import ReadinessReport
+from pr_readiness_evaluate import CLOSED_OR_MERGED_STATES, ReadinessReport
+
+PR_FIELDS = (
+    "number,url,state,isDraft,baseRefName,headRefName,headRefOid,"
+    "mergeable,mergeStateStatus,reviews,files,statusCheckRollup"
+)
 
 
 def format_markdown(report: ReadinessReport) -> str:
     short_head = report.head_sha[:8] if report.head_sha else "unknown"
-    if report.ready:
+    if report.state in CLOSED_OR_MERGED_STATES:
+        first_line = f"post-merge due: PR #{report.pr_number} ({report.repo}) is {report.state} — head `{short_head}`"
+    elif report.ready:
         first_line = (
             f"READY: PR #{report.pr_number} ({report.repo}) — head `{short_head}` "
             "(gates: consensus=ok, calibration=ok, pipeline=ok)"
@@ -50,14 +57,19 @@ def format_markdown(report: ReadinessReport) -> str:
 
 
 def fetch_pr_data(repo: str, pr_number: int) -> dict[str, Any]:
-    fields = (
-        "number,url,state,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus,reviews,files,statusCheckRollup"
-    )
     raw = subprocess.check_output(
-        ["gh", "pr", "view", str(pr_number), "--repo", repo, "--json", fields],
+        ["gh", "pr", "view", str(pr_number), "--repo", repo, "--json", PR_FIELDS],
         text=True,
     )
     return dict(json.loads(raw))
+
+
+def fetch_open_prs(repo: str) -> list[dict[str, Any]]:
+    raw = subprocess.check_output(
+        ["gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", "100", "--json", PR_FIELDS],
+        text=True,
+    )
+    return list(json.loads(raw or "[]"))
 
 
 def format_batch_line(reports: list[ReadinessReport], result: combined_check.CombinedResult | None) -> str:
@@ -132,21 +144,38 @@ def _origin_main_sha(target_dir: Path) -> str:
     return rev.stdout.strip() if rev.returncode == 0 else ""
 
 
-def _format_sweep_report(result: dict[str, Any]) -> str:
-    base = str(result.get("base_sha") or "unknown")[:8]
-    ready_list = " ".join(f"#{n}" for n in result["ready_prs"])
-    if result["ok"]:
-        return "\n".join(
-            [
-                f"SWEEP VERIFIED: {ready_list} certified BATCH READY on origin/main `{base}`",
-                f"Merge list: {ready_list}",
-            ]
-        )
+def _format_blocked_sweep(result: dict[str, Any], base: str, ready_list: str, omitted_list: str) -> str:
     held_summary = " ".join(f"#{item['number']}" for item in result["held"])
+    unallowed_omitted = bool(omitted_list) and not result.get("allow_partial_sweep")
+    reason_parts = []
+    if held_summary:
+        reason_parts.append(f"{held_summary} excluded")
+    if unallowed_omitted:
+        reason_parts.append(f"omitted ready open PR(s) {omitted_list}")
+    summary_text = "; ".join(reason_parts) or "sweep check failed"
     lines = [
-        f"SWEEP BLOCKED: {held_summary} excluded on origin/main `{base}`",
+        f"SWEEP BLOCKED: {summary_text} on origin/main `{base}`",
         f"Safe BATCH READY subset (merge only these): {ready_list or '(none)'}",
     ]
     for item in result["held"]:
         lines.append(f"Held / excluded: #{item['number']} ({item['reason']})")
+    if unallowed_omitted:
+        lines.append(
+            f"Omitted ready open PR(s): {omitted_list} (include via --all-ready or pass --allow-partial-sweep)"
+        )
+    return "\n".join(lines)
+
+
+def _format_sweep_report(result: dict[str, Any]) -> str:
+    base = str(result.get("base_sha") or "unknown")[:8]
+    ready_list = " ".join(f"#{n}" for n in result["ready_prs"])
+    omitted_list = " ".join(f"#{int(n)}" for n in result.get("omitted_ready_prs", ()))
+    if not result["ok"]:
+        return _format_blocked_sweep(result, base, ready_list, omitted_list)
+    lines = [
+        f"SWEEP VERIFIED: {ready_list} certified BATCH READY on origin/main `{base}`",
+        f"Merge list: {ready_list}",
+    ]
+    if omitted_list:
+        lines.append(f"WARN: omitted ready open PR(s) {omitted_list} (--allow-partial-sweep)")
     return "\n".join(lines)

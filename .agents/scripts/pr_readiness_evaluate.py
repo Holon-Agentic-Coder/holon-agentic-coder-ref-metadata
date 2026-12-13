@@ -16,6 +16,7 @@ FAIL_CONCLUSIONS = frozenset(
     {"FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "ERROR", "STALE"}
 )
 PASS_CONCLUSIONS = frozenset({"SUCCESS", "SKIPPED", "NEUTRAL"})
+CLOSED_OR_MERGED_STATES = frozenset({"MERGED", "CLOSED"})
 
 
 @dataclass(frozen=True)
@@ -171,14 +172,15 @@ def evaluate_pr(
     checks = _normalize_checks(list(data.get("statusCheckRollup") or []))
     pipeline_ok, pipeline_note = _pipeline_status(checks)
 
-    outstanding, reasons = _outstanding_gates(review_verdict, cal_ok, pipeline_ok, pipeline_note)
+    state = str(data.get("state") or "UNKNOWN").upper()
+    outstanding, reasons = _outstanding_gates(review_verdict, cal_ok, pipeline_ok, pipeline_note, state)
 
     head_sha = str(data.get("headRefOid") or "")
     return ReadinessReport(
         repo=repo,
         pr_number=int(data.get("number") or 0),
         url=str(data.get("url") or f"https://github.com/{repo}/pull/{data.get('number')}"),
-        state=str(data.get("state") or "UNKNOWN"),
+        state=state,
         base_ref=str(data.get("baseRefName") or ""),
         head_ref=str(data.get("headRefName") or ""),
         head_sha=head_sha,
@@ -196,10 +198,14 @@ def evaluate_pr(
 
 
 def _outstanding_gates(
-    review_verdict: str, cal_ok: bool, pipeline_ok: bool, pipeline_note: str
+    review_verdict: str, cal_ok: bool, pipeline_ok: bool, pipeline_note: str, state: str = "OPEN"
 ) -> tuple[list[str], list[str]]:
     outstanding: list[str] = []
     reasons: list[str] = []
+
+    if state in CLOSED_OR_MERGED_STATES:
+        outstanding.append("state")
+        reasons.append(f"PR is {state} (post-merge due)")
 
     if review_verdict != "APPROVED":
         outstanding.append("consensus")

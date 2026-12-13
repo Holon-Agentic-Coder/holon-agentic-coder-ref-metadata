@@ -1,6 +1,10 @@
+import os
 import shlex
+import shutil
+import signal
 import subprocess
 import sys
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -213,3 +217,73 @@ def test_a_red_base_stays_red_when_main_ci_is_not_green_or_the_failure_is_an_ass
         assert combined_check.cross_check_base_red(infra, "o/r", ci_state) == infra
     assertion = _base_red("E   assert 1 == 2\nFAILED tests/test_a.py::test_b - assert 1 == 2")
     assert combined_check.cross_check_base_red(assertion, "o/r", lambda repo, sha: pytest.fail("CI asked")) == assertion
+
+
+def test_prune_stale_worktrees_removes_missing_and_expired_combined_check_worktrees_only(target, tmp_path) -> None:
+    _seed, checkout = target
+    head = _git(checkout, "rev-parse", "HEAD")
+    now = 1_700_000_000.0
+
+    missing_scratch = tmp_path / "combined-check-missing"
+    missing_tree = missing_scratch / "tree"
+    _git(checkout, "worktree", "add", "--quiet", "--detach", str(missing_tree), head)
+    shutil.rmtree(missing_scratch)
+
+    old_scratch = tmp_path / "combined-check-old"
+    old_tree = old_scratch / "tree"
+    _git(checkout, "worktree", "add", "--quiet", "--detach", str(old_tree), head)
+    os.utime(old_scratch, (now - 120, now - 120))
+
+    fresh_scratch = tmp_path / "combined-check-fresh"
+    fresh_tree = fresh_scratch / "tree"
+    _git(checkout, "worktree", "add", "--quiet", "--detach", str(fresh_tree), head)
+    os.utime(fresh_scratch, (now - 10, now - 10))
+
+    unrelated = tmp_path / "flow-unrelated"
+    _git(checkout, "worktree", "add", "--quiet", "--detach", str(unrelated), head)
+
+    pruned = combined_check.prune_stale_worktrees(checkout, max_age_seconds=60, now=now)
+    assert set(pruned) == {missing_tree, old_tree}
+    assert not old_scratch.exists()
+    assert fresh_tree.exists()
+    assert unrelated.exists()
+    listed = _git(checkout, "worktree", "list")
+    assert str(missing_tree) not in listed
+    assert str(old_tree) not in listed
+    assert str(fresh_tree) in listed
+    assert str(unrelated) in listed
+
+    _git(checkout, "worktree", "remove", "--force", str(fresh_tree))
+    _git(checkout, "worktree", "remove", "--force", str(unrelated))
+
+
+def test_signal_termination_cleans_up_combined_check_worktree(target, tmp_path) -> None:
+    seed, checkout = target
+    candidate = _commit_file(seed, "pr-sig", "sig.py")
+    temp_root = tmp_path / "worktrees"
+    temp_root.mkdir()
+    started = tmp_path / "started"
+    suite_cmd = f"touch {shlex.quote(str(started))}; sleep 30"
+    script = (
+        "import sys; "
+        f"sys.path.insert(0, {str(SCRIPT_DIR)!r}); "
+        "import combined_check; "
+        f"from pathlib import Path; "
+        f"c = combined_check.Candidate({candidate.number}, {candidate.head_ref!r}, {candidate.head_sha!r}); "
+        f"combined_check.run(Path({str(checkout)!r}), [c], {{'unit': {suite_cmd!r}}})"
+    )
+    proc = subprocess.Popen(
+        [sys.executable, "-c", script],
+        env={**os.environ, "TMPDIR": str(temp_root)},
+    )
+    deadline = time.monotonic() + 15
+    while not started.exists():
+        assert proc.poll() is None
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+
+    proc.send_signal(signal.SIGTERM)
+    returncode = proc.wait(timeout=15)
+    assert returncode == 128 + signal.SIGTERM
+    assert len(_git(checkout, "worktree", "list").splitlines()) == 1
+    assert list(temp_root.glob("combined-check-*")) == []
