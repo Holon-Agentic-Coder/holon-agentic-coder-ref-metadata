@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import combined_check
-from pr_readiness_evaluate import CLOSED_OR_MERGED_STATES, ReadinessReport
+from pr_readiness_evaluate import ReadinessReport
 
 PR_FIELDS = (
     "number,url,state,isDraft,baseRefName,headRefName,headRefOid,"
@@ -17,8 +17,10 @@ PR_FIELDS = (
 
 def format_markdown(report: ReadinessReport) -> str:
     short_head = report.head_sha[:8] if report.head_sha else "unknown"
-    if report.state in CLOSED_OR_MERGED_STATES:
-        first_line = f"post-merge due: PR #{report.pr_number} ({report.repo}) is {report.state} — head `{short_head}`"
+    if report.state == "MERGED":
+        first_line = f"MERGED: PR #{report.pr_number} ({report.repo}) — head `{short_head}` — post-merge due"
+    elif report.state == "CLOSED":
+        first_line = f"CLOSED: PR #{report.pr_number} ({report.repo}) — head `{short_head}` — post-merge due"
     elif report.ready:
         first_line = (
             f"READY: PR #{report.pr_number} ({report.repo}) — head `{short_head}` "
@@ -35,12 +37,17 @@ def format_markdown(report: ReadinessReport) -> str:
     )
     gates_note = "none" if report.ready else ", ".join(report.outstanding_gates)
     head_sha = report.head_sha or "unknown"
+    draft_note = ", draft" if report.is_draft else ""
+    head_line = (
+        f"- **Head SHA:** `{head_sha}` ({report.state}{draft_note}, "
+        f"`{report.mergeable}` / `{report.merge_state_status}`)"
+    )
 
     lines = [
         first_line,
         "",
         f"- **PR:** {report.url}",
-        f"- **Head SHA:** `{head_sha}` ({report.state}, `{report.mergeable}` / `{report.merge_state_status}`)",
+        head_line,
         f"- **Review Verdict:** `{report.review_verdict}`{review_sha_note}",
         f"- **Stage 5 Calibration:** {report.calibration_state}{cal_files_note}",
         f"- **Outstanding Gates:** {gates_note}",

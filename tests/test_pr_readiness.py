@@ -308,18 +308,30 @@ def test_merged_and_closed_prs_are_reported_post_merge_due_and_never_ready(
 
     code_merged = pr_readiness.main(["740"], fetcher=fetch_state)
     out_merged = capsys.readouterr().out
-    assert code_merged == 1
-    assert out_merged.splitlines()[0].startswith("post-merge due: PR #740")
+    assert code_merged == 2
+    assert out_merged.splitlines()[0].startswith("MERGED: PR #740")
+    assert "post-merge due" in out_merged.splitlines()[0]
     assert "READY:" not in out_merged
+
+    assert pr_readiness.main(["740", "--record"], fetcher=fetch_state) == 0
+    capsys.readouterr()
+
+    code_closed_md = pr_readiness.main(["741"], fetcher=fetch_state)
+    out_closed_md = capsys.readouterr().out
+    assert code_closed_md == 3
+    assert out_closed_md.splitlines()[0].startswith("CLOSED: PR #741")
+    assert "READY:" not in out_closed_md
 
     code_closed = pr_readiness.main(["741", "--json"], fetcher=fetch_state)
     payload = json.loads(capsys.readouterr().out)
-    assert code_closed == 1
+    assert code_closed == 3
     assert payload["ready"] is False
     assert payload["state"] == "CLOSED"
     assert any("post-merge due" in reason for reason in payload["reasons"])
     assert seen == [
         ("Holon-Agentic-Coder/holon-agentic-coder", 740),
+        ("Holon-Agentic-Coder/holon-agentic-coder", 740),
+        ("Holon-Agentic-Coder/holon-agentic-coder", 741),
         ("Holon-Agentic-Coder/holon-agentic-coder", 741),
     ]
 
@@ -442,3 +454,24 @@ def test_all_ready_certifies_and_verifies_all_ready_open_prs(
     verify_out = capsys.readouterr().out
     assert verify_code == 0
     assert "SWEEP VERIFIED: #143 #145" in verify_out
+
+
+@pytest.mark.parametrize(
+    ("overrides", "expected_fragment"),
+    [
+        ({"isDraft": True}, "PR is draft"),
+        ({"mergeable": "UNKNOWN", "mergeStateStatus": "UNKNOWN"}, "retry later"),
+        ({"mergeable": "CONFLICTING", "mergeStateStatus": "DIRTY"}, "not cleanly mergeable"),
+        ({"state": "UNKNOWN"}, "retry later"),
+    ],
+)
+def test_ready_requires_open_non_draft_mergeable_clean(
+    overrides: dict[str, Any], expected_fragment: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = {**_sample_pr(), **overrides}
+    code = pr_readiness.main(["455"], fetcher=lambda _r, _n: data)
+    out = capsys.readouterr().out
+    first_line = out.splitlines()[0]
+    assert code == 1
+    assert not first_line.startswith("READY:")
+    assert expected_fragment in first_line

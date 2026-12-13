@@ -181,6 +181,16 @@ def _verify_sweep(
     return 0 if result["ok"] else 1
 
 
+def _single_pr_exit_code(report: ReadinessReport, record: bool) -> int:
+    if report.ready or record:
+        return 0
+    if report.state == "MERGED":
+        return 2
+    if report.state == "CLOSED":
+        return 3
+    return 1
+
+
 def main(
     argv: list[str] | None = None,
     fetcher: Callable[[str, int], dict[str, Any]] = fetch_pr_data,
@@ -208,7 +218,7 @@ def main(
         print(json.dumps(asdict(report), indent=2) if args.as_json else format_markdown(report))
 
     if len(reports) == 1 and not args.combined:
-        return 0 if (reports[0].ready or args.record) else 1
+        return _single_pr_exit_code(reports[0], args.record)
 
     return _run_batch(args, reports, combine, ledger, ci_state)
 

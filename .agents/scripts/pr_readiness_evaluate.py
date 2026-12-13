@@ -45,6 +45,7 @@ class ReadinessReport:
     outstanding_gates: tuple[str, ...]
     reasons: tuple[str, ...]
     ready: bool
+    is_draft: bool = False
 
 
 def parse_pr_target(target: str, repo: str = DEFAULT_REPO) -> tuple[str, int]:
@@ -173,7 +174,12 @@ def evaluate_pr(
     pipeline_ok, pipeline_note = _pipeline_status(checks)
 
     state = str(data.get("state") or "UNKNOWN").upper()
-    outstanding, reasons = _outstanding_gates(review_verdict, cal_ok, pipeline_ok, pipeline_note, state)
+    is_draft = bool(data.get("isDraft"))
+    mergeable = str(data.get("mergeable") or "UNKNOWN").upper()
+    merge_state_status = str(data.get("mergeStateStatus") or "UNKNOWN").upper()
+    outstanding, reasons = _outstanding_gates(
+        review_verdict, cal_ok, pipeline_ok, pipeline_note, state, is_draft, mergeable, merge_state_status
+    )
 
     head_sha = str(data.get("headRefOid") or "")
     return ReadinessReport(
@@ -184,8 +190,8 @@ def evaluate_pr(
         base_ref=str(data.get("baseRefName") or ""),
         head_ref=str(data.get("headRefName") or ""),
         head_sha=head_sha,
-        mergeable=str(data.get("mergeable") or "UNKNOWN"),
-        merge_state_status=str(data.get("mergeStateStatus") or "UNKNOWN"),
+        mergeable=mergeable,
+        merge_state_status=merge_state_status,
         review_verdict=review_verdict,
         review_head_sha=review_head_sha,
         calibration_state=cal_state,
@@ -194,18 +200,43 @@ def evaluate_pr(
         outstanding_gates=tuple(outstanding),
         reasons=tuple(reasons),
         ready=not outstanding,
+        is_draft=is_draft,
     )
 
 
-def _outstanding_gates(
-    review_verdict: str, cal_ok: bool, pipeline_ok: bool, pipeline_note: str, state: str = "OPEN"
+def _state_and_mergeability_gates(
+    state: str, is_draft: bool, mergeable: str, merge_state_status: str
 ) -> tuple[list[str], list[str]]:
+    if state in CLOSED_OR_MERGED_STATES:
+        return ["state"], [f"PR is {state} (post-merge due)"]
     outstanding: list[str] = []
     reasons: list[str] = []
-
-    if state in CLOSED_OR_MERGED_STATES:
+    if state != "OPEN":
         outstanding.append("state")
-        reasons.append(f"PR is {state} (post-merge due)")
+        reasons.append(f"PR state is {state} — retry later" if state == "UNKNOWN" else f"PR state is {state}")
+    if is_draft:
+        outstanding.append("draft")
+        reasons.append("PR is draft")
+    if mergeable != "MERGEABLE" or merge_state_status != "CLEAN":
+        outstanding.append("mergeability")
+        if mergeable == "UNKNOWN" or merge_state_status == "UNKNOWN":
+            reasons.append(f"mergeability {mergeable}/{merge_state_status} — retry later")
+        else:
+            reasons.append(f"not cleanly mergeable ({mergeable}/{merge_state_status})")
+    return outstanding, reasons
+
+
+def _outstanding_gates(
+    review_verdict: str,
+    cal_ok: bool,
+    pipeline_ok: bool,
+    pipeline_note: str,
+    state: str = "OPEN",
+    is_draft: bool = False,
+    mergeable: str = "MERGEABLE",
+    merge_state_status: str = "CLEAN",
+) -> tuple[list[str], list[str]]:
+    outstanding, reasons = _state_and_mergeability_gates(state, is_draft, mergeable, merge_state_status)
 
     if review_verdict != "APPROVED":
         outstanding.append("consensus")
