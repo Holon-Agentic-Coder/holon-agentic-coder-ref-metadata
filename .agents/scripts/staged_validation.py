@@ -266,10 +266,6 @@ def run_dev_tool(repo: Path, tool_command: Sequence[str]) -> subprocess.Complete
         )
 
 
-def run_mypy(repo: Path, paths: Sequence[str]) -> subprocess.CompletedProcess[str]:
-    return run_dev_tool(repo, ["mypy", "--follow-imports=silent", *paths])
-
-
 def run_ty(repo: Path, paths: Sequence[str]) -> subprocess.CompletedProcess[str]:
     return run_dev_tool(repo, ["ty", "check", "--output-format", "concise", "--error-on-warning", *paths])
 
@@ -287,16 +283,12 @@ def checker_problems(repo: Path, python: Sequence[str], section: str, runner: Ty
     return lines or [f"{section} checker exited {done.returncode}"]
 
 
-def staged_type_problems(
-    repo: Path, paths: Sequence[str], runner: TypeRunner = run_mypy, ty_runner: TypeRunner = run_ty
-) -> list[str]:
-    # why: mypy and ty read the working tree, not the index; a partly staged file is checked as it stands on disk
+def staged_type_problems(repo: Path, paths: Sequence[str], runner: TypeRunner = run_ty) -> list[str]:
+    # why: ty reads the working tree, not the index; a partly staged file is checked as it stands on disk
     python = [path for path in paths if check_self_explaining.is_harness_python(path) and (repo / path).is_file()]
     if not python:
         return []
-    return checker_problems(repo, python, "[tool.mypy]", runner) + checker_problems(
-        repo, python, "[tool.ty.", ty_runner
-    )
+    return checker_problems(repo, python, "[tool.ty.", runner)
 
 
 def touches_beans(paths: Sequence[str]) -> bool:

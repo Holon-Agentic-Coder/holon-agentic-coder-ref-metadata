@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-10T22:25:23Z
-updated_at: 2026-12-13T14:13:55Z
+updated_at: 2026-12-13T15:29:04Z
 ---
 
 ## Notes
@@ -100,6 +100,11 @@ HAC home: the lint and typecheck tasks, CI workflow and typing ratchet tests of 
   [tool.ty] and word-bounded ty invocations while ignoring .ty_cache); verified static_typecheckers_configured=['mypy',
   'ty'] across holon-agentic-coder, holon-coherence, and holon-agentic-coder-ref-metadata (unit tests in
   tests/test_ecosystem_audit.py).
+- 2026-12-13T15:29:04Z: Harness mypy-retirement slice: removed mypy>=1.13 and [tool.mypy] from pyproject.toml (updated
+  uv.lock), removed mypy step from .github/workflows/test-hygiene.yml (and .github/workflows/README.md), removed
+  run_mypy from .agents/scripts/staged_validation.py (keeping run_ty blocking with --error-on-warning), and updated
+  tests/test_type_gate.py and .agents/invariants.yml so ty==1.4.0 is the sole blocking type checker in the harness; HAC
+  and Coherence mypy-retirement slices still remain.
 
 ## Acceptance
 

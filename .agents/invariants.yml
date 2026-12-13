@@ -73,9 +73,9 @@ invariants:
       - "workflow:.github/workflows/test-hygiene.yml#hygiene"
       - "test:tests/test_type_gate.py::test_a_function_without_a_return_annotation_is_reported"
       - "test:tests/test_type_gate.py::test_ruff_requires_a_return_type_on_every_function"
-      - "test:tests/test_type_gate.py::test_mypy_covers_the_harness_with_no_baseline"
-      - "test:tests/test_type_gate.py::test_hygiene_workflow_runs_mypy"
-      - "test:tests/test_type_gate.py::test_pre_commit_type_check_reports_mypy_errors_for_staged_harness_python"
+      - "test:tests/test_type_gate.py::test_ty_is_sole_type_checker_and_mypy_is_retired"
+      - "test:tests/test_type_gate.py::test_hygiene_workflow_runs_ty_only"
+      - "test:tests/test_type_gate.py::test_pre_commit_type_check_reports_ty_errors_for_staged_harness_python"
   - id: "shared-shell-helpers"
     agents_rules: []
     status: "enforced"
