@@ -11,6 +11,7 @@ from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import check_audit_log  # noqa: E402
 import check_beans  # noqa: E402
 import check_code_shape  # noqa: E402
 import check_failure_ledger  # noqa: E402
@@ -93,6 +94,7 @@ def staged_bean_problems(repo: Path, now: datetime) -> list[str]:
     audits = staged_blob(repo, AUDITS_PATH)
     if audits is not None:
         problems += check_beans.check_audits(audits, now)
+        problems += check_audit_log.check_audit_log(audits)
     return problems
 
 
