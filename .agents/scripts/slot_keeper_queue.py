@@ -2,17 +2,31 @@ from __future__ import annotations
 
 import json
 import shlex
+import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
-OpenPrFiles = Mapping[int, Sequence[str]] | Mapping[str, Mapping[int, Sequence[str]]]
+OpenPrFiles = (
+    Mapping[int, Sequence[str]] | Mapping[str, Mapping[int, Sequence[str]]] | Mapping[tuple[str, int], Sequence[str]]
+)
+OpenPrHeads = Mapping[str, Mapping[int, str]] | Mapping[tuple[str, int], str]
+MergedPrHeads = Mapping[str, Sequence[str]]
 
 FLOW_SCRIPT = "run_holon_flow.py"
 FLOW_SCRIPT_PATH = ".agents/skills/holon_flow/scripts/run_holon_flow.py"
 OPTIONS_WITH_VALUE = frozenset(
-    {"--target-worktree", "--agent", "--model", "--from-stage", "--checkpoint", "--bean", "--overlap-poll-seconds"}
+    {
+        "--target-worktree",
+        "--agent",
+        "--model",
+        "--from-stage",
+        "--checkpoint",
+        "--bean",
+        "--overlap-poll-seconds",
+        "--supersedes",
+    }
 )
 DEFAULT_CAP = 8
 DEFAULT_AGENT = "antigravity-agent"
@@ -21,6 +35,7 @@ DEFAULT_TARGET_WORKTREE = "apps/holon-agentic-coder/main"
 CLOSED_BEAN_STATUSES = frozenset({"completed", "scrapped"})
 TOUCH_SET_HEADING = "## Touch Set"
 STAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+HEARTBEAT_LIMIT_SECONDS = 120
 
 
 @dataclass(frozen=True)
@@ -47,11 +62,16 @@ class PassResult:
     cap: int
     launched: list[str] = field(default_factory=list)
     held: list[tuple[str, str]] = field(default_factory=list)
+    dropped: list[tuple[str, str]] = field(default_factory=list)
 
     def log_line(self) -> str:
         launched = ",".join(self.launched) or "-"
         held = " ".join(f"{bean}:{reason}" for bean, reason in self.held) or "-"
-        return f"{self.timestamp} live={self.live} cap={self.cap} launched={launched} held={held}"
+        line = f"{self.timestamp} live={self.live} cap={self.cap} launched={launched} held={held}"
+        if not self.dropped:
+            return line
+        dropped = " ".join(f"{bean}:{reason}" for bean, reason in self.dropped)
+        return f"{line} dropped={dropped}"
 
 
 @dataclass
@@ -64,6 +84,8 @@ class Environment:
     agent: str = DEFAULT_AGENT
     model: str = DEFAULT_MODEL
     cap: int = DEFAULT_CAP
+    open_pr_heads: Callable[[], OpenPrHeads] | None = None
+    merged_pr_heads: Callable[[], MergedPrHeads] | None = None
 
 
 def stamp(moment: datetime) -> str:
@@ -132,3 +154,40 @@ def flow_key(line: str) -> str | None:
 
 def live_flow_keys(lines: Iterable[str]) -> set[str]:
     return {key for key in map(flow_key, lines) if key}
+
+
+def append_log(path: Path, line: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as log:
+        log.write(line + "\n")
+
+
+def last_pass_time(log_path: Path) -> datetime | None:
+    if not log_path.exists():
+        return None
+    lines = [line for line in log_path.read_text().splitlines() if line.strip()]
+    if not lines:
+        return None
+    try:
+        return datetime.strptime(lines[-1].split()[0], STAMP_FORMAT).replace(tzinfo=UTC)
+    except ValueError:
+        return None
+
+
+def heartbeat_problem(log_path: Path, now: datetime) -> str | None:
+    last = last_pass_time(log_path)
+    if last is None:
+        return "slot keeper has never logged a pass"
+    silent = (now - last).total_seconds()
+    if silent > HEARTBEAT_LIMIT_SECONDS:
+        return f"slot keeper silent for {int(silent)}s (limit {HEARTBEAT_LIMIT_SECONDS}s), last pass {stamp(last)}"
+    return None
+
+
+def check_heartbeat(log_path: Path, alert_path: Path, now: datetime) -> int:
+    problem = heartbeat_problem(log_path, now)
+    if problem is None:
+        return 0
+    append_log(alert_path, f"{stamp(now)} {problem}")
+    print(problem, file=sys.stderr)
+    return 3

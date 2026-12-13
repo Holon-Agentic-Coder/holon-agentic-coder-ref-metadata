@@ -9,29 +9,36 @@ import sys
 import time
 import traceback
 from collections.abc import Callable
-from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from harness_shell import utc_now
 from slot_keeper_holds import (
     bean_status,
+    branch_matches_slug,
     checkpoint_path,
+    entry_slug,
     first_overlap,
     flow_argv,
     flow_files,
     flow_log_path,
+    fulfilled_reason,
     hold_reason,
     intent_failure,
     live_holders,
+    matching_own_prs,
     open_blocker,
     ordered,
+    origin_main_has_slug,
     parked_holders,
     paths_overlap,
     plan_touch_set,
     pull_request_holders,
     quota_resume_after,
+    repo_matches,
     scope_of,
     slug_of,
+    target_repo,
     touch_set_in_plan,
 )
 from slot_keeper_queue import (
@@ -42,14 +49,21 @@ from slot_keeper_queue import (
     DEFAULT_TARGET_WORKTREE,
     FLOW_SCRIPT,
     FLOW_SCRIPT_PATH,
+    HEARTBEAT_LIMIT_SECONDS,
     OPTIONS_WITH_VALUE,
     STAMP_FORMAT,
     TOUCH_SET_HEADING,
     Entry,
     Environment,
     Holder,
+    MergedPrHeads,
+    OpenPrHeads,
     PassResult,
+    append_log,
+    check_heartbeat,
     flow_key,
+    heartbeat_problem,
+    last_pass_time,
     live_flow_keys,
     parse_queue,
     read_queue,
@@ -70,23 +84,30 @@ __all__ = [
     "FLOW_SCRIPT_PATH",
     "HEARTBEAT_LIMIT_SECONDS",
     "Holder",
+    "MergedPrHeads",
     "OPTIONS_WITH_VALUE",
+    "OpenPrHeads",
     "PassResult",
     "STAMP_FORMAT",
     "TOUCH_SET_HEADING",
     "TRIGGER_POLL_SECONDS",
     "append_log",
     "bean_status",
+    "branch_matches_slug",
     "build_parser",
     "check_heartbeat",
     "checkpoint_path",
+    "entry_slug",
+    "fetch_merged_pr_heads",
     "fetch_open_pr_files",
+    "fetch_open_pr_heads",
     "first_overlap",
     "flow_argv",
     "flow_files",
     "flow_finished_since",
     "flow_key",
     "flow_log_path",
+    "fulfilled_reason",
     "heartbeat_problem",
     "hold_reason",
     "intent_failure",
@@ -97,8 +118,10 @@ __all__ = [
     "live_holders",
     "loop_forever",
     "main",
+    "matching_own_prs",
     "open_blocker",
     "ordered",
+    "origin_main_has_slug",
     "parked_holders",
     "parse_queue",
     "pass_once",
@@ -107,44 +130,51 @@ __all__ = [
     "pull_request_holders",
     "quota_resume_after",
     "read_queue",
+    "repo_matches",
     "run_pass",
     "scope_of",
     "slug_of",
     "stamp",
     "state_snapshot",
+    "target_repo",
     "touch_set_in_plan",
     "write_queue",
 ]
 
 
 DEFAULT_REPOS = ("Holon-Agentic-Coder/holon-agentic-coder", "Holon-Agentic-Coder/holon-coherence")
-HEARTBEAT_LIMIT_SECONDS = 120
 TRIGGER_POLL_SECONDS = 5
 
 
 def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult, list[Entry]]:
     live_keys = live_flow_keys(environment.process_lines())
     result = PassResult(stamp(environment.now()), len(live_keys), environment.cap)
-    reserved = live_holders(environment, live_keys)
-    parked = parked_holders(environment, entries, live_keys)
     pr_files = environment.open_pr_files()
+    pr_heads = environment.open_pr_heads() if environment.open_pr_heads else {}
+    merged_heads = environment.merged_pr_heads() if environment.merged_pr_heads else {}
+    active: list[Entry] = []
+    for entry in ordered(entries):
+        dropped = fulfilled_reason(environment.root, entry, merged_heads)
+        if dropped:
+            result.dropped.append((entry.bean, dropped))
+            continue
+        active.append(entry)
+    reserved = live_holders(environment, live_keys)
+    parked = parked_holders(environment, active, live_keys)
     remaining: list[Entry] = []
     launched_count = 0
-    for entry in ordered(entries):
+    for entry in active:
         own_parked = [holder for held_entry, holder in parked if held_entry is not entry]
-        reason = hold_reason(
-            environment,
-            entry,
-            live_keys,
-            launched_count,
-            [*reserved, *own_parked],
-            pull_request_holders(pr_files, entry),
-        )
+        own_prs = matching_own_prs(entry, entry_slug(environment.root, entry), pr_heads, environment.root)
+        pr_holders = pull_request_holders(pr_files, entry, own_prs=own_prs, root=environment.root)
+        reason = hold_reason(environment, entry, live_keys, launched_count, [*reserved, *own_parked], pr_holders)
         if reason:
             result.held.append((entry.bean, reason))
             remaining.append(entry)
             continue
-        environment.launch(flow_argv(environment, entry), environment.root, flow_log_path(environment, entry))
+        own_pr = own_prs[-1] if own_prs else None
+        argv = flow_argv(environment, entry, own_pr=own_pr)
+        environment.launch(argv, environment.root, flow_log_path(environment, entry))
         launched_count += 1
         result.launched.append(entry.bean)
         reserved.append(
@@ -172,29 +202,45 @@ def list_process_lines() -> list[str]:
     return output.stdout.splitlines()
 
 
+def _gh_pr_list(repo: str, state: str, fields: str) -> list[dict[str, Any]]:
+    output = subprocess.run(
+        ["gh", "pr", "list", "--repo", repo, "--state", state, "--limit", "100", "--json", fields],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+    if output.returncode != 0:
+        raise RuntimeError(f"gh pr list failed for {repo}: {output.stderr.strip()}")
+    return list(json.loads(output.stdout or "[]"))
+
+
 def fetch_open_pr_files() -> dict[str, dict[int, list[str]]]:
-    files: dict[str, dict[int, list[str]]] = {}
-    for repo in DEFAULT_REPOS:
-        output = subprocess.run(
-            ["gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", "100", "--json", "number,files"],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=120,
-        )
-        if output.returncode != 0:
-            raise RuntimeError(f"gh pr list failed for {repo}: {output.stderr.strip()}")
-        files[repo] = {
-            pull_request["number"]: [item["path"] for item in pull_request.get("files", [])]
-            for pull_request in json.loads(output.stdout or "[]")
+    return {
+        repo: {
+            pr["number"]: [item["path"] for item in pr.get("files", [])]
+            for pr in _gh_pr_list(repo, "open", "number,files")
         }
-    return files
+        for repo in DEFAULT_REPOS
+    }
 
 
-def append_log(path: Path, line: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a") as log:
-        log.write(line + "\n")
+def fetch_open_pr_heads() -> dict[str, dict[int, str]]:
+    return {
+        repo: {pr["number"]: str(pr.get("headRefName") or "") for pr in _gh_pr_list(repo, "open", "number,headRefName")}
+        for repo in DEFAULT_REPOS
+    }
+
+
+def fetch_merged_pr_heads() -> dict[str, list[str]]:
+    return {
+        repo: [
+            str(pr.get("headRefName") or "")
+            for pr in _gh_pr_list(repo, "merged", "headRefName,baseRefName")
+            if (pr.get("baseRefName") or "main") == "main"
+        ]
+        for repo in DEFAULT_REPOS
+    }
 
 
 def pass_once(environment: Environment, queue_path: Path, log_path: Path, dry_run: bool = False) -> PassResult:
@@ -209,37 +255,6 @@ def pass_once(environment: Environment, queue_path: Path, log_path: Path, dry_ru
         write_queue(queue_path, remaining)
     append_log(log_path, result.log_line())
     return result
-
-
-def last_pass_time(log_path: Path) -> datetime | None:
-    if not log_path.exists():
-        return None
-    lines = [line for line in log_path.read_text().splitlines() if line.strip()]
-    if not lines:
-        return None
-    try:
-        return datetime.strptime(lines[-1].split()[0], STAMP_FORMAT).replace(tzinfo=UTC)
-    except ValueError:
-        return None
-
-
-def heartbeat_problem(log_path: Path, now: datetime) -> str | None:
-    last = last_pass_time(log_path)
-    if last is None:
-        return "slot keeper has never logged a pass"
-    silent = (now - last).total_seconds()
-    if silent > HEARTBEAT_LIMIT_SECONDS:
-        return f"slot keeper silent for {int(silent)}s (limit {HEARTBEAT_LIMIT_SECONDS}s), last pass {stamp(last)}"
-    return None
-
-
-def check_heartbeat(log_path: Path, alert_path: Path, now: datetime) -> int:
-    problem = heartbeat_problem(log_path, now)
-    if problem is None:
-        return 0
-    append_log(alert_path, f"{stamp(now)} {problem}")
-    print(problem, file=sys.stderr)
-    return 3
 
 
 def state_snapshot(state_dir: Path) -> dict[str, float]:
@@ -307,6 +322,8 @@ def main(argv: list[str] | None = None) -> int:
         agent=args.agent,
         model=args.model,
         cap=args.cap,
+        open_pr_heads=fetch_open_pr_heads,
+        merged_pr_heads=fetch_merged_pr_heads,
     )
     run_one_pass = lambda: pass_once(environment, queue_path, log_path, args.dry_run)  # noqa: E731
     if args.loop_seconds:

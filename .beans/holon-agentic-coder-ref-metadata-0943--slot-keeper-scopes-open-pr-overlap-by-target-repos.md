@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0943
 title: "Slot keeper scopes open-PR overlap by target repository and skips fulfilled or own-PR queue entries"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - scheduling
   - slots
 created_at: 2026-12-13T13:41:26Z
-updated_at: 2026-12-13T13:42:00Z
+updated_at: 2026-12-13T13:58:47Z
 ---
 
 ## Notes
@@ -39,13 +39,26 @@ updated_at: 2026-12-13T13:42:00Z
 
 ## Acceptance
 
-- [ ] `fetch_open_pr_files` and `pull_request_holders` scope open-PR overlap checks strictly to the repository matching
+- [x] `fetch_open_pr_files` and `pull_request_holders` scope open-PR overlap checks strictly to the repository matching
       `entry.target_worktree`, keying PRs by `(repo, number)` so PR numbers never collide across repositories.
-- [ ] Queue entries whose bean status is `completed`/`scrapped` or whose intent slug already has a merged PR on the
+- [x] Queue entries whose bean status is `completed`/`scrapped` or whose intent slug already has a merged PR on the
       target repository's `origin/main` are skipped and dropped from the queue rather than launched.
-- [ ] When `entry.own_pr` is omitted, an open PR whose head branch matches the entry's slug is recognised as `own_pr`
+- [x] When `entry.own_pr` is omitted, an open PR whose head branch matches the entry's slug is recognised as `own_pr`
       rather than causing a self-overlap hold or Stage 3 refusal.
-- [ ] Tests under `tests/` cover cross-repo PR non-interference (same path and same PR number in different repos),
+- [x] Tests under `tests/` cover cross-repo PR non-interference (same path and same PR number in different repos),
       dropping fulfilled entries, and `own_pr` auto-detection under `uv run pytest`.
 
 ## Resolution
+
+- Completed on `2026-12-13T13:58:47Z` (building on `8a46129`):
+  - `.agents/scripts/slot_keeper_holds.py`: added `target_repo`, `repo_matches`, and tuple `(repo, number)` support in
+    `pull_request_holders`; added `entry_slug`, `branch_matches_slug`, `matching_own_prs`, `origin_main_has_slug`, and
+    `fulfilled_reason` (`completed`/`scrapped` bean status, merged GitHub PR head, or `origin/main` intent/plan);
+    forwarded `own_pr` via `--supersedes` in `flow_argv`.
+  - `.agents/scripts/slot_keeper_queue.py` and `.agents/scripts/slot_keeper.py`: added `fetch_open_pr_heads`,
+    `fetch_merged_pr_heads`, `Environment.open_pr_heads`/`merged_pr_heads` (preserving backward compatibility),
+    `PassResult.dropped`, and `--supersedes` in `OPTIONS_WITH_VALUE`; `run_pass` drops fulfilled entries before
+    `parked_holders` and resolves `own_pr` per target repo.
+  - `tests/test_slot_keeper.py`: verified tuple-keyed cross-repo PR non-interference, dropping fulfilled entries (bean
+    status, merged PRs, and local `origin/main`), and `own_pr` auto-detection with `--supersedes`
+    (`uv run pytest tests/test_slot_keeper.py`: 27 passed).
