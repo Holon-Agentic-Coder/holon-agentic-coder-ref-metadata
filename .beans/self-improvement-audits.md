@@ -5,6 +5,60 @@ first.
 
 ## Entries
 
+### 2026-12-13T21:45:48Z — Fifth-Merge Audit (`holon-agentic-coder` + `holon-coherence` + harness)
+
+- **Trigger:** fifth merge (`2026-12-13` UTC). Since the `2026-12-13T13:42:31Z` entry, HAC `#801`–`#804`, `#806`–`#808`
+  and COH `#185`, `#186` merged (9). Measured at `HAC #808` (`b20be12b1`), `COH #186` (`8ca090809`), and `harness HEAD`
+  (`1361b959b`). Last merged at this entry: `HAC #808`, `COH #186`. The count of five restarts here.
+- **Evidence weighed:**
+  `ecosystem_audit.py --repo apps/holon-agentic-coder --repo apps/holon-coherence --repo . --ref HEAD --baseline todo/ecosystem-baseline-hac.json --out-dir docs --snapshot-dir todo`
+  (`todo/ecosystem-audit-report-2026-12-13T21-41-32Z.json`); 17 window flow runs across 13 slugs since
+  `2026-12-13T13:37:52Z`, `.subagent/flow_runs.jsonl`, `todo/slot-keeper.log`, `.agents/ledger/batch-readiness.jsonl`;
+  `gh` PR and merge-queue timelines; `.agents/skills/ecosystem_audit/scripts/gh_ci_fetch.py`,
+  `.agents/scripts/check_slot_utilisation.py`, `.agents/skills/holon_flow/scripts/run_holon_flow.py`;
+  `CF-0219`–`CF-0223`.
+- **Headline:** `mypy` is now retired across all 3 repositories (`HAC #806`, `COH #186`, harness `b9ad8920`) with
+  `ty==1.4.0` as the sole blocking type checker (`check_ty_pins.py` green), and HAC `>350L` modules fell `9 -> 6`
+  (`#802`/`#803`) while harness `noqa` fell `92 -> 11`. `slot_keeper` kept local 2-slot utilisation at `98.8%`
+  (`15.95 / 16.14` local slot-hours, only `3` empty min) and HAC/COH merge queues stayed fast (`12.4 min` / `6.2 min`
+  median, `0` ejections). However: (1) `verify:batch-readiness` held live flow slots for `484.5 s` median (`666.9 s`
+  max) across 5 flows (~40.5 slot-min); (2) `gh_ci_fetch.py` GraphQL `CI_QUERY` hit
+  `Resource limits for this query exceeded.` on HAC and Coherence, leaving
+  `flake_rate`/`patch_to_verdict_seconds_median` `NOT_MEASURED`; (3) `check_slot_utilisation` measured `idle_slot_h`
+  against hardcoded cap `8` (`75.3%` artifact) instead of local `cap=2`; (4) `CF-0222` (`.holon/` heartbeat mutation,
+  fixed in `c22df56`) and `CF-0223` (`helpers.py` scope) halted 3 flows; and `run_holon_flow.py` grew to
+  `2,018 LOC / CC=157`.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-13T21-41-32Z.md](../docs/ecosystem-audit-report-2026-12-13T21-41-32Z.md).
+  - HAC mean **9.16** (`+0.01`): Clean code `+0.1` (`ty` sole gate), Resilience `+0.1`, Security `+0.1`, Verification
+    `-0.1` (`gh` GraphQL limit), Loop `-0.1` (`verify:batch-readiness` slot holds & `CF-0222`/`CF-0223` halts);
+    Modularity `=` (`>350L` `9 -> 6`, stale `14 -> 17`, `ratchet_wrappers` `111 -> 113`).
+  - Coherence mean **9.33** (`+0.01`): Clean code `+0.1` (`mypy` retired), Observability `+0.1`
+    (`chrono_bad=0, chrono_hist=16`), Verification `-0.1` (`gh` GraphQL limit).
+  - Harness mean **7.99** (`+0.10`): Modularity `-0.1` (`run_holon_flow.py` `1,431 -> 2,018L`), Clean code `+0.1` (`ty`
+    sole gate), Extensibility `+0.1`, Verification `+0.2` (`flake_rate=0.0` / `28.0s`), Resilience `+0.2` (`c22df56` +
+    `CF-0219`), Security `+0.1`, Self-improvement `+0.2`, Loop `+0.4` (`98.8%` local 2-slot utilisation).
+- **Slice economics:** EV per slot-hour HAC `34.628` (normalised `0.614`; was `35.884`), COH `2.683` (normalised
+  `1.659`; was `2.746`). Halt rate HAC `0.396` (wrapper `0.344`, ledger `0.150`), COH `0.313` (wrapper `0.226`, ledger
+  `0.123`). Merge-queue median HAC `12.4 min` (`n=7`, `0` ejections), COH `6.2 min` (`n=2`, `0` ejections).
+- **Timing summary (since `2026-12-13T13:37:52Z`; count / median / longest):** pre-flight ok `15 / 29.1s / 52.2s`,
+  stopped `2 / 0.9s / 1.4s`; S1 ok `12 / 8.2s / 65.6s`, failed `1 / 0.0s / 0.0s`; S2 ok `12 / 531.1s / 1054.4s`, failed
+  `1 / 207.4s / 207.4s`; S3 ok `8 / 2565.8s / 3504.4s`, failed `5 / 1440.9s / 6584.2s` (tests `10 / 303.1s / 3718.1s`);
+  S4 approved `7 / 676.3s / 1171.7s`, failed `2 / 1506.8s / 1591.9s` (review turns `8 / 543.0s / 864.0s`, resolver
+  `3 / 454.2s / 1004.3s`); S5 calibrate `7 / 242.3s / 250.2s`; CI wait `6 / 98.4s / 146.4s` (COH `16.1s`); verify
+  `7 / 3.5s / 3.7s`; `verify:batch-readiness` `5 / 484.5s / 666.9s`.
+- **Beans created:**
+  - `0948` (high): `gh_ci_fetch.py` GraphQL `CI_QUERY` exceeds resource limits on HAC and Coherence, leaving
+    `flake_rate`/`patch_to_verdict_seconds_median` `NOT_MEASURED` (HAC home:
+    `apps/sandbox-executor/src/sandbox_executor/audit/`).
+  - `0949` (normal): `check_slot_utilisation.py` measures `idle_slot_h` against hardcoded cap `8` instead of effective
+    runtime cap `2`/`8` (HAC home: `apps/sandbox-executor/src/sandbox_executor/flow/launcher/` + `holon status`).
+  - `0950` (high): `run_holon_flow.py` holds live flow slot during `verify:batch-readiness` (`484.5 s` median) after
+    Stage 5 completes (HAC home: `apps/sandbox-executor/src/sandbox_executor/flow/launcher/`).
+- **Open beans confirmed:** `0894` (`run_holon_flow.py` `2,018L / CC=157`), `0746` (`review_ensemble.py` `925L` blocking
+  `0945`), `0537` (HAC stale overrides `14 -> 17`), `0636` (pending fragments `1,380 / 357`), `0927` (PR `#809`
+  `CF-0223`, `v2` running), `0904` (running).
+
 ### 2026-12-13T13:42:31Z — Session-Start Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
 - **Trigger:** session start (`2026-12-13` UTC). Since the `2026-12-10T23:21:52Z` entry, HAC `#790`–`#795`,
