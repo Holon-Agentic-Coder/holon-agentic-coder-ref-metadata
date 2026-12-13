@@ -1,14 +1,14 @@
 ---
 # holon-agentic-coder-ref-metadata-0838
 title: "Flow driver records the batch readiness row itself when two or more PRs in one target are ready (CF-0162)"
-status: todo
+status: completed
 type: task
 priority: high
 tags:
   - harness
   - merge
 created_at: 2026-12-08T12:44:13Z
-updated_at: 2026-12-08T12:44:13Z
+updated_at: 2026-12-13T14:50:04Z
 ---
 
 ## Notes
@@ -49,11 +49,18 @@ worktree.
 
 ## Acceptance
 
-- When a flow's `verify` step passes and at least one other ready PR is open in the same target, a new row for the whole
-  ready set is appended to `.agents/ledger/batch-readiness.jsonl` with no coordinator action.
-- The driver's final report carries the batch verdict line.
-- With no other ready PR the step is skipped and logged as skipped.
-- `uv run pytest` covers: two ready PRs (row written), one ready PR (skipped), a failing combined check (`not-ready` row
-  and a non-ready report).
+- [x] When a flow's `verify` step passes and at least one other ready PR is open in the same target, a new row for the
+      whole ready set is appended to `.agents/ledger/batch-readiness.jsonl` with no coordinator action.
+- [x] The driver's final report carries the batch verdict line.
+- [x] With no other ready PR the step is skipped and logged as skipped.
+- [x] `uv run pytest` covers: two ready PRs (row written), one ready PR (skipped), a failing combined check (`not-ready`
+      row and a non-ready report).
 
 ## Resolution
+
+- Added `.agents/skills/holon_flow/scripts/flow_batch_readiness.py` (`record_batch_readiness`) reusing
+  `pr_readiness.check_batch` and `batch_ledger.append` in a scratch worktree without touching any `main` worktree.
+- Wired `verify:batch-readiness` into `.agents/skills/holon_flow/scripts/run_holon_flow.py`, surfacing
+  `batch_readiness_status`, `batch_readiness_verdict`, `batch_readiness_prs`, and non-ready `next_action` in
+  `build_flow_state`, documented it in `.agents/skills/holon_flow/SKILL.md`, and added unit tests in
+  `tests/test_flow_batch_readiness.py`.

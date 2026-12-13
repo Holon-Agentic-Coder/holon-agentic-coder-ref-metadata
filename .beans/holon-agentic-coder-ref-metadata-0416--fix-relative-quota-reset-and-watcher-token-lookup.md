@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0416
 title: "Fix relative quota reset tail scanning, seconds parsing, and watcher keychain lookup"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - credentials
   - reliability
 created_at: 2026-11-24T11:05:00Z
-updated_at: 2026-12-13T14:40:29Z
+updated_at: 2026-12-13T14:50:04Z
 ---
 
 ## Why
@@ -69,3 +69,10 @@ and `tests/`.
   alongside claude-agent, and matches spend/spending limit and QUOTA_EXHAUSTED in LIMIT_RE (tested in
   tests/test_watch_limits.py). Remaining item not touched here: updating run_holon_flow.py parse_limit_reset to
   tail-scan (QUOTA_SCAN_TAIL_LINES) and pick the last match.
+
+## Resolution
+
+- Completed the remaining `run_holon_flow.py` item: `parse_limit_reset` and `parse_relative_limit_reset` now delegate to
+  `flow_quota_parse.parse_quota_reset` and `parse_relative_quota_reset`, scanning only the last `QUOTA_SCAN_TAIL_LINES`
+  (200) lines and picking the last matching reset expression (tested in
+  `tests/test_flow_quota.py::test_parse_limit_reset_scans_only_tail_and_picks_last_match`).

@@ -3,18 +3,23 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import os
 import re
+import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 HARNESS_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(HARNESS_ROOT / ".agents" / "skills" / "holon_flow" / "scripts"))
 
+import check_slot_utilisation  # noqa: E402
 import intent_coverage  # noqa: E402
 from harness_shell import git_stdout  # noqa: E402
 from launch_readiness_paths import intent_files  # noqa: E402
 from launch_readiness_resume import resume_refusal_lines  # noqa: E402
+
+_DEFAULT_PROCESS_LISTER = check_slot_utilisation.list_process_lines
 
 CHECKED_ITEM = re.compile(r"^\s*[-*]\s+\[[xX]\]\s+")
 UNCHECKED_ITEM = re.compile(r"^\s*[-*]\s+\[\s\]\s+(.*\S)\s*$")
@@ -228,6 +233,35 @@ def bean_refusals(intent_path: Path, bean_id: str, root: Path = HARNESS_ROOT) ->
     ]
 
 
+def _other_process_lines() -> list[str]:
+    if check_slot_utilisation.list_process_lines is not _DEFAULT_PROCESS_LISTER:
+        return check_slot_utilisation.list_process_lines()
+    output = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True, check=False)
+    excluded = {os.getpid(), os.getppid()}
+    lines: list[str] = []
+    for raw in output.stdout.splitlines():
+        parts = raw.strip().split(None, 1)
+        if len(parts) == 2 and parts[0].isdigit() and int(parts[0]) in excluded:
+            continue
+        if len(parts) == 2:
+            lines.append(parts[1])
+    return lines
+
+
+def launch_admission_refusal(
+    candidate_intent: str | Path | None = None,
+    *,
+    cap: int | None = None,
+    process_lines: Iterable[str] | None = None,
+) -> str | None:
+    lines = list(process_lines) if process_lines is not None else _other_process_lines()
+    live = check_slot_utilisation.live_flow_keys(lines)
+    resolved_cap = check_slot_utilisation.DEFAULT_CAP if cap is None else cap
+    candidate = str(candidate_intent) if candidate_intent else None
+    decision = check_slot_utilisation.check_launch_admission(live, candidate, cap=resolved_cap)
+    return None if decision.admitted else decision.reason
+
+
 def extra_readiness_lines(
     args: argparse.Namespace,
     intent: Mapping[str, object] | None,
@@ -235,6 +269,10 @@ def extra_readiness_lines(
     root: Path = HARNESS_ROOT,
 ) -> list[str]:
     advisory_lines(intent, repo_dir, args.bean, root)
-    return resume_refusal_lines(
+    refusals = resume_refusal_lines(
         repo_dir, intent, args.from_stage, args.confirm_adopt_plan, args.retire_plan, args.check_prettier
     )
+    if getattr(args, "check_launch_cap", False) and (cap_refusal := launch_admission_refusal(args.intent)):
+        print(cap_refusal)
+        refusals.append(cap_refusal)
+    return refusals

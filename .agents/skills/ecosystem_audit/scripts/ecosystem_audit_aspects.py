@@ -119,6 +119,17 @@ def slow_improvement_note(slow: dict[str, Any]) -> str:
     return f"slow_improvements={count} ({', '.join(labels[:5])})"
 
 
+def idle_slot_note(agent_loop: dict[str, Any]) -> str:
+    su = agent_loop.get("slot_utilisation") or {}
+    if su.get("status") != "MEASURED":
+        return "idle_slot_h=NOT_MEASURED"
+    return (
+        f"idle_slot_h={format_num(su.get('idle_slot_hours'))}/{format_num(su.get('total_slot_hours'))} "
+        f"({format_num(su.get('idle_share_pct'), '%')}, empty_min={format_num(su.get('all_empty_minutes'))}, "
+        f"over_cap_min={format_num(su.get('over_cap_minutes'))})"
+    )
+
+
 def _tokens_label(kn: dict[str, Any]) -> str:
     tokens_med = kn.get("tokens_median")
     tokens_measured = int(kn.get("tokens_measured_count") or 0)
@@ -225,7 +236,7 @@ def build_aspect_summary(repo_result: dict[str, Any]) -> list[dict[str, str]]:
             f"hot_files={len(gh['hot_files'])}, {cal_note}, {size_cal_note}, {pass_note}, "
             f"{slow_improvement_note(al.get('slow_improvement_flags') or {})}"
         ),
-        f"{eff_note}; {tool_fail_note}; {slot_note}; compaction_loss=NOT_MEASURED",
+        f"{eff_note}; {tool_fail_note}; {slot_note}; {idle_slot_note(al)}; compaction_loss=NOT_MEASURED",
     ]
     return [
         {"aspect": title, "signals": signal, "target": f"{TARGET_SCORE}+ (advisory, not enforced)"}

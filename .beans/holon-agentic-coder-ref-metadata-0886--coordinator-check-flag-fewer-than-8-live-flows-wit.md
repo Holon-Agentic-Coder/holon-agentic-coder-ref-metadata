@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0886
 title: "Coordinator check: flag fewer than 8 live flows with no drafter running"
-status: todo
+status: completed
 type: task
 priority: high
 created_at: 2026-12-10T00:13:22Z
-updated_at: 2026-12-13T14:20:37Z
+updated_at: 2026-12-13T14:50:04Z
 ---
 
 ## Notes
@@ -60,11 +60,20 @@ updated_at: 2026-12-13T14:20:37Z
 - [x] A test under tests/ covers the flagged and the clean case.
 - [x] The merges-never-hold-slots entry in .agents/invariants.yml becomes enforced and names the check.
 
-- [ ] Idle slot-hours (slot-hours with fewer than 8 live flows while beans were ready) and ready-intent merge waits are
+- [x] Idle slot-hours (slot-hours with fewer than 8 live flows while beans were ready) and ready-intent merge waits are
       measured from the flow logs or bean_progress and reported by the ecosystem audit under Aspect 12.
 - [x] The audit runs the harness repository as an extra target (`--repo <harness root> --ref HEAD`) and the report
       carries a third column for it.
-- [ ] A launch that would make a ninth live flow is refused with a reason line (wrapper or launch_readiness), with a
+- [x] A launch that would make a ninth live flow is refused with a reason line (wrapper or launch_readiness), with a
       test for the refused and the admitted case (CF-0187).
 
 ## Resolution
+
+- Wired `check_slot_utilisation.measure_idle_slot_hours` into
+  `.agents/skills/ecosystem_audit/scripts/flow_log_signals.py`, `measure_agent_loop.py`, `ecosystem_audit_aspects.py`
+  (Aspect 12 `idle_slot_h=...`), and `ecosystem_audit_report.py` (`Idle slot-hours (window)` row), with unit coverage in
+  `tests/test_ecosystem_audit_slice_economics.py`.
+- Wired `check_launch_admission` into `.agents/scripts/launch_readiness_checks.py` (`launch_admission_refusal`),
+  `.agents/scripts/launch_readiness.py` (`--check-launch-cap`, `<= 350` lines),
+  `.agents/skills/holon_flow/scripts/run_holon_flow.py` (`preflight:launch-cap`), and `.agents/scripts/make_brief.py`
+  (`WRAPPER_CHECKS`), with refused and admitted unit tests in `tests/test_check_slot_utilisation.py`.

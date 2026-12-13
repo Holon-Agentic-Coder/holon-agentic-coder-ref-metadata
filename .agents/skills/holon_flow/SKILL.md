@@ -378,6 +378,14 @@ read fails closed. The base is the intent's `target_branch` (a decomposed child'
 naming the open `critical` bean for the red base (`--main-red-fix` is a hidden deprecated alias kept for resumes of
 flows launched before the rename). Park refused flows; resume them once the base is green.
 
+Pre-flight also runs `preflight:launch-cap` (refusing exit 2 when 8 live flows are already running, CF-0187) and
+`preflight:quota` (`scripts/flow_quota.py`, exit 2, skipped on `--dry-run`, `--skip-preflight`,
+`--from-stage calibrate`, or non-quota flows such as `pi-agent` with `HOLON_LOCAL_LLM=1`): it checks any active quota
+marker under `~/.holon/quota-markers/` first and refuses without probing until the reset passes, else runs a one-turn
+runner probe (`holon doctor --json`) and refuses on quota exhaustion while recording the marker. During a flow,
+`limit-wait` waits only when the reset is within `HOLON_LIMIT_WAIT_MAX_SECONDS` (default 60 min); longer resets record
+the marker and exit 3 asking for the maintainer's runner decision.
+
 ### Push notifications (ntfy.sh)
 
 `scripts/run_holon_flow.py` sends **one** push notification, and only when calibration is done: the flow exited cleanly
@@ -393,13 +401,17 @@ while, so they carry only the intent slug and the PR number (no URL or repositor
 
 0. **Wrapper gate and state file**: `run_holon_flow.py` itself exits non-zero when the flow exits 0 but the PR is
    missing, the calibration report is absent from the PR diff, or the PR is CONFLICTING/DIRTY, and waits (bounded, 45
-   min, via `gh pr checks`) for pending checks before reporting success. It writes `.subagent/flow_<slug>_state.json`
-   itself at the end (status, PR number/url, stage reached, consensus, calibration EV when logged, merge state, next
-   action, `log_path`, and `steps`: wrapper step timings with UTC start/end and elapsed seconds for pre-flight and its
-   worktree, prerequisites and auth-env parts, each `holon-run`, each engine stage, overlap and limit waits, and verify;
-   the same start/end lines are in the log); the driver only reads it and may add fields. A merged PR is a clean finish.
-   Dry runs skip all of this. A "spend limit" message is a quota error: with no reset time the wrapper steps down the
-   ladder, with a named reset it waits.
+   min, via `gh pr checks`) for pending checks before reporting success. Once `verify` passes on an open PR,
+   `verify:batch-readiness` (`scripts/flow_batch_readiness.py`) checks for other ready open PRs in the same target and,
+   when at least one exists, runs `pr_readiness.check_batch` in a scratch worktree to append the `BATCH READY:` or
+   `batch not ready:` row to `.agents/ledger/batch-readiness.jsonl` and record `batch_readiness_verdict` in the state
+   file (skipping when no other ready PR exists). It writes `.subagent/flow_<slug>_state.json` itself at the end
+   (status, PR number/url, stage reached, consensus, calibration EV when logged, merge state, next action, `log_path`,
+   and `steps`: wrapper step timings with UTC start/end and elapsed seconds for pre-flight and its worktree,
+   prerequisites and auth-env parts, each `holon-run`, each engine stage, overlap and limit waits, and verify; the same
+   start/end lines are in the log); the driver only reads it and may add fields. A merged PR is a clean finish. Dry runs
+   skip all of this. A "spend limit" message is a quota error: with no reset time the wrapper steps down the ladder,
+   with a named reset it waits (within the 60-minute `limit-wait` bound).
 1. **Write State Artifact**: Record completion summary to `.subagent/flow_<slug>_state.json`:
 
    ```json

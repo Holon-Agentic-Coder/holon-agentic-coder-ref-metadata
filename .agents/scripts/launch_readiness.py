@@ -12,7 +12,12 @@ sys.path.insert(0, str(HARNESS_ROOT / ".agents" / "skills" / "holon_flow" / "scr
 
 import intent_coverage  # noqa: E402
 from launch_readiness_assumptions import assumption_schema_refusal  # noqa: E402
-from launch_readiness_checks import bean_refusals, extra_readiness_lines, maintainer_only_acceptance_refusal  # noqa: E402
+from launch_readiness_checks import (  # noqa: E402
+    bean_refusals,
+    extra_readiness_lines,
+    launch_admission_refusal,
+    maintainer_only_acceptance_refusal,
+)
 from launch_readiness_companions import companion_report  # noqa: E402
 from launch_readiness_compatibility import compatibility_refusal  # noqa: E402
 from launch_readiness_holders import (  # noqa: E402
@@ -104,6 +109,7 @@ __all__ = [
     "assumption_schema_refusal",
     "companion_report",
     "compatibility_refusal",
+    "launch_admission_refusal",
     "maintainer_only_acceptance_refusal",
 ]
 
@@ -238,6 +244,7 @@ def _argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--confirm-adopt-plan", action="store_true", help="Confirm adopting newest complete plan.")
     parser.add_argument("--retire-plan", action="append", default=[], help="Plan branch to retire before plan resume.")
     parser.add_argument("--check-prettier", action="store_true", help="Check plans/executions with pinned Prettier.")
+    parser.add_argument("--check-launch-cap", action="store_true", help="Refuse when 8 live flows are running.")
     return parser
 
 
@@ -305,8 +312,8 @@ def _initial_refusals(args: argparse.Namespace) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = _argument_parser()
     args = parser.parse_args(argv)
-    if args.intent is None and not args.files and not args.check_prettier:
-        parser.error("give --files, --intent or --check-prettier")
+    if args.intent is None and not args.files and not args.check_prettier and not args.check_launch_cap:
+        parser.error("give --files, --intent, --check-prettier or --check-launch-cap")
     if args.bean and args.intent is None:
         parser.error("--bean needs --intent")
     refusals = _initial_refusals(args)

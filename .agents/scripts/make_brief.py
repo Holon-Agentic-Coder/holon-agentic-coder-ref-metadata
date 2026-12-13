@@ -51,6 +51,10 @@ WRAPPER_CHECKS = {
     "intents row scope",
     "prettier_check_refusal": "checks the flow's own plans/ and executions/ files with the target's pinned Prettier "
     "after Stage 2 and Stage 3",
+    "launch_admission_refusal": "refuses when 8 live flows are already running (cap=8, CF-0187) or the same intent is "
+    "already live",
+    "quota_probe_refusal": "honours any active quota marker under ~/.holon/ without probing, else runs a one-turn "
+    "runner probe and refuses when quota is exhausted",
     "launch_refusal": "the intent scope shares no file with an open pull request, local flow or parked checkpoint "
     "(new launches and pre-review resumes)",
     "reserved_path_refusal": "neither the intent scope nor its prototype patch touches a maintainer-reserved path in "

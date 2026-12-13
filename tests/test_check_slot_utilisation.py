@@ -151,3 +151,54 @@ def test_measure_idle_slot_hours_from_flow_logs(tmp_path: Path) -> None:
     assert metrics.all_empty_minutes == 29
     assert metrics.under_cap_minutes == 60
     assert metrics.over_cap_minutes == 0
+
+
+def test_launch_admission_wired_into_launch_readiness_and_run_flow(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    flow_scripts = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
+    if str(flow_scripts) not in sys.path:
+        sys.path.insert(0, str(flow_scripts))
+    import launch_readiness
+    import run_holon_flow
+
+    eight = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(8)]
+    seven = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(7)]
+
+    assert launch_readiness.launch_admission_refusal("todo/intent-0999-new.json", process_lines=eight) is not None
+    assert launch_readiness.launch_admission_refusal("todo/intent-0999-new.json", process_lines=seven) is None
+
+    monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: eight)
+    assert launch_readiness.main(["--repo", "owner/target", "--check-launch-cap"]) == 1
+    assert "Refusing launch: 8/8 live flows already running" in capsys.readouterr().out
+
+    monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: seven)
+    assert launch_readiness.main(["--repo", "owner/target", "--check-launch-cap"]) == 0
+    capsys.readouterr()
+
+    intent = tmp_path / "intent.json"
+    intent.write_text(json.dumps({"slug": "demo", "goal": "g", "scope": ["src/a.py (new)"]}))
+    worktree = tmp_path / "flow-demo"
+    (worktree / ".git").mkdir(parents=True)
+    executed: list[list[str]] = []
+
+    monkeypatch.setattr(run_holon_flow, "launch_admission_refusal", launch_readiness.launch_admission_refusal)
+    monkeypatch.setattr(run_holon_flow, "launch_refusal", lambda *a, **k: None)
+    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda *a, **k: None)
+    monkeypatch.setattr(run_holon_flow, "run_prerequisites_check", lambda w: None)
+    monkeypatch.setattr(run_holon_flow, "build_flow_env", lambda agent: {})
+    monkeypatch.setattr(run_holon_flow, "verify_pr_and_calibration", lambda *a, **k: {"ok": True, "problems": []})
+    def fake_exec(cmd: list[str], **k: object) -> tuple[int, str]:
+        executed.append(cmd)
+        return (0, "")
+
+    monkeypatch.setattr(run_holon_flow, "execute_flow_process", fake_exec)
+
+    monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: eight)
+    assert run_holon_flow.run_flow(intent, worktree, "claude-agent", "claude-opus-5-5") == 2
+    assert executed == []
+    assert "Refusing launch: 8/8 live flows already running" in capsys.readouterr().err
+
+    monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: seven)
+    assert run_holon_flow.run_flow(intent, worktree, "claude-agent", "claude-opus-5-5") == 0
+    assert len(executed) == 1

@@ -107,6 +107,13 @@ def _slow_improvements_cell(repo: dict[str, Any]) -> str:
     return str(slow.get("flagged_count", 0))
 
 
+def _idle_slot_hours_cell(repo: dict[str, Any]) -> str:
+    su = repo["agent_loop"].get("slot_utilisation") or {}
+    if su.get("status") != "MEASURED":
+        return "NOT_MEASURED"
+    return f"{su['idle_slot_hours']}/{su['total_slot_hours']} ({su['idle_share_pct']}%)"
+
+
 def _render_slow_improvement_flags(repos: list[dict[str, Any]]) -> list[str]:
     entries: list[str] = []
     for repo in repos:
@@ -202,6 +209,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         ("CI flake rate", _flake_rate_cell),
         ("Patch-to-verdict latency (median)", _patch_to_verdict_cell),
         ("Slow improvements (>2 attempts, small increments)", _slow_improvements_cell),
+        ("Idle slot-hours (window)", _idle_slot_hours_cell),
         ("Tool-call failure rate (measured/total executions)", tool_call_failure_cell),
         (
             "Reverts in window",

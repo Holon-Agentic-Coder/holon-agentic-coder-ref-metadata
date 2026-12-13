@@ -6,7 +6,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from gh_ci_verification import measure_ci_verification
+from flow_log_signals import slot_utilisation_metrics  # noqa: E402
+from gh_ci_verification import measure_ci_verification  # noqa: E402
 from gh_pr_timeline import GhRunner, run_gh
 from held_out_benchmark import (
     PASS_AT_ONE_METRIC,
@@ -152,6 +153,7 @@ def measure_agent_loop(
     harness = inspect_harness_ledger(harness_root)
     held_out = measure_held_out_pass_at_1(worktree, commit_sha, benchmark_runner, benchmark_entrypoint)
     slice_economics = measure_slice_economics(worktree, git_dir, harness_root, window_since=window_since)
+    slot_utilisation = slot_utilisation_metrics(harness_root, window_since)
     ci_verification = measure_ci_verification(origin_repo(git_dir), run_limit=window, runner=gh_runner)
     has_harness = harness_root is not None and (harness_root / ".subagent").is_dir()
     slow_flags = build_slow_improvement_flags(
@@ -163,6 +165,8 @@ def measure_agent_loop(
         **slice_economics["not_measured"],
         **_ci_not_measured(ci_verification),
     }
+    if slot_utilisation.get("status") != "MEASURED":
+        not_measured["idle_slot_hours"] = f"NOT_MEASURED: {slot_utilisation.get('reason', 'unavailable')}"
     if not knowledge.get("present") or knowledge.get("tool_call_failure_rate") is None:
         tool_total = int(knowledge.get("tool_call_total_count") or 0)
         tool_measured = int(knowledge.get("tool_call_measured_count") or 0)
@@ -190,6 +194,7 @@ def measure_agent_loop(
         "harness_failure_ledger": harness,
         "held_out_benchmark": held_out,
         "slice_economics": slice_economics,
+        "slot_utilisation": slot_utilisation,
         "ci_verification": ci_verification,
         "slow_improvement_flags": slow_flags,
         "not_measured": not_measured,

@@ -22,11 +22,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
 from flow_base_ci import base_ci_refusal, flow_base_branch, starting_base_sha_for_worktree  # noqa: E402
+from flow_batch_readiness import record_batch_readiness  # noqa: E402
 from flow_env import AuthRouteMissing, build_flow_env  # noqa: E402
 from flow_failure import CODE_HALT_MESSAGE, exit_failure_text, is_code_halt  # noqa: E402
 from flow_fallback import resolve_model_arg  # noqa: E402
 from flow_fallback import resolve_next_model as fallback_next_model  # noqa: E402
 from flow_gates import budget_change_refusal, forbidden_flag_refusal  # noqa: E402
+from flow_quota import (  # noqa: E402
+    LIMIT_WAIT_EXCEEDED_EXIT_CODE,
+    is_account_wide_quota,
+    limit_wait_exceeded_message,
+    limit_wait_max_seconds,
+    parse_quota_reset,
+    parse_relative_quota_reset,
+    quota_probe_refusal,
+    record_quota_marker,
+)
 from flow_runs import record_flow_run  # noqa: E402
 from flow_target import target_description, target_mismatch_refusal  # noqa: E402
 from flow_worktree import clean_slug as sanitize_slug  # noqa: E402
@@ -38,6 +49,7 @@ from intent_coverage import coverage_refusal, full_suite_refusal  # noqa: E402
 from launch_readiness import (  # noqa: E402
     assumption_schema_refusal,
     compatibility_refusal,
+    launch_admission_refusal,
     launch_refusal,
     maintainer_only_acceptance_refusal,
     prototype_path,
@@ -705,36 +717,11 @@ def resolve_flow_worktree(target_worktree: Path, slug: str, dry_run: bool = Fals
 
 
 def parse_relative_limit_reset(output: str) -> datetime | None:
-    from datetime import timedelta
-
-    m = re.search(r"resets\s+in\s+(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?", output, re.I)
-    if not m or not any(m.groups()):
-        return None
-    hours, minutes, seconds = (int(part or 0) for part in m.groups())
-    return datetime.now().astimezone() + timedelta(hours=hours, minutes=minutes, seconds=seconds)
+    return parse_relative_quota_reset(output)
 
 
 def parse_limit_reset(output: str) -> datetime | None:
-    from datetime import timedelta
-    from zoneinfo import ZoneInfo
-
-    relative = parse_relative_limit_reset(output)
-    if relative is not None:
-        return relative
-    m = re.search(r"resets\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?:\s*\(([^)]+)\))?", output, re.I)
-    if not m:
-        return None
-    hour, minute, ampm, tz_name = int(m.group(1)), int(m.group(2) or 0), m.group(3).lower(), m.group(4)
-    hour = hour % 12 + (12 if ampm == "pm" else 0)
-    try:
-        tz = ZoneInfo(tz_name) if tz_name else None
-    except Exception:  # noqa: BLE001  # why: an unknown zone name falls back to local time
-        tz = None
-    now = datetime.now(tz)
-    reset = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    if reset <= now:
-        reset += timedelta(days=1)
-    return reset
+    return parse_quota_reset(output)
 
 
 def wait_for_limit_reset(reset: datetime, slug: str) -> None:
@@ -932,6 +919,20 @@ def run_flow(
             log_error(scope_err)
             return 2
 
+    if not dry_run:
+        with steps.step("preflight:launch-cap"):
+            cap_err = launch_admission_refusal(intent_path)
+        if cap_err:
+            log_error(cap_err)
+            return 2
+
+    if not (dry_run or skip_preflight):
+        with steps.step("preflight:quota"):
+            quota_err = quota_probe_refusal(agent, model, from_stage=from_stage)
+        if quota_err:
+            log_error(quota_err)
+            return 2
+
     base_branch = flow_base_branch(intent_data)
     if not resuming:
         with steps.step("preflight:worktree-refresh"):
@@ -1037,6 +1038,13 @@ def run_flow(
                     "The flow exited 0 but its deliverables are incomplete: " + "; ".join(verification["problems"])
                 )
                 return 1
+            pr = verification.get("pr") or {}
+            if not dry_run and pr.get("number") and verification.get("merge_state") != "MERGED":
+                with steps.step("verify:batch-readiness"):
+                    batch = record_batch_readiness(target_worktree, int(pr["number"]), log=log_info)
+                outcome["batch_readiness"] = batch
+                if batch.get("status") == "not_ready" and batch.get("verdict_line"):
+                    log_warn(str(batch["verdict_line"]))
             return 0
 
         log_error(f"Holon flow exited with non-zero code {returncode}.")
@@ -1076,9 +1084,22 @@ def run_flow(
             outcome["halt_kind"] = "code"
         elif auto_fallback and is_quota_error(output):
             log_warn("Detected model credit, quota, or session limit exhaustion.")
-            # why: maintainer rule 2026-11-11: a named reset is waited out on the same model, never stepped down
-            reset = parse_limit_reset(exit_failure_text(output))
+            failure_text = exit_failure_text(output)
+            # why: maintainer rule 2026-11-11: a named reset within the wait bound is waited out on the same model
+            reset = parse_limit_reset(failure_text)
             if reset is not None:
+                exceeded = limit_wait_exceeded_message(current_agent, current_model, reset, limit_wait_max_seconds())
+                if exceeded is not None:
+                    account_wide = is_provider_wide_quota_error(output) or is_account_wide_quota(failure_text)
+                    record_quota_marker(
+                        current_agent,
+                        current_model,
+                        reset_at=reset,
+                        account_wide=account_wide,
+                        excerpt=failure_text,
+                    )
+                    log_error(exceeded)
+                    return LIMIT_WAIT_EXCEEDED_EXIT_CODE
                 chk_path = target_worktree / f".holon/flow/checkpoint-{slug}.json"
                 if chk_path.exists():
                     current_checkpoint = chk_path
@@ -1088,11 +1109,15 @@ def run_flow(
                 log_info("Usage limit window reset; resuming the flow from its checkpoint.")
                 continue
             if is_provider_wide_quota_error(output):
+                record_quota_marker(
+                    current_agent, current_model, reset_at=None, account_wide=True, excerpt=failure_text
+                )
                 log_warn(
                     "Provider-wide quota exhaustion detected; stopping without stepping down "
                     "to sibling models on the same provider."
                 )
                 return returncode
+            record_quota_marker(current_agent, current_model, reset_at=None, account_wide=False, excerpt=failure_text)
             fallback = resolve_next_model(current_agent, current_model)
             if fallback:
                 next_agent, next_model = fallback
@@ -1112,6 +1137,16 @@ def run_flow(
                 current_model = next_model
                 continue
 
+        if quota_park := quota_park_of(read_checkpoint(target_worktree, slug)):
+            reset_raw = quota_park.get("reset_at")
+            reset_dt = datetime.fromisoformat(reset_raw.replace("Z", "+00:00")) if isinstance(reset_raw, str) else None
+            record_quota_marker(
+                current_agent,
+                current_model,
+                reset_at=reset_dt,
+                account_wide=is_provider_wide_quota_error(output) or is_account_wide_quota(output),
+                excerpt=exit_failure_text(output),
+            )
         log_warn("Flow execution stopped. To resume this flow manually, use:")
         chk_path = target_worktree / f".holon/flow/checkpoint-{slug}.json"
         if chk_path.exists():
@@ -1252,6 +1287,9 @@ def _flow_next_action(
         return park_action(slug, outcome, worktree, *blockers)
     if exit_code == 0 and verification.get("merge_state") == "MERGED":
         return "run post-pr-merge"
+    batch = outcome.get("batch_readiness") or {}
+    if exit_code == 0 and batch.get("status") == "not_ready" and batch.get("verdict_line"):
+        return str(batch["verdict_line"])
     if exit_code == 0:
         return "maintainer merges the pull request"
     return _failed_flow_action(outcome, verification.get("problems", []))
@@ -1275,6 +1313,7 @@ def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | 
     blocking_prs = parse_overlapping_prs(output) if parked else []
     blocking_flows = parse_overlapping_local_flows(output) if parked else []
     blockers = (blocking_prs, blocking_flows) if parked else None
+    batch = outcome.get("batch_readiness") or {}
     return {
         "slug": slug,
         "status": flow_status(exit_code, quota_park, parked),
@@ -1292,6 +1331,9 @@ def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | 
         "calibration_files": verification.get("calibration", []),
         "mergeable": verification.get("mergeable"),
         "merge_state": verification.get("merge_state"),
+        "batch_readiness_status": batch.get("status"),
+        "batch_readiness_verdict": batch.get("verdict_line"),
+        "batch_readiness_prs": batch.get("ready_prs", []),
         "agent": outcome.get("agent"),
         "model": outcome.get("model"),
         "problems": verification.get("problems", []),
