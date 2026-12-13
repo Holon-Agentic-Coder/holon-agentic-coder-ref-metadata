@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0416
 title: "Fix relative quota reset tail scanning, seconds parsing, and watcher keychain lookup"
-status: todo
+status: in-progress
 type: bug
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - credentials
   - reliability
 created_at: 2026-11-24T11:05:00Z
-updated_at: 2026-12-01T12:47:36Z
+updated_at: 2026-12-13T14:40:29Z
 ---
 
 ## Why
@@ -60,3 +60,12 @@ and `tests/`.
   (already matched in `run_holon_flow.py:69-70` and `preflight.py:55`), so the running `watch_limits.py` daemon misses
   `"You've hit your monthly spend limit"` stops in flow logs. Add `spend(?:ing)?\s+limit` (or `monthly spend limit`) to
   `LIMIT_RE` alongside the keychain/antigravity fixes.
+
+## Notes
+
+- 2026-12-13T14:40:29Z: Delivered all run_247 items: limit_reset.py now parses seconds (s/sec/seconds) and uses
+  last-match semantics in parse_reset (with --self-test and tests/test_limit_reset.py); watch_limits.py now resolves
+  credentials via flow_env.build_flow_env (OS keychain aware, removing TOKEN_FILE), supports antigravity-agent relaunch
+  alongside claude-agent, and matches spend/spending limit and QUOTA_EXHAUSTED in LIMIT_RE (tested in
+  tests/test_watch_limits.py). Remaining item not touched here: updating run_holon_flow.py parse_limit_reset to
+  tail-scan (QUOTA_SCAN_TAIL_LINES) and pick the last match.

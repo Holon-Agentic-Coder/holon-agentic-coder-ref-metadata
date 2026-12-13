@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import fcntl
 import json
-import os
 import re
 import shlex
 import shutil
@@ -19,6 +18,7 @@ SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(HARNESS / ".agents" / "skills" / "holon_flow" / "scripts"))
 
+from flow_env import AuthRouteMissing, build_flow_env  # noqa: E402
 from limit_reset import describe  # noqa: E402
 
 CLI_DESCRIPTION = """\
@@ -30,8 +30,9 @@ the new bytes of ``.subagent/flow_*.log`` and ``todo/flow-*.log``. A limit messa
 then probes the account with one tiny ``claude -p`` call every ``--probe-interval`` seconds until it answers, which
 is the credit reset. Nothing is sent through ntfy: the only ntfy message is the flow runner's "calibration done". With
 ``--relaunch`` a flow whose process is not running is relaunched from its checkpoint once ``resume_at`` has passed or
-the probe succeeds, on the same agent and model (claude-agent only, with the OAuth token read from the secrets file,
-never printed). Review loops are conversation-driven, so they are logged but not resumed.
+the probe succeeds, on the same agent and model (claude-agent or antigravity-agent, resolving Claude credentials via
+``flow_env`` including the OS keychain, never printed). Review loops are conversation-driven, so they are logged but
+not resumed.
 
 Usage:
     watch_limits.py [--interval 60] [--probe-interval 600] [--relaunch] [--once] [--dry-run]
@@ -44,11 +45,12 @@ PROBE_PROMPT = "Reply with the single word OK."
 PROBE_TIMEOUT_SECONDS = 180
 STATE_FILE = Path.home() / ".holon" / "limit-watch" / "state.json"
 LOCK_FILE = STATE_FILE.with_name("watch.lock")
-TOKEN_FILE = Path.home() / ".holon" / "secrets" / "claude-oauth-token"
+SUPPORTED_AGENTS = frozenset({"claude-agent", "antigravity-agent"})
 LIMIT_RE = re.compile(
     r"hit your (?:session|weekly|daily|usage|5-hour)? ?limit|reached your \w+ limit|session limit reached|"
-    r"usage limit reached|5-hour limit reached|"
-    r"insufficient_quota|resource_exhausted|rate_limit_exceeded|http 429|status 429|credit balance is too low",
+    r"usage limit reached|5-hour limit reached|spend(?:ing)?\s+limit|"
+    r"insufficient_quota|resource_exhausted|quota[_ ]exhausted|quota exceeded|rate_limit_exceeded|"
+    r"http 429|status 429|credit balance is too low",
     re.IGNORECASE,
 )
 RESUME_RE = re.compile(
@@ -123,26 +125,36 @@ def flow_running(intent: str) -> bool:
     return bool(out.stdout.split())
 
 
-def agent_env() -> dict[str, str]:
-    token = TOKEN_FILE.read_text().strip()
-    env = dict(os.environ, HOLON_TOKEN_REDUCE="0")
+def agent_env(agent: str = "claude-agent") -> dict[str, str]:
+    env = build_flow_env(agent)
     env.setdefault("HOLON_TURN_STALL_SECONDS", "600")
-    env["HOLON_AGENT_SETTINGS"] = json.dumps({"env": {"HOLON_ECHO_PAD": "x" * 300, "CLAUDE_CODE_OAUTH_TOKEN": token}})
-    env["CLAUDE_CODE_OAUTH_TOKEN"] = token
+    if agent == "claude-agent" and not env.get("CLAUDE_CODE_OAUTH_TOKEN", "").strip():
+        settings = json.loads(env["HOLON_AGENT_SETTINGS"])
+        token = str((settings.get("env") or {}).get("CLAUDE_CODE_OAUTH_TOKEN", "")).strip()
+        if token:
+            env["CLAUDE_CODE_OAUTH_TOKEN"] = token
     return env
 
 
-def credit_available(model: str) -> bool:
+def credit_available(model: str, agent: str = "claude-agent") -> bool:
+    if agent != "claude-agent":
+        print(f"probe skipped: {agent} has no credit probe", flush=True)
+        return False
     claude = shutil.which("claude")
     if claude is None:
         print("probe skipped: no 'claude' on PATH", flush=True)
+        return False
+    try:
+        env = agent_env(agent)
+    except AuthRouteMissing:
+        print("probe skipped: claude credentials missing", flush=True)
         return False
     try:
         out = subprocess.run(
             [claude, "-p", PROBE_PROMPT, "--model", model],
             capture_output=True,
             text=True,
-            env=agent_env(),
+            env=env,
             cwd=str(Path.home()),
             timeout=PROBE_TIMEOUT_SECONDS,
             check=False,
@@ -153,8 +165,8 @@ def credit_available(model: str) -> bool:
 
 
 def relaunch(info: dict[str, str], dry_run: bool, log_path: Path | None = None) -> str:
-    if info["agent"] != "claude-agent":
-        return "not relaunched: only claude-agent is supported"
+    if info["agent"] not in SUPPORTED_AGENTS:
+        return f"not relaunched: unsupported agent {info['agent']}"
     worktree = Path(info["worktree"])
     slug = intent_slug(info["intent"])
     checkpoint = worktree / ".holon" / "flow" / f"checkpoint-{slug}.json"
@@ -173,19 +185,23 @@ def relaunch(info: dict[str, str], dry_run: bool, log_path: Path | None = None) 
     cmd += ["--checkpoint", str(checkpoint)] if checkpoint.exists() else []
     if dry_run:
         return "would run: " + shlex.join(cmd)
+    try:
+        env = agent_env(info["agent"])
+    except AuthRouteMissing as error:
+        return f"not relaunched: {error}"
     log = (log_path or HARNESS / "todo" / f"flow-{slug}.log").open("ab")
-    subprocess.Popen(cmd, cwd=HARNESS, env=agent_env(), stdout=log, stderr=log, start_new_session=True)
+    subprocess.Popen(cmd, cwd=HARNESS, env=env, stdout=log, stderr=log, start_new_session=True)
     return "relaunched from checkpoint"
 
 
-def _limit_is_over(event: dict, stamp: datetime, probe_interval: int, model: str) -> bool:
+def _limit_is_over(event: dict, stamp: datetime, probe_interval: int, model: str, agent: str = "claude-agent") -> bool:
     if event.get("resume_at"):
         return datetime.fromisoformat(event["resume_at"]) <= stamp
     last = event.get("last_probe")
     if last and (stamp - datetime.fromisoformat(last)).total_seconds() < probe_interval:
         return False
     event["last_probe"] = stamp.isoformat()
-    return credit_available(model)
+    return credit_available(model, agent)
 
 
 def _limit_notice(slug: str, info: dict, probe_interval: int) -> str:
@@ -226,7 +242,7 @@ def _resume_if_due(key: str, event: dict, stamp: datetime, dry_run: bool, probe_
     if info is None or flow_running(info["intent"]):
         event["done"] = True
         return
-    if not _limit_is_over(event, stamp, probe_interval, info["model"]):
+    if not _limit_is_over(event, stamp, probe_interval, info["model"], info["agent"]):
         return
     event["done"] = True
     if not event.get("resume_at"):
@@ -279,6 +295,10 @@ def _self_test() -> None:
         assert not _limit_is_over(named, datetime.fromisoformat("2026-11-23T09:59:00+11:00"), 600, "m")
         recent = {"resume_at": None, "last_probe": "2026-11-23T10:00:00+11:00"}
         assert not _limit_is_over(recent, datetime.fromisoformat("2026-11-23T10:05:00+11:00"), 600, "m")
+        assert LIMIT_RE.search("You've hit your monthly spend limit")
+        assert LIMIT_RE.search("QUOTA_EXHAUSTED")
+        agy = {"intent": str(intent), "worktree": tmp, "agent": "antigravity-agent", "model": "gemini-4-neon"}
+        assert relaunch(agy, dry_run=True).startswith("would run:")
     print("ok")
 
 
@@ -291,7 +311,9 @@ def main() -> int:
         default=600,
         help="seconds between account probes while credit is exhausted with no reset named",
     )
-    parser.add_argument("--relaunch", action="store_true", help="resume stopped claude-agent flows after the reset")
+    parser.add_argument(
+        "--relaunch", action="store_true", help="resume stopped claude-agent or antigravity-agent flows after the reset"
+    )
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="print instead of relaunching")
     parser.add_argument("--self-test", action="store_true")
