@@ -81,7 +81,7 @@ def fetch_project_items(project_id: str) -> list[ProjectItemRecord]:
             + after_clause
             + ") { pageInfo { hasNextPage endCursor } nodes { id isArchived updatedAt "
             'fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } '
-            "content { ... on Issue { closedAt updatedAt } ... on PullRequest { closedAt updatedAt } } } } } }"
+            "content { ... on Issue { closedAt updatedAt } ... on PullRequest { closedAt updatedAt } } } } } } }"
         )
         proc = subprocess.run(
             ["gh", "api", "graphql", "-f", f"query={query}"],
