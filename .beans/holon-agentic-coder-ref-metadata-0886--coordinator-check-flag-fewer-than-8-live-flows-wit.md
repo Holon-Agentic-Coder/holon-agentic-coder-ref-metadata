@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: high
 created_at: 2026-12-10T00:13:22Z
-updated_at: 2026-12-13T13:41:56Z
+updated_at: 2026-12-13T14:20:37Z
 ---
 
 ## Notes
@@ -47,17 +47,22 @@ updated_at: 2026-12-13T13:41:56Z
   capacity losses from CF-0217 (slot-keeper died 2026-12-12T13:59Z on gh timeout, ~18h x 2 slots idle), CF-0218 (queue
   schema mismatch), and 2026-12-13T11:38:47Z-13:35:41Z (30 consecutive keeper passes live=0 cap=2 while 0933 was held on
   cross-repo COH PR #185 overlap, logged as bean 0943).
+- 2026-12-13T14:20:37Z: Delivered .agents/scripts/check_slot_utilisation.py, tests/test_check_slot_utilisation.py, and
+  enforced merges-never-hold-slots in .agents/invariants.yml (covers <8 live flows with no drafter running and <3
+  waiting intents, check_launch_admission 9th-flow refusal/admission, and measure_idle_slot_hours). Remaining for items
+  4 and 6: wire measure_idle_slot_hours into ecosystem_audit Aspect 12 and wire check_launch_admission into
+  run_holon_flow.py or launch_readiness.py (not touched here per brief exclusions).
 
 ## Acceptance
 
-- [ ] A coordinator check (for example in bean_progress or slot_keeper) reports fewer than 8 live flows with no drafter
+- [x] A coordinator check (for example in bean_progress or slot_keeper) reports fewer than 8 live flows with no drafter
       running and fewer than 3 drafted intents waiting.
-- [ ] A test under tests/ covers the flagged and the clean case.
-- [ ] The merges-never-hold-slots entry in .agents/invariants.yml becomes enforced and names the check.
+- [x] A test under tests/ covers the flagged and the clean case.
+- [x] The merges-never-hold-slots entry in .agents/invariants.yml becomes enforced and names the check.
 
 - [ ] Idle slot-hours (slot-hours with fewer than 8 live flows while beans were ready) and ready-intent merge waits are
       measured from the flow logs or bean_progress and reported by the ecosystem audit under Aspect 12.
-- [ ] The audit runs the harness repository as an extra target (`--repo <harness root> --ref HEAD`) and the report
+- [x] The audit runs the harness repository as an extra target (`--repo <harness root> --ref HEAD`) and the report
       carries a third column for it.
 - [ ] A launch that would make a ninth live flow is refused with a reason line (wrapper or launch_readiness), with a
       test for the refused and the admitted case (CF-0187).

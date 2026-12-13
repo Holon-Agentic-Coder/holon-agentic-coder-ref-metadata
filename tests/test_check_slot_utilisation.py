@@ -1,0 +1,153 @@
+import json
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import check_slot_utilisation  # noqa: E402
+
+
+def _write_bean(root: Path, bean_id: str, status: str = "todo") -> None:
+    beans = root / ".beans"
+    beans.mkdir(parents=True, exist_ok=True)
+    path = beans / f"holon-agentic-coder-ref-metadata-{bean_id}--test.md"
+    path.write_text(
+        f"---\n# holon-agentic-coder-ref-metadata-{bean_id}\ntitle: t\nstatus: {status}\n"
+        "created_at: 2026-12-10T00:00:00Z\nupdated_at: 2026-12-10T00:00:00Z\n---\n"
+    )
+
+
+def _write_intent(root: Path, name: str, scope: list[str]) -> str:
+    todo = root / "todo"
+    todo.mkdir(parents=True, exist_ok=True)
+    path = todo / f"intent-{name}.json"
+    path.write_text(json.dumps({"slug": name, "scope": scope}))
+    return f"todo/intent-{name}.json"
+
+
+def _flow_cmd(intent_path: str) -> str:
+    return f"uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py {intent_path} --bean 0900"
+
+
+def test_flagged_when_fewer_than_8_live_no_drafter_and_fewer_than_3_waiting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write_bean(tmp_path, "0901", "todo")
+    waiting = _write_intent(tmp_path, "0901-one", ["src/a.py"])
+    live_intent = _write_intent(tmp_path, "0900-live", ["src/live.py"])
+    monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: [_flow_cmd(live_intent)])
+
+    rc = check_slot_utilisation.main(["--root", str(tmp_path), "--json"])
+    payload = json.loads(capsys.readouterr().out)
+
+    assert rc == 1
+    assert payload["flagged"] is True
+    assert payload["live_count"] == 1
+    assert payload["drafter_running"] is False
+    assert payload["waiting_drafted"] == [waiting]
+    assert "under-utilised: 1/8 live flows, no drafter running" in payload["reasons"][0]
+
+
+def test_clean_when_drafter_running_or_3_waiting_or_at_cap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for idx in range(3):
+        bean_id = f"090{idx + 1}"
+        _write_bean(tmp_path, bean_id, "todo")
+        _write_intent(tmp_path, f"{bean_id}-draft", [f"src/{bean_id}.py"])
+    monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: [_flow_cmd("todo/intent-0900-live.json")])
+
+    rc = check_slot_utilisation.main(["--root", str(tmp_path)])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "[CLEAN] live=1/8 drafter_running=False waiting_drafted=3" in out
+
+    (tmp_path / "todo" / "intent-0903-draft.json").unlink()
+    monkeypatch.setattr(
+        check_slot_utilisation,
+        "list_process_lines",
+        lambda: [_flow_cmd("todo/intent-0900-live.json"), "python draft_intent.py"],
+    )
+    assert check_slot_utilisation.main(["--root", str(tmp_path)]) == 0
+
+    full = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(8)]
+    monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: full)
+    assert check_slot_utilisation.main(["--root", str(tmp_path)]) == 0
+
+
+def test_over_cap_is_flagged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    nine = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(9)]
+    monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: nine)
+    rc = check_slot_utilisation.main(["--root", str(tmp_path)])
+    err = capsys.readouterr().err
+    assert rc == 1
+    assert "over-cap: 9/8 live flows running (CF-0187)" in err
+
+
+def test_launch_cap_refuses_ninth_and_admits_eighth(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    eight = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(8)]
+    monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: eight)
+    rc_refused = check_slot_utilisation.main(
+        ["--root", str(tmp_path), "--check-launch-cap", "todo/intent-0999-new.json"]
+    )
+    refused_err = capsys.readouterr().err
+    assert rc_refused == 1
+    assert "Refusing launch: 8/8 live flows already running" in refused_err
+    assert "flow #9" in refused_err
+
+    seven = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(7)]
+    monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: seven)
+    rc_admitted = check_slot_utilisation.main(
+        ["--root", str(tmp_path), "--check-launch-cap", "todo/intent-0999-new.json"]
+    )
+    admitted_out = capsys.readouterr().out
+    assert rc_admitted == 0
+    assert "Admitted launch: 7/8 live flows running (next slot 8/8)" in admitted_out
+
+
+def test_queued_intents_record_hold_reasons_and_ignore_closed_beans(tmp_path: Path) -> None:
+    _write_bean(tmp_path, "0901", "todo")
+    _write_bean(tmp_path, "0902", "todo")
+    _write_bean(tmp_path, "0903", "completed")
+    i2 = _write_intent(tmp_path, "0902-blocked", ["src/b.py"])
+    i3 = _write_intent(tmp_path, "0903-done", ["src/c.py"])
+    queue = tmp_path / "todo" / "slot-queue.json"
+    queue.write_text(
+        json.dumps(
+            [
+                {"bean": "0902", "intent_path": i2, "blocked_by": ["0901"]},
+                {"bean": "0903", "intent_path": i3},
+            ]
+        )
+    )
+    waiting, held = check_slot_utilisation.collect_waiting_intents(tmp_path, set(), queue_path=queue)
+    assert waiting == (i2,)
+    assert held == {i2: "blocked_by:0901"}
+
+
+def test_measure_idle_slot_hours_from_flow_logs(tmp_path: Path) -> None:
+    logs = tmp_path / "todo"
+    logs.mkdir()
+    (logs / "flow-alpha.log").write_text(
+        "[2026-12-10T00:00:00Z] ===== LAUNCH run_holon_flow.py todo/a.json =====\n"
+        "[2026-12-10T00:30:00Z] INFO: Released the host power assertion\n"
+    )
+    start = datetime(2026, 12, 10, 0, 0, tzinfo=UTC)
+    end = datetime(2026, 12, 10, 1, 0, tzinfo=UTC)
+    metrics = check_slot_utilisation.measure_idle_slot_hours(logs, start, end, cap=8)
+    assert metrics.window_hours == 1.0
+    assert metrics.total_slot_hours == 8.0
+    assert metrics.busy_slot_hours == round(31 / 60.0, 2)
+    assert metrics.idle_slot_hours == round((8 * 60 - 31) / 60.0, 2)
+    assert metrics.all_empty_minutes == 29
+    assert metrics.under_cap_minutes == 60
+    assert metrics.over_cap_minutes == 0
