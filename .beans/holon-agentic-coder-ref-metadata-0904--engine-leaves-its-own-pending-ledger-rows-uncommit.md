@@ -3,7 +3,7 @@
 title:
   "Engine leaves its own pending ledger rows uncommitted, so the next Stage 4 target sync and every resume refuse a
   dirty worktree"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -12,7 +12,7 @@ tags:
   - stage-5
   - ledger
 created_at: 2026-12-10T05:31:39Z
-updated_at: 2026-12-13T22:02:02Z
+updated_at: 2026-12-13T22:23:29Z
 ---
 
 ## Notes
@@ -75,6 +75,7 @@ flow/review/consensus_withdrawal.py, flow/calibrate_sync.py, flow/review/merged_
   overlap).
 - 2026-12-13T22:02:02Z: HAC PR #810 (hac-commit-pending-ledger-rows, head f2d415e8) READY: 3/3 APPROVED (0/0/0) iter 1,
   calibrated, 18/18 CI green, MERGEABLE/CLEAN.
+- 2026-12-13T22:23:27Z: PR #810 merged. All acceptance criteria delivered.
 
 ## Acceptance
 

@@ -1,18 +1,18 @@
 # Holon Ecosystem Bean Triage and Prioritisation Matrix
 
-**Last Updated:** 2026-12-13 22:02:04 UTC
+**Last Updated:** 2026-12-13 22:23:26 UTC
 
 ## Executive Summary
 
-Current `main` heads: `holon-agentic-coder` at `b20be12b`, `holon-coherence` at `8ca0908`. Open PRs (live from `gh`):
-`holon-agentic-coder`: 3 open (#809, #810, #811); `holon-coherence`: 0 open.
+Current `main` heads: `holon-agentic-coder` at `2e47aae9`, `holon-coherence` at `8ca0908`. Open PRs (live from `gh`):
+`holon-agentic-coder`: 2 open (#809, #811); `holon-coherence`: 0 open.
 
 - **Total Tracked Beans**: 945 (excluding template)
 - **Completed**: 778 (82.3%)
 - **Scrapped / Superseded**: 25 (2.6%)
 - **Active**: 142 (15.0%), of which 52 are in progress, 88 are todo and 2 are draft
 - **Untouched critical/high harness beans**: 5 (oldest 20d23h: 0270 (20d23h), 0482 (17d16h), 0550 (16d23h), 0593
-  (16d20h), 0476 (5h35m))
+  (16d21h), 0476 (5h56m))
 
 Dates below are UTC, as in `gh`, the bean timestamps and the milestones.
 
