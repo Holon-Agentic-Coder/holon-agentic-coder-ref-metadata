@@ -10,6 +10,7 @@ from typing import Any
 import harness_bootstrap
 import flow_gates
 import flow_registry
+import slot_keeper_lifecycle
 from harness_shell import utc_now
 from slot_keeper_holds import (
     bean_status,
@@ -287,6 +288,8 @@ def fetch_merged_pr_heads() -> dict[str, list[str]]:
 
 
 def pass_once(environment: Environment, queue_path: Path, log_path: Path, dry_run: bool = False) -> PassResult:
+    if not dry_run:
+        slot_keeper_lifecycle.process_exited_flows(environment)
     entries = read_queue(queue_path)
     try:
         result, remaining = run_pass(environment, entries)

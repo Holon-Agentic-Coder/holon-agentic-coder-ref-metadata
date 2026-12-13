@@ -220,6 +220,7 @@ class Environment:
     cap: int = DEFAULT_CAP
     open_pr_heads: Callable[[], OpenPrHeads] | None = None
     merged_pr_heads: Callable[[], MergedPrHeads] | None = None
+    run_command: Callable[[Sequence[str], Path], tuple[int, str, str]] | None = None
 
 
 def stamp(moment: datetime) -> str:

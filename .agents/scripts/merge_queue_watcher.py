@@ -15,10 +15,11 @@ from typing import Any
 import harness_bootstrap
 import harness_root_guard
 import harness_shell
+import merge_queue_post_merge
 import merge_queue_watcher_gh as gh_helper
-import merge_queue_watcher_post as post_helper
 import post_merge_prune
 import stamp
+from merge_queue_post_merge import CmdRunner
 from merge_queue_watcher_gh import GhRunner, run_gh_args
 from merge_queue_watcher_post import MergedPull, RepoApplyResult
 
@@ -211,10 +212,14 @@ def _format_batch_lines(batch: RepoPollResult, applied: RepoApplyResult | None) 
     else:
         lines.append("  no new merges")
     if applied:
+        if applied.main_ci_state:
+            lines.append(f"    ci={applied.main_ci_state}")
         for upd in applied.bean_updates:
             lines.append(f"    bean {upd.bean_id}: {upd.action} ({upd.path.name})")
         if applied.pruned:
             lines.append(f"    prune exit_code={applied.prune_exit_code}")
+        for alert in applied.alerts:
+            lines.append(f"    ALERT: {alert}")
     return lines
 
 
@@ -251,11 +256,19 @@ def _make_apply_fn(
     github: post_merge_prune.PullSource | None,
     processes: list[str] | None,
     stamp_fn: Callable[[], str],
+    cmd_runner: CmdRunner | None = None,
 ) -> Callable[[str, Sequence[MergedPull]], RepoApplyResult] | None:
     if not args.apply:
         return None
-    return lambda repo, prs: post_helper.apply_repo_batch(
-        root, repo, prs, dry_run=args.dry_run, github=github, processes=processes, stamp_fn=stamp_fn
+    return lambda repo, prs: merge_queue_post_merge.apply_post_merge_batch(
+        root,
+        repo,
+        prs,
+        dry_run=args.dry_run,
+        github=github,
+        processes=processes,
+        stamp_fn=stamp_fn,
+        cmd_runner=cmd_runner,
     )
 
 
@@ -268,6 +281,7 @@ def main(
     github: post_merge_prune.PullSource | None = None,
     processes: list[str] | None = None,
     stamp_fn: Callable[[], str] = stamp.current_stamp,
+    cmd_runner: CmdRunner | None = None,
 ) -> int:
     args = build_parser().parse_args(argv)
     root = args.root.resolve()
@@ -277,7 +291,7 @@ def main(
         print(message, file=sys.stdout if code == 0 else sys.stderr)
         return code
     repos = tuple(args.repos) if args.repos else DEFAULT_REPOS
-    apply_fn = _make_apply_fn(args, root, github, processes, stamp_fn)
+    apply_fn = _make_apply_fn(args, root, github, processes, stamp_fn, cmd_runner)
     max_cycles = 1 if args.once else args.max_cycles
     cycles = 0
     last_code = 0

@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import harness_bootstrap
@@ -49,6 +49,9 @@ class RepoApplyResult:
     bean_updates: list[BeanUpdate]
     pruned: bool
     prune_exit_code: int
+    alerts: list[str] = field(default_factory=list)
+    steps: list[str] = field(default_factory=list)
+    main_ci_state: str = ""
 
 
 def flow_slug(head_ref: str) -> str | None:
