@@ -145,6 +145,8 @@ def _pipeline_status(checks: tuple[CheckRow, ...]) -> tuple[bool, str]:
 def _calibration_status(
     files: list[dict[str, Any]],
     checkpoint: dict[str, Any] | None,
+    *,
+    files_truncated: bool = False,
 ) -> tuple[bool, str, tuple[str, ...]]:
     cal_files = tuple(
         sorted(
@@ -154,6 +156,8 @@ def _calibration_status(
         )
     )
     if not cal_files:
+        if files_truncated:
+            return False, "PR file list truncated (>100 files); calibration report unverified", ()
         return False, "missing P-*_calibration.md on PR diff", ()
     if checkpoint is not None:
         stage_ok = checkpoint.get("current_stage") == "completed" or (
@@ -164,6 +168,13 @@ def _calibration_status(
     return True, "calibrate=success", cal_files
 
 
+def _is_files_truncated(data: dict[str, Any], raw_files: list[dict[str, Any]]) -> bool:
+    if data.get("_files_truncated"):
+        return True
+    changed_files = data.get("changedFiles")
+    return isinstance(changed_files, int) and changed_files > len(raw_files)
+
+
 def evaluate_pr(
     data: dict[str, Any],
     repo: str = DEFAULT_REPO,
@@ -171,7 +182,9 @@ def evaluate_pr(
 ) -> ReadinessReport:
     reviews = list(data.get("reviews") or [])
     review_verdict, review_head_sha = _effective_review_verdict(reviews)
-    cal_ok, cal_state, cal_files = _calibration_status(list(data.get("files") or []), checkpoint)
+    raw_files = list(data.get("files") or [])
+    files_truncated = _is_files_truncated(data, raw_files)
+    cal_ok, cal_state, cal_files = _calibration_status(raw_files, checkpoint, files_truncated=files_truncated)
     checks = _normalize_checks(list(data.get("statusCheckRollup") or []))
     pipeline_ok, pipeline_note = _pipeline_status(checks)
 
@@ -180,7 +193,7 @@ def evaluate_pr(
     mergeable = str(data.get("mergeable") or "UNKNOWN").upper()
     merge_state_status = str(data.get("mergeStateStatus") or "UNKNOWN").upper()
     outstanding, reasons = _outstanding_gates(
-        review_verdict, cal_ok, pipeline_ok, pipeline_note, state, is_draft, mergeable, merge_state_status
+        review_verdict, cal_ok, pipeline_ok, pipeline_note, state, is_draft, mergeable, merge_state_status, cal_state
     )
 
     head_sha = str(data.get("headRefOid") or "")
@@ -239,6 +252,7 @@ def _outstanding_gates(
     is_draft: bool = False,
     mergeable: str = "MERGEABLE",
     merge_state_status: str = "CLEAN",
+    cal_state: str = "",
 ) -> tuple[list[str], list[str]]:
     outstanding, reasons = _state_and_mergeability_gates(state, is_draft, mergeable, merge_state_status)
 
@@ -251,7 +265,7 @@ def _outstanding_gates(
 
     if not cal_ok:
         outstanding.append("calibration")
-        reasons.append("Stage 5 calibration missing")
+        reasons.append(cal_state if "truncated" in cal_state else "Stage 5 calibration missing")
 
     if not pipeline_ok:
         outstanding.append("pipeline")

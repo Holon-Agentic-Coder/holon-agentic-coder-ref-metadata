@@ -1,9 +1,11 @@
 import json
+import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Never
 
 import pr_readiness
+import pr_readiness_report
 import pytest
 
 Candidate = pr_readiness.combined_check.Candidate
@@ -581,3 +583,80 @@ def test_0864_environment_failure_and_red_details_recorded_in_ledger_with_times(
     assert rows[1]["failed_tests"] == ["tests/test_a.py::test_x"]
     assert rows[1]["first_error"] == "E   AssertionError: boom"
     assert "tests/test_a.py::test_x" in rows[1]["summary"]
+
+
+def test_0552_paginated_files_api_hydrates_truncated_pr_over_300_files(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    truncated = [{"path": f"knowledge/fail_{i:03d}.jsonl"} for i in range(100)]
+    payload = _sample_pr(files=truncated)
+    payload["number"] = 344
+    payload["changedFiles"] = 350
+
+    page1 = [{"filename": f"knowledge/fail_{i:03d}.jsonl"} for i in range(200)]
+    page2 = [{"filename": f"knowledge/fail_{i:03d}.jsonl"} for i in range(200, 349)] + [
+        {"filename": "plans/I-1795696249-demo/P-1795696276-CLA-CO5.5_calibration.md"}
+    ]
+
+    def fake_check_output(cmd: list[str], **_kwargs: object) -> str:
+        if cmd[:3] == ["gh", "pr", "view"]:
+            return json.dumps(payload)
+        if cmd[:2] == ["gh", "api"] and "--paginate" in cmd:
+            return json.dumps([page1, page2])
+        raise AssertionError(f"unexpected command: {cmd}")
+
+    monkeypatch.setattr(pr_readiness_report.subprocess, "check_output", fake_check_output)
+    code = pr_readiness.main(["344"])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert out.splitlines()[0].startswith("READY: PR #344")
+    assert "plans/I-1795696249-demo/P-1795696276-CLA-CO5.5_calibration.md" in out
+
+
+def test_0552_git_diff_fallback_recovers_from_http_406_too_large_and_fails_closed_without_repo(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "-C", str(repo), "init", "-q", "-b", "main"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
+    (repo / "README.md").write_text("base\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "README.md"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "base"], check=True)
+    subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "pr-344"], check=True)
+    cal = repo / "plans" / "I-1795696249-demo" / "P-1795696276-CLA-CO5.5_calibration.md"
+    cal.parent.mkdir(parents=True, exist_ok=True)
+    cal.write_text("# calibration\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", str(cal.relative_to(repo))], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "calibrate"], check=True)
+    head_sha = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+
+    truncated = [{"path": f"knowledge/fail_{i:03d}.jsonl"} for i in range(100)]
+    payload = _sample_pr(files=truncated, head_sha=head_sha)
+    payload["number"] = 344
+    payload["changedFiles"] = 3019
+
+    def fake_check_output(cmd: list[str], **_kwargs: object) -> str:
+        if cmd[:3] == ["gh", "pr", "view"]:
+            return json.dumps(payload)
+        if cmd[:2] == ["gh", "api"]:
+            raise subprocess.CalledProcessError(1, cmd, stderr="HTTP 406: diff too_large")
+        raise AssertionError(f"unexpected command: {cmd}")
+
+    monkeypatch.setattr(pr_readiness_report.subprocess, "check_output", fake_check_output)
+    monkeypatch.setattr(
+        pr_readiness_report.combined_check,
+        "default_target_dir",
+        lambda _repo: tmp_path / "missing-checkout",
+    )
+
+    fail_code = pr_readiness.main(["344"])
+    fail_out = capsys.readouterr().out
+    assert fail_code == 1
+    assert "PR file list truncated (>100 files); calibration report unverified" in fail_out
+
+    pass_code = pr_readiness.main(["344", "--target-dir", str(repo)])
+    pass_out = capsys.readouterr().out
+    assert pass_code == 0
+    assert pass_out.splitlines()[0].startswith("READY: PR #344")

@@ -10,7 +10,7 @@ tags:
   - calibration
   - harness
 created_at: 2026-11-26T22:59:29Z
-updated_at: 2026-11-26T22:59:29Z
+updated_at: 2026-12-13T16:15:26Z
 ---
 
 ## Problem
@@ -37,3 +37,12 @@ Verified by hand: the calibration file is in the PR head
 
 Found while resuming bean 0506 (PR #344) after PR #352 merged. Review of the 3,019-file diff itself fit the prompt (no
 "Prompt is too long" on iterations 2 and 3).
+
+## Notes
+
+- 2026-12-13T16:15:26Z: Fixed pr_readiness_report.py / pr_readiness_evaluate.py / pr_readiness.py to detect truncated PR
+  file lists (changedFiles > len(files) or len(files) >= 100), paginate gh api repos/{repo}/pulls/{n}/files --paginate
+  --slurp, fall back to git diff --name-only on HTTP 406 too_large or >3000 files, and fail closed when unverified;
+  added regression tests in tests/test_pr_readiness.py. Left 0552 open because sibling-owned
+  .agents/skills/holon_flow/scripts/run_holon_flow.py (lines 641-648, verify_pr_and_calibration) still uses gh pr diff
+  --name-only.

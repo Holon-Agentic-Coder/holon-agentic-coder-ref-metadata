@@ -6,6 +6,8 @@ import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
+import harness_bootstrap
+import prototype_patch
 from launch_readiness_paths import NEW_FILE_SUFFIX, clean_path
 
 MAX_SLUG_LENGTH = 32
@@ -147,11 +149,57 @@ def _load_budget_config(base_dir: Path) -> tuple[int, dict[str, int]] | None:
     return default_max, overrides
 
 
+def _load_prototype_changes(
+    intent: Mapping[str, object],
+    prototype_path: Path | None,
+) -> dict[str, prototype_patch.FileChange] | None:
+    candidate = prototype_path
+    if candidate is None:
+        slug = str(intent.get("slug") or "").strip()
+        if slug:
+            candidate = harness_bootstrap.ROOT / "todo" / f"prototype-{slug}.patch"
+    if candidate is None or not candidate.is_file():
+        return None
+    try:
+        text = candidate.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    return prototype_patch.parse_patch(text) or None
+
+
+def _prototype_net_delta(change: prototype_patch.FileChange | None, line_count: int) -> int:
+    if change is None:
+        return 0
+    if change.deleted:
+        return -line_count
+    added = sum(1 for hunk in change.hunks for line in hunk.lines if line.startswith("+"))
+    removed = sum(1 for hunk in change.hunks for line in hunk.lines if line.startswith("-"))
+    return added - removed
+
+
+def _prototype_permits_low_headroom(
+    rel: str,
+    line_count: int,
+    limit: int,
+    is_test: bool,
+    has_new_source: bool,
+    changes: dict[str, prototype_patch.FileChange] | None,
+) -> bool:
+    if changes is None:
+        return False
+    delta = _prototype_net_delta(changes.get(rel), line_count)
+    projected = line_count + delta
+    if delta <= 0 and (projected <= limit or delta < 0):
+        return True
+    return not is_test and has_new_source and projected <= limit
+
+
 def budget_headroom_refusal(
     intent: Mapping[str, object],
     repo_dir: Path | None,
     source_min_headroom: int = DEFAULT_SOURCE_MIN_HEADROOM,
     test_min_headroom: int = DEFAULT_TEST_MIN_HEADROOM,
+    prototype_path: Path | None = None,
 ) -> str | None:
     base_dir = _resolve_repo_root(repo_dir)
     if base_dir is None or str(intent.get("module_budget_change") or "").strip():
@@ -164,6 +212,8 @@ def budget_headroom_refusal(
         return None
     default_max, overrides = loaded
     existing_py, new_py = _split_scoped_python(intent.get("scope"))
+    has_new_source = any(not _is_test_path(path) for path in new_py)
+    changes = _load_prototype_changes(intent, prototype_path)
     violations: list[str] = []
     for rel in existing_py:
         target = base_dir / rel
@@ -174,8 +224,11 @@ def budget_headroom_refusal(
         limit = overrides.get(rel, DEFAULT_TEST_MAX_LINES if is_test else default_max)
         min_headroom = test_min_headroom if is_test else source_min_headroom
         headroom = limit - line_count
-        if headroom < min_headroom and not _has_new_sibling(rel, new_py, is_test):
-            violations.append(f"{rel} ({line_count}/{limit}L, {headroom}L headroom < {min_headroom}L)")
+        if headroom >= min_headroom or _has_new_sibling(rel, new_py, is_test):
+            continue
+        if _prototype_permits_low_headroom(rel, line_count, limit, is_test, has_new_source, changes):
+            continue
+        violations.append(f"{rel} ({line_count}/{limit}L, {headroom}L headroom < {min_headroom}L)")
     if not violations:
         return None
     return (

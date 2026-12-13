@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0465
 title: "Harness beans, skills and the audit instruction sit uncommitted in the working tree"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - git
   - hygiene
 created_at: 2026-11-25T22:49:00Z
-updated_at: 2026-11-25T22:49:00Z
+updated_at: 2026-12-13T16:15:26Z
 ---
 
 ## Problem
@@ -45,3 +45,16 @@ at session start.
 - Still present at `2026-11-26T03:50Z`: `30+` untracked beans (`0389`–`0474`), untracked
   `.agents/self-improvement-audit.md` and `.agents/scripts/beans_to_issues.py`, `48+` modified harness files, and a
   stray zero-byte untracked root file `=2026-11-24T08:00:00Z`.
+
+## Resolution
+
+Completed across harness hardening and explicit session/bean-creation instructions:
+
+- The Nov 25–26 uncommitted backlog (beans `0389`–`0474`, `.agents/self-improvement-audit.md`,
+  `.agents/scripts/beans_to_issues.py`, and modified harness files) was committed in `#63` (`0507140`) and `#70`
+  (`2becac5`), and the stray `=2026-11-24T08:00:00Z` file is gone (`0` untracked beans remain).
+- `new_bean.py` + `harness_commit.py` + `staged_validation.py` enforce explicit-path single-commit allocation under
+  `harness_lock`.
+- Documented commit-on-creation for new beans and audit beans in `.agents/workflows.md` and
+  `.agents/self-improvement-audit.md`, and added the session-start `git status --short` uncommitted-path count and
+  reporting check to `AGENTS.md` (Incoming Agent Checklist step 1).

@@ -183,7 +183,8 @@ improvements, comprehensive timing around all the steps are to be done").
   proposed change, the expected gain and the cost. Each bean is created with `.agents/scripts/new_bean.py` and lists its
   acceptance items as bullets under the skeleton's top-level `## Acceptance` heading, never as a `### Acceptance` nested
   under `## Notes`, so `holon flow --bean` reads the same level on every bean. Before writing a bean it searches
-  `.beans/` and adds to an existing open bean instead of duplicating it.
+  `.beans/` and adds to an existing open bean instead of duplicating it. Commit each new bean on creation via
+  `harness_commit.py`, naming only its own new files and never unrelated working-tree edits.
 - **A short report** to the main agent: the suggestions ranked by value, the updated architecture & code-quality
   scorecard, the beans created or extended, and what was examined but found in order.
 - **An entry in the audit log**, `.beans/self-improvement-audits.md`: the date and time (UTC), the trigger (session

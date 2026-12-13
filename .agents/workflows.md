@@ -17,7 +17,8 @@ Filename pattern: `.beans/<prefix><id>--<slug>.md` e.g.
   random base36 IDs (e.g. `k4t7`, `1lh8`). To determine the next ID, inspect existing files in `.beans/`, find the
   highest integer ID, increment by 1, and zero-pad to 4 digits (e.g. `0034`). Agents never pick the ID by hand: run
   `uv run python .agents/scripts/new_bean.py "<title>" [--type bug] [--priority high] [--tag x]`, which takes the
-  harness lock, allocates the next ID, writes the skeleton with a clock-read timestamp and prints the path.
+  harness lock, allocates the next ID, writes the skeleton with a clock-read timestamp and prints the path. Commit each
+  new bean on creation with `harness_commit.py`, staging and committing only its own new files, never with other paths.
 - **Bean layout**: a `todo` or `in-progress` bean keeps its acceptance under one top-level `## Acceptance` heading that
   holds list items only (no sub-headings, prose, or dated launch/progress notes). Beans from `0761` on also carry
   `## Notes`, `## Acceptance` and `## Resolution` in that order, with at least one acceptance item. `check_beans.py`

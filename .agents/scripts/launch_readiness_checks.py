@@ -270,13 +270,17 @@ def launch_admission_refusal(
     return None if decision.admitted else decision.reason
 
 
-def hygiene_refusals(intent: Mapping[str, object] | None, repo_dir: Path | None) -> list[str]:
+def hygiene_refusals(
+    intent: Mapping[str, object] | None,
+    repo_dir: Path | None,
+    prototype_path: Path | None = None,
+) -> list[str]:
     if intent is None:
         return []
     checks = (
         slug_length_refusal(intent),
         harness_reference_refusal(intent),
-        budget_headroom_refusal(intent, repo_dir),
+        budget_headroom_refusal(intent, repo_dir, prototype_path=prototype_path),
         unverified_ratchet_refusal(intent),
     )
     return [line for line in checks if line is not None]
@@ -293,7 +297,7 @@ def extra_readiness_lines(
         repo_dir, intent, args.from_stage, args.confirm_adopt_plan, args.retire_plan, args.check_prettier
     )
     if args.from_stage is None:
-        for line in hygiene_refusals(intent, repo_dir):
+        for line in hygiene_refusals(intent, repo_dir, prototype_path=getattr(args, "prototype", None)):
             print(line)
             refusals.append(line)
     elif intent is not None:

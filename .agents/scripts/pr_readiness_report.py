@@ -11,7 +11,7 @@ import combined_check
 from pr_readiness_evaluate import ReadinessReport
 
 PR_FIELDS = (
-    "number,url,state,isDraft,baseRefName,headRefName,headRefOid,"
+    "number,url,state,isDraft,baseRefName,headRefName,headRefOid,changedFiles,"
     "mergeable,mergeStateStatus,mergedAt,closedAt,reviews,files,statusCheckRollup"
 )
 
@@ -64,12 +64,99 @@ def format_markdown(report: ReadinessReport) -> str:
     return "\n".join(lines)
 
 
+def _files_may_be_truncated(data: Mapping[str, Any]) -> bool:
+    files = data.get("files")
+    if not isinstance(files, list):
+        return False
+    changed = data.get("changedFiles")
+    if isinstance(changed, int):
+        return changed > len(files)
+    return len(files) >= 100
+
+
+def _api_pr_files(repo: str, pr_number: int) -> list[dict[str, str]] | None:
+    try:
+        raw = subprocess.check_output(
+            ["gh", "api", f"repos/{repo}/pulls/{pr_number}/files", "--paginate", "--slurp"],
+            text=True,
+        )
+        payload = json.loads(raw or "[]")
+    except (subprocess.CalledProcessError, OSError, ValueError):
+        return None
+    pages = payload if (isinstance(payload, list) and payload and isinstance(payload[0], list)) else [payload]
+    return [
+        {"path": str(item["filename"])}
+        for page in pages
+        if isinstance(page, list)
+        for item in page
+        if isinstance(item, dict) and item.get("filename")
+    ]
+
+
+def _git_pr_files(repo: str, data: Mapping[str, Any], target_dir: Path | None = None) -> list[dict[str, str]] | None:
+    checkout = target_dir or combined_check.default_target_dir(repo)
+    if not checkout.is_dir():
+        return None
+    base_ref = str(data.get("baseRefName") or "main")
+    head_sha = str(data.get("headRefOid") or "")
+    if not head_sha:
+        return None
+    has_head = subprocess.run(
+        ["git", "-C", str(checkout), "cat-file", "-e", f"{head_sha}^{{commit}}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    fetch_refs = [f"+refs/heads/{base_ref}:refs/remotes/origin/{base_ref}"]
+    if has_head.returncode != 0:
+        fetch_refs.append(head_sha)
+    subprocess.run(
+        ["git", "-C", str(checkout), "fetch", "--no-write-fetch-head", "origin", *fetch_refs],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    for base_spec in (f"origin/{base_ref}", base_ref):
+        diff = subprocess.run(
+            ["git", "-C", str(checkout), "diff", "--name-only", f"{base_spec}...{head_sha}"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if diff.returncode == 0:
+            return [{"path": line} for line in diff.stdout.splitlines() if line]
+    return None
+
+
+def hydrate_pr_files(repo: str, data: dict[str, Any], target_dir: Path | None = None) -> dict[str, Any]:
+    if not _files_may_be_truncated(data):
+        return data
+    pr_number = int(data.get("number") or 0)
+    changed = data.get("changedFiles")
+    api_files = _api_pr_files(repo, pr_number) if pr_number > 0 else None
+    if api_files is not None and (not isinstance(changed, int) or len(api_files) >= changed):
+        data["files"] = api_files
+        data["_files_truncated"] = False
+        return data
+    git_files = _git_pr_files(repo, data, target_dir=target_dir)
+    if git_files is not None:
+        data["files"] = git_files
+        data["_files_truncated"] = False
+        return data
+    if api_files is not None:
+        data["files"] = api_files
+        data["_files_truncated"] = isinstance(changed, int) and len(api_files) < changed
+    else:
+        data["_files_truncated"] = True
+    return data
+
+
 def fetch_pr_data(repo: str, pr_number: int) -> dict[str, Any]:
     raw = subprocess.check_output(
         ["gh", "pr", "view", str(pr_number), "--repo", repo, "--json", PR_FIELDS],
         text=True,
     )
-    return dict(json.loads(raw))
+    return hydrate_pr_files(repo, dict(json.loads(raw)))
 
 
 def fetch_open_prs(repo: str) -> list[dict[str, Any]]:
@@ -77,7 +164,8 @@ def fetch_open_prs(repo: str) -> list[dict[str, Any]]:
         ["gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", "100", "--json", PR_FIELDS],
         text=True,
     )
-    return list(json.loads(raw or "[]"))
+    items = list(json.loads(raw or "[]"))
+    return [item if item.get("isDraft") else hydrate_pr_files(repo, dict(item)) for item in items]
 
 
 def superseded_message(pr_items: Sequence[Mapping[str, Any]]) -> str | None:

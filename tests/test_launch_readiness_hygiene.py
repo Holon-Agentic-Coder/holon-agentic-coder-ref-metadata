@@ -169,3 +169,88 @@ def test_launch_readiness_cli_refuses_bean_id_and_low_headroom(
     assert launch_readiness.main(["--repo", str(wt.parent), "--intent", str(intent_path)]) == 1
     out = capsys.readouterr().out
     assert "Refused (harness-reference)" in out and "Refused (budget-headroom)" in out
+
+
+def test_budget_headroom_allows_shrinking_or_compliant_prototype_and_refuses_growing_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wt = tmp_path / "apps" / "target" / "main"
+    _write_budgets(wt, default_max=350)
+    review_rel = "src/pkg/flow/stages/review.py"
+    _write_lines(wt / review_rel, 349)
+
+    todo_dir = tmp_path / "todo"
+    todo_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(launch_readiness_hygiene.harness_bootstrap, "ROOT", tmp_path)
+
+    shrink_patch = todo_dir / "prototype-stall-fix.patch"
+    shrink_patch.write_text(
+        f"diff --git a/{review_rel} b/{review_rel}\n"
+        f"--- a/{review_rel}\n"
+        f"+++ b/{review_rel}\n"
+        "@@ -1,3 +1,2 @@\n"
+        "-x_0 = 0\n"
+        "-x_1 = 1\n"
+        "+x_0 = 1\n"
+        " x_2 = 2\n",
+        encoding="utf-8",
+    )
+    intent_with_new = {
+        "slug": "stall-fix",
+        "goal": "Guard review stalls.",
+        "scope": [review_rel, "src/pkg/flow/review/stall_guard.py (new)"],
+    }
+    assert launch_readiness_hygiene.budget_headroom_refusal(intent_with_new, wt) is None
+
+    intent_no_new = {"slug": "stall-fix", "goal": "Shrink review.", "scope": [review_rel]}
+    assert launch_readiness_hygiene.budget_headroom_refusal(intent_no_new, wt) is None
+
+    grow_patch = todo_dir / "prototype-grow-only.patch"
+    grow_patch.write_text(
+        f"diff --git a/{review_rel} b/{review_rel}\n"
+        f"--- a/{review_rel}\n"
+        f"+++ b/{review_rel}\n"
+        "@@ -1,2 +1,4 @@\n"
+        " x_0 = 0\n"
+        "+extra_a = 1\n"
+        "+extra_b = 2\n"
+        " x_1 = 1\n",
+        encoding="utf-8",
+    )
+    over_limit_intent = {
+        "slug": "grow-only",
+        "goal": "Grow past limit.",
+        "scope": [review_rel, "src/pkg/flow/review/stall_guard.py (new)"],
+    }
+    assert "Refused (budget-headroom)" in (
+        launch_readiness_hygiene.budget_headroom_refusal(over_limit_intent, wt) or ""
+    )
+
+    tight_rel = "src/pkg/flow/stages/tight.py"
+    _write_lines(wt / tight_rel, 330)
+    grow_tight_patch = todo_dir / "prototype-grow-tight.patch"
+    grow_tight_patch.write_text(
+        f"diff --git a/{tight_rel} b/{tight_rel}\n"
+        f"--- a/{tight_rel}\n"
+        f"+++ b/{tight_rel}\n"
+        "@@ -1,2 +1,4 @@\n"
+        " x_0 = 0\n"
+        "+extra_a = 1\n"
+        "+extra_b = 2\n"
+        " x_1 = 1\n",
+        encoding="utf-8",
+    )
+    refused_growing = launch_readiness_hygiene.budget_headroom_refusal(
+        {"slug": "grow-tight", "goal": "Grow tight.", "scope": [tight_rel]}, wt
+    )
+    assert refused_growing is not None and "Refused (budget-headroom)" in refused_growing
+
+    allowed_with_new = launch_readiness_hygiene.budget_headroom_refusal(
+        {
+            "slug": "grow-tight",
+            "goal": "Grow tight with new sibling.",
+            "scope": [tight_rel, "src/pkg/flow/review/stall_guard.py (new)"],
+        },
+        wt,
+    )
+    assert allowed_with_new is None

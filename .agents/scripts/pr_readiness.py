@@ -34,6 +34,7 @@ from pr_readiness_report import (
     fetch_pr_data,
     format_batch_line,
     format_markdown,
+    hydrate_pr_files,
     report_superseded_message,
     superseded_message,
 )
@@ -98,6 +99,18 @@ def _argument_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _fetch_target_data(
+    fetcher: Callable[[str, int], dict[str, Any]],
+    repo: str,
+    pr_number: int,
+    target_dir: Path | None,
+) -> dict[str, Any]:
+    data = fetcher(repo, pr_number)
+    if fetcher is fetch_pr_data and target_dir is not None and data.get("_files_truncated"):
+        return hydrate_pr_files(repo, data, target_dir=target_dir)
+    return data
+
+
 def _evaluate_targets(
     args: argparse.Namespace,
     fetcher: Callable[[str, int], dict[str, Any]],
@@ -107,7 +120,8 @@ def _evaluate_targets(
     reports = []
     for target in args.pr:
         repo, pr_number = parse_pr_target(target, args.repo)
-        reports.append(evaluate_pr(fetcher(repo, pr_number), repo=repo, checkpoint=checkpoint_data))
+        data = _fetch_target_data(fetcher, repo, pr_number, args.target_dir)
+        reports.append(evaluate_pr(data, repo=repo, checkpoint=checkpoint_data))
     if not args.all_ready:
         return reports
     repos = {report.repo for report in reports}
