@@ -25,6 +25,7 @@ from launch_readiness_holders import (  # noqa: E402
     PLAN_BRANCH,
     PR_LIMIT,
     GhFailure,
+    chain_head_note,
     diff_files,
     finished,
     flow_holdings,
@@ -68,48 +69,13 @@ from launch_readiness_ratchets import (  # noqa: E402
 from launch_readiness_reserved import reserved_refusals  # noqa: E402
 
 __all__ = [
-    "GENERATED_PREFIXES",
-    "NEW_FILE_SUFFIX",
-    "TOUCH_SET_HEADING",
-    "BULLET",
-    "BACKTICKED",
-    "BOLD",
-    "GLOB_CHARACTERS",
-    "generated",
-    "clean_path",
-    "kept",
-    "intent_files",
-    "parse_touch_set",
-    "bullet_path",
-    "matches",
-    "overlaps",
-    "format_overlaps",
-    "GITHUB_ORIGIN",
-    "PLAN_BRANCH",
-    "PR_LIMIT",
-    "GhFailure",
-    "github_repo",
-    "names_slug",
-    "pull_requests",
-    "pr_files",
-    "latest_plan_branch",
-    "plan_touch_set",
-    "diff_files",
-    "flow_holdings",
-    "finished",
-    "holders",
-    "WHOLE_TREE_RATCHETS_PATH",
-    "RatchetConfigInvalid",
-    "ratchet_entries",
-    "read_whole_tree_ratchets",
-    "load_whole_tree_ratchets",
-    "held_ratchet_collisions",
-    "unparseable_ratchets",
-    "ratchet_collisions",
-    "assumption_schema_refusal",
-    "companion_report",
-    "compatibility_refusal",
-    "launch_admission_refusal",
+    "GENERATED_PREFIXES", "NEW_FILE_SUFFIX", "TOUCH_SET_HEADING", "BULLET", "BACKTICKED", "BOLD", "GLOB_CHARACTERS",
+    "generated", "clean_path", "kept", "intent_files", "parse_touch_set", "bullet_path", "matches", "overlaps",
+    "format_overlaps", "GITHUB_ORIGIN", "PLAN_BRANCH", "PR_LIMIT", "GhFailure", "github_repo", "names_slug",
+    "pull_requests", "pr_files", "latest_plan_branch", "plan_touch_set", "diff_files", "flow_holdings", "finished",
+    "holders", "WHOLE_TREE_RATCHETS_PATH", "RatchetConfigInvalid", "ratchet_entries", "read_whole_tree_ratchets",
+    "load_whole_tree_ratchets", "held_ratchet_collisions", "unparseable_ratchets", "ratchet_collisions",
+    "assumption_schema_refusal", "companion_report", "compatibility_refusal", "launch_admission_refusal",
     "maintainer_only_acceptance_refusal",
 ]
 
@@ -150,7 +116,8 @@ def launch_refusal(target_worktree: Path, intent: dict, skip_prs: Iterable[int] 
         return f"Refusing to launch: {unparseable_ratchets(error)}."
     if not found and not collisions:
         return None
-    lines = [line for line in (format_overlaps(found), *collisions) if line]
+    head_note = chain_head_note(target.parent, repo, exclude, skip_prs)
+    lines = [line for line in (format_overlaps(found), *collisions, head_note) if line]
     return (
         "Refusing to launch: the intent scope overlaps an open pull request or a local flow:\n"
         + "\n".join(lines)
@@ -213,6 +180,7 @@ def companion_lines(args: argparse.Namespace, local: Path | None) -> list[str]:
         repo_dir,
         intent_check_json=args.intent_check_json,
         ack_excluded_companions=args.ack_excluded_companions,
+        gate_commands=args.gate_cmd,
     )
     for line in (*surfaced, *refusals):
         print(line)
@@ -240,6 +208,7 @@ def _argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--base", help="Commit the prototype applies to (default full-suite base_sha).")
     parser.add_argument("--ack-excluded-companions", help="Justification for leaving flagged companions out of scope.")
     parser.add_argument("--intent-check-json", type=Path, help="Optional JSON output from holon intent-check --json.")
+    parser.add_argument("--gate-cmd", action="append", default=[], help="Gate command to run on base (repeatable).")
     parser.add_argument("--from-stage", choices=["intent", "plan", "execute", "review", "calibrate"])
     parser.add_argument("--confirm-adopt-plan", action="store_true", help="Confirm adopting newest complete plan.")
     parser.add_argument("--retire-plan", action="append", default=[], help="Plan branch to retire before plan resume.")
@@ -288,7 +257,9 @@ def _held_or_exit_code(
         return 2
 
 
-def _report_overlap(files: set[str], held: dict[str, set[str]], local: Path | None, repo: str) -> int | None:
+def _report_overlap(
+    files: set[str], held: dict[str, set[str]], local: Path | None, repo: str, chain_head: str | None = None
+) -> int | None:
     found = overlaps(files, held)
     try:
         collisions = held_ratchet_collisions(files, held, local)
@@ -296,7 +267,7 @@ def _report_overlap(files: set[str], held: dict[str, set[str]], local: Path | No
         print(f"launch_readiness: {unparseable_ratchets(error)}; failing closed", file=sys.stderr)
         return 2
     if found or collisions:
-        lines = [line for line in (format_overlaps(found), *collisions) if line]
+        lines = [line for line in (format_overlaps(found), *collisions, chain_head) if line]
         print(f"Overlap in {repo}:\n" + "\n".join(lines))
         return 1
     return None
@@ -338,7 +309,9 @@ def _check_target(
     if isinstance(held, int):
         return held
     refusals += prototype_refusals(args, slug, local, held)
-    overlap_code = _report_overlap(files, held, local, repo)
+    overlap_code = _report_overlap(
+        files, held, local, repo, chain_head_note(local, repo, [*args.exclude_slug, slug], args.skip_pr)
+    )
     if overlap_code is not None:
         return overlap_code
     print(f"No overlap in {repo} for {len(files)} file(s).")

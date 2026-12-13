@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -12,6 +13,7 @@ if str(SCRIPTS) not in sys.path:
 
 import launch_readiness  # noqa: E402
 from launch_readiness_assumptions import assumption_schema_refusal  # noqa: E402
+from launch_readiness_companions import companion_report  # noqa: E402
 from test_launch_readiness import commit_file, fake_gh, git, install_fake_holon, isolated_git, make_repo  # noqa: E402
 
 __all__ = ["fake_gh", "isolated_git"]
@@ -226,3 +228,88 @@ def test_assumption_schema_validation_covers_stage1_edge_cases() -> None:
     assert refusal is not None
     assert "requires a 'mitigation'" in refusal
     assert "cannot use 'pr_question' with 'low' impact" in refusal
+
+
+def test_0648_gate_failure_outside_scope_refuses_with_file_list(
+    tmp_path: Path, fake_gh: Callable[..., None], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    install_fake_holon(tmp_path, monkeypatch, {"missing": [], "proposed": [], "warnings": []})
+    main = make_repo(tmp_path / "apps" / "target" / "main")
+    _commit_and_update_main(
+        main,
+        {
+            "src/in_scope.py": "x = 1\n",
+            "src/mitm_addon.py": "x = 'bad'\n",
+            "src/proxy/routing.py": "y = 'bad'\n",
+        },
+    )
+    bin_dir = tmp_path / "gate_bin"
+    bin_dir.mkdir()
+    fake_mypy = bin_dir / "fake-mypy"
+    fake_mypy.write_text(
+        "#!/usr/bin/env python3\n"
+        "import sys\n"
+        "print('src/mitm_addon.py:1: error: incompatible types')\n"
+        "print('src/proxy/routing.py:1: error: incompatible types')\n"
+        "sys.exit(1)\n"
+    )
+    fake_mypy.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+
+    intent_path = tmp_path / "intent.json"
+    intent_data = {
+        "slug": "coh-mypy-src-gate",
+        "goal": "Enable mypy gate on src/.",
+        "scope": ["src/in_scope.py"],
+        "gate_commands": ["fake-mypy src/"],
+    }
+    intent_path.write_text(json.dumps(intent_data))
+    assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path)]) == 1
+    out = capsys.readouterr().out
+    assert "Refused (gate failure outside scope)" in out
+    assert "src/mitm_addon.py" in out and "src/proxy/routing.py" in out
+
+    intent_data["scope"] = ["src/in_scope.py", "src/mitm_addon.py", "src/proxy/routing.py"]
+    intent_path.write_text(json.dumps(intent_data))
+    assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path)]) == 0
+
+
+def test_0648_ledger_file_requires_every_repository_reader_in_scope(
+    tmp_path: Path, fake_gh: Callable[..., None], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    install_fake_holon(tmp_path, monkeypatch, {"missing": [], "proposed": [], "warnings": []})
+    main = make_repo(tmp_path / "apps" / "target" / "main")
+    _commit_and_update_main(
+        main,
+        {
+            "src/writer.py": "LEDGER = 'transactions.jsonl'\n",
+            "src/reader.py": "def load():\n    return open('transactions.jsonl').read()\n",
+        },
+    )
+    intent_path = tmp_path / "intent.json"
+    intent_data = {
+        "slug": "coh-tx-ledger-schema",
+        "goal": "Update transactions.jsonl row parsing.",
+        "scope": ["src/writer.py"],
+    }
+    intent_path.write_text(json.dumps(intent_data))
+    assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path)]) == 1
+    out = capsys.readouterr().out
+    assert "Ledger reader: src/reader.py" in out
+    assert "Refused (excluded companion): src/reader.py" in out
+
+    intent_data["scope"] = ["src/writer.py", "src/reader.py"]
+    intent_path.write_text(json.dumps(intent_data))
+    assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path)]) == 0
+
+
+def test_0648_oversized_intent_surfaces_split_advisory(tmp_path: Path) -> None:
+    intent = {
+        "slug": "big",
+        "goal": "Large refactor.",
+        "scope": [f"src/f{i}.py" for i in range(13)],
+        "acceptance_criteria": [f"item {i}" for i in range(9)],
+    }
+    surfaced, refusals = companion_report(intent, None, None)
+    assert refusals == []
+    assert any("Advisory (intent-size)" in line for line in surfaced)

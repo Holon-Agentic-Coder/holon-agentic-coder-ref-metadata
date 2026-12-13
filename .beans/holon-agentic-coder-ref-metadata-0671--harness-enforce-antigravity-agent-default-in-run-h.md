@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0671
 title: "Harness: enforce antigravity-agent default in run_holon_flow.py and probe via run_preflight_probe"
-status: todo
+status: completed
 type: task
 priority: high
 created_at: 2026-12-03T02:52:10Z
-updated_at: 2026-12-03T02:52:52Z
+updated_at: 2026-12-13T15:23:43Z
 ---
 
 ## Notes
@@ -38,10 +38,22 @@ updated_at: 2026-12-03T02:52:52Z
 
 ## Acceptance Criteria
 
-- [ ] `run_holon_flow.py` / `flow_gates.py` refuses `--agent claude-agent` (or any non-default runner) when
+- [x] `run_holon_flow.py` / `flow_gates.py` refuses `--agent claude-agent` (or any non-default runner) when
       `antigravity-agent / gemini-4-neon` passes `run_preflight_probe` unless `HOLON_MAINTAINER_AUTH` authorises the
       override.
-- [ ] Unit tests under `tests/` cover both the refusal path and the authorised/cooldown-exhausted path under
+- [x] Unit tests under `tests/` cover both the refusal path and the authorised/cooldown-exhausted path under
       `uv run pytest`.
 
 ## Resolution
+
+Completed via harness changes (building on `0411`, `0925`, `0844`):
+
+- Added `run_preflight_probe` (invoking `sandbox_executor.preflight.run_preflight_probe` via the installed `holon`
+  Python interpreter, falling back to `flow_quota.run_quota_probe`) and `non_default_runner_refusal` to
+  `.agents/skills/holon_flow/scripts/flow_gates.py`.
+- Wired `non_default_runner_refusal` into `.agents/skills/holon_flow/scripts/run_holon_flow.py` preflight,
+  `.agents/scripts/slot_keeper.py` `main()`, `.agents/scripts/make_brief.py` `WRAPPER_CHECKS`, and `tests/conftest.py`
+  test isolation.
+- Added unit tests in `tests/test_flow_gates.py` covering refusal when `antigravity-agent / gemini-4-neon` passes
+  `run_preflight_probe`, `HOLON_MAINTAINER_AUTH` override, active quota marker bypass, and `quota_exhausted` probe
+  marker recording.

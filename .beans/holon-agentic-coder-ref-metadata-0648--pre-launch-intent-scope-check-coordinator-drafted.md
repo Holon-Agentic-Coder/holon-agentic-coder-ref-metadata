@@ -1,14 +1,14 @@
 ---
 # holon-agentic-coder-ref-metadata-0648
 title: "Pre-launch intent scope check: coordinator-drafted intents list every file a gate or reader change must touch"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
   - flow
   - harness
 created_at: 2026-12-01T02:25:18Z
-updated_at: 2026-12-10T04:12:24Z
+updated_at: 2026-12-13T15:23:43Z
 ---
 
 ## Notes
@@ -61,9 +61,9 @@ check should list every guard whose allowlist names a moved or split file. `inte
 
 ## Acceptance Criteria
 
-- A test intent whose gate fails on a file outside scope is refused with the file list.
-- A test intent naming a ledger file is refused unless every reader of it in the repository is in scope.
-- Tests run under `uv run pytest`.
+- [x] A test intent whose gate fails on a file outside scope is refused with the file list.
+- [x] A test intent naming a ledger file is refused unless every reader of it in the repository is in scope.
+- [x] Tests run under `uv run pytest`.
 
 ## Update (2026-12-01T07:36:03Z audit): intent-scope repeats again (high)
 
@@ -80,3 +80,13 @@ check should list every guard whose allowlist names a moved or split file. `inte
   split and cycle-breaking intents. High priority repeat.
 
 ## Resolution
+
+Completed via harness changes (building on `0794` in `.agents/scripts/launch_readiness_companions.py`):
+
+- Added `.agents/scripts/launch_readiness_gates.py` (`ledger_reader_findings`, `extract_gate_commands`,
+  `gate_failure_refusals`) and wired it into `.agents/scripts/launch_readiness_companions.py` (`companion_report`) and
+  `.agents/scripts/launch_readiness.py` (`--gate-cmd`).
+- Refuses intents when declared gate commands fail on tracked files outside scope (printing the failing file list) or
+  when `.jsonl` ledger/artifact files named in the intent have `.py` readers/writers in the repository outside scope;
+  also emits `Advisory (intent-size)` when scope exceeds 12 paths or criteria exceed 8 items.
+- Added unit tests in `tests/test_launch_readiness_companions.py`.

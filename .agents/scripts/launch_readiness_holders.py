@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from harness_shell import gh, git_stdout
+from launch_readiness_parked import disk_plan_touch_set, format_chain_head, oldest_unblocked_chain_head
 from launch_readiness_paths import intent_files, kept, parse_touch_set
 
 GITHUB_ORIGIN = re.compile(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$")
@@ -169,6 +170,9 @@ def flow_holdings(worktree: Path) -> tuple[str, set[str]]:
     cp_held = _checkpoint_holdings(worktree)
     if cp_held is not None:
         return cp_held
+    disk_touch = disk_plan_touch_set(worktree)
+    if disk_touch is not None:
+        return "disk plan touch set", disk_touch
     return "diff vs origin/main", diff_files(worktree)
 
 
@@ -194,9 +198,9 @@ def _is_superseded_flow(worktree: Path, slug: str, prs: list[dict], superseded_p
     return False
 
 
-def holders(
+def holders_and_chain_head(
     local: Path | None, repo: str, exclude_slugs: Iterable[str], skip_prs: Iterable[int] = ()
-) -> dict[str, set[str]]:
+) -> tuple[dict[str, set[str]], str | None]:
     excluded = [slug for slug in exclude_slugs if slug]
     skipped = set(skip_prs)
     prs = pull_requests(repo)
@@ -205,7 +209,32 @@ def holders(
     held = _open_pr_holdings(repo, prs, excluded, skipped)
     skipped_heads = [pr.get("headRefName", "") for pr in prs if pr.get("number") in skipped]
     held.update(_flow_worktree_holdings(local, prs, excluded, skipped_heads, superseded_prs))
-    return held
+    chain_head = format_chain_head(
+        oldest_unblocked_chain_head(
+            local, prs, exclude_slugs=excluded, superseded_prs=skipped, is_finished_fn=finished
+        )
+    )
+    return held, chain_head
+
+
+def chain_head_note(
+    local: Path | None, repo: str, exclude_slugs: Iterable[str], skip_prs: Iterable[int] = ()
+) -> str | None:
+    if local is None or not any(local.glob("flow-*")):
+        return None
+    prs = pull_requests(repo)
+    skipped = set(skip_prs) | _superseded_prs_from_worktrees(local)
+    return format_chain_head(
+        oldest_unblocked_chain_head(
+            local, prs, exclude_slugs=exclude_slugs, superseded_prs=skipped, is_finished_fn=finished
+        )
+    )
+
+
+def holders(
+    local: Path | None, repo: str, exclude_slugs: Iterable[str], skip_prs: Iterable[int] = ()
+) -> dict[str, set[str]]:
+    return holders_and_chain_head(local, repo, exclude_slugs, skip_prs)[0]
 
 
 def _counts_as_open_holder(pr: dict, excluded: list[str], skipped: set[int]) -> bool:

@@ -8,6 +8,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from harness_shell import git
+from launch_readiness_holders import _is_superseded_flow, finished, flow_holdings
+from launch_readiness_parked import disk_parked_for_repo, excluded_slugs_with_live
 from slot_keeper_queue import (
     CLOSED_BEAN_STATUSES,
     FLOW_SCRIPT_PATH,
@@ -162,6 +164,17 @@ def live_holders(environment: Environment, keys: set[str]) -> list[Holder]:
     return [
         Holder(f"live:{Path(key).stem}", frozenset(flow_files(environment.root, Path(key)))) for key in sorted(keys)
     ]
+
+
+def disk_parked_holders(
+    environment: Environment, entry: Entry, live_keys: set[str], pr_heads: OpenPrHeads, merged_heads: MergedPrHeads
+) -> tuple[list[Holder], str | None]:
+    excluded = excluded_slugs_with_live(environment.root, entry_slug(environment.root, entry), live_keys, slug_of)
+    found, chain_head = disk_parked_for_repo(
+        environment.root, target_repo_name(entry.target_worktree), excluded, pr_heads, merged_heads,
+        target_repo(entry, environment.root), flow_holdings, finished, _is_superseded_flow,
+    )
+    return [Holder(f"disk-parked:{slug} ({src})", frozenset(files)) for slug, src, files in found], chain_head
 
 
 def target_repo_name(target_worktree: str) -> str | None:

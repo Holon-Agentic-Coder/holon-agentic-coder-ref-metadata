@@ -302,3 +302,59 @@ def test_cf_0136_cf_0138_cf_0141_and_stale_base_advisories(tmp_path: Path, monke
     assert "Advisory (lazy-exports)" in joined and "flow_export_map --write" in joined
     assert "Advisory (feature-worktree-cwd-tests)" in joined and "flow/test_pipeline.py::TestFlowCLI" in joined
     assert "Advisory (stale-full-suite-base)" in joined and old_sha[:8] in joined
+
+
+def test_0628_parked_worktree_touch_set_without_queue_or_branch_prints_oldest_chain_head(
+    tmp_path: Path, fake_gh: Callable[..., None], capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake_gh(prs=[{"number": 400, "headRefName": "I-99-done/P-1/_", "state": "MERGED"}])
+    apps = tmp_path / "apps" / "target"
+    main = make_repo(apps / "main")
+
+    older = make_repo(apps / "flow-older-head")
+    (older / "plans" / "I-100-older-head").mkdir(parents=True)
+    (older / "plans" / "I-100-older-head" / "P-200-CLA.md").write_text(
+        "# Plan\n\n## Touch Set\n\n- `src/flow/plan.py`\n"
+    )
+    (older / ".holon" / "flow").mkdir(parents=True)
+    (older / ".holon" / "flow" / "checkpoint-older-head.json").write_text(
+        json.dumps(
+            {
+                "intent_slug": "older-head",
+                "status": "parked",
+                "admission": {
+                    "state": "blocked",
+                    "blocked_since": "2026-11-26T21:23:42Z",
+                    "blocked_by": [{"kind": "pull_request", "number": 400}],
+                },
+            }
+        )
+    )
+
+    newer = make_repo(apps / "flow-newer-child")
+    (newer / ".holon" / "flow").mkdir(parents=True)
+    (newer / ".holon" / "flow" / "checkpoint-newer-child.json").write_text(
+        json.dumps(
+            {
+                "intent_slug": "newer-child",
+                "status": "parked",
+                "admission": {
+                    "state": "blocked",
+                    "blocked_since": "2026-11-27T07:00:00Z",
+                    "blocked_by": [{"kind": "local_flow", "slug": "older-head"}],
+                },
+                "context": {"intent_data": {"slug": "newer-child", "scope": ["src/flow/other.py"]}},
+            }
+        )
+    )
+
+    refusal = launch_readiness.launch_refusal(main, {"slug": "new-flow", "scope": ["src/flow/plan.py"]})
+    assert refusal is not None
+    assert "src/flow/plan.py: flow older-head" in refusal
+    assert "Oldest unblocked chain head: flow older-head (blocked_since 2026-11-26T21:23:42Z" in refusal
+
+    intent_file = tmp_path / "intent.json"
+    intent_file.write_text(json.dumps({"slug": "new-flow", "goal": "g", "scope": ["src/flow/plan.py"]}))
+    assert launch_readiness.main(["--repo", str(apps), "--intent", str(intent_file)]) == 1
+    out = capsys.readouterr().out
+    assert "flow older-head" in out and "Oldest unblocked chain head: flow older-head" in out

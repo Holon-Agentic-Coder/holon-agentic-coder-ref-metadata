@@ -27,7 +27,7 @@ from flow_env import AuthRouteMissing, build_flow_env  # noqa: E402
 from flow_failure import CODE_HALT_MESSAGE, exit_failure_text, is_code_halt  # noqa: E402
 from flow_fallback import resolve_model_arg  # noqa: E402
 from flow_fallback import resolve_next_model as fallback_next_model  # noqa: E402
-from flow_gates import budget_change_refusal, forbidden_flag_refusal  # noqa: E402
+from flow_gates import budget_change_refusal, forbidden_flag_refusal, non_default_runner_refusal  # noqa: E402
 from flow_process import execute_flow_process as _run_engine_process  # noqa: E402
 from flow_process import execution_hooks  # noqa: E402
 from flow_quota import (  # noqa: E402
@@ -48,6 +48,7 @@ from flow_recovery import (  # noqa: E402
     save_interrupted_checkpoint,
 )
 from flow_runs import record_flow_run  # noqa: E402
+from flow_state import find_live_branch_pr, write_running_state  # noqa: E402
 from flow_target import target_description, target_mismatch_refusal  # noqa: E402
 from flow_worktree import clean_slug as sanitize_slug  # noqa: E402
 from flow_worktree import refresh_stale_flow_worktree  # noqa: E402
@@ -960,6 +961,11 @@ def run_flow(
             return 2
 
     if not (dry_run or skip_preflight):
+        with steps.step("preflight:runner-policy"):
+            runner_err = non_default_runner_refusal(agent)
+        if runner_err:
+            log_error(runner_err)
+            return 2
         with steps.step("preflight:quota"):
             quota_err = quota_probe_refusal(agent, model, from_stage=from_stage)
         if quota_err:
@@ -1022,6 +1028,12 @@ def run_flow(
     current_checkpoint = checkpoint
     current_allow_overlap = allow_overlap
 
+    if not dry_run:
+        with contextlib.suppress(Exception):
+            write_running_state(
+                slug, outcome, target_worktree, current_agent, current_model, resuming, _effective_state_dir()
+            )
+
     while True:
         cmd = ["holon", "flow", str(effective_intent_path)]
         cmd.extend(["--target-worktree", str(target_worktree)])
@@ -1049,7 +1061,14 @@ def run_flow(
             return 1
         steps.end("preflight")
 
-        def check_stage_prettier(stage: str, status: str) -> None:
+        def check_stage_prettier(
+            stage: str, status: str, agent_name: str = current_agent, model_name: str = current_model
+        ) -> None:
+            if not dry_run and stage in ("execute", "review"):
+                with contextlib.suppress(Exception):
+                    write_running_state(
+                        slug, outcome, target_worktree, agent_name, model_name, resuming, _effective_state_dir()
+                    )
             if not dry_run and status == "success" and stage in ("plan", "execute"):
                 prettier_err = prettier_check_refusal(target_worktree)
                 if prettier_err:
@@ -1379,7 +1398,7 @@ def _flow_log_fields(outcome: dict) -> dict:
 def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | None) -> dict:
     output = outcome.get("output") or ""
     verification = outcome.get("verification") or {}
-    pr = verification.get("pr") or {}
+    pr = verification.get("pr") or outcome.get("live_pr") or {}
     checkpoint = read_checkpoint(worktree, slug)
     stages: list[str] = list(checkpoint.get("completed_stages", []))
     quota_park = quota_park_of(checkpoint) if exit_code != 0 else None
@@ -1613,6 +1632,10 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         slug = parse_intent_file(args.intent)["slug"]
         flow_worktree = resolve_flow_worktree(args.target_worktree, slug)
         try:
+            if exit_code != 0 and not outcome.get("verification") and not outcome.get("live_pr"):
+                live_pr = find_live_branch_pr(flow_worktree, slug)
+                if live_pr is not None:
+                    outcome["live_pr"] = live_pr
             state_dir = _effective_state_dir()
             state_path = write_flow_state(outcome.get("slug", slug), exit_code, outcome, flow_worktree, state_dir)
             record_flow_run(state_dir, json.loads(state_path.read_text()), bool(args.checkpoint or args.from_stage))

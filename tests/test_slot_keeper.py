@@ -545,3 +545,40 @@ def test_script_has_no_docstrings_or_explanatory_comments() -> None:
         ]
         assert comments == []
         assert '"""' not in "\n".join(source)
+
+
+def test_0628_slot_keeper_blocks_on_disk_parked_touch_set_outside_queue(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(tmp_path)
+    parked = tmp_path / "apps" / "holon-agentic-coder" / "flow-parked-0216"
+    (parked / ".git").mkdir(parents=True)
+    plan_dir = parked / "plans" / "I-100-parked-0216"
+    plan_dir.mkdir(parents=True)
+    (plan_dir / "P-200-CLA.md").write_text("# Plan\n\n## Touch Set\n\n- `src/flow/stages/plan.py`\n")
+    cp_dir = parked / ".holon" / "flow"
+    cp_dir.mkdir(parents=True)
+    (cp_dir / "checkpoint-parked-0216.json").write_text(
+        json.dumps(
+            {
+                "intent_slug": "parked-0216",
+                "status": "parked",
+                "admission": {
+                    "state": "blocked",
+                    "blocked_since": "2026-11-26T21:23:42Z",
+                    "blocked_by": [{"kind": "pull_request", "number": 400}],
+                },
+            }
+        )
+    )
+
+    candidate = harness.entry("0610", "s2-in-scope", ["src/flow/stages/plan.py"])
+    result, remaining = slot_keeper.run_pass(harness.environment, [candidate])
+    assert result.launched == []
+    assert [entry.bean for entry in remaining] == ["0610"]
+    assert len(result.held) == 1
+    bean_id, reason = result.held[0]
+    assert bean_id == "0610"
+    assert "src/flow/stages/plan.py:disk-parked:parked-0216" in reason
+    assert "Oldest unblocked chain head: flow parked-0216" in reason
+    assert "Oldest unblocked chain head: flow parked-0216" in capsys.readouterr().err

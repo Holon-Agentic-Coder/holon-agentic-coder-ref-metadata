@@ -55,6 +55,8 @@ WRAPPER_CHECKS = {
     "already live",
     "quota_probe_refusal": "honours any active quota marker under ~/.holon/ without probing, else runs a one-turn "
     "runner probe and refuses when quota is exhausted",
+    "non_default_runner_refusal": "refuses non-antigravity-agent runners while antigravity-agent / gemini-4-neon "
+    "passes run_preflight_probe unless HOLON_MAINTAINER_AUTH authorises the override",
     "launch_refusal": "the intent scope shares no file with an open pull request, local flow or parked checkpoint "
     "(new launches and pre-review resumes)",
     "reserved_path_refusal": "neither the intent scope nor its prototype patch touches a maintainer-reserved path in "

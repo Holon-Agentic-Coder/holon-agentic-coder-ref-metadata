@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0628
 title: "Pre-launch overlap guard scans all parked flow Touch Sets on disk"
-status: todo
+status: completed
 type: feature
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - overlap-scheduling
   - slot-keeper
 created_at: 2026-11-27T11:52:42Z
-updated_at: 2026-11-28T00:03:59Z
+updated_at: 2026-12-13T15:23:43Z
 ---
 
 ## Notes
@@ -61,10 +61,23 @@ updated_at: 2026-11-28T00:03:59Z
 
 ## Acceptance Criteria
 
-- [ ] A shared helper scans all on-disk non-completed `apps/<repo>/flow-*/` worktrees' `plans/*/P-*.md ## Touch Set`
+- [x] A shared helper scans all on-disk non-completed `apps/<repo>/flow-*/` worktrees' `plans/*/P-*.md ## Touch Set`
       (and intent scopes) regardless of `queue.json` membership.
-- [ ] Both `slot_keeper.py` and `run_holon_flow.py` pre-flight block or refuse overlapping launches against any parked
+- [x] Both `slot_keeper.py` and `run_holon_flow.py` pre-flight block or refuse overlapping launches against any parked
       on-disk flow worktree and print the blocking flow/file plus oldest unblocked chain head.
-- [ ] Harness unit tests verify parked on-disk `## Touch Set` detection and pre-flight refusal; `uv run pytest` passes.
+- [x] Harness unit tests verify parked on-disk `## Touch Set` detection and pre-flight refusal; `uv run pytest` passes.
 
 ## Resolution
+
+Completed via harness changes (alongside earlier `0775` work in `.agents/scripts/launch_readiness_holders.py`):
+
+- Added `.agents/scripts/launch_readiness_parked.py` with `disk_plan_touch_set`, `oldest_unblocked_chain_head`,
+  `format_chain_head`, and `disk_parked_holders` to scan non-completed `apps/<repo>/flow-*/` worktrees'
+  `plans/*/P-*.md ## Touch Set`, checkpoints, and intent scopes regardless of `queue.json` membership.
+- Wired `flow_holdings` and `chain_head_note` in `.agents/scripts/launch_readiness_holders.py` and
+  `.agents/scripts/launch_readiness.py` so `run_holon_flow.py` preflight (`launch_refusal`) and CLI overlap checks
+  refuse overlapping launches and print the oldest unblocked chain head.
+- Wired `disk_parked_holders` into `.agents/scripts/slot_keeper_holds.py` and `.agents/scripts/slot_keeper.py` so
+  `slot_keeper.py` refuses overlapping candidates against any on-disk parked worktree outside `queue.json` and
+  logs/prints the blocking flow/file and oldest unblocked chain head.
+- Added unit tests in `tests/test_launch_readiness_checks.py` and `tests/test_slot_keeper.py`.

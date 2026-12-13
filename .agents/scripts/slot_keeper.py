@@ -12,11 +12,13 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import flow_gates  # noqa: E402
 from harness_shell import utc_now
 from slot_keeper_holds import (
     bean_status,
     branch_matches_slug,
     checkpoint_path,
+    disk_parked_holders,
     entry_slug,
     first_overlap,
     flow_argv,
@@ -74,74 +76,19 @@ from slot_keeper_queue import (
 )
 
 __all__ = [
-    "CLOSED_BEAN_STATUSES",
-    "DEFAULT_AGENT",
-    "DEFAULT_CAP",
-    "DEFAULT_REPOS",
-    "DEFAULT_TARGET_WORKTREE",
-    "DEFAULT_TIER",
-    "Entry",
-    "Environment",
-    "FLOW_SCRIPT",
-    "FLOW_SCRIPT_PATH",
-    "HEARTBEAT_LIMIT_SECONDS",
-    "Holder",
-    "MergedPrHeads",
-    "OPTIONS_WITH_VALUE",
-    "OpenPrHeads",
-    "PassResult",
-    "STAMP_FORMAT",
-    "TOUCH_SET_HEADING",
-    "TRIGGER_POLL_SECONDS",
-    "append_log",
-    "bean_status",
-    "branch_matches_slug",
-    "build_parser",
-    "check_heartbeat",
-    "checkpoint_path",
-    "default_model",
-    "entry_slug",
-    "fetch_merged_pr_heads",
-    "fetch_open_pr_files",
-    "fetch_open_pr_heads",
-    "first_overlap",
-    "flow_argv",
-    "flow_files",
-    "flow_finished_since",
-    "flow_key",
-    "flow_log_path",
-    "fulfilled_reason",
-    "heartbeat_problem",
-    "hold_reason",
-    "intent_failure",
-    "last_pass_time",
-    "launch_detached",
-    "list_process_lines",
-    "live_flow_keys",
-    "live_holders",
-    "loop_forever",
-    "main",
-    "matching_own_prs",
-    "open_blocker",
-    "ordered",
-    "origin_main_has_slug",
-    "parked_holders",
-    "parse_queue",
-    "pass_once",
-    "paths_overlap",
-    "plan_touch_set",
-    "pull_request_holders",
-    "quota_resume_after",
-    "read_queue",
-    "repo_matches",
-    "run_pass",
-    "scope_of",
-    "slug_of",
-    "stamp",
-    "state_snapshot",
-    "target_repo",
-    "touch_set_in_plan",
-    "write_queue",
+    "CLOSED_BEAN_STATUSES", "DEFAULT_AGENT", "DEFAULT_CAP", "DEFAULT_REPOS", "DEFAULT_TARGET_WORKTREE",
+    "DEFAULT_TIER", "Entry", "Environment", "FLOW_SCRIPT", "FLOW_SCRIPT_PATH", "HEARTBEAT_LIMIT_SECONDS",
+    "Holder", "MergedPrHeads", "OPTIONS_WITH_VALUE", "OpenPrHeads", "PassResult", "STAMP_FORMAT",
+    "TOUCH_SET_HEADING", "TRIGGER_POLL_SECONDS", "append_log", "bean_status", "branch_matches_slug",
+    "build_parser", "check_heartbeat", "checkpoint_path", "default_model", "disk_parked_holders",
+    "entry_slug", "fetch_merged_pr_heads", "fetch_open_pr_files", "fetch_open_pr_heads", "first_overlap",
+    "flow_argv", "flow_files", "flow_finished_since", "flow_key", "flow_log_path", "fulfilled_reason",
+    "heartbeat_problem", "hold_reason", "intent_failure", "last_pass_time", "launch_detached",
+    "list_process_lines", "live_flow_keys", "live_holders", "loop_forever", "main", "matching_own_prs",
+    "open_blocker", "ordered", "origin_main_has_slug", "parked_holders", "parse_queue", "pass_once",
+    "paths_overlap", "plan_touch_set", "pull_request_holders", "quota_resume_after", "read_queue",
+    "repo_matches", "run_pass", "scope_of", "slug_of", "stamp", "state_snapshot", "target_repo",
+    "touch_set_in_plan", "write_queue",
 ]
 
 
@@ -169,10 +116,16 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
     resolved_model = environment.model
     for entry in active:
         own_parked = [holder for held_entry, holder in parked if held_entry is not entry]
+        disk_parked, chain_head = disk_parked_holders(environment, entry, live_keys, pr_heads, merged_heads)
         own_prs = matching_own_prs(entry, entry_slug(environment.root, entry), pr_heads, environment.root)
         pr_holders = pull_request_holders(pr_files, entry, own_prs=own_prs, root=environment.root)
-        reason = hold_reason(environment, entry, live_keys, launched_count, [*reserved, *own_parked], pr_holders)
+        reason = hold_reason(
+            environment, entry, live_keys, launched_count, [*reserved, *own_parked, *disk_parked], pr_holders
+        )
         if reason:
+            if "disk-parked:" in reason and chain_head:
+                reason = f"{reason} ({chain_head})"
+                print(f"{entry.bean}: {reason}", file=sys.stderr)
             result.held.append((entry.bean, reason))
             remaining.append(entry)
             continue
@@ -319,6 +272,9 @@ def main(argv: list[str] | None = None) -> int:
     log_path = args.log or root / "todo" / "slot-keeper.log"
     if args.check_heartbeat:
         return check_heartbeat(log_path, log_path.with_name("slot-keeper-alerts.log"), utc_now())
+    if not args.dry_run and (runner_err := flow_gates.non_default_runner_refusal(args.agent)):
+        print(runner_err, file=sys.stderr)
+        return 2
     resolved_model = flow_fallback.resolve_model_arg(args.agent, args.model)
     if resolved_model is None:
         print(f"could not resolve {DEFAULT_TIER} tier model for agent {args.agent!r}", file=sys.stderr)

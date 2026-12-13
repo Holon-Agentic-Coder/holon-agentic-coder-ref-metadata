@@ -1,15 +1,24 @@
 from __future__ import annotations
 
 import hmac
+import json
 import os
+import shutil
+import subprocess
+import sys
 from collections.abc import Mapping
+from datetime import datetime
 from pathlib import Path
+
+import flow_quota
 
 AUTH_ENV = "HOLON_MAINTAINER_AUTH"
 AUTH_TOKEN_FILE = Path(".config") / "holon-maintainer" / "auth-token"
 BUDGET_FILE = "module_budgets.json"
 NEVER_ALLOWED = ("skip_review",)
 MAINTAINER_ONLY = ("skip_preflight", "allow_overlap")
+DEFAULT_RUNNER = "antigravity-agent"
+DEFAULT_RUNNER_MODEL = "gemini-4-neon"
 
 
 def maintainer_authorised(environ: Mapping[str, str] | None = None, home: Path | None = None) -> bool:
@@ -41,5 +50,89 @@ def budget_change_refusal(intent: Mapping[str, object]) -> str | None:
         return (
             f"Intent scope touches {BUDGET_FILE} without a module_budget_change field; only the maintainer's quoted "
             "instruction may be written there, agents never author it."
+        )
+    return None
+
+
+def _holon_python() -> str | None:
+    holon_bin = shutil.which("holon")
+    if not holon_bin:
+        return None
+    try:
+        first_line = Path(holon_bin).read_text(encoding="utf-8", errors="replace").splitlines()[0]
+    except (OSError, IndexError):
+        return None
+    if first_line.startswith("#!"):
+        interp = first_line[2:].strip().split()[0]
+        if Path(interp).is_file():
+            return interp
+    return None
+
+
+def run_preflight_probe(agent: str, model: str) -> flow_quota.ProbeOutcome:
+    python_bin = _holon_python() or sys.executable
+    snippet = (
+        "import json, sys; from sandbox_executor.preflight import run_preflight_probe; "
+        "r = run_preflight_probe(sys.argv[1], sys.argv[2]); "
+        "print(json.dumps({'status': r.status.value, 'hint': r.hint, 'output_excerpt': r.output_excerpt}))"
+    )
+    try:
+        proc = subprocess.run(
+            [python_bin, "-c", snippet, agent, model],
+            capture_output=True,
+            text=True,
+            timeout=flow_quota.PROBE_TIMEOUT_SECONDS + 15,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return flow_quota.run_quota_probe(agent, model)
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return flow_quota.run_quota_probe(agent, model)
+    try:
+        pre = json.loads(proc.stdout.splitlines()[-1])
+    except ValueError:
+        return flow_quota.run_quota_probe(agent, model)
+    if not isinstance(pre, dict) or not pre.get("status"):
+        return flow_quota.run_quota_probe(agent, model)
+    status = str(pre["status"]).lower()
+    text = "\n".join(str(part) for part in (pre.get("hint"), pre.get("output_excerpt")) if part)
+    if status == "quota_exhausted":
+        return flow_quota.ProbeOutcome(
+            "quota_exhausted", text, flow_quota.parse_quota_reset(text), flow_quota.is_account_wide_quota(text)
+        )
+    return flow_quota.ProbeOutcome("ok" if status == "ok" else "error", text)
+
+
+def non_default_runner_refusal(
+    agent: str,
+    *,
+    environ: Mapping[str, str] | None = None,
+    home: Path | None = None,
+    env: Mapping[str, str] | None = None,
+    probe: flow_quota.ProbeFn | None = None,
+    now: datetime | None = None,
+) -> str | None:
+    if agent == DEFAULT_RUNNER or maintainer_authorised(environ, home):
+        return None
+    marker = flow_quota.read_active_quota_marker(DEFAULT_RUNNER, DEFAULT_RUNNER_MODEL, home=home, now=now, env=env)
+    if marker is not None:
+        return None
+    outcome = (probe or run_preflight_probe)(DEFAULT_RUNNER, DEFAULT_RUNNER_MODEL)
+    if outcome.status == "ok":
+        return (
+            f"Refusing non-default runner {agent!r}: {DEFAULT_RUNNER} / {DEFAULT_RUNNER_MODEL} passes "
+            f"run_preflight_probe; use --agent {DEFAULT_RUNNER} or authorise with {AUTH_ENV} matching "
+            f"~/{AUTH_TOKEN_FILE}."
+        )
+    if outcome.status == "quota_exhausted":
+        flow_quota.record_quota_marker(
+            DEFAULT_RUNNER,
+            DEFAULT_RUNNER_MODEL,
+            reset_at=outcome.reset_at,
+            account_wide=outcome.account_wide,
+            excerpt=outcome.output,
+            home=home,
+            now=now,
+            env=env,
         )
     return None

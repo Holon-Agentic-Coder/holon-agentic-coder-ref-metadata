@@ -3,10 +3,11 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
 from harness_shell import run_captured
+from launch_readiness_gates import GateRunner, gate_failure_refusals, ledger_reader_findings
 from launch_readiness_paths import intent_files
 from launch_readiness_symbols import (
     RepoSnapshot,
@@ -43,6 +44,8 @@ GITFORGE_TRIO_SUFFIXES = (
     "tests/flow/github/test_forge_protocol.py",
 )
 RECORDS_SUFFIXES = ("flow/review/records.py", "tests/flow/review/test_carried_finding_clean_tree.py")
+SIZE_SCOPE_THRESHOLD = 12
+SIZE_CRITERIA_THRESHOLD = 8
 
 
 def load_intent_check_json(path: Path | None) -> dict[str, object] | None:
@@ -206,6 +209,43 @@ def _domain_companion_findings(
     return surfaced, omissions
 
 
+def _size_advisory(intent: Mapping[str, object], scope: set[str]) -> str | None:
+    criteria = intent.get("acceptance_criteria")
+    criteria_count = len(criteria) if isinstance(criteria, list) else 0
+    if len(scope) > SIZE_SCOPE_THRESHOLD or criteria_count > SIZE_CRITERIA_THRESHOLD:
+        return (
+            f"Advisory (intent-size): {len(scope)} scope paths and {criteria_count} criteria "
+            f"(>{SIZE_SCOPE_THRESHOLD} paths or >{SIZE_CRITERIA_THRESHOLD} criteria); consider splitting."
+        )
+    return None
+
+
+def _snapshot_companion_findings(
+    snapshot: RepoSnapshot | None,
+    intent: Mapping[str, object],
+    scope: set[str],
+    tokens: list[str],
+    scope_modules: set[str],
+    joined: str,
+    flagged: set[str],
+) -> tuple[list[str], list[tuple[str, str]]]:
+    if snapshot is None:
+        return [], []
+    surfaced: list[str] = []
+    omissions: list[tuple[str, str]] = []
+    targets = _scan_target_symbols(snapshot, scope, tokens, scope_modules, bool(CHANGE_CUE.search(joined)))
+    for found_surfaced, found_omissions in (
+        _split_sibling_findings(snapshot, scope, tokens),
+        _symbol_caller_findings(snapshot, scope, targets, flagged),
+        _domain_companion_findings(snapshot, intent, scope, joined, flagged),
+        ledger_reader_findings(snapshot, intent, scope, flagged),
+    ):
+        surfaced.extend(found_surfaced)
+        omissions.extend(found_omissions)
+        flagged.update(path for path, _ in found_omissions)
+    return surfaced, omissions
+
+
 def companion_report(
     intent: Mapping[str, object],
     intent_path: Path | None,
@@ -213,6 +253,8 @@ def companion_report(
     *,
     intent_check_json: Path | None = None,
     ack_excluded_companions: str | None = None,
+    gate_commands: Sequence[str] = (),
+    gate_runner: GateRunner | None = None,
 ) -> tuple[list[str], list[str]]:
     scope = intent_files(dict(intent))
     texts = text_entries(intent, ("goal", "description", "acceptance_criteria"))
@@ -226,26 +268,28 @@ def companion_report(
 
     surfaced, omissions = _proposed_companion_findings(check_data, snapshot, scope, tokens, scope_modules)
     flagged = {path for path, _ in omissions}
-    if snapshot is not None:
-        targets = _scan_target_symbols(snapshot, scope, tokens, scope_modules, bool(CHANGE_CUE.search(joined)))
-        for found_surfaced, found_omissions in (
-            _split_sibling_findings(snapshot, scope, tokens),
-            _symbol_caller_findings(snapshot, scope, targets, flagged),
-            _domain_companion_findings(snapshot, intent, scope, joined, flagged),
-        ):
-            surfaced.extend(found_surfaced)
-            omissions.extend(found_omissions)
-            flagged.update(path for path, _ in found_omissions)
+    snap_surfaced, snap_omissions = _snapshot_companion_findings(
+        snapshot, intent, scope, tokens, scope_modules, joined, flagged
+    )
+    surfaced.extend(snap_surfaced)
+    omissions.extend(snap_omissions)
+    if advisory := _size_advisory(intent, scope):
+        surfaced.append(advisory)
+
+    gate_surfaced, gate_refusals = gate_failure_refusals(
+        intent, repo_dir, snapshot, scope, gate_commands=gate_commands, gate_runner=gate_runner
+    )
+    surfaced.extend(gate_surfaced)
 
     ack = ack_excluded_companions.strip() if ack_excluded_companions else ""
     if not omissions:
-        return surfaced, []
+        return surfaced, gate_refusals
     if ack:
         surfaced.append(f"Acknowledged excluded companions (--ack-excluded-companions): {ack}")
-        return surfaced, []
+        return surfaced, gate_refusals
     refusals = [
         f"Refused (excluded companion): {path} ({reason}); include in scope or pass "
         '--ack-excluded-companions "<justification>".'
         for path, reason in omissions
     ]
-    return surfaced, refusals
+    return surfaced, [*refusals, *gate_refusals]

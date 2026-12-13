@@ -16,6 +16,7 @@ def no_real_runner_image_check(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
         monkeypatch.setattr(wrapper, "stale_runner_image_refusal", lambda *a, **k: None)
         monkeypatch.setattr(wrapper, "launch_admission_refusal", lambda *a, **k: None)
         monkeypatch.setattr(wrapper, "quota_probe_refusal", lambda *a, **k: None)
+        monkeypatch.setattr(wrapper, "non_default_runner_refusal", lambda *a, **k: None)
         monkeypatch.setattr(
             wrapper, "record_batch_readiness", lambda *a, **k: {"status": "skipped", "verdict_line": None}
         )
