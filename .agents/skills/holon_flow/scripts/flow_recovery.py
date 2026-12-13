@@ -42,15 +42,41 @@ def _atomic_write_json(path: Path, payload: Mapping[str, Any]) -> None:
     tmp.replace(path)
 
 
-def interrupted_checkpoint_for_launch(target_worktree: Path, slug: str) -> Path | None:
+def _is_resumable_checkpoint_data(data: object) -> bool:
+    if not isinstance(data, dict):
+        return False
+    if data.get("status") in {"completed", "superseded"} or data.get("superseded") or data.get("superseded_by"):
+        return False
+    if data.get("current_stage") == "completed":
+        return False
+    completed = data.get("completed_stages")
+    if isinstance(completed, list) and ("calibrate" in completed or len(completed) >= len(STAGE_ORDER)):
+        return False
+    if data.get("status") in {"interrupted", "parked", "parked_quota", "parked_outage"}:
+        return True
+    admission = data.get("admission")
+    if isinstance(admission, dict) and (
+        admission.get("state") in {"blocked", "parked"} or admission.get("status") in {"blocked", "parked"}
+    ):
+        return True
+    if data.get("current_stage") in STAGE_ORDER[1:]:
+        return True
+    return isinstance(completed, list) and len(completed) > 0
+
+
+def resumable_checkpoint_for_launch(target_worktree: Path, slug: str) -> Path | None:
     path = checkpoint_file(candidate_flow_worktree(target_worktree, slug), slug)
     if not path.is_file():
         return None
     with contextlib.suppress(OSError, ValueError):
         data = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(data, dict) and data.get("status") == "interrupted" and data.get("current_stage") != "completed":
+        if _is_resumable_checkpoint_data(data):
             return path
     return None
+
+
+def interrupted_checkpoint_for_launch(target_worktree: Path, slug: str) -> Path | None:
+    return resumable_checkpoint_for_launch(target_worktree, slug)
 
 
 def _update_existing_checkpoint(path: Path, active_stage: str | None) -> Path | None:

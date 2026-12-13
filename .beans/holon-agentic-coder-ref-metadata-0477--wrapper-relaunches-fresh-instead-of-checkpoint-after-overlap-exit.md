@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0477
 title: "Overlap-exit relaunch without --checkpoint restarts split-calibration-package from intent four times"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - checkpoint
   - harness
 created_at: 2026-11-26T05:15:00Z
-updated_at: 2026-11-26T05:15:00Z
+updated_at: 2026-12-13T16:26:36Z
 ---
 
 # Overlap-exit relaunch without --checkpoint restarts the flow from intent
@@ -52,3 +52,18 @@ admission, `execute`). It never restarts from intent while a checkpoint exists.
 
 Hand-relaunch with `--checkpoint` (same intent, worktree, agent, model) after the overlapping flow's PR merges or
 closes. Do not relaunch without it.
+
+## Resolution
+
+Delivered in the harness:
+
+- `.agents/skills/holon_flow/scripts/flow_recovery.py` (`resumable_checkpoint_for_launch`, keeping
+  `interrupted_checkpoint_for_launch` as a compatible alias) and `.agents/skills/holon_flow/scripts/run_holon_flow.py`
+  automatically detect and attach `--checkpoint <worktree>/.holon/flow/checkpoint-<slug>.json` when relaunched without
+  `--checkpoint` or `--from-stage` after a Stage 3 overlap exit (`admission.state == "blocked"` / `status == "parked"`),
+  a quota/outage park, or any incomplete stage failure (`current_stage` in `plan..calibrate` or non-empty
+  `completed_stages`), while leaving completed/superseded checkpoints alone.
+- `slot_keeper_holds.py` (`flow_argv`) and `slot_keeper_wake.py` always pass `--checkpoint` for parked/interrupted
+  resumes.
+- Verified with `uv run pytest tests/test_flow_process_lifecycle.py tests/test_slot_keeper.py`
+  (`test_0477_relaunch_without_checkpoint_resumes_overlap_parked_and_failed_checkpoints`).

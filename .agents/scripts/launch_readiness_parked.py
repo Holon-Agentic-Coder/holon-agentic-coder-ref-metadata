@@ -248,3 +248,95 @@ def disk_parked_holders(
             heads.append(head)
     oldest_head = min(heads, key=lambda item: (item["blocked_since"], item["slug"])) if heads else None
     return found, oldest_head
+
+
+def _state_matches_blocker(state: Mapping[str, Any], needle: str, pr_token: int | None) -> bool:
+    if pr_token is not None and pr_token in (state.get("blocking_prs") or []):
+        return True
+    haystack = " ".join(
+        str(part)
+        for part in (
+            state.get("status") or "",
+            state.get("next_action") or "",
+            *(state.get("blocking_flows") or []),
+            *(state.get("problems") or []),
+        )
+    ).lower()
+    return needle in haystack
+
+
+def _checkpoint_matches_blocker(data: Mapping[str, Any], needle: str, pr_token: int | None) -> bool:
+    admission = data.get("admission")
+    blockers = admission.get("blocked_by") if isinstance(admission, dict) else []
+    if pr_token is not None and isinstance(blockers, list):
+        for item in blockers:
+            if isinstance(item, dict) and item.get("number") == pr_token:
+                return True
+    haystack = json.dumps({"status": data.get("status"), "admission": admission}, sort_keys=True).lower()
+    return needle in haystack
+
+
+def _collect_state_matches(root: Path, needle: str, pr_token: int | None, matches: dict[str, dict[str, Any]]) -> None:
+    state_dir = root / ".subagent"
+    if not state_dir.is_dir():
+        return
+    for path in sorted(state_dir.glob("flow_*_state.json")):
+        state = read_json_dict(path)
+        if state is None or state.get("status") not in {"parked", "parked_quota", "parked_outage"}:
+            continue
+        if not _state_matches_blocker(state, needle, pr_token):
+            continue
+        slug = str(state.get("slug") or path.name.removeprefix("flow_").removesuffix("_state.json"))
+        matches[slug] = {
+            "slug": slug,
+            "status": state.get("status"),
+            "blocking_prs": state.get("blocking_prs") or [],
+            "blocking_flows": state.get("blocking_flows") or [],
+            "worktree": state.get("worktree"),
+            "next_action": state.get("next_action"),
+        }
+
+
+def _collect_checkpoint_matches(
+    root: Path, needle: str, pr_token: int | None, matches: dict[str, dict[str, Any]]
+) -> None:
+    for repo_dir in repo_dirs_for_root(root, None):
+        for worktree in sorted(repo_dir.glob("flow-*")):
+            for cp in checkpoint_files(worktree):
+                data = read_json_dict(cp)
+                if data is None or not is_parked_checkpoint(data):
+                    continue
+                if not _checkpoint_matches_blocker(data, needle, pr_token):
+                    continue
+                slug = worktree.name.removeprefix("flow-")
+                entry = matches.setdefault(slug, {"slug": slug, "status": data.get("status") or "parked"})
+                entry.setdefault("worktree", str(worktree))
+                entry["checkpoint"] = str(cp)
+
+
+def parked_flows_on_blocker(root: Path, query: str) -> list[dict[str, Any]]:
+    needle = query.strip().lower()
+    if not needle:
+        return []
+    pr_match = re.fullmatch(r"#?(\d+)", needle)
+    pr_token = int(pr_match.group(1)) if pr_match else None
+    matches: dict[str, dict[str, Any]] = {}
+    _collect_state_matches(root, needle, pr_token, matches)
+    _collect_checkpoint_matches(root, needle, pr_token, matches)
+    return [matches[key] for key in sorted(matches)]
+
+
+def _cli(argv: list[str] | None = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Query parked flows by blocker.")
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--parked-on", required=True, help="PR number (#N / N), flow slug, or cause substring.")
+    args = parser.parse_args(argv)
+    results = parked_flows_on_blocker(args.root.resolve(), args.parked_on)
+    print(json.dumps(results, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_cli())

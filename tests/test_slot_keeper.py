@@ -625,3 +625,143 @@ def test_0862_slot_keeper_resumes_stale_dead_flow_after_wake_once(
     second, _ = slot_keeper.run_pass(harness.environment, [])
     assert second.launched == []
     assert harness.launches == []
+
+
+def test_0523_slot_keeper_auto_resumes_parked_flow_when_blocker_merges(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import slot_keeper_wake
+
+    harness = Harness(
+        tmp_path,
+        pr_files={"Holon-Agentic-Coder/holon-agentic-coder": {400: ["src/other.py"]}},
+        pr_heads={"Holon-Agentic-Coder/holon-agentic-coder": {400: "I-100-blocker/P-1/_"}},
+    )
+    intent_rel = harness.intent("0523-parked", ["src/p.py"])
+    wt = tmp_path / "apps" / "holon-agentic-coder" / "flow-0523-parked"
+    (wt / ".git").mkdir(parents=True)
+    chk = wt / ".holon" / "flow" / "checkpoint-0523-parked.json"
+    chk.parent.mkdir(parents=True)
+    chk.write_text(
+        json.dumps(
+            {
+                "current_stage": "execute",
+                "completed_stages": ["intent", "plan"],
+                "admission": {"state": "blocked", "blocked_by": [{"kind": "pull_request", "number": 400}]},
+            }
+        ),
+        encoding="utf-8",
+    )
+    state_dir = tmp_path / ".subagent"
+    state_dir.mkdir()
+    state_file = state_dir / "flow_0523-parked_state.json"
+    state_file.write_text(
+        json.dumps(
+            {
+                "slug": "0523-parked",
+                "status": "parked",
+                "exit_code": 1,
+                "pid": 888888,
+                "blocking_prs": [400],
+                "blocking_flows": [],
+                "worktree": str(wt),
+                "intent_path": intent_rel,
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(slot_keeper_wake.flow_recovery, "is_pid_dead", lambda _pid: True)
+
+    while_blocked, _ = slot_keeper.run_pass(harness.environment, [])
+    assert while_blocked.launched == []
+    assert harness.launches == []
+
+    harness.pr_files = {"Holon-Agentic-Coder/holon-agentic-coder": {}}
+    harness.pr_heads = {"Holon-Agentic-Coder/holon-agentic-coder": {}}
+    unblocked, _ = slot_keeper.run_pass(harness.environment, [])
+    assert unblocked.launched == ["0523"]
+    argv = harness.launches[0][0]
+    assert argv[argv.index("--checkpoint") + 1].endswith("checkpoint-0523-parked.json")
+    assert "--no-wait-on-overlap" in argv
+
+    harness.launches.clear()
+    repeat, _ = slot_keeper.run_pass(harness.environment, [])
+    assert repeat.launched == []
+
+
+def test_0480_slot_keeper_resumes_parked_outage_after_cooldown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import slot_keeper_wake
+
+    harness = Harness(tmp_path)
+    intent_rel = harness.intent("0480-outage", ["src/o.py"])
+    wt = tmp_path / "apps" / "holon-agentic-coder" / "flow-0480-outage"
+    (wt / ".git").mkdir(parents=True)
+    chk = wt / ".holon" / "flow" / "checkpoint-0480-outage.json"
+    chk.parent.mkdir(parents=True)
+    chk.write_text(json.dumps({"current_stage": "execute", "completed_stages": ["intent", "plan"]}), encoding="utf-8")
+    state_dir = tmp_path / ".subagent"
+    state_dir.mkdir()
+    state_file = state_dir / "flow_0480-outage_state.json"
+    state_file.write_text(
+        json.dumps(
+            {
+                "slug": "0480-outage",
+                "status": "parked_outage",
+                "exit_code": 4,
+                "pid": 777777,
+                "parked_at": slot_keeper.stamp(NOW - timedelta(minutes=2)),
+                "worktree": str(wt),
+                "intent_path": intent_rel,
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(slot_keeper_wake.flow_recovery, "is_pid_dead", lambda _pid: True)
+
+    too_soon, _ = slot_keeper.run_pass(harness.environment, [])
+    assert too_soon.launched == []
+
+    state_file.write_text(
+        json.dumps(
+            {
+                "slug": "0480-outage",
+                "status": "parked_outage",
+                "exit_code": 4,
+                "pid": 777777,
+                "parked_at": slot_keeper.stamp(NOW - timedelta(minutes=10)),
+                "worktree": str(wt),
+                "intent_path": intent_rel,
+            }
+        ),
+        encoding="utf-8",
+    )
+    ready, _ = slot_keeper.run_pass(harness.environment, [])
+    assert ready.launched == ["0480"]
+    assert "--checkpoint" in harness.launches[0][0]
+
+
+def test_0523_parked_flows_on_blocker_queries_states_and_checkpoints(tmp_path: Path) -> None:
+    import launch_readiness_parked
+
+    state_dir = tmp_path / ".subagent"
+    state_dir.mkdir()
+    (state_dir / "flow_alpha_state.json").write_text(
+        json.dumps({"slug": "alpha", "status": "parked", "blocking_prs": [681], "blocking_flows": []}),
+        encoding="utf-8",
+    )
+    (state_dir / "flow_beta_state.json").write_text(
+        json.dumps({"slug": "beta", "status": "parked_outage", "next_action": "TLS outage"}),
+        encoding="utf-8",
+    )
+    cp = tmp_path / "apps" / "holon-agentic-coder" / "flow-gamma" / ".holon" / "flow" / "checkpoint-gamma.json"
+    cp.parent.mkdir(parents=True)
+    cp.write_text(
+        json.dumps({"status": "parked", "admission": {"state": "blocked", "blocked_by": [{"number": 681}]}}),
+        encoding="utf-8",
+    )
+    by_pr = launch_readiness_parked.parked_flows_on_blocker(tmp_path, "#681")
+    assert [row["slug"] for row in by_pr] == ["alpha", "gamma"]
+    by_cause = launch_readiness_parked.parked_flows_on_blocker(tmp_path, "tls")
+    assert [row["slug"] for row in by_cause] == ["beta"]

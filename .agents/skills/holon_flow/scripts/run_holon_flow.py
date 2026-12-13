@@ -25,6 +25,14 @@ from flow_failure import CODE_HALT_MESSAGE, exit_failure_text, is_code_halt
 from flow_fallback import resolve_model_arg
 from flow_fallback import resolve_next_model as fallback_next_model
 from flow_gates import budget_change_refusal, forbidden_flag_refusal, foreground_run_refusal, non_default_runner_refusal
+from flow_outage import (
+    OUTAGE_RETRY_EXIT_CODE,
+    PREFLIGHT_PROBE_CACHE_SECONDS,
+    flow_passed_preflight,
+    is_outage_give_up,
+    parse_overlapping_files,
+    retry_preflight_check,
+)
 from flow_process import DETACHED_ENV, detach_flow_process, execution_hooks
 from flow_process import execute_flow_process as _run_engine_process
 from flow_quota import (
@@ -39,9 +47,9 @@ from flow_quota import (
 )
 from flow_recovery import (
     clear_run_record,
-    interrupted_checkpoint_for_launch,
     reap_orphaned_containers,
     record_active_run_id,
+    resumable_checkpoint_for_launch,
     save_interrupted_checkpoint,
 )
 from flow_runs import record_flow_run
@@ -798,6 +806,8 @@ def wait_for_overlapping_prs(numbers: list[int], repo_dir: Path, poll_seconds: i
             elif state != "OPEN":
                 log_info(f"Overlapping pull request #{number} is {state.lower()}.")
                 pending.discard(number)
+            else:
+                log_info(f"Overlapping pull request #{number} is still open.")
         if pending:
             time.sleep(poll_seconds)
 
@@ -873,10 +883,10 @@ def run_flow(
     if (
         checkpoint is None
         and from_stage is None
-        and (auto_chk := interrupted_checkpoint_for_launch(target_worktree, slug))
+        and (auto_chk := resumable_checkpoint_for_launch(target_worktree, slug))
     ):
         checkpoint = auto_chk
-        log_info(f"Resuming interrupted flow from checkpoint: {checkpoint}")
+        log_info(f"Resuming existing flow from checkpoint: {checkpoint}")
 
     budget_refusal = budget_change_refusal(intent_data)
     if budget_refusal:
@@ -984,7 +994,18 @@ def run_flow(
 
     if not (dry_run or allow_overlap or _is_post_execution_resume(from_stage, checkpoint)):
         with steps.step("preflight:overlap"):
-            overlap = launch_refusal(target_worktree, intent_data, supersedes)
+            overlap, overlap_outage = retry_preflight_check(
+                lambda: launch_refusal(target_worktree, intent_data, supersedes),
+                label="preflight:overlap",
+                warn=log_warn,
+            )
+        if overlap_outage:
+            outcome["outage_give_up"] = True
+            log_error(
+                f"[{utc_stamp()}] Connectivity outage persisted during preflight:overlap ({overlap}); "
+                f"exiting with code {OUTAGE_RETRY_EXIT_CODE} to relaunch from checkpoint later."
+            )
+            return OUTAGE_RETRY_EXIT_CODE
         if overlap:
             log_error(overlap)
             return 2
@@ -992,11 +1013,22 @@ def run_flow(
     if not dry_run:
         starting_base = starting_base_sha_for_worktree(target_worktree, base_branch, slug) if resuming else None
         with steps.step("preflight:base-ci"):
-            red_base = (
-                base_ci_refusal(target_worktree, base_branch, repairs_base, starting_base_sha=starting_base)
-                if starting_base
-                else base_ci_refusal(target_worktree, base_branch, repairs_base)
+            red_base, base_ci_outage = retry_preflight_check(
+                lambda: (
+                    base_ci_refusal(target_worktree, base_branch, repairs_base, starting_base_sha=starting_base)
+                    if starting_base
+                    else base_ci_refusal(target_worktree, base_branch, repairs_base)
+                ),
+                label="preflight:base-ci",
+                warn=log_warn,
             )
+        if base_ci_outage:
+            outcome["outage_give_up"] = True
+            log_error(
+                f"[{utc_stamp()}] Connectivity outage persisted during preflight:base-ci ({red_base}); "
+                f"exiting with code {OUTAGE_RETRY_EXIT_CODE} to relaunch from checkpoint later."
+            )
+            return OUTAGE_RETRY_EXIT_CODE
         if red_base:
             log_error(red_base)
             return 2
@@ -1047,6 +1079,8 @@ def run_flow(
     with contextlib.ExitStack() as hb_stack:
         if state_path is not None and not dry_run:
             hb_stack.enter_context(FlowHeartbeat(state_path, slug, outcome, target_worktree, log_warn))
+        last_preflight_ok_at: float | None = None
+        overlap_retry = False
         while True:
             cmd = ["holon", "flow", str(effective_intent_path)]
             cmd.extend(["--target-worktree", str(target_worktree)])
@@ -1061,7 +1095,13 @@ def run_flow(
                 cmd.append("--allow-overlap")
             for number in supersedes:
                 cmd += ["--supersedes", str(number)]
-            if skip_preflight:
+            skip_child_preflight = skip_preflight or (
+                overlap_retry
+                and last_preflight_ok_at is not None
+                and (time.monotonic() - last_preflight_ok_at) < PREFLIGHT_PROBE_CACHE_SECONDS
+            )
+            overlap_retry = False
+            if skip_child_preflight:
                 cmd.append("--skip-preflight")
 
             log_stage(f"Launching Holon Flow: {slug} (Agent: {current_agent}, Model: {current_model})")
@@ -1129,6 +1169,8 @@ def run_flow(
             steps.end_matching("stage:", "interrupted")
             steps.end(run_step, f"exit {returncode}")
             outcome.update(slug=slug, output=output, agent=current_agent, model=current_model, worktree=target_worktree)
+            if flow_passed_preflight(output, returncode):
+                last_preflight_ok_at = time.monotonic()
 
             if outcome.get("signal_interrupted"):
                 log_error(f"Holon flow '{slug}' interrupted by signal (exit {returncode}); checkpoint saved.")
@@ -1161,10 +1203,14 @@ def run_flow(
             # why: a touch-set overlap clears once overlapping PRs merge/close, so wait it out rather than override
             if "or rerun with --allow-overlap" in output and not current_allow_overlap:
                 refusal = next((line.strip() for line in output.splitlines() if "Stage 3 refused" in line), "")
+                numbers = parse_overlapping_prs(output)
+                files = parse_overlapping_files(output, OVERLAP_REFUSAL)
+                pr_desc = ", ".join(f"#{n}" for n in numbers) if numbers else "local-flow"
+                file_desc = ", ".join(files) if files else "unspecified"
                 if wait_on_overlap and is_overlap_refusal(output) and not dry_run:
                     if refusal:
                         print(refusal)
-                    numbers = parse_overlapping_prs(output)
+                    log_info(f"Stage 3 overlap refusal recorded: blockers=[{pr_desc}], files=[{file_desc}]")
                     with steps.step("overlap-wait"):
                         if numbers:
                             wait_for_overlapping_prs(numbers, target_worktree, overlap_poll_seconds)
@@ -1180,11 +1226,17 @@ def run_flow(
                         current_from_stage = None
                     else:
                         current_from_stage = "execute"
-                    log_info("Overlap cleared; resuming Stage 3 (admission is checked again).")
+                    overlap_retry = True
+                    if numbers:
+                        log_info("Overlap cleared; resuming Stage 3 (admission is checked again).")
+                    else:
+                        log_info("Re-checking local-flow Stage 3 admission...")
                     continue
                 log_error(admission_refusal_message(output))
                 if refusal:
                     print(refusal)
+                if is_overlap_refusal(output):
+                    log_info(f"Stage 3 overlap refusal recorded: blockers=[{pr_desc}], files=[{file_desc}]")
                 return returncode
 
             if is_code_halt(output):
@@ -1249,6 +1301,16 @@ def run_flow(
                     current_agent = next_agent
                     current_model = next_model
                     continue
+
+            if is_outage_give_up(output):
+                outcome["outage_give_up"] = True
+                chk_path = target_worktree / f".holon/flow/checkpoint-{slug}.json"
+                resume_hint = f"--checkpoint {chk_path}" if chk_path.exists() else "from checkpoint"
+                log_error(
+                    f"[{utc_stamp()}] Pre-flight connectivity outage wait gave up; exiting with code "
+                    f"{OUTAGE_RETRY_EXIT_CODE} so the flow can relaunch {resume_hint} later."
+                )
+                return OUTAGE_RETRY_EXIT_CODE
 
             if quota_park := quota_park_of(read_checkpoint(target_worktree, slug)):
                 reset_raw = quota_park.get("reset_at")
@@ -1359,9 +1421,21 @@ def quota_park_action(slug: str, outcome: dict, worktree: Path | None, park: dic
     )
 
 
-def flow_status(exit_code: int, quota_park: dict | None, parked: bool) -> str:
+def outage_park_action(slug: str, outcome: dict, worktree: Path | None) -> str:
+    checkpoint = (
+        worktree / f".holon/flow/checkpoint-{slug}.json" if worktree else Path(f".holon/flow/checkpoint-{slug}.json")
+    )
+    intent = outcome.get("intent") or "<intent.json>"
+    return (
+        f"relaunch from checkpoint later after connectivity recovers: holon flow {intent} --checkpoint {checkpoint}"
+    )
+
+
+def flow_status(exit_code: int, quota_park: dict | None, parked: bool, outage: bool = False) -> str:
     if exit_code == 0:
         return "completed"
+    if outage:
+        return "parked_outage"
     if quota_park:
         return "parked_quota"
     return "parked" if parked else "failed"
@@ -1396,8 +1470,11 @@ def _flow_next_action(
     worktree: Path | None,
     quota_park: dict | None,
     blockers: tuple[list, list] | None,
+    outage: bool = False,
 ) -> str:
     verification = outcome.get("verification") or {}
+    if outage:
+        return outage_park_action(slug, outcome, worktree)
     if quota_park:
         return quota_park_action(slug, outcome, worktree, quota_park)
     if blockers is not None:
@@ -1419,22 +1496,34 @@ def _flow_log_fields(outcome: dict) -> dict:
     }
 
 
+def _flow_blocker_info(
+    output: str, exit_code: int, quota_park: dict | None, outage: bool
+) -> tuple[bool, list[int], list[str], tuple[list, list] | None]:
+    parked = exit_code != 0 and not outage and quota_park is None and is_overlap_refusal(output)
+    if not parked:
+        return False, [], [], None
+    prs = parse_overlapping_prs(output)
+    flows = parse_overlapping_local_flows(output)
+    return True, prs, flows, (prs, flows)
+
+
 def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | None) -> dict:
     output = outcome.get("output") or ""
     verification = outcome.get("verification") or {}
     pr = verification.get("pr") or outcome.get("live_pr") or {}
     checkpoint = read_checkpoint(worktree, slug)
     stages: list[str] = list(checkpoint.get("completed_stages", []))
-    quota_park = quota_park_of(checkpoint) if exit_code != 0 else None
-    parked = exit_code != 0 and quota_park is None and is_overlap_refusal(output)
-    blocking_prs = parse_overlapping_prs(output) if parked else []
-    blocking_flows = parse_overlapping_local_flows(output) if parked else []
-    blockers = (blocking_prs, blocking_flows) if parked else None
+    outage = exit_code == OUTAGE_RETRY_EXIT_CODE or bool(outcome.get("outage_give_up"))
+    quota_park = quota_park_of(checkpoint) if exit_code != 0 and not outage else None
+    parked, blocking_prs, blocking_flows, blockers = _flow_blocker_info(output, exit_code, quota_park, outage)
     batch = outcome.get("batch_readiness") or {}
+    status = flow_status(exit_code, quota_park, parked, outage=outage)
+    intent_val = outcome.get("intent")
     state = {
         "slug": slug,
-        "status": flow_status(exit_code, quota_park, parked),
+        "status": status,
         "exit_code": exit_code,
+        "pid": os.getpid(),
         "pr_number": pr.get("number"),
         "pr_url": pr.get("url"),
         "stage_reached": stages[-1] if stages else None,
@@ -1453,11 +1542,15 @@ def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | 
         "batch_readiness_prs": batch.get("ready_prs", []),
         "agent": outcome.get("agent"),
         "model": outcome.get("model"),
+        "worktree": str(worktree) if worktree else None,
+        "intent_path": str(intent_val) if intent_val else None,
         "problems": verification.get("problems", []),
         "halt_kind": outcome.get("halt_kind"),
-        "next_action": _flow_next_action(slug, exit_code, outcome, worktree, quota_park, blockers),
+        "next_action": _flow_next_action(slug, exit_code, outcome, worktree, quota_park, blockers, outage=outage),
         **_flow_log_fields(outcome),
     }
+    if status in {"parked", "parked_quota", "parked_outage"}:
+        state["parked_at"] = utc_stamp()
     if outcome.get("battery_warning"):
         state["battery_warning"] = outcome["battery_warning"]
     return state

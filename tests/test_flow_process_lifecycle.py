@@ -332,3 +332,75 @@ def test_0605_wrapper_subprocess_refuses_foreground_tty_and_allows_dry_run(tmp_p
         check=False,
     )
     assert "Refusing a foreground TTY flow run" not in dry.stderr
+
+
+def test_0477_relaunch_without_checkpoint_resumes_overlap_parked_and_failed_checkpoints(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    main_wt = tmp_path / "apps" / "holon-agentic-coder" / "main"
+    main_wt.mkdir(parents=True)
+    wt = _make_worktree(tmp_path / "apps" / "holon-agentic-coder", "split-cal")
+    intent = tmp_path / "intent.json"
+    intent.write_text(json.dumps({"slug": "split-cal", "goal": "g", "scope": ["a.py"]}), encoding="utf-8")
+    (wt / "a.py").write_text("x = 1\n", encoding="utf-8")
+    chk = flow_recovery.checkpoint_file(wt, "split-cal")
+    chk.parent.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(rhf, "base_ci_refusal", lambda *a, **k: None)
+    monkeypatch.setattr(rhf, "launch_refusal", lambda *a, **k: None)
+    monkeypatch.setattr(rhf, "run_prerequisites_check", lambda _w: None)
+    monkeypatch.setattr(rhf, "build_flow_env", lambda _a: {})
+    monkeypatch.setattr(rhf, "verify_pr_and_calibration", lambda *a, **k: {"ok": True, "problems": []})
+
+    seen_cmds: list[list[str]] = []
+
+    def fake_exec(cmd: list[str], **_kw: object) -> tuple[int, str]:
+        seen_cmds.append(cmd)
+        return 0, ""
+
+    monkeypatch.setattr(rhf, "execute_flow_process", fake_exec)
+
+    chk.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "intent_slug": "split-cal",
+                "current_stage": "execute",
+                "completed_stages": ["intent", "plan"],
+                "admission": {"state": "blocked", "blocked_by": [{"kind": "pull_request", "number": 315}]},
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert rhf.run_flow(intent, main_wt, "claude-agent", "claude-opus-5-5") == 0
+    assert "--checkpoint" in seen_cmds[0]
+    assert seen_cmds[0][seen_cmds[0].index("--checkpoint") + 1] == str(chk)
+
+    seen_cmds.clear()
+    chk.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "intent_slug": "split-cal",
+                "current_stage": "plan",
+                "completed_stages": ["intent"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert rhf.run_flow(intent, main_wt, "claude-agent", "claude-opus-5-5") == 0
+    assert "--checkpoint" in seen_cmds[0]
+
+    seen_cmds.clear()
+    chk.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "intent_slug": "split-cal",
+                "current_stage": "completed",
+                "completed_stages": ["intent", "plan", "execute", "review", "calibrate"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert rhf.run_flow(intent, main_wt, "claude-agent", "claude-opus-5-5") == 0
+    assert "--checkpoint" not in seen_cmds[0]

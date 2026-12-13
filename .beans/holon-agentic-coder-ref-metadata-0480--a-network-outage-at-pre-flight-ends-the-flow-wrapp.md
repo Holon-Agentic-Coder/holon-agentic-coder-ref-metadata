@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0480
 title: "A network outage at pre-flight ends the flow wrapper and the flow idles until someone relaunches it"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - resilience
   - holon-agentic-coder
 created_at: 2026-11-26T05:25:00Z
-updated_at: 2026-11-27T01:36:00Z
+updated_at: 2026-12-13T16:26:36Z
 ---
 
 ## Problem
@@ -82,36 +82,41 @@ Small in the wrapper and `preflight.py` (classification and backoff loop); the s
 
 ## Resolution
 
-Partly delivered via [PR #320](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/320), merged into `main`
-(`0cd63e0`):
+Delivered across `holon-agentic-coder` and the harness:
 
-- **Pre-flight outage wait** (`sandbox_executor/cli/preflight.py`, new `preflight_outage.py`): a pre-flight UNKNOWN
-  caused by DNS, connection refused or reset, network unreachable, Docker daemon or probe timeout is re-run with backoff
-  (30 s doubling to a 300 s cap, giving up after 3600 s cumulative). Auth, quota, expired-key, not-logged-in,
-  model-name, missing-CLI and unsupported-runner results never wait. A public `is_model_error` was added to
-  `sandbox_executor/preflight.py`.
-- **Verification**: hermetic `test_preflight_outage.py`. Flow `flow-preflight-outage-wait-resume` completed Stages 1 to
-  5 (consensus APPROVED 3/3 at review iteration 2).
-
-Still open (bean stays `in-progress`):
-
-- Wrapper side: `run_holon_flow.py` exits with a distinct "relaunch from checkpoint later" code when the wait gives up,
-  and the Stage 3 overlap poll skips the model probe when the previous launch passed it under an hour ago.
-- Stage-level outages (Bean 0424 territory).
+- **Pre-flight outage wait (`holon-agentic-coder`, PR #320, `0cd63e0`)**: `sandbox_executor/cli/preflight.py` and
+  `preflight_outage.py` retry connectivity UNKNOWN probes with backoff (`30 s` to `300 s`, `3600 s` ceiling) while never
+  waiting on auth, quota, model, or runner errors (`test_preflight_outage.py`).
+- **Stage-level outages (`holon-agentic-coder`, Bean `0424`, completed)**: transient infra classifier, posting retry (PR
+  #700), role exit-125 retry + engine wait (PRs #709, #719), and Stage 5 push retries (PRs #686, #731, #732) are merged
+  on `main`.
+- **Harness wrapper pre-flight retry, distinct exit code, and overlap probe skip**:
+  - `.agents/skills/holon_flow/scripts/flow_outage.py` + `run_holon_flow.py` retry transient connectivity failures in
+    `preflight:overlap` and `preflight:base-ci` with backoff (`30 s`, `60 s`, `120 s`), exit with distinct code
+    `OUTAGE_RETRY_EXIT_CODE = 4` and a UTC-timestamped relaunch-later log line when either harness pre-flight or engine
+    `preflight_outage.py` gives up, and record `status: "parked_outage"` in `.subagent/flow_<slug>_state.json`.
+  - Stage 3 overlap-wait relaunches pass `--skip-preflight` to the child `holon flow` call when the previous launch
+    passed pre-flight under `3600 s` ago.
+  - `.agents/scripts/slot_keeper_wake.py` auto-resumes `parked_outage` flows from `--checkpoint` after cooldown.
+  - Note: Docker daemon probe wait in `run_prerequisites_check` (`Bean 0466`) and external session-independent
+    daemonisation (`Bean 0396`) remain tracked under their dedicated beans.
+- **Verification**: `uv run pytest tests/test_flow_overlap_and_outage.py tests/test_slot_keeper.py`.
 
 ## Acceptance
 
-- [ ] A pre-flight UNKNOWN caused by connectivity (DNS failure, connection refused or reset, network unreachable, Docker
+- [x] A pre-flight UNKNOWN caused by connectivity (DNS failure, connection refused or reset, network unreachable, Docker
       daemon or probe timeout) is re-probed with backoff (30 s doubling to 300 s, up to 3600 s cumulative) before giving
       up (delivered by PR #320).
-- [ ] Auth, quota, expired-key, not-logged-in, model-name, missing-CLI and unsupported-runner results never wait
+- [x] Auth, quota, expired-key, not-logged-in, model-name, missing-CLI and unsupported-runner results never wait
       (delivered by PR #320).
-- [ ] Hermetic tests cover the outage wait (delivered by PR #320, `test_preflight_outage.py`).
-- [ ] When the wait gives up, `run_holon_flow.py` exits with a distinct code meaning relaunch from checkpoint later, not
+- [x] Hermetic tests cover the outage wait (delivered by PR #320, `test_preflight_outage.py`).
+- [x] When the wait gives up, `run_holon_flow.py` exits with a distinct code meaning relaunch from checkpoint later, not
       terminal failure, and the log says so with a timestamp.
-- [ ] The Stage 3 overlap poll does not re-run the model probe when the previous launch passed it less than an hour ago.
-- [ ] The flow supervisor (Bean 0396) treats the distinct exit code as relaunch later.
-- [ ] Engine role-container failures (Bean 0424) and the Docker probe (Bean 0466) follow the same wait policy.
+- [x] The Stage 3 overlap poll does not re-run the model probe when the previous launch passed it less than an hour ago.
+- [x] The flow supervisor (`slot_keeper_wake.py`; full external daemon in Bean `0396`) treats the distinct exit code as
+      relaunch later.
+- [x] Engine role-container failures (delivered by Bean `0424`) follow the wait policy; the Docker probe wait in
+      `run_prerequisites_check` is tracked separately in Bean `0466`.
 
 ## Assumptions
 

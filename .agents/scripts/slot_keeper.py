@@ -60,6 +60,7 @@ from slot_keeper_queue import (
     Environment,
     Holder,
     MergedPrHeads,
+    OpenPrFiles,
     OpenPrHeads,
     PassResult,
     append_log,
@@ -101,18 +102,30 @@ TRIGGER_POLL_SECONDS = 5
 
 
 def _with_wake_resumes(
-    environment: Environment, active: list[Entry], live_keys: set[str]
+    environment: Environment,
+    active: list[Entry],
+    live_keys: set[str],
+    pr_heads: OpenPrHeads,
+    pr_files: OpenPrFiles,
+    merged_heads: MergedPrHeads,
 ) -> tuple[list[Entry], dict[str, tuple[str, int]]]:
     state_dir = environment.root / ".subagent"
-    wake_map = stale_wake_resume_entries(environment.root, state_dir, live_keys, environment.now())
+    wake_map = stale_wake_resume_entries(
+        environment.root, state_dir, live_keys, environment.now(), pr_heads=pr_heads, pr_files=pr_files
+    )
     if not wake_map:
         return active, {}
     existing_paths = {entry.intent_path for entry in active}
-    wake_entries = [entry for intent, (entry, _pid) in wake_map.items() if intent not in existing_paths]
+    wake_entries = [
+        entry
+        for intent, (entry, _pid) in wake_map.items()
+        if intent not in existing_paths and not fulfilled_reason(environment.root, entry, merged_heads)
+    ]
+    live_wake = {entry.intent_path for entry in wake_entries}
     wake_pids = {
         entry.intent_path: (entry_slug(environment.root, entry), pid)
         for intent, (entry, pid) in wake_map.items()
-        if intent not in existing_paths
+        if intent in live_wake
     }
     return [*wake_entries, *active], wake_pids
 
@@ -130,7 +143,7 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
             result.dropped.append((entry.bean, dropped))
             continue
         active.append(entry)
-    work_list, wake_pids = _with_wake_resumes(environment, active, live_keys)
+    work_list, wake_pids = _with_wake_resumes(environment, active, live_keys, pr_heads, pr_files, merged_heads)
     reserved = live_holders(environment, live_keys)
     parked = parked_holders(environment, active, live_keys)
     remaining: list[Entry] = []
