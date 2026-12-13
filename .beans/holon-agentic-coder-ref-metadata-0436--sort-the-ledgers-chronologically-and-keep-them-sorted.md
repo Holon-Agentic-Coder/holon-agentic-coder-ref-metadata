@@ -10,7 +10,7 @@ tags:
   - conflicts
   - holon-agentic-coder
 created_at: 2026-11-24T23:15:00Z
-updated_at: 2026-11-27T01:12:23Z
+updated_at: 2026-12-13T11:23:57Z
 ---
 
 ## Why
@@ -90,6 +90,8 @@ long as the base is unsorted, the rule "interleave by `created_at`" and the rule
   `apps/sandbox-executor/src/sandbox_executor/` (`entrypoint/review_loop.py`, `flow/review/*` (9 files),
   `flow/stages/{integration,sync_conflict,touch_set_guard}.py`, `knowledge/ledger_sync.py`, `knowledge/records.py`),
   measured on `7cce6c7a`.
+- 2026-12-13T11:23:57Z: PR #798 CI-green 18/18, consensus APPROVED 3/3, READY-TO-MERGE comment posted; state OPEN
+  awaiting maintainer merge
 
 ## Acceptance
 

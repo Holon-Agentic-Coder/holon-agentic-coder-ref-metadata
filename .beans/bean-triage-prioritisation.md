@@ -1,6 +1,6 @@
 # Holon Ecosystem Bean Triage and Prioritisation Matrix
 
-**Last Updated:** 2026-12-12 14:02:04 UTC
+**Last Updated:** 2026-12-13 11:24:01 UTC
 
 ## Executive Summary
 
