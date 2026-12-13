@@ -9,7 +9,7 @@ tags:
   - hac
   - modularity
 created_at: 2026-12-05T11:50:47Z
-updated_at: 2026-12-13T22:51:21Z
+updated_at: 2026-12-13T23:58:30Z
 ---
 
 ## Notes
@@ -150,6 +150,13 @@ Split by responsibility, one module per flow, verbatim moves plus imports, as th
   flow/pipeline.py to 339 lines (pipeline_budget.py 32, pipeline_replan.py 93) and flow/stages/execute.py to 318 lines
   (execute_outcome.py 155). Bean stays in-progress: 6 modules >350L remain (all 5 remaining slices drafted).
 - 2026-12-13T22:51:21Z: Launched hac-split-turns slice on pi-agent / Qwen4-35B-A3B-oQ4e-mtp (Slot 3).
+- 2026-12-13T23:13:56Z: Flow hac-split-agent-runner halted (PR #852 on hold): diagnose the flow failure and resume from
+  the checkpoint
+- 2026-12-13T23:42:08Z: Flow hac-split-turns completed (PR #1044, ready).
+- 2026-12-13T23:46:19Z: Flow hac-split-turns halted (PR #1044 on hold): diagnose the flow failure and resume from the
+  checkpoint
+- 2026-12-13T23:58:30Z: PR #1044 merged (eeff911); closure unverified (Bean 0746 cannot close: 1 of 2 acceptance item(s)
+  have no merged PR in the coverage ledger:).
 
 ## Acceptance
 
