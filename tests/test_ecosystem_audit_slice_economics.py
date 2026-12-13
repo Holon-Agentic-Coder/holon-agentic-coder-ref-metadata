@@ -401,8 +401,32 @@ def test_measure_agent_loop_and_aspect_12_report_idle_slot_hours(tmp_path: Path)
     )
     su = measured["slot_utilisation"]
     assert su["status"] == "MEASURED"
+    assert su["slot_cap"] in (2, 8)
     assert su["idle_slot_hours"] > 0
     assert "idle_slot_hours" not in measured["not_measured"]
+
+    (harness / "todo" / "slot-keeper.log").write_text(
+        "2026-12-10T00:15:00Z live=1 cap=2 launched=- held=-\n", encoding="utf-8"
+    )
+    local_measured = measure_agent_loop(
+        repo,
+        repo / ".git",
+        sha,
+        harness_root=harness,
+        window_since=start,
+        gh_runner=offline,
+    )
+    assert local_measured["slot_utilisation"]["slot_cap"] == 2
+    hosted_measured = measure_agent_loop(
+        repo,
+        repo / ".git",
+        sha,
+        harness_root=harness,
+        window_since=start,
+        gh_runner=offline,
+        slot_cap=8,
+    )
+    assert hosted_measured["slot_utilisation"]["slot_cap"] == 8
 
     repo_result: dict[str, Any] = {
         "name": "holon-target",

@@ -7,29 +7,40 @@ from typing import Any
 from gh_pr_timeline import GhRunner
 
 MAX_RERUN_ATTEMPTS = 10
+DEFAULT_GRAPHQL_PAGE_SIZE = 10
+DEFAULT_CHECK_SUITES = 20
+DEFAULT_CHECK_RUNS = 50
 PR_OR_MAIN_EVENTS = frozenset({"push", "pull_request"})
 
-CI_QUERY = """
-query($owner: String!, $name: String!, $limit: Int!) {
+_COMMIT_CHECK_FIELDS = """
+  oid
+  pushedDate
+  committedDate
+  checkSuites(first: $suites) {
+    nodes {
+      createdAt
+      workflowRun { event createdAt }
+      checkRuns(first: $runs) {
+        nodes { name status conclusion startedAt completedAt }
+      }
+    }
+  }
+"""
+
+PR_CI_QUERY = (
+    """
+query($owner: String!, $name: String!, $limit: Int!, $cursor: String, $suites: Int!, $runs: Int!) {
   repository(owner: $owner, name: $name) {
-    pullRequests(first: $limit, orderBy: {field: UPDATED_AT, direction: DESC}) {
+    pullRequests(first: $limit, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
+      pageInfo { hasNextPage endCursor }
       nodes {
         number
         commits(last: 1) {
           nodes {
             commit {
-              oid
-              pushedDate
-              committedDate
-              checkSuites(first: 20) {
-                nodes {
-                  createdAt
-                  workflowRun { event createdAt }
-                  checkRuns(first: 100) {
-                    nodes { name status conclusion startedAt completedAt }
-                  }
-                }
-              }
+"""
+    + _COMMIT_CHECK_FIELDS
+    + """
             }
           }
         }
@@ -44,23 +55,24 @@ query($owner: String!, $name: String!, $limit: Int!) {
         }
       }
     }
+  }
+}
+"""
+)
+
+MAIN_HISTORY_CI_QUERY = (
+    """
+query($owner: String!, $name: String!, $limit: Int!, $cursor: String, $suites: Int!, $runs: Int!) {
+  repository(owner: $owner, name: $name) {
     defaultBranchRef {
       target {
         ... on Commit {
-          history(first: $limit) {
+          history(first: $limit, after: $cursor) {
+            pageInfo { hasNextPage endCursor }
             nodes {
-              oid
-              pushedDate
-              committedDate
-              checkSuites(first: 20) {
-                nodes {
-                  createdAt
-                  workflowRun { event createdAt }
-                  checkRuns(first: 100) {
-                    nodes { name status conclusion startedAt completedAt }
-                  }
-                }
-              }
+"""
+    + _COMMIT_CHECK_FIELDS
+    + """
             }
           }
         }
@@ -69,6 +81,7 @@ query($owner: String!, $name: String!, $limit: Int!) {
   }
 }
 """
+)
 
 
 def run_gh_json(args: list[str], runner: GhRunner) -> tuple[Any, str | None]:
@@ -121,32 +134,129 @@ def relevant_workflow_runs(payload: Any) -> list[dict[str, Any]]:
     return relevant
 
 
-def fetch_graphql_ci(
-    repo: str, limit: int, runner: GhRunner
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str | None]:
-    owner, name = repo.split("/", 1)
+def _graphql_page(
+    query: str,
+    owner: str,
+    name: str,
+    page_limit: int,
+    cursor: str | None,
+    suites: int,
+    runs: int,
+    runner: GhRunner,
+) -> tuple[dict[str, Any] | None, str | None]:
     args = [
         "api",
         "graphql",
         "-f",
-        f"query={CI_QUERY}",
+        f"query={query}",
         "-f",
         f"owner={owner}",
         "-f",
         f"name={name}",
         "-F",
-        f"limit={limit}",
+        f"limit={page_limit}",
+        "-F",
+        f"suites={suites}",
+        "-F",
+        f"runs={runs}",
     ]
+    if cursor is not None:
+        args.extend(["-f", f"cursor={cursor}"])
     payload, err = run_gh_json(args, runner)
     if err is not None:
-        return [], [], err
+        return None, err
     repo_data = ((payload or {}).get("data") or {}).get("repository")
     if not isinstance(repo_data, dict):
-        return [], [], "unexpected GraphQL repository payload"
-    prs = ((repo_data.get("pullRequests") or {}).get("nodes")) or []
-    branch_target = (repo_data.get("defaultBranchRef") or {}).get("target") or {}
-    history = (branch_target.get("history") or {}).get("nodes") or []
-    return [p for p in prs if isinstance(p, dict)], [c for c in history if isinstance(c, dict)], None
+        return None, "unexpected GraphQL repository payload"
+    return repo_data, None
+
+
+def _is_resource_limit_error(err: str) -> bool:
+    lowered = err.lower()
+    return "resource limits" in lowered or "exceeded" in lowered
+
+
+def _shrink_limits_on_resource_error(
+    err: str, batch: int, suite_limit: int, run_limit: int
+) -> tuple[int, int, int] | None:
+    if not _is_resource_limit_error(err):
+        return None
+    if batch > 1:
+        return max(1, batch // 2), suite_limit, run_limit
+    if suite_limit > 10 or run_limit > 25:
+        return batch, max(10, suite_limit // 2), max(25, run_limit // 2)
+    return None
+
+
+def _fetch_paginated_connection(
+    query: str,
+    owner: str,
+    name: str,
+    limit: int,
+    extract_connection: Any,
+    runner: GhRunner,
+    *,
+    page_size: int = DEFAULT_GRAPHQL_PAGE_SIZE,
+    suites: int = DEFAULT_CHECK_SUITES,
+    runs: int = DEFAULT_CHECK_RUNS,
+) -> tuple[list[dict[str, Any]], str | None]:
+    collected: list[dict[str, Any]] = []
+    cursor: str | None = None
+    batch = max(1, min(limit, page_size))
+    suite_limit, run_limit = suites, runs
+    while len(collected) < limit:
+        remaining = limit - len(collected)
+        repo_data, err = _graphql_page(
+            query, owner, name, min(batch, remaining), cursor, suite_limit, run_limit, runner
+        )
+        if err is not None:
+            shrunk = _shrink_limits_on_resource_error(err, batch, suite_limit, run_limit)
+            if shrunk is None:
+                return [], err
+            batch, suite_limit, run_limit = shrunk
+            continue
+        conn = extract_connection(repo_data) or {}
+        nodes = [node for node in (conn.get("nodes") or []) if isinstance(node, dict)]
+        collected.extend(nodes)
+        page_info = conn.get("pageInfo") or {}
+        end_cursor = page_info.get("endCursor")
+        if not page_info.get("hasNextPage") or not isinstance(end_cursor, str) or not end_cursor or not nodes:
+            break
+        cursor = end_cursor
+    return collected[:limit], None
+
+
+def fetch_graphql_ci(
+    repo: str,
+    limit: int,
+    runner: GhRunner,
+    *,
+    page_size: int = DEFAULT_GRAPHQL_PAGE_SIZE,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str | None]:
+    owner, name = repo.split("/", 1)
+    prs, pr_err = _fetch_paginated_connection(
+        PR_CI_QUERY,
+        owner,
+        name,
+        limit,
+        lambda repo_data: repo_data.get("pullRequests"),
+        runner,
+        page_size=page_size,
+    )
+    if pr_err is not None:
+        return [], [], pr_err
+    history, main_err = _fetch_paginated_connection(
+        MAIN_HISTORY_CI_QUERY,
+        owner,
+        name,
+        limit,
+        lambda repo_data: ((repo_data.get("defaultBranchRef") or {}).get("target") or {}).get("history"),
+        runner,
+        page_size=page_size,
+    )
+    if main_err is not None:
+        return [], [], main_err
+    return prs, history, None
 
 
 def fetch_rerun_attempt_jobs(

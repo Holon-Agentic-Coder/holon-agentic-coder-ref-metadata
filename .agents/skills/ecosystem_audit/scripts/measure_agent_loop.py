@@ -147,13 +147,14 @@ def measure_agent_loop(
     benchmark_entrypoint: BenchmarkEntrypoint | None = None,
     window_since: datetime | None = None,
     gh_runner: GhRunner = run_gh,
+    slot_cap: int | None = None,
 ) -> dict[str, Any]:
     knowledge = inspect_holon_knowledge(worktree, window_since=window_since)
     git_history = inspect_git_history(git_dir, commit_sha, window=window)
     harness = inspect_harness_ledger(harness_root)
     held_out = measure_held_out_pass_at_1(worktree, commit_sha, benchmark_runner, benchmark_entrypoint)
     slice_economics = measure_slice_economics(worktree, git_dir, harness_root, window_since=window_since)
-    slot_utilisation = slot_utilisation_metrics(harness_root, window_since)
+    slot_utilisation = slot_utilisation_metrics(harness_root, window_since, cap=slot_cap)
     ci_verification = measure_ci_verification(origin_repo(git_dir), run_limit=window, runner=gh_runner)
     has_harness = harness_root is not None and (harness_root / ".subagent").is_dir()
     slow_flags = build_slow_improvement_flags(

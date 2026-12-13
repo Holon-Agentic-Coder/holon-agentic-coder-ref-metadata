@@ -263,20 +263,7 @@ def _state_dir() -> Path:
 
 
 def _exclude_waiting_keys(live: set[str]) -> set[str]:
-    claims = [
-        claim
-        for claim in flow_registry.list_live_claims(_state_dir())
-        if claim.get("phase") == "waiting"
-    ]
-    if not claims:
-        return live
-    waiting_intents = {str(c["intent_path"]) for c in claims if c.get("intent_path")}
-    waiting_slugs = {str(c["slug"]) for c in claims if c.get("slug")}
-    return {
-        key
-        for key in live
-        if key not in waiting_intents and not any(key.endswith(f"checkpoint-{slug}.json") for slug in waiting_slugs)
-    }
+    return flow_registry.filter_active_flow_keys(_state_dir(), live, exclude_waiting=True, exclude_released=True)
 
 
 def launch_admission_refusal(

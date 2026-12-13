@@ -12,9 +12,18 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import harness_bootstrap
+import flow_registry
 from harness_shell import utc_now
 from slot_keeper_holds import bean_status, intent_failure, open_blocker, scope_of, slug_of
-from slot_keeper_queue import CLOSED_BEAN_STATUSES, DEFAULT_CAP, STAMP_FORMAT, Entry, live_flow_keys, read_queue
+from slot_keeper_queue import (
+    CLOSED_BEAN_STATUSES,
+    DEFAULT_CAP,
+    STAMP_FORMAT,
+    Entry,
+    live_flow_keys,
+    read_queue,
+    resolve_runtime_cap,
+)
 
 HARNESS_ROOT = harness_bootstrap.ROOT
 MIN_WAITING_DRAFTS = 3
@@ -59,6 +68,7 @@ class IdleSlotMetrics:
     all_empty_minutes: int
     under_cap_minutes: int
     over_cap_minutes: int
+    slot_cap: int = DEFAULT_CAP
 
     def as_dict(self) -> dict[str, float | int]:
         return asdict(self)
@@ -214,22 +224,18 @@ def _parse_stamp(raw: str) -> datetime | None:
 
 def _log_spans(log_path: Path) -> list[tuple[datetime, datetime]]:
     spans: list[tuple[datetime, datetime]] = []
-    start: datetime | None = None
-    last: datetime | None = None
+    start, last = None, None
     for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines():
         match = LOG_STAMP.match(line)
-        if not match:
-            continue
-        stamp = _parse_stamp(match.group(1))
-        if stamp is None:
+        stamp = _parse_stamp(match.group(1)) if match else None
+        if not match or stamp is None:
             continue
         body = match.group(2)
-        if body.startswith("===== LAUNCH ") or body.startswith("===== RESUME "):
+        if body.startswith(("===== LAUNCH ", "===== RESUME ")):
             if start is not None and last is not None:
                 spans.append((start, last))
             start, last = stamp, stamp
-            continue
-        if start is not None:
+        elif start is not None:
             last = stamp
             if "Released the host power assertion" in body:
                 spans.append((start, last))
@@ -243,10 +249,11 @@ def measure_idle_slot_hours(
     logs_dir: Path,
     window_start: datetime,
     window_end: datetime,
-    cap: int = DEFAULT_CAP,
+    cap: int | None = None,
 ) -> IdleSlotMetrics:
-    if window_end <= window_start or cap <= 0:
-        return IdleSlotMetrics(0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0)
+    resolved_cap = resolve_runtime_cap(cap=cap, logs_dir=logs_dir)
+    if window_end <= window_start or resolved_cap <= 0:
+        return IdleSlotMetrics(0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0, slot_cap=max(0, resolved_cap))
     total_minutes = max(1, int((window_end - window_start).total_seconds() // 60))
     spans = [
         span
@@ -254,38 +261,35 @@ def measure_idle_slot_hours(
         for span in _log_spans(log)
         if span[1] >= window_start and span[0] <= window_end
     ]
-    busy_minutes = 0
-    idle_minutes = 0
-    all_empty = 0
-    under_cap = 0
-    over_cap = 0
+    busy_minutes = idle_minutes = all_empty = under_cap = over_cap = 0
     for minute in range(total_minutes):
         tick = window_start + timedelta(minutes=minute)
         live = sum(1 for s, e in spans if s <= tick <= e)
-        busy_minutes += min(live, cap)
-        if live < cap:
+        busy_minutes += min(live, resolved_cap)
+        if live < resolved_cap:
             under_cap += 1
-            idle_minutes += cap - live
+            idle_minutes += resolved_cap - live
         if live == 0:
             all_empty += 1
-        if live > cap:
+        if live > resolved_cap:
             over_cap += 1
     return IdleSlotMetrics(
         window_hours=round(total_minutes / 60.0, 2),
-        total_slot_hours=round(total_minutes * cap / 60.0, 2),
+        total_slot_hours=round(total_minutes * resolved_cap / 60.0, 2),
         busy_slot_hours=round(busy_minutes / 60.0, 2),
         idle_slot_hours=round(idle_minutes / 60.0, 2),
-        idle_share_pct=round(100.0 * idle_minutes / (total_minutes * cap), 1),
+        idle_share_pct=round(100.0 * idle_minutes / (total_minutes * resolved_cap), 1),
         all_empty_minutes=all_empty,
         under_cap_minutes=under_cap,
         over_cap_minutes=over_cap,
+        slot_cap=resolved_cap,
     )
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Check Holon flow slot utilisation and launch admission cap.")
     parser.add_argument("--root", type=Path, default=HARNESS_ROOT)
-    parser.add_argument("--cap", type=int, default=DEFAULT_CAP)
+    parser.add_argument("--cap", "--slot-cap", dest="cap", type=int, default=None)
     parser.add_argument("--drafter-running", action="store_true")
     parser.add_argument("--check-launch-cap", metavar="INTENT", nargs="?", const="candidate", default=None)
     parser.add_argument("--measure-idle", action="store_true")
@@ -322,20 +326,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             print(
                 f"idle_slot_hours={metrics.idle_slot_hours}/{metrics.total_slot_hours} "
-                f"({metrics.idle_share_pct}%), over_cap_minutes={metrics.over_cap_minutes}"
+                f"({metrics.idle_share_pct}%), slot_cap={metrics.slot_cap}, over_cap_minutes={metrics.over_cap_minutes}"
             )
         return 0
+    cap = DEFAULT_CAP if args.cap is None else args.cap
     process_lines = list_process_lines()
-    live_keys = live_flow_keys(process_lines)
+    live_keys = flow_registry.filter_active_flow_keys(root / ".subagent", live_flow_keys(process_lines))
     if args.check_launch_cap is not None:
         candidate = None if args.check_launch_cap == "candidate" else args.check_launch_cap
-        decision = check_launch_admission(live_keys, candidate, cap=args.cap)
+        decision = check_launch_admission(live_keys, candidate, cap=cap)
         stream = sys.stdout if decision.admitted else sys.stderr
         print(decision.reason, file=stream)
         return 0 if decision.admitted else 1
     drafter = args.drafter_running or detect_drafter_running(process_lines, root)
     waiting, held_reasons = collect_waiting_intents(root, live_keys)
-    report = evaluate_utilisation(live_keys, drafter, waiting, held_reasons, cap=args.cap)
+    report = evaluate_utilisation(live_keys, drafter, waiting, held_reasons, cap=cap)
     return _print_utilisation(report, args.as_json)
 
 

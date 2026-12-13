@@ -14,6 +14,7 @@ from harness_shell import utc_stamp
 from slot_keeper_queue import DEFAULT_CAP
 
 FLOWS_SUBDIR = "flows"
+RELEASED_SLOTS_SUBDIR = "released_slots"
 BEAN_NAME_RE = re.compile(r"intent-(\d{4})-")
 TIMING_MEASURE_RE = re.compile(
     r"\b(?:timing\s+measurement|measure\s+(?:wall[- ]clock|runtime|elapsed|latency|execution\s+time)"
@@ -175,12 +176,16 @@ def claim_flow(
     for _ in range(3):
         try:
             _write_exclusive(path, payload)
+            with contextlib.suppress(OSError):
+                released_slot_path(state_dir, slug).unlink()
             return path
         except FileExistsError:
             existing = _read_claim(path)
             if existing and existing.get("pid") == owner_pid and existing.get("host") in (None, host):
                 payload["claimed_at"] = existing.get("claimed_at") or now_stamp
                 _atomic_replace(path, payload)
+                with contextlib.suppress(OSError):
+                    released_slot_path(state_dir, slug).unlink()
                 return path
             if _claim_is_live(existing, is_dead=is_dead, hostname=host):
                 assert existing is not None
@@ -203,8 +208,7 @@ def update_flow_claim_phase(state_dir: Path, slug: str, phase: str, *, pid: int 
     _atomic_replace(path, existing)
 
 
-def release_flow_claim(state_dir: Path, slug: str, *, pid: int | None = None) -> bool:
-    path = claim_file_path(state_dir, slug)
+def _unlink_owned_record(path: Path, *, pid: int | None = None) -> bool:
     existing = _read_claim(path)
     owner_pid = os.getpid() if pid is None else pid
     if existing is not None and existing.get("pid") not in (None, owner_pid):
@@ -216,23 +220,29 @@ def release_flow_claim(state_dir: Path, slug: str, *, pid: int | None = None) ->
         return False
 
 
+def release_flow_claim(state_dir: Path, slug: str, *, pid: int | None = None) -> bool:
+    return _unlink_owned_record(claim_file_path(state_dir, slug), pid=pid)
+
+
+def _live_records(directory: Path, *, is_dead: Callable[[int], bool] | None = None) -> list[dict[str, Any]]:
+    if not directory.is_dir():
+        return []
+    host = socket.gethostname()
+    live = [
+        rec
+        for path in sorted(directory.glob("*.json"))
+        if (rec := _read_claim(path)) is not None and _claim_is_live(rec, is_dead=is_dead, hostname=host)
+    ]
+    live.sort(key=lambda item: (str(item.get("claimed_at") or ""), str(item.get("slug") or "")))
+    return live
+
+
 def list_live_claims(
     state_dir: Path,
     *,
     is_dead: Callable[[int], bool] | None = None,
 ) -> list[dict[str, Any]]:
-    reg_dir = registry_dir(state_dir)
-    if not reg_dir.is_dir():
-        return []
-    host = socket.gethostname()
-    live: list[dict[str, Any]] = []
-    for path in sorted(reg_dir.glob("*.json")):
-        claim = _read_claim(path)
-        if _claim_is_live(claim, is_dead=is_dead, hostname=host):
-            assert claim is not None
-            live.append(claim)
-    live.sort(key=lambda item: (str(item.get("claimed_at") or ""), str(item.get("slug") or "")))
-    return live
+    return _live_records(registry_dir(state_dir), is_dead=is_dead)
 
 
 def waiting_claim_slugs(state_dir: Path, *, is_dead: Callable[[int], bool] | None = None) -> set[str]:
@@ -267,9 +277,7 @@ def registry_admission_refusal(
                 "holds the host slot."
             )
     if timing_exclusive and running:
-        summary = ", ".join(
-            f"{item.get('slug')} (pid={item.get('pid')}, {item.get('runtime')})" for item in running
-        )
+        summary = ", ".join(f"{item.get('slug')} (pid={item.get('pid')}, {item.get('runtime')})" for item in running)
         return (
             f"Refusing timing-measurement launch '{slug}': exclusive host slot requires no other live engine "
             f"(blocked by {len(running)}: {summary})."
@@ -281,3 +289,51 @@ def registry_admission_refusal(
         )
         return f"Refusing launch: {len(running)}/{cap} live engines in registry: {summary}."
     return None
+
+
+def released_slot_path(state_dir: Path, slug: str) -> Path:
+    return state_dir / RELEASED_SLOTS_SUBDIR / f"{slug}.json"
+
+
+def mark_slot_released(
+    state_dir: Path, slug: str, *, pid: int | None = None, intent_path: Path | str | None = None
+) -> Path:
+    path = released_slot_path(state_dir, slug)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "slug": slug,
+        "pid": os.getpid() if pid is None else pid,
+        "host": socket.gethostname(),
+        "intent_path": str(intent_path) if intent_path is not None else None,
+        "released_at": utc_stamp(),
+    }
+    _atomic_replace(path, payload)
+    return path
+
+
+def clear_released_slot(state_dir: Path, slug: str, *, pid: int | None = None) -> bool:
+    return _unlink_owned_record(released_slot_path(state_dir, slug), pid=pid)
+
+
+def filter_active_flow_keys(
+    state_dir: Path,
+    live_keys: set[str],
+    *,
+    exclude_waiting: bool = False,
+    exclude_released: bool = True,
+    is_dead: Callable[[int], bool] | None = None,
+) -> set[str]:
+    records: list[dict[str, Any]] = []
+    if exclude_waiting:
+        records.extend(c for c in list_live_claims(state_dir, is_dead=is_dead) if c.get("phase") == "waiting")
+    if exclude_released:
+        records.extend(_live_records(state_dir / RELEASED_SLOTS_SUBDIR, is_dead=is_dead))
+    if not records:
+        return live_keys
+    intents = {str(r["intent_path"]) for r in records if r.get("intent_path")}
+    slugs = {str(r["slug"]) for r in records if r.get("slug")}
+    return {
+        k
+        for k in live_keys
+        if k not in intents and not any(k.endswith((f"checkpoint-{s}.json", f"/{s}.json")) for s in slugs)
+    }

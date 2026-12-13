@@ -386,3 +386,147 @@ def test_ecosystem_audit_json_and_markdown_include_ci_verification_and_history(
 
     rows = verification_history.collect_verification_history(snapshot_dir)
     assert len(rows) == 2
+
+
+def test_split_graphql_ci_paginates_and_backs_off_on_resource_limits() -> None:
+    seen_calls: list[dict[str, str]] = []
+
+    def _arg_map(args: list[str]) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for idx in range(len(args) - 1):
+            if args[idx] in {"-f", "-F"} and "=" in args[idx + 1]:
+                k, v = args[idx + 1].split("=", 1)
+                out[k] = v
+        return out
+
+    def paginated_gh(args: list[str]) -> subprocess.CompletedProcess[str]:
+        joined = " ".join(args)
+        if f"repos/{REPO_SLUG}/actions/runs?per_page=" in joined:
+            return subprocess.CompletedProcess(args, 0, json.dumps({"workflow_runs": []}), "")
+        if f"repos/{REPO_SLUG}/rules/branches/main" in joined:
+            return subprocess.CompletedProcess(args, 0, json.dumps([]), "")
+        if args[:2] != ["api", "graphql"]:
+            return subprocess.CompletedProcess(args, 1, "", f"unexpected: {joined}")
+        params = _arg_map(args)
+        seen_calls.append(params)
+        query = params.get("query", "")
+        limit = int(params.get("limit", "10"))
+        assert not ("pullRequests(" in query and "defaultBranchRef" in query)
+        if "pullRequests(" in query:
+            if limit > 5:
+                return subprocess.CompletedProcess(args, 1, "", "gh: Resource limits for this query exceeded.")
+            cursor = params.get("cursor")
+            if cursor is None:
+                nodes = [
+                    {
+                        "number": 201,
+                        "commits": {
+                            "nodes": [
+                                {
+                                    "commit": {
+                                        "oid": SHA_CLEAN,
+                                        "pushedDate": "2026-12-10T11:00:00Z",
+                                        "committedDate": "2026-12-10T11:00:00Z",
+                                        "checkSuites": {
+                                            "nodes": [
+                                                {
+                                                    "createdAt": "2026-12-10T11:00:05Z",
+                                                    "workflowRun": {"event": "pull_request"},
+                                                    "checkRuns": {
+                                                        "nodes": [
+                                                            _check_run(
+                                                                "unit",
+                                                                "SUCCESS",
+                                                                "2026-12-10T11:00:10Z",
+                                                                "2026-12-10T11:01:00Z",
+                                                            )
+                                                        ]
+                                                    },
+                                                }
+                                            ]
+                                        },
+                                    }
+                                }
+                            ]
+                        },
+                        "timelineItems": {"nodes": []},
+                    }
+                ]
+                page_info = {"hasNextPage": True, "endCursor": "pr-c1"}
+            else:
+                nodes = [
+                    {
+                        "number": 202,
+                        "commits": {
+                            "nodes": [
+                                {
+                                    "commit": {
+                                        "oid": SHA_PENDING,
+                                        "pushedDate": "2026-12-10T12:00:00Z",
+                                        "committedDate": "2026-12-10T12:00:00Z",
+                                        "checkSuites": {
+                                            "nodes": [
+                                                {
+                                                    "createdAt": "2026-12-10T12:00:05Z",
+                                                    "workflowRun": {"event": "pull_request"},
+                                                    "checkRuns": {
+                                                        "nodes": [
+                                                            _check_run(
+                                                                "unit",
+                                                                "SUCCESS",
+                                                                "2026-12-10T12:00:10Z",
+                                                                "2026-12-10T12:02:00Z",
+                                                            )
+                                                        ]
+                                                    },
+                                                }
+                                            ]
+                                        },
+                                    }
+                                }
+                            ]
+                        },
+                        "timelineItems": {"nodes": []},
+                    }
+                ]
+                page_info = {"hasNextPage": False, "endCursor": None}
+            payload = {"data": {"repository": {"pullRequests": {"pageInfo": page_info, "nodes": nodes}}}}
+            return subprocess.CompletedProcess(args, 0, json.dumps(payload), "")
+        main_node = {
+            "oid": SHA_MAIN,
+            "pushedDate": None,
+            "committedDate": "2026-12-10T09:00:00Z",
+            "checkSuites": {
+                "nodes": [
+                    {
+                        "createdAt": "2026-12-10T09:00:05Z",
+                        "workflowRun": {"event": "push"},
+                        "checkRuns": {
+                            "nodes": [
+                                _check_run(
+                                    "unit",
+                                    "SUCCESS",
+                                    "2026-12-10T09:00:10Z",
+                                    "2026-12-10T09:01:00Z",
+                                )
+                            ]
+                        },
+                    }
+                ]
+            },
+        }
+        history_conn = {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [main_node]}
+        return subprocess.CompletedProcess(
+            args,
+            0,
+            json.dumps({"data": {"repository": {"defaultBranchRef": {"target": {"history": history_conn}}}}}),
+            "",
+        )
+
+    result = gh_ci_verification.measure_ci_verification(REPO_SLUG, graphql_limit=15, runner=paginated_gh)
+    assert result["status"] == "MEASURED"
+    assert result["prs_analyzed"] == 2
+    assert result["total_job_runs"] == 3
+    assert result["patch_to_verdict_seconds_median"] == 90.0
+    assert any(c.get("limit") == "5" for c in seen_calls)
+    assert any(c.get("cursor") == "pr-c1" for c in seen_calls)

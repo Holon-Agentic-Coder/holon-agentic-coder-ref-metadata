@@ -116,7 +116,11 @@ def window_start(snapshot_dir: Path | None, now: datetime) -> tuple[datetime, st
 
 
 def slot_utilisation_metrics(
-    harness_root: Path | None, since: datetime | None, now: datetime | None = None
+    harness_root: Path | None,
+    since: datetime | None,
+    now: datetime | None = None,
+    *,
+    cap: int | None = None,
 ) -> dict[str, Any]:
     if harness_root is None:
         return {"status": "NOT_MEASURED", "reason": "no harness root supplied"}
@@ -125,7 +129,7 @@ def slot_utilisation_metrics(
         return {"status": "NOT_MEASURED", "reason": f"{logs_dir} not found"}
     end = now or datetime.now(UTC)
     start = since or (end - DEFAULT_WINDOW)
-    metrics = check_slot_utilisation.measure_idle_slot_hours(logs_dir, start, end)
+    metrics = check_slot_utilisation.measure_idle_slot_hours(logs_dir, start, end, cap=cap)
     return {
         "status": "MEASURED",
         "window_start": start.strftime("%Y-%m-%dT%H:%M:%SZ"),

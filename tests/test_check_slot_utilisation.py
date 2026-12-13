@@ -194,3 +194,72 @@ def test_launch_admission_wired_into_launch_readiness_and_run_flow(
     monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: seven)
     assert run_holon_flow.run_flow(intent, worktree, "claude-agent", "claude-opus-5-5") == 0
     assert len(executed) == 1
+
+
+def test_resolve_runtime_cap_local_vs_hosted_and_overrides(tmp_path: Path) -> None:
+    import slot_keeper_queue
+
+    logs = tmp_path / "todo"
+    logs.mkdir()
+    assert slot_keeper_queue.resolve_runtime_cap(environ={}, platform="linux") == 8
+    assert slot_keeper_queue.resolve_runtime_cap(environ={}, platform="darwin") == 2
+    assert slot_keeper_queue.resolve_runtime_cap(environ={"HOLON_RUNTIME": "pi-agent"}, platform="linux") == 2
+    assert slot_keeper_queue.resolve_runtime_cap(environ={"PI_PROVIDER": "vmlx"}, platform="linux") == 2
+
+    (logs / "slot-keeper.log").write_text("2026-12-13T12:00:00Z live=2 cap=2 launched=- held=-\n", encoding="utf-8")
+    assert slot_keeper_queue.resolve_runtime_cap(logs_dir=logs, environ={}, platform="linux") == 2
+    assert slot_keeper_queue.resolve_runtime_cap(logs_dir=logs, environ={"HOLON_FLOW_CAP": "6"}, platform="linux") == 6
+    assert (
+        slot_keeper_queue.resolve_runtime_cap(cap=4, logs_dir=logs, environ={"HOLON_FLOW_CAP": "6"}, platform="linux")
+        == 4
+    )
+
+
+def test_measure_idle_slot_hours_local_cap_2_vs_hosted_cap_8_and_cli_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import slot_keeper_queue
+
+    logs = tmp_path / "todo"
+    logs.mkdir()
+    for name in ("alpha", "beta"):
+        (logs / f"flow-{name}.log").write_text(
+            "[2026-12-10T00:00:00Z] ===== LAUNCH run_holon_flow.py todo/a.json =====\n"
+            "[2026-12-10T01:00:00Z] INFO: Released the host power assertion\n",
+            encoding="utf-8",
+        )
+    (logs / "slot-keeper.log").write_text("2026-12-10T00:30:00Z live=2 cap=2 launched=- held=-\n", encoding="utf-8")
+    start = datetime(2026, 12, 10, 0, 0, tzinfo=UTC)
+    end = datetime(2026, 12, 10, 1, 0, tzinfo=UTC)
+
+    monkeypatch.delenv("HOLON_FLOW_CAP", raising=False)
+    local_metrics = check_slot_utilisation.measure_idle_slot_hours(logs, start, end)
+    assert local_metrics.slot_cap == 2
+    assert local_metrics.total_slot_hours == 2.0
+    assert local_metrics.busy_slot_hours == 2.0
+    assert local_metrics.idle_slot_hours == 0.0
+    assert local_metrics.idle_share_pct == 0.0
+    assert local_metrics.under_cap_minutes == 0
+
+    hosted_metrics = check_slot_utilisation.measure_idle_slot_hours(logs, start, end, cap=8)
+    assert hosted_metrics.slot_cap == 8
+    assert hosted_metrics.total_slot_hours == 8.0
+    assert hosted_metrics.busy_slot_hours == 2.0
+    assert hosted_metrics.idle_slot_hours == 6.0
+    assert hosted_metrics.idle_share_pct == 75.0
+    assert hosted_metrics.under_cap_minutes == 60
+
+    monkeypatch.setattr(slot_keeper_queue.sys, "platform", "linux")
+    monkeypatch.setattr(check_slot_utilisation, "utc_now", lambda: end)
+    assert check_slot_utilisation.main(["--root", str(tmp_path), "--measure-idle", "--hours", "1", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["slot_cap"] == 2
+    assert payload["idle_slot_hours"] == 0.0
+
+    assert (
+        check_slot_utilisation.main(["--root", str(tmp_path), "--measure-idle", "--hours", "1", "--cap", "4", "--json"])
+        == 0
+    )
+    override_payload = json.loads(capsys.readouterr().out)
+    assert override_payload["slot_cap"] == 4
+    assert override_payload["total_slot_hours"] == 4.0

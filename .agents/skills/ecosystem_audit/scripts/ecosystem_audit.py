@@ -32,6 +32,7 @@ def audit_target(
     benchmark_entrypoint: BenchmarkEntrypoint | None = None,
     open_task_floor: dict[str, Any] | None = None,
     window_since: datetime | None = None,
+    slot_cap: int | None = None,
 ) -> dict[str, Any]:
     with temporary_worktree(target.git_dir, target.commit_sha) as wt:
         codebase = measure_codebase(wt)
@@ -43,6 +44,7 @@ def audit_target(
             harness_root=harness_root,
             benchmark_entrypoint=benchmark_entrypoint,
             window_since=window_since,
+            slot_cap=slot_cap,
         )
     agent_loop["held_out_benchmark"].update(saturation_verdict(agent_loop["held_out_benchmark"], open_task_floor))
     repo_result: dict[str, Any] = {
@@ -93,6 +95,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--benchmark-entrypoint", action="append", default=[])
     parser.add_argument("--history-dir", type=Path, action="append", default=None)
     parser.add_argument("--open-task-floors", type=Path, default=None)
+    parser.add_argument("--slot-cap", "--cap", dest="slot_cap", type=int, default=None)
     return parser
 
 
@@ -207,6 +210,7 @@ def main(argv: list[str] | None = None) -> int:
             benchmark_entrypoint=benchmark_entrypoints.get(t.name),
             open_task_floor=open_task_floors.get(t.name),
             window_since=window_since,
+            slot_cap=args.slot_cap,
         )
         for t in targets
     ]

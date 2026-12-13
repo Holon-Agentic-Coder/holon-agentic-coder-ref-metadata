@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0949
 title: "Harness: measure idle_slot_h against effective runtime cap instead of hardcoded 8 in check_slot_utilisation.py"
-status: todo
+status: completed
 type: task
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - slots
   - audit
 created_at: 2026-12-13T21:44:29Z
-updated_at: 2026-12-13T21:44:29Z
+updated_at: 2026-12-13T21:56:34Z
 ---
 
 ## Notes
@@ -33,10 +33,19 @@ Found by the `2026-12-13T21:41:32Z` fifth-merge self-improvement audit
 
 ## Acceptance
 
-- [ ] `check_slot_utilisation.measure_idle_slot_hours` and `ecosystem_audit` resolve the effective runtime slot cap
+- [x] `check_slot_utilisation.measure_idle_slot_hours` and `ecosystem_audit` resolve the effective runtime slot cap
       (defaulting to local `2` vs hosted `8`, overridable via `--cap` / env) and record `slot_cap` in `slot_utilisation`
       output.
-- [ ] Hermetic tests under `tests/` cover both `cap=2` local and `cap=8` hosted idle-slot calculations under
+- [x] Hermetic tests under `tests/` cover both `cap=2` local and `cap=8` hosted idle-slot calculations under
       `uv run pytest`.
 
 ## Resolution
+
+- Added `slot_keeper_queue.resolve_runtime_cap` (honouring explicit `--cap`/`--slot-cap`, `HOLON_FLOW_CAP`,
+  `slot-keeper.log` `cap=<N>`, and local `2` vs hosted `8` defaults) and wired it into
+  `check_slot_utilisation.measure_idle_slot_hours`, `flow_log_signals.slot_utilisation_metrics`,
+  `measure_agent_loop.measure_agent_loop`, and `ecosystem_audit.py`, recording `slot_cap` in `IdleSlotMetrics` /
+  `slot_utilisation`.
+- Added hermetic tests for `resolve_runtime_cap`, `cap=2` local vs `cap=8` hosted idle-slot calculations, and
+  `slot_utilisation["slot_cap"]` in `tests/test_check_slot_utilisation.py` and
+  `tests/test_ecosystem_audit_slice_economics.py`.

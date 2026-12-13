@@ -113,8 +113,7 @@ def slow_improvement_note(slow: dict[str, Any]) -> str:
     if count == 0:
         return "slow_improvements=0"
     labels = [
-        f"bean:{item['bean']}" if item.get("kind") == "bean" else str(item.get("metric"))
-        for item in slow["flags"]
+        f"bean:{item['bean']}" if item.get("kind") == "bean" else str(item.get("metric")) for item in slow["flags"]
     ]
     return f"slow_improvements={count} ({', '.join(labels[:5])})"
 
@@ -123,10 +122,11 @@ def idle_slot_note(agent_loop: dict[str, Any]) -> str:
     su = agent_loop.get("slot_utilisation") or {}
     if su.get("status") != "MEASURED":
         return "idle_slot_h=NOT_MEASURED"
+    cap_note = f", cap={format_num(su.get('slot_cap'))}" if su.get("slot_cap") is not None else ""
     return (
         f"idle_slot_h={format_num(su.get('idle_slot_hours'))}/{format_num(su.get('total_slot_hours'))} "
         f"({format_num(su.get('idle_share_pct'), '%')}, empty_min={format_num(su.get('all_empty_minutes'))}, "
-        f"over_cap_min={format_num(su.get('over_cap_minutes'))})"
+        f"over_cap_min={format_num(su.get('over_cap_minutes'))}{cap_note})"
     )
 
 

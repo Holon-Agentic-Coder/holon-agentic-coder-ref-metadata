@@ -1,13 +1,18 @@
 from __future__ import annotations
 
 import contextlib
+import fcntl
+import json
+import os
 import subprocess
-from collections.abc import Callable
+import uuid
+from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Any
 
 import batch_ledger
 import combined_check
+import flow_recovery
 import pr_readiness
 from launch_readiness_holders import github_repo
 from pr_readiness_evaluate import ReadinessReport, evaluate_pr
@@ -62,6 +67,102 @@ def _resolve_batch_verdict(
     return batch_ready, line, None
 
 
+def _active_batch_path(ledger: Path | None, repo: str) -> Path:
+    if ledger is not None:
+        base = ledger.parent / ".batch-readiness-active"
+    else:
+        state_dir = Path(os.environ.get("HOLON_FLOW_STATE_DIR") or (batch_ledger.ROOT / ".subagent"))
+        base = state_dir / "batch-readiness"
+    return base / f"{repo.replace('/', '__')}.json"
+
+
+@contextlib.contextmanager
+def _batch_registry_lock(active_path: Path) -> Generator[None]:
+    active_path.parent.mkdir(parents=True, exist_ok=True)
+    with active_path.with_suffix(".lock").open("a+", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
+def _read_live_batches(active_path: Path) -> list[dict[str, Any]]:
+    if not active_path.is_file():
+        return []
+    try:
+        raw = json.loads(active_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(raw, list):
+        return []
+    live: list[dict[str, Any]] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        pid = entry.get("pid")
+        if isinstance(pid, int) and not isinstance(pid, bool) and pid > 1 and not flow_recovery.is_pid_dead(pid):
+            live.append(entry)
+    return live
+
+
+def _write_live_batches(active_path: Path, entries: list[dict[str, Any]]) -> None:
+    if not entries:
+        with contextlib.suppress(OSError):
+            active_path.unlink()
+        return
+    tmp = active_path.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(active_path)
+
+
+def _covering_batch(
+    entries: list[dict[str, Any]],
+    heads: dict[str, str],
+    *,
+    strict_superset: bool = False,
+    exclude_token: str | None = None,
+) -> dict[str, Any] | None:
+    for entry in entries:
+        if exclude_token and entry.get("token") == exclude_token:
+            continue
+        prs = entry.get("prs")
+        if not isinstance(prs, dict):
+            continue
+        if all(prs.get(num) == sha for num, sha in heads.items()) and (not strict_superset or len(prs) > len(heads)):
+            return entry
+    return None
+
+
+def _claim_or_coalesce_batch(active_path: Path, heads: dict[str, str], token: str) -> dict[str, Any] | None:
+    with _batch_registry_lock(active_path):
+        live = _read_live_batches(active_path)
+        existing = _covering_batch(live, heads, strict_superset=False, exclude_token=token)
+        if existing is not None:
+            return existing
+        live.append({"token": token, "pid": os.getpid(), "prs": heads})
+        _write_live_batches(active_path, live)
+        return None
+
+
+def _release_active_batch(active_path: Path, token: str) -> None:
+    with _batch_registry_lock(active_path):
+        live = [entry for entry in _read_live_batches(active_path) if entry.get("token") != token]
+        _write_live_batches(active_path, live)
+
+
+def _superseded_by_active_batch(active_path: Path, heads: dict[str, str], token: str) -> str | None:
+    if not active_path.is_file():
+        return None
+    with _batch_registry_lock(active_path):
+        live = _read_live_batches(active_path)
+        newer = _covering_batch(live, heads, strict_superset=True, exclude_token=token)
+    if newer is None:
+        return None
+    covered = " ".join(f"#{n}" for n in sorted((newer.get("prs") or {}), key=int))
+    return f"batch superseded: active check (pid={newer.get('pid')}) covers {covered}"
+
+
 def _run_batch_and_record(
     resolved_repo: str,
     reports: list[ReadinessReport],
@@ -71,11 +172,17 @@ def _run_batch_and_record(
     ci_state: CiStateFn,
     ledger: Path | None,
     log: Callable[[str], None],
+    *,
+    active_path: Path,
+    batch_heads: dict[str, str],
+    token: str,
 ) -> dict[str, Any]:
     started_at = batch_ledger.stamp.current_stamp()
 
     def check_superseded() -> str | None:
-        return _refresh_superseded(reports, fetcher, resolved_repo)
+        return _refresh_superseded(reports, fetcher, resolved_repo) or _superseded_by_active_batch(
+            active_path, batch_heads, token
+        )
 
     result: combined_check.CombinedResult | None = None
     try:
@@ -149,4 +256,30 @@ def record_batch_readiness(
         log(f"Batch readiness skipped: no other ready open PR in {resolved_repo} beside PR #{pr_number}.")
         return {"status": "skipped", "reason": "no other ready PR", "ready_prs": [pr_number], "verdict_line": None}
     reports = sorted([own_report, *other_ready], key=lambda report: report.pr_number)
-    return _run_batch_and_record(resolved_repo, reports, target_worktree, fetcher, combine, ci_state, ledger, log)
+    heads = {str(report.pr_number): report.head_sha for report in reports}
+    active_path = _active_batch_path(ledger, resolved_repo)
+    token = uuid.uuid4().hex
+    if existing := _claim_or_coalesce_batch(active_path, heads, token):
+        log(f"Batch readiness coalesced: active check (pid={existing.get('pid')}) already covers PR(s) {list(heads)}.")
+        return {
+            "status": "coalesced",
+            "repo": resolved_repo,
+            "ready_prs": [report.pr_number for report in reports],
+            "verdict_line": None,
+        }
+    try:
+        return _run_batch_and_record(
+            resolved_repo,
+            reports,
+            target_worktree,
+            fetcher,
+            combine,
+            ci_state,
+            ledger,
+            log,
+            active_path=active_path,
+            batch_heads=heads,
+            token=token,
+        )
+    finally:
+        _release_active_batch(active_path, token)

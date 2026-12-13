@@ -175,3 +175,14 @@ def test_0423_run_flow_claims_updates_waiting_phase_and_releases_on_exit(
     assert rc == 0
     assert seen_phases == ["running", "during_wait:waiting", "running"]
     assert not (state_dir / "flows" / "demo.json").exists()
+
+
+def test_0950_released_slot_marker_excludes_live_process_from_active_keys(tmp_path: Path) -> None:
+    state_dir = tmp_path / ".subagent"
+    flow_registry.mark_slot_released(state_dir, "demo", pid=1001, intent_path="todo/intent-0950-demo.json")
+    live = {"todo/intent-0950-demo.json", "todo/intent-0951-other.json"}
+    filtered = flow_registry.filter_active_flow_keys(state_dir, live, is_dead=lambda p: p != 1001)
+    assert filtered == {"todo/intent-0951-other.json"}
+    assert flow_registry.clear_released_slot(state_dir, "demo", pid=9999) is False
+    assert flow_registry.clear_released_slot(state_dir, "demo", pid=1001) is True
+    assert not flow_registry.released_slot_path(state_dir, "demo").exists()

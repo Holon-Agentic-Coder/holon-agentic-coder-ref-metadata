@@ -69,7 +69,9 @@ from flow_recovery import (
 from flow_registry import (
     FlowClaimError,
     claim_flow,
+    clear_released_slot,
     is_timing_measurement_intent,
+    mark_slot_released,
     registry_admission_refusal,
     release_flow_claim,
     update_flow_claim_phase,
@@ -1315,10 +1317,16 @@ def run_flow(
                         "The flow exited 0 but its deliverables are incomplete: " + "; ".join(verification["problems"])
                     )
                     return 1
+                hb_stack.close()
                 pr = verification.get("pr") or {}
                 if not dry_run and pr.get("number") and verification.get("merge_state") != "MERGED":
-                    with steps.step("verify:batch-readiness"):
-                        batch = record_batch_readiness(target_worktree, int(pr["number"]), log=log_info)
+                    state_dir = _effective_state_dir()
+                    mark_slot_released(state_dir, slug, intent_path=intent_path)
+                    try:
+                        with steps.step("verify:batch-readiness"):
+                            batch = record_batch_readiness(target_worktree, int(pr["number"]), log=log_info)
+                    finally:
+                        clear_released_slot(state_dir, slug)
                     outcome["batch_readiness"] = batch
                     if batch.get("status") == "not_ready" and batch.get("verdict_line"):
                         log_warn(str(batch["verdict_line"]))

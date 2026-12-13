@@ -3,7 +3,7 @@
 title:
   "Ecosystem audit: split GraphQL CI query in gh_ci_fetch.py so flake_rate and patch_to_verdict_latency_seconds measure
   on HAC and Coherence"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - harness
   - verification
 created_at: 2026-12-13T21:44:29Z
-updated_at: 2026-12-13T21:44:29Z
+updated_at: 2026-12-13T21:56:34Z
 ---
 
 ## Notes
@@ -40,10 +40,19 @@ Found by the `2026-12-13T21:41:32Z` fifth-merge self-improvement audit
 
 ## Acceptance
 
-- [ ] `gh_ci_fetch.fetch_graphql_ci` splits or bounds GraphQL queries so `ecosystem_audit.py` measures `flake_rate` and
+- [x] `gh_ci_fetch.fetch_graphql_ci` splits or bounds GraphQL queries so `ecosystem_audit.py` measures `flake_rate` and
       `patch_to_verdict_seconds_median` without `Resource limits for this query exceeded.` on `holon-agentic-coder` and
       `holon-coherence`.
-- [ ] Hermetic tests in `tests/test_ecosystem_audit_ci_verification.py` cover the split/bounded query shapes and merge
+- [x] Hermetic tests in `tests/test_ecosystem_audit_ci_verification.py` cover the split/bounded query shapes and merge
       them cleanly into `gh_ci_verification.measure_ci_verification` under `uv run pytest`.
 
 ## Resolution
+
+- Split `CI_QUERY` in `.agents/skills/ecosystem_audit/scripts/gh_ci_fetch.py` into paginated `PR_CI_QUERY` and
+  `MAIN_HISTORY_CI_QUERY` (`DEFAULT_GRAPHQL_PAGE_SIZE=10`, `DEFAULT_CHECK_SUITES=20`, `DEFAULT_CHECK_RUNS=50`) with
+  adaptive batch/limit backoff on GitHub GraphQL resource-limit errors, preserving `fetch_graphql_ci` compatibility.
+- Verified live (read-only) via `gh_ci_verification.measure_ci_verification`: `Holon-Agentic-Coder/holon-agentic-coder`
+  measured (`flake_rate=0.001`, `1/974`, `patch_to_verdict_seconds_median=84.0s`) and
+  `Holon-Agentic-Coder/holon-coherence` measured (`flake_rate=0.0`, `0/588`, `patch_to_verdict_seconds_median=75.0s`)
+  with zero resource-limit errors.
+- Added hermetic split/pagination/resource-limit-backoff tests in `tests/test_ecosystem_audit_ci_verification.py`.
