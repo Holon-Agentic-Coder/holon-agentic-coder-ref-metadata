@@ -6,6 +6,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from gh_ci_verification import measure_ci_verification
+from gh_pr_timeline import GhRunner, run_gh
 from held_out_benchmark import (
     PASS_AT_ONE_METRIC,
     BenchmarkEntrypoint,
@@ -17,7 +19,8 @@ from measure_agent_loop_knowledge import EXPECTED_LEDGER_STORES as EXPECTED_LEDG
 from measure_agent_loop_knowledge import inspect_holon_knowledge
 from measure_agent_loop_ledger import measure_tool_call_telemetry as measure_tool_call_telemetry
 from measure_agent_loop_ledger import read_jsonl
-from measure_slice_economics import measure_slice_economics
+from measure_slice_economics import measure_slice_economics, origin_repo
+from slow_improvements import build_slow_improvement_flags, flag_slow_beans
 
 _GUARDRAIL_KEYWORDS = ("module_budgets.json", ".github/workflows/", "scripts/check_")
 
@@ -123,6 +126,16 @@ def inspect_harness_ledger(harness_root: Path | None) -> dict[str, Any]:
     }
 
 
+def _ci_not_measured(ci_verification: dict[str, Any]) -> dict[str, str]:
+    gaps: dict[str, str] = {}
+    fallback = str(ci_verification.get("reason") or "NOT_MEASURED: gh unavailable")
+    if not isinstance(ci_verification.get("flake_rate"), int | float):
+        gaps["test_flakiness_rate"] = str(ci_verification.get("flake_reason") or fallback)
+    if not isinstance(ci_verification.get("patch_to_verdict_seconds_median"), int | float):
+        gaps["patch_to_verdict_latency_seconds"] = str(ci_verification.get("latency_reason") or fallback)
+    return gaps
+
+
 def measure_agent_loop(
     worktree: Path,
     git_dir: Path,
@@ -132,20 +145,23 @@ def measure_agent_loop(
     benchmark_runner: BenchmarkRunner = run_held_out_benchmark,
     benchmark_entrypoint: BenchmarkEntrypoint | None = None,
     window_since: datetime | None = None,
+    gh_runner: GhRunner = run_gh,
 ) -> dict[str, Any]:
     knowledge = inspect_holon_knowledge(worktree, window_since=window_since)
     git_history = inspect_git_history(git_dir, commit_sha, window=window)
     harness = inspect_harness_ledger(harness_root)
     held_out = measure_held_out_pass_at_1(worktree, commit_sha, benchmark_runner, benchmark_entrypoint)
     slice_economics = measure_slice_economics(worktree, git_dir, harness_root, window_since=window_since)
+    ci_verification = measure_ci_verification(origin_repo(git_dir), run_limit=window, runner=gh_runner)
+    has_harness = harness_root is not None and (harness_root / ".subagent").is_dir()
+    slow_flags = build_slow_improvement_flags(
+        flag_slow_beans(worktree, git_dir, harness_root), [], measured=has_harness
+    )
 
     not_measured: dict[str, str] = {
         "context_compaction_loss": "NOT_MEASURED: session context compaction logs live outside target git history",
-        "test_flakiness_rate": "NOT_MEASURED: read-only audit does not execute multi-seed test suites",
-        "patch_to_verdict_latency_seconds": (
-            "NOT_MEASURED: CI check timestamps require GitHub API logs outside local git"
-        ),
         **slice_economics["not_measured"],
+        **_ci_not_measured(ci_verification),
     }
     if not knowledge.get("present") or knowledge.get("tool_call_failure_rate") is None:
         tool_total = int(knowledge.get("tool_call_total_count") or 0)
@@ -174,5 +190,7 @@ def measure_agent_loop(
         "harness_failure_ledger": harness,
         "held_out_benchmark": held_out,
         "slice_economics": slice_economics,
+        "ci_verification": ci_verification,
+        "slow_improvement_flags": slow_flags,
         "not_measured": not_measured,
     }

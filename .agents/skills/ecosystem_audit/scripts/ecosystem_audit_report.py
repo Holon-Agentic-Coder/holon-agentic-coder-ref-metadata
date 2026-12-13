@@ -5,6 +5,7 @@ from typing import Any
 from ecosystem_audit_aspects import format_num, target_ratchet_cell, tool_call_failure_cell
 from held_out_benchmark import held_out_summary
 from held_out_history import render_history
+from verification_history import format_flake_rate, format_latency_seconds, render_verification_history
 
 LATCH_METRICS: tuple[tuple[str, str, str], ...] = (
     ("src.files_over_350", "codebase.src.files_over_350", "lower"),
@@ -89,6 +90,35 @@ def _held_out_cell(repo: dict[str, Any]) -> str:
     return held_out_summary(repo["agent_loop"].get("held_out_benchmark", {}))
 
 
+def _flake_rate_cell(repo: dict[str, Any]) -> str:
+    ci = repo["agent_loop"].get("ci_verification") or {}
+    return format_flake_rate(ci.get("flake_rate"), ci.get("flaky_runs"), ci.get("total_job_runs"))
+
+
+def _patch_to_verdict_cell(repo: dict[str, Any]) -> str:
+    ci = repo["agent_loop"].get("ci_verification") or {}
+    return format_latency_seconds(ci.get("patch_to_verdict_seconds_median"))
+
+
+def _slow_improvements_cell(repo: dict[str, Any]) -> str:
+    slow = repo["agent_loop"].get("slow_improvement_flags") or {}
+    if slow.get("status") != "MEASURED":
+        return "NOT_MEASURED"
+    return str(slow.get("flagged_count", 0))
+
+
+def _render_slow_improvement_flags(repos: list[dict[str, Any]]) -> list[str]:
+    entries: list[str] = []
+    for repo in repos:
+        slow = repo["agent_loop"].get("slow_improvement_flags") or {}
+        for item in slow.get("flags") or []:
+            tag = f"bean:{item['bean']}" if item.get("kind") == "bean" else f"metric:{item.get('metric')}"
+            entries.append(f"- `{repo['name']}` `{tag}`: {item.get('reason')}")
+    if not entries:
+        return []
+    return ["", "## Slow Improvement Flags (>2 Attempts Without Large Increments)", "", *entries]
+
+
 def render_markdown(report: dict[str, Any]) -> str:
     repos = report.get("repos", [])
     lines: list[str] = [
@@ -169,6 +199,9 @@ def render_markdown(report: dict[str, Any]) -> str:
             ),
         ),
         ("Held-out pass@1", _held_out_cell),
+        ("CI flake rate", _flake_rate_cell),
+        ("Patch-to-verdict latency (median)", _patch_to_verdict_cell),
+        ("Slow improvements (>2 attempts, small increments)", _slow_improvements_cell),
         ("Tool-call failure rate (measured/total executions)", tool_call_failure_cell),
         (
             "Reverts in window",
@@ -202,6 +235,8 @@ def render_markdown(report: dict[str, Any]) -> str:
             )
 
     lines.extend(render_history(report.get("held_out_history", [])))
+    lines.extend(render_verification_history(report.get("verification_history", [])))
+    lines.extend(_render_slow_improvement_flags(repos))
 
     for repo in repos:
         lines.extend(

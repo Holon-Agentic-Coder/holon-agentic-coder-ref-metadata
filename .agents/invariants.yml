@@ -102,13 +102,18 @@ invariants:
   - id: "self-improvement-is-ambitious"
     agents_rules:
       - "Self-improvement is ambitious"
-    status: "partial"
-    open_beans:
-      - "0888"
+    status: "enforced"
+    open_beans: []
     runs_at:
       - "ci"
+      - "on-demand"
     checks:
+      - "script:.agents/skills/ecosystem_audit/scripts/slow_improvements.py"
+      - "script:.agents/skills/ecosystem_audit/scripts/ecosystem_audit.py"
       - "test:tests/test_self_improvement_sizing.py::test_the_sizing_rule_is_stated_in_all_three_places"
+      - "test:tests/test_ecosystem_audit_slow_improvements.py::test_audit_flags_bean_with_more_than_two_attempts_and_no_large_increment"
+      - "test:tests/test_ecosystem_audit_slow_improvements.py::test_audit_flags_tracked_metric_after_more_than_two_small_increments_not_large_increments"
+      - "test:tests/test_ecosystem_audit_slow_improvements.py::test_ecosystem_audit_emits_slow_improvement_flags_in_json_and_markdown"
   - id: "self-explaining-code"
     agents_rules:
       - "Self-explaining code (invariant)"

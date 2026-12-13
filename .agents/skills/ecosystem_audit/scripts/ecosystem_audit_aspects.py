@@ -4,6 +4,7 @@ from typing import Any
 
 from held_out_benchmark import saturation_note
 from measure_agent_loop import MIN_TOKEN_SAMPLE_COUNT
+from verification_history import format_flake_rate, format_latency_seconds
 
 TARGET_SCORE = 9.5
 
@@ -99,6 +100,40 @@ def stage4_ci_wait_note(ci_wait: dict[str, Any]) -> str:
     )
 
 
+def ci_verification_note(ci: dict[str, Any]) -> str:
+    flake = format_flake_rate(ci.get("flake_rate"), ci.get("flaky_runs"), ci.get("total_job_runs"))
+    latency = format_latency_seconds(ci.get("patch_to_verdict_seconds_median"))
+    return f"flake_rate={flake}, patch_to_verdict_seconds_median={latency}"
+
+
+def slow_improvement_note(slow: dict[str, Any]) -> str:
+    if slow.get("status") != "MEASURED":
+        return "slow_improvements=NOT_MEASURED"
+    count = int(slow.get("flagged_count") or 0)
+    if count == 0:
+        return "slow_improvements=0"
+    labels = [
+        f"bean:{item['bean']}" if item.get("kind") == "bean" else str(item.get("metric"))
+        for item in slow["flags"]
+    ]
+    return f"slow_improvements={count} ({', '.join(labels[:5])})"
+
+
+def _tokens_label(kn: dict[str, Any]) -> str:
+    tokens_med = kn.get("tokens_median")
+    tokens_measured = int(kn.get("tokens_measured_count") or 0)
+    tokens_total = int(kn.get("tokens_total_count") or 0)
+    if tokens_med is not None and tokens_total > 0:
+        coverage_pct = round(100.0 * tokens_measured / tokens_total, 1)
+        partial_tag = " PARTIAL" if tokens_measured < MIN_TOKEN_SAMPLE_COUNT else ""
+        return f"{format_num(tokens_med)} ({tokens_measured}/{tokens_total}, {coverage_pct}%{partial_tag})"
+    if tokens_med is not None:
+        return format_num(tokens_med)
+    if tokens_total > 0:
+        return f"N/A (0/{tokens_total})"
+    return "N/A"
+
+
 def build_aspect_summary(repo_result: dict[str, Any]) -> list[dict[str, str]]:
     cb = repo_result["codebase"]
     src = cb["src"]
@@ -132,22 +167,9 @@ def build_aspect_summary(repo_result: dict[str, Any]) -> list[dict[str, str]]:
         else "cals=NOT_MEASURED"
     )
     if kn.get("present"):
-        tokens_med = kn.get("tokens_median")
-        tokens_measured = int(kn.get("tokens_measured_count") or 0)
-        tokens_total = int(kn.get("tokens_total_count") or 0)
-        if tokens_med is not None and tokens_total > 0:
-            coverage_pct = round(100.0 * tokens_measured / tokens_total, 1)
-            partial_tag = " PARTIAL" if tokens_measured < MIN_TOKEN_SAMPLE_COUNT else ""
-            tokens_label = f"{format_num(tokens_med)} ({tokens_measured}/{tokens_total}, {coverage_pct}%{partial_tag})"
-        elif tokens_med is not None:
-            tokens_label = format_num(tokens_med)
-        elif tokens_total > 0:
-            tokens_label = f"N/A (0/{tokens_total})"
-        else:
-            tokens_label = "N/A"
         eff_note = (
             f"dur_med={format_num(kn.get('duration_seconds_median'), 's')}, "
-            f"tokens_med={tokens_label}, diff_med={format_num(kn.get('diff_lines_median'))}"
+            f"tokens_med={_tokens_label(kn)}, diff_med={format_num(kn.get('diff_lines_median'))}"
         )
     else:
         eff_note = "tokens=NOT_MEASURED, dur=NOT_MEASURED"
@@ -184,7 +206,8 @@ def build_aspect_summary(repo_result: dict[str, Any]) -> list[dict[str, str]]:
         "qualitative review required (Protocols/registries/unified seams)",
         (
             f"test_files={tests['files']} ({tests['loc']}L, {tests['test_functions']} tests), "
-            f"unittest={tests['unittest_imports']}, >900L={tests['files_over_900']}; flakiness=NOT_MEASURED"
+            f"unittest={tests['unittest_imports']}, >900L={tests['files_over_900']}; "
+            f"{ci_verification_note(al.get('ci_verification') or {})}"
         ),
         (
             f"bare_except={src['bare_except']}, broad_except={src['broad_except']}, "
@@ -199,7 +222,8 @@ def build_aspect_summary(repo_result: dict[str, Any]) -> list[dict[str, str]]:
         ledger_note,
         (
             f"reverts={gh['revert_commits']}/{gh['commits_analyzed']} ({gh['revert_rate_pct']}%), "
-            f"hot_files={len(gh['hot_files'])}, {cal_note}, {size_cal_note}, {pass_note}"
+            f"hot_files={len(gh['hot_files'])}, {cal_note}, {size_cal_note}, {pass_note}, "
+            f"{slow_improvement_note(al.get('slow_improvement_flags') or {})}"
         ),
         f"{eff_note}; {tool_fail_note}; {slot_note}; compaction_loss=NOT_MEASURED",
     ]

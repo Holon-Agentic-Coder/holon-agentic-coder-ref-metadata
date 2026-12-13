@@ -24,6 +24,8 @@ from held_out_benchmark import (  # noqa: E402
 from held_out_history import collect_history  # noqa: E402
 from measure_agent_loop import measure_agent_loop  # noqa: E402
 from measure_codebase import measure_codebase  # noqa: E402
+from slow_improvements import build_slow_improvement_flags, flag_slow_metrics, load_snapshots  # noqa: E402
+from verification_history import collect_verification_history  # noqa: E402
 from worktree import RepoTarget, build_repo_target, discover_repos, temporary_worktree  # noqa: E402
 
 
@@ -129,6 +131,16 @@ def _attach_comparisons(report: dict[str, Any], args: argparse.Namespace) -> Non
     history_dirs = args.history_dir or [d for d in (snapshot_dir, args.out_dir) if d is not None]
     if history_dirs:
         report["held_out_history"] = collect_history(history_dirs, report)
+        report["verification_history"] = collect_verification_history(history_dirs, report)
+        snapshots = load_snapshots(history_dirs, report)
+        for repo in report.get("repos", []):
+            metric_flags = flag_slow_metrics(snapshots, repo["name"])
+            existing = repo["agent_loop"].get("slow_improvement_flags") or {}
+            bean_flags = existing.get("flagged_beans") or []
+            repo["agent_loop"]["slow_improvement_flags"] = build_slow_improvement_flags(
+                bean_flags, metric_flags, measured=True
+            )
+            repo["aspects"] = build_aspect_summary(repo)
 
     if args.baseline is not None:
         baseline_data = json.loads(args.baseline.read_text(encoding="utf-8"))
