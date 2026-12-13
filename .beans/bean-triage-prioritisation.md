@@ -1,18 +1,18 @@
 # Holon Ecosystem Bean Triage and Prioritisation Matrix
 
-**Last Updated:** 2026-12-13 22:23:26 UTC
+**Last Updated:** 2026-12-13 22:35:38 UTC
 
 ## Executive Summary
 
 Current `main` heads: `holon-agentic-coder` at `2e47aae9`, `holon-coherence` at `8ca0908`. Open PRs (live from `gh`):
-`holon-agentic-coder`: 2 open (#809, #811); `holon-coherence`: 0 open.
+`holon-agentic-coder`: 3 open (#809, #811, #812); `holon-coherence`: 0 open.
 
-- **Total Tracked Beans**: 945 (excluding template)
-- **Completed**: 778 (82.3%)
+- **Total Tracked Beans**: 951 (excluding template)
+- **Completed**: 779 (81.9%)
 - **Scrapped / Superseded**: 25 (2.6%)
-- **Active**: 142 (15.0%), of which 52 are in progress, 88 are todo and 2 are draft
-- **Untouched critical/high harness beans**: 5 (oldest 20d23h: 0270 (20d23h), 0482 (17d16h), 0550 (16d23h), 0593
-  (16d21h), 0476 (5h56m))
+- **Active**: 147 (15.5%), of which 51 are in progress, 94 are todo and 2 are draft
+- **Untouched critical/high harness beans**: 10 (oldest 20d23h: 0270 (20d23h), 0482 (17d17h), 0550 (16d23h), 0593
+  (16d21h), 0476 (6h09m), 0951 (0m), 0952 (0m), 0953 (0m), ...)
 
 Dates below are UTC, as in `gh`, the bean timestamps and the milestones.
 
@@ -1297,6 +1297,12 @@ images/CLI to `98aa0409`. Superseded drafts `COH #148`, `COH #149`, and `HAC #62
 | **P2**   | draft       | Medium |   S    | 0340   | Revisit the module budget: implications of a strict 200-line default with no overrides                                                                                   | Aspect 2: Strict 200-Line Module Ceiling            | Draft policy decision on stepping module budget ceiling toward 200L without overrides.                                                                                                                  |
 | **P2**   | todo        | Medium |   M    | 0394   | No unnecessary waiting anywhere in the holon flow: recommendations                                                                                                       | Aspect 12: Wait-Elimination Epic                    | Tracking umbrella for `0395`, `0400`, `0403` pipeline wait elimination.                                                                                                                                 |
 | **P2**   | todo        | Medium |   M    | 0402   | A post-merge image rebuild does not disturb flows that are running or starting                                                                                           | Aspect 8 / 12: Live-Flow-Safe Rebuilds              | Keep post-merge image rebuilds isolated from running or starting flow containers.                                                                                                                       |
+| **P1**   | todo        |  High  |   M    | 0956   | Eliminate AGY double-coding by replacing AGY prototype drafting with static AST checks or local-LLM Stage 1                                                              | Flow / Architecture                                 |                                                                                                                                                                                                         |
+| **P1**   | todo        |  High  |   M    | 0955   | Deterministic 0-LLM ecosystem audit report generation and threshold-based bean filing                                                                                    | Flow / Architecture                                 |                                                                                                                                                                                                         |
+| **P1**   | todo        |  High  |   M    | 0954   | Auto-recover transient CI and runner failures in run_holon_flow.py without coordinator LLM turns                                                                         | Flow / Architecture                                 |                                                                                                                                                                                                         |
+| **P1**   | todo        |  High  |   M    | 0953   | Run flow slot scheduling, readiness checks, and on-hold/ready comments in 0-LLM slot_keeper daemon                                                                       | Flow / Architecture                                 |                                                                                                                                                                                                         |
+| **P1**   | todo        |  High  |   M    | 0952   | Run merge-queue watcher and full post-pr-merge lifecycle as a 0-LLM host daemon                                                                                          | Flow / Architecture                                 |                                                                                                                                                                                                         |
+| **P1**   | todo        |  High  |   M    | 0951   | Measure orchestrator_tokens_per_merged_pr from Antigravity transcripts in ecosystem_audit                                                                                | Flow / Architecture                                 |                                                                                                                                                                                                         |
 | **P1**   | todo        |  High  |   M    | 0947   | HAC: include **init**.py re-exports and ancestor edges in test_import_cycle.py                                                                                           | Flow / Architecture                                 |                                                                                                                                                                                                         |
 | **P1**   | todo        |  High  |   M    | 0946   | HAC: add holon watch-merges command in flow/github                                                                                                                       | Flow / Architecture                                 |                                                                                                                                                                                                         |
 | **P1**   | todo        |  High  |   M    | 0945   | HAC: review ensemble retries a single failed reviewer on transient provider or tool errors before halting Stage 4                                                        | Flow / Architecture                                 |                                                                                                                                                                                                         |
@@ -1308,7 +1314,6 @@ images/CLI to `98aa0409`. Superseded drafts `COH #148`, `COH #149`, and `HAC #62
 | **P1**   | in-progress |  High  |   M    | 0916   | HAC ledger re-records intent rows that differ only in created_at, blocking lossless promotion                                                                            | Ledger / Observability                              |                                                                                                                                                                                                         |
 | **P1**   | in-progress | Medium |   M    | 0909   | HAC calibration scores EV per PR on a capped scale, so splitting one improvement inflates EV per slot-hour                                                               | Build / DevEx                                       |                                                                                                                                                                                                         |
 | **P1**   | todo        |  High  |   L    | 0908   | Investigate maximising impact and expected value per slot-hour while minimising entropy and risk                                                                         | Architecture / Quality                              |                                                                                                                                                                                                         |
-| **P1**   | in-progress | Medium |   M    | 0904   | Engine leaves its own pending ledger rows uncommitted, so the next Stage 4 target sync and every resume refuse a dirty worktree                                          | Build / DevEx                                       |                                                                                                                                                                                                         |
 | **P1**   | in-progress |  High  |   M    | 0898   | Host-wide limit of two concurrent full-suite pytest runs across drafters and flow Stage 3 (CF-0185)                                                                      | Flow / Architecture                                 |                                                                                                                                                                                                         |
 | **P1**   | in-progress |  High  |   M    | 0894   | Harness has 15 source files over 350 lines and 4 over 900: take them to 0 by split or port to HAC                                                                        | Flow / Architecture                                 |                                                                                                                                                                                                         |
 | **P1**   | in-progress | Medium |   M    | 0883   | Merge queue requires every macOS leg and a 'macOS gate' context two workflows share; no merge_group run has been seen yet                                                | Build / DevEx                                       |                                                                                                                                                                                                         |
@@ -1407,8 +1412,8 @@ No parked flows on disk.
 
 Derived directly from active `.beans/` files (no completed or scrapped beans):
 
-1. **Finish In-Progress Work (47 active):** `0713`, `0386`, `0747`, `0403`, `0636`, `0620`, `0746`, `0531`.
-2. **Next Ready Beans (77 todo, showing top 8):**
+1. **Finish In-Progress Work (46 active):** `0713`, `0386`, `0747`, `0403`, `0636`, `0620`, `0746`, `0531`.
+2. **Next Ready Beans (83 todo, showing top 8):**
    - `0812` (**P1**): HAC check_shallow_wrappers static ceiling 310 allows new shallow wrappers to regress
    - `0537` (**P1**): Retire legacy re-export shims, stale budget overrides, conftest allowlist, and allow # WHY
      comments
