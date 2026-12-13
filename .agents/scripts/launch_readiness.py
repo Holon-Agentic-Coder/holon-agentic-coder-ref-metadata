@@ -11,6 +11,8 @@ HARNESS_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(HARNESS_ROOT / ".agents" / "skills" / "holon_flow" / "scripts"))
 
 import intent_coverage  # noqa: E402
+from launch_readiness_assumptions import assumption_schema_refusal  # noqa: E402
+from launch_readiness_companions import companion_report  # noqa: E402
 from launch_readiness_compatibility import compatibility_refusal  # noqa: E402
 from launch_readiness_holders import (  # noqa: E402
     GITHUB_ORIGIN,
@@ -98,6 +100,8 @@ __all__ = [
     "held_ratchet_collisions",
     "unparseable_ratchets",
     "ratchet_collisions",
+    "assumption_schema_refusal",
+    "companion_report",
 ]
 
 
@@ -174,14 +178,32 @@ def reserved_path_lines(args: argparse.Namespace, files: set[str], slug: str, re
     return lines
 
 
-def compatibility_lines(args: argparse.Namespace) -> list[str]:
+def intent_schema_lines(args: argparse.Namespace) -> list[str]:
     if args.intent is None:
         return []
-    refusal = compatibility_refusal(json.loads(Path(args.intent).read_text(encoding="utf-8")))
-    if refusal is None:
+    intent = json.loads(Path(args.intent).read_text(encoding="utf-8"))
+    checks = (compatibility_refusal, assumption_schema_refusal)
+    lines = [line for check in checks if (line := check(intent)) is not None]
+    for line in lines:
+        print(line)
+    return lines
+
+
+def companion_lines(args: argparse.Namespace, local: Path | None) -> list[str]:
+    if args.intent is None:
         return []
-    print(refusal)
-    return [refusal]
+    repo_dir = (local / "main" if (local / "main").is_dir() else local) if local is not None else None
+    intent = json.loads(Path(args.intent).read_text(encoding="utf-8"))
+    surfaced, refusals = companion_report(
+        intent,
+        Path(args.intent),
+        repo_dir,
+        intent_check_json=args.intent_check_json,
+        ack_excluded_companions=args.ack_excluded_companions,
+    )
+    for line in (*surfaced, *refusals):
+        print(line)
+    return refusals
 
 
 def requested_files(args: argparse.Namespace) -> tuple[set[str], str | None]:
@@ -222,6 +244,13 @@ def _argument_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--base", help="Commit the prototype applies to (default the coverage file's full-suite base_sha)."
+    )
+    parser.add_argument(
+        "--ack-excluded-companions",
+        help="Justification for leaving flagged Proposed companions, split siblings, or symbol callers out of scope.",
+    )
+    parser.add_argument(
+        "--intent-check-json", type=Path, help="Optional JSON output from holon intent-check --json."
     )
     return parser
 
@@ -290,13 +319,14 @@ def main(argv: list[str] | None = None) -> int:
     refusals = bean_refusals(args.intent, args.bean, HARNESS_ROOT) if args.bean else []
     for refusal in refusals:
         print(refusal)
-    refusals += compatibility_lines(args)
+    refusals += intent_schema_lines(args)
     files, intent_slug = requested_files(args)
     local, repo = resolve_repo(args.repo)
     if repo is None:
         print(f"launch_readiness: cannot resolve a GitHub repository for {args.repo}", file=sys.stderr)
         return 2
     refusals += reserved_path_lines(args, files, intent_slug or "", repo)
+    refusals += companion_lines(args, local)
     held = _held_or_exit_code(local, repo, args, intent_slug)
     if isinstance(held, int):
         return held

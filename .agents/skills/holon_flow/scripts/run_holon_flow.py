@@ -31,7 +31,7 @@ from gh_retry import gh_error_tail, run_gh_with_retry  # noqa: E402
 from harness_shell import utc_stamp  # noqa: E402
 from host_power import host_kept_awake  # noqa: E402
 from intent_coverage import coverage_refusal, full_suite_refusal  # noqa: E402
-from launch_readiness import launch_refusal, reserved_path_refusal  # noqa: E402
+from launch_readiness import assumption_schema_refusal, launch_refusal, reserved_path_refusal  # noqa: E402
 from runner_image import stale_runner_image_refusal  # noqa: E402
 
 COLOR_BOLD = "\033[1m"
@@ -896,6 +896,11 @@ def run_flow(
             return 2
 
     if not resuming:
+        with steps.step("preflight:assumption-schema"):
+            assumption_err = assumption_schema_refusal(intent_data)
+        if assumption_err:
+            log_error(assumption_err)
+            return 2
         with steps.step("preflight:reserved-paths"):
             reserved = reserved_path_refusal(target_worktree, intent_data)
         if reserved:

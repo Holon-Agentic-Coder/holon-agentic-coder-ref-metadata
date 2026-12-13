@@ -660,3 +660,196 @@ def test_the_checked_in_reserved_list_parses_and_names_existing_beans() -> None:
     named = {bean for entries in reservations.values() for entry in entries for bean in entry.beans}
     assert coherence and named
     assert [bean for bean in sorted(named) if not list((root / ".beans").glob(f"*-{bean}--*.md"))] == []
+
+
+def install_fake_holon(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, report: dict[str, object]) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    data_file = tmp_path / "holon-intent-check.json"
+    data_file.write_text(json.dumps(report))
+    holon = bin_dir / "holon"
+    holon.write_text(
+        "#!/usr/bin/env python3\n"
+        "import os\n"
+        "from pathlib import Path\n"
+        "print(Path(os.environ['FAKE_HOLON_DATA']).read_text())\n"
+    )
+    holon.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+    monkeypatch.setenv("FAKE_HOLON_DATA", str(data_file))
+
+
+def _coh_148_intent(include_a3: bool = False) -> dict[str, Any]:
+    validations = [{"assumption_id": "A1", "method": "unit test"}, {"assumption_id": "A2", "method": "unit test"}]
+    risks = [
+        {"assumption_id": "A1", "likelihood": "low", "testability": "testable", "score": 1, "response": "fail"},
+        {"assumption_id": "A2", "likelihood": "low", "testability": "testable", "score": 1, "response": "fail"},
+    ]
+    if include_a3:
+        validations.append({"assumption_id": "A3", "method": "unit test"})
+        risks.append(
+            {"assumption_id": "A3", "likelihood": "low", "testability": "testable", "score": 2, "response": "fail"}
+        )
+    return {
+        "slug": "coh-retire-steps-compat",
+        "goal": "Retire legacy compat shim.",
+        "scope": ["src/a.py"],
+        "assumptions": [
+            {"id": "A1", "statement": "First.", "impact": "low"},
+            {"id": "A2", "statement": "Second.", "impact": "low"},
+            {"id": "A3", "statement": "Third.", "impact": "medium"},
+        ],
+        "assumption_validation": validations,
+        "assumption_risk": risks,
+    }
+
+
+def test_coh_148_missing_a3_assumption_fields_refused_before_worktree_creation(
+    tmp_path: Path, fake_gh: Callable[..., None], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    install_fake_holon(tmp_path, monkeypatch, {"missing": [], "proposed": [], "warnings": []})
+    main = make_repo(tmp_path / "apps" / "target" / "main")
+    commit_file(main, "src/a.py", "x = 1\n")
+    git(main, "update-ref", "refs/remotes/origin/main", "HEAD")
+    intent_path = tmp_path / "intent.json"
+    intent_path.write_text(json.dumps(_coh_148_intent(include_a3=False)))
+
+    assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path)]) == 1
+    out = capsys.readouterr().out
+    assert "A3" in out and "assumption_validation" in out and "assumption_risk" in out
+
+    worktree_calls: list[object] = []
+
+    def fake_worktree(*a: object, **k: object) -> Path:
+        worktree_calls.append(a)
+        return tmp_path
+
+    monkeypatch.setattr(run_holon_flow, "forbidden_flag_refusal", lambda flags: None)
+    monkeypatch.setattr(run_holon_flow, "target_mismatch_refusal", lambda *a: None)
+    monkeypatch.setattr(run_holon_flow, "resolve_flow_worktree", fake_worktree)
+    code = run_holon_flow.run_flow(intent_path, main, "claude-agent", "claude-opus-5-5", dry_run=True)
+    assert code == 2 and not worktree_calls
+    err = capsys.readouterr().err
+    assert "A3" in err and "assumption_validation" in err and "assumption_risk" in err
+
+    intent_path.write_text(json.dumps(_coh_148_intent(include_a3=True)))
+    assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path)]) == 0
+
+
+def test_cf_0148_split_sibling_omission_refused_and_acknowledged(
+    tmp_path: Path, fake_gh: Callable[..., None], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    install_fake_holon(tmp_path, monkeypatch, {"missing": [], "proposed": [], "warnings": []})
+    main = make_repo(tmp_path / "apps" / "target" / "main")
+    commit_file(main, "tests/commands/test_start.py", "def test_help():\n    assert True\n")
+    commit_file(main, "tests/commands/test_start_web.py", 'def test_raw_web_token():\n    assert "tok123" in logs\n')
+    git(main, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+    intent_data = {
+        "slug": "coh-restore-why-tests-batch2",
+        "goal": "Restore '# why:' comment on the raw web-token check ('tok123' / docker logs).",
+        "scope": ["tests/commands/test_start.py"],
+    }
+    intent_path = tmp_path / "intent.json"
+    intent_path.write_text(json.dumps(intent_data))
+
+    assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path)]) == 1
+    out = capsys.readouterr().out
+    assert "Split sibling: tests/commands/test_start_web.py" in out
+    assert "Refused (excluded companion): tests/commands/test_start_web.py" in out
+
+    ack_args = [
+        "--repo",
+        str(main.parent),
+        "--intent",
+        str(intent_path),
+        "--ack-excluded-companions",
+        "covered in another slice",
+    ]
+    assert launch_readiness.main(ack_args) == 0
+    assert "Acknowledged excluded companions" in capsys.readouterr().out
+
+    intent_data["scope"] = ["tests/commands/test_start.py", "tests/commands/test_start_web.py"]
+    intent_path.write_text(json.dumps(intent_data))
+    assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path)]) == 0
+
+
+def test_cf_0149_dropped_proposed_companion_refused_and_acknowledged(
+    tmp_path: Path, fake_gh: Callable[..., None], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    main = make_repo(tmp_path / "apps" / "target" / "main")
+    commit_file(main, "src/holon_coherence/mitm_addon.py", "ctx = None\n")
+    commit_file(main, "tests/test_mitm_addon.py", "import holon_coherence.mitm_addon\n")
+    commit_file(
+        main,
+        "src/holon_coherence/proxy/wire_log.py",
+        'import sys\ndef log_telemetry():\n    return sys.modules.get("holon_coherence.mitm_addon")\n',
+    )
+    commit_file(
+        main,
+        "tests/proxy/test_wire_log.py",
+        'import sys\ndef test_log():\n    assert "holon_coherence.mitm_addon" in sys.modules\n',
+    )
+    commit_file(
+        main,
+        "tests/test_mitm_addon_wire_and_edge.py",
+        "from holon_coherence import mitm_addon\ndef test_edge():\n    return mitm_addon.ctx\n",
+    )
+    git(main, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+    install_fake_holon(
+        tmp_path,
+        monkeypatch,
+        {
+            "missing": [],
+            "proposed": [
+                {
+                    "path": "src/holon_coherence/proxy/wire_log.py",
+                    "reason": "co-changed 3x with src/holon_coherence/mitm_addon.py",
+                    "source": "src/holon_coherence/mitm_addon.py",
+                },
+                {
+                    "path": "tests/proxy/test_wire_log.py",
+                    "reason": "test imports listed module",
+                    "source": "src/holon_coherence/proxy/wire_log.py",
+                },
+            ],
+            "warnings": [],
+        },
+    )
+    intent_data = {
+        "slug": "coh-retire-steps-compat",
+        "goal": "Retire sys.modules.get('holon_coherence.mitm_addon') probes and mitm_addon compat helpers.",
+        "scope": ["src/holon_coherence/mitm_addon.py", "tests/test_mitm_addon.py"],
+    }
+    intent_path = tmp_path / "intent.json"
+    intent_path.write_text(json.dumps(intent_data))
+
+    assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path)]) == 1
+    out = capsys.readouterr().out
+    assert "Proposed companion: src/holon_coherence/proxy/wire_log.py" in out
+    assert "Proposed companion: tests/proxy/test_wire_log.py" in out
+    assert "Refused (excluded companion): src/holon_coherence/proxy/wire_log.py" in out
+    assert "Refused (excluded companion): tests/proxy/test_wire_log.py" in out
+    assert "Refused (excluded companion): tests/test_mitm_addon_wire_and_edge.py" in out
+
+    ack_args = [
+        "--repo",
+        str(main.parent),
+        "--intent",
+        str(intent_path),
+        "--ack-excluded-companions",
+        "verified probes already removed",
+    ]
+    assert launch_readiness.main(ack_args) == 0
+
+    intent_data["scope"] = [
+        "src/holon_coherence/mitm_addon.py",
+        "tests/test_mitm_addon.py",
+        "src/holon_coherence/proxy/wire_log.py",
+        "tests/proxy/test_wire_log.py",
+        "tests/test_mitm_addon_wire_and_edge.py",
+    ]
+    intent_path.write_text(json.dumps(intent_data))
+    assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path)]) == 0
+
