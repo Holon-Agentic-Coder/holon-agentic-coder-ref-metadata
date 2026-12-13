@@ -12,6 +12,7 @@ SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
+import flow_fallback  # noqa: E402
 import run_holon_flow as rhf  # noqa: E402
 
 SPEND = "You've hit your monthly spend limit. Switch to another model to continue."
@@ -40,6 +41,14 @@ def _flow(
     def fake_wait(reset: datetime, slug: str) -> None:
         waits.append(reset)
 
+    monkeypatch.setattr(
+        flow_fallback,
+        "probe_runner_tiers",
+        lambda r, tier="top": {
+            "model": "claude-fable-5-2",
+            "ladder": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-4-6", "claude-haiku-4-5"],
+        },
+    )
     monkeypatch.setattr(rhf, "run_prerequisites_check", lambda w: None)
     monkeypatch.setattr(rhf, "build_flow_env", lambda agent: {})
     monkeypatch.setattr(rhf, "verify_pr_and_calibration", lambda *a, **k: {"ok": True, "problems": []})
@@ -180,6 +189,14 @@ def test_a_flow_that_exits_0_with_an_incomplete_pull_request_exits_1(
     intent.write_text(json.dumps({"slug": "demo", "goal": "g"}))
     worktree = tmp_path / "flow-demo"
     (worktree / ".git").mkdir(parents=True)
+    monkeypatch.setattr(
+        flow_fallback,
+        "probe_runner_tiers",
+        lambda r, tier="top": {
+            "model": "claude-fable-5-2",
+            "ladder": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-4-6", "claude-haiku-4-5"],
+        },
+    )
     monkeypatch.setattr(rhf, "run_prerequisites_check", lambda w: None)
     monkeypatch.setattr(rhf, "build_flow_env", lambda agent: {})
     monkeypatch.setattr(rhf, "execute_flow_process", lambda cmd, **k: (0, "done"))

@@ -8,6 +8,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+FLOW_SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "skills" / "holon_flow" / "scripts"
+if str(FLOW_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(FLOW_SCRIPTS_DIR))
+
+import flow_fallback  # noqa: E402
+
 OpenPrFiles = (
     Mapping[int, Sequence[str]] | Mapping[str, Mapping[int, Sequence[str]]] | Mapping[tuple[str, int], Sequence[str]]
 )
@@ -30,8 +36,17 @@ OPTIONS_WITH_VALUE = frozenset(
 )
 DEFAULT_CAP = 8
 DEFAULT_AGENT = "antigravity-agent"
-DEFAULT_MODEL = "gemini-4-neon"
+DEFAULT_TIER = "top"
 DEFAULT_TARGET_WORKTREE = "apps/holon-agentic-coder/main"
+
+
+def default_model(agent: str = DEFAULT_AGENT) -> str:
+    resolved = flow_fallback.resolve_tier_model(agent, DEFAULT_TIER)
+    if resolved is None:
+        raise RuntimeError(f"could not resolve {DEFAULT_TIER} tier model for agent {agent!r}")
+    return resolved
+
+
 CLOSED_BEAN_STATUSES = frozenset({"completed", "scrapped"})
 TOUCH_SET_HEADING = "## Touch Set"
 STAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
@@ -82,7 +97,7 @@ class Environment:
     launch: Callable[[list[str], Path, Path], None]
     now: Callable[[], datetime]
     agent: str = DEFAULT_AGENT
-    model: str = DEFAULT_MODEL
+    model: str | None = None
     cap: int = DEFAULT_CAP
     open_pr_heads: Callable[[], OpenPrHeads] | None = None
     merged_pr_heads: Callable[[], MergedPrHeads] | None = None

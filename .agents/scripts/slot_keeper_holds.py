@@ -19,6 +19,7 @@ from slot_keeper_queue import (
     MergedPrHeads,
     OpenPrFiles,
     OpenPrHeads,
+    default_model,
     stamp,
 )
 
@@ -121,7 +122,8 @@ def bean_status(root: Path, bean: str) -> str | None:
     return None
 
 
-def flow_argv(environment: Environment, entry: Entry, own_pr: int | None = None) -> list[str]:
+def flow_argv(environment: Environment, entry: Entry, own_pr: int | None = None, model: str | None = None) -> list[str]:
+    resolved_model = model or environment.model or default_model(environment.agent)
     argv = [
         "uv",
         "run",
@@ -133,7 +135,7 @@ def flow_argv(environment: Environment, entry: Entry, own_pr: int | None = None)
         "--agent",
         environment.agent,
         "--model",
-        environment.model,
+        resolved_model,
         "--no-wait-on-overlap",
     ]
     argv = [*argv, "--checkpoint", str(entry.checkpoint)] if entry.kind == "resume" else [*argv, "--bean", entry.bean]

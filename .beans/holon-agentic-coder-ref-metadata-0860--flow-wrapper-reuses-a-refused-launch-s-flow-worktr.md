@@ -3,11 +3,11 @@
 title:
   "Flow wrapper reuses a refused launch's flow worktree at its old base, so the overlap check sees main's newer commits
   as another flow's changes"
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-09T05:58:29Z
-updated_at: 2026-12-09T05:58:29Z
+updated_at: 2026-12-13T14:37:25Z
 ---
 
 ## Notes
@@ -21,8 +21,16 @@ the stale worktree and its local branch (no commits) and relaunched.
 
 ## Acceptance
 
-- [ ] A flow worktree with no commits beyond its base is fast-forwarded (or recreated) to current origin/main before the
+- [x] A flow worktree with no commits beyond its base is fast-forwarded (or recreated) to current origin/main before the
       overlap check on a fresh launch.
-- [ ] The overlap check never attributes main's own commits to another local flow; a test covers a stale-base worktree.
+- [x] The overlap check never attributes main's own commits to another local flow; a test covers a stale-base worktree.
 
 ## Resolution
+
+Added `.agents/skills/holon_flow/scripts/flow_worktree.py` (`refresh_stale_flow_worktree`, `clean_slug`) and wired it
+into `run_holon_flow.py` ahead of `launch_refusal` on fresh launches (`not resuming`). When an existing `flow-<slug>`
+worktree has a clean working tree and no commits beyond `origin/<base_branch>`, `refresh_stale_flow_worktree` fetches
+`origin <base_branch>` and fast-forwards the stale worktree to current `origin/<base_branch>` before the overlap check
+runs (preserving dirty trees, local commits, and resumed flows). Because `origin/main` is fetched before
+`launch_refusal` and `launch_readiness_holders.diff_files` diffs from `merge-base(origin/main, HEAD)`, `main`'s newer
+commits are never attributed to a stale-base local flow. Added unit tests in `tests/test_flow_worktree.py`.

@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -9,7 +10,19 @@ ROOT = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_fl
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import flow_fallback  # noqa: E402
 import run_holon_flow  # noqa: E402
+
+CLAUDE_LADDER = ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-4-6", "claude-haiku-4-5"]
+
+
+def _probe_result(ladder: list[str]) -> dict[str, object]:
+    return {
+        "tier": "top",
+        "model": ladder[0],
+        "ladder": ladder,
+        "tiers": {"top": ladder[:1], "middle": ladder[1:2], "lowest": ladder[2:]},
+    }
 
 
 @pytest.mark.parametrize(
@@ -59,32 +72,38 @@ def test_no_reset_time_returns_none() -> None:
     assert run_holon_flow.parse_limit_reset("insufficient_quota") is None
 
 
-def test_claude_steps_down_its_own_ladder() -> None:
-    first = run_holon_flow.FALLBACK_LADDER_CLAUDE[0]
-    step = run_holon_flow.resolve_next_model("claude-agent", first)
-    assert step is not None
-    agent, model = step
-    assert agent == "claude-agent"
-    assert model == run_holon_flow.FALLBACK_LADDER_CLAUDE[1]
+def test_claude_steps_down_its_probed_ladder(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(flow_fallback, "probe_runner_tiers", lambda r, tier="top": _probe_result(CLAUDE_LADDER))
+    step = run_holon_flow.resolve_next_model("claude-agent", CLAUDE_LADDER[0])
+    assert step == ("claude-agent", CLAUDE_LADDER[1])
 
 
-def test_an_exhausted_claude_ladder_never_switches_to_antigravity() -> None:
-    last = run_holon_flow.FALLBACK_LADDER_CLAUDE[-1]
-    assert run_holon_flow.resolve_next_model("claude-agent", last) is None
+def test_an_exhausted_claude_ladder_never_switches_to_antigravity(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(flow_fallback, "probe_runner_tiers", lambda r, tier="top": _probe_result(CLAUDE_LADDER))
+    assert run_holon_flow.resolve_next_model("claude-agent", CLAUDE_LADDER[-1]) is None
 
 
-def test_an_exhausted_antigravity_ladder_never_switches_to_claude() -> None:
-    last = run_holon_flow.FALLBACK_LADDER_ANTIGRAVITY[-1]
+def test_claude_probe_failure_has_no_hard_coded_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(flow_fallback, "probe_runner_tiers", lambda r, tier="top": None)
+    assert run_holon_flow.resolve_next_model("claude-agent", CLAUDE_LADDER[0]) is None
+
+
+def test_an_exhausted_antigravity_ladder_never_switches_to_claude(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(flow_fallback, "probe_runner_tiers", lambda r, tier="top": None)
+    last = flow_fallback.ANTIGRAVITY_HARD_RULE_LADDER[-1]
     assert run_holon_flow.resolve_next_model("antigravity-agent", last) is None
 
 
-def test_antigravity_ladder_starts_with_gemini_4_neon_then_argon_hydrogen_flash() -> None:
-    assert run_holon_flow.FALLBACK_LADDER_ANTIGRAVITY == [
+def test_antigravity_falls_back_to_agents_md_hard_rule_only_when_probe_exits_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(flow_fallback, "probe_runner_tiers", lambda r, tier="top": None)
+    assert flow_fallback.ANTIGRAVITY_HARD_RULE_LADDER == (
         "gemini-4-neon",
         "gemini-4-argon",
         "gemini-4-hydrogen",
         "gemini-3.8-flash",
-    ]
+    )
     assert run_holon_flow.resolve_next_model("antigravity-agent", "gemini-4-neon") == (
         "antigravity-agent",
         "gemini-4-argon",
@@ -100,6 +119,37 @@ def test_antigravity_ladder_starts_with_gemini_4_neon_then_argon_hydrogen_flash(
     assert run_holon_flow.resolve_next_model("antigravity-agent", "gemini-3.8-flash") is None
 
 
+def test_antigravity_prefers_probed_ladder_when_probe_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
+    probed = ["gemini-pro-high", "gemini-flash-medium"]
+    monkeypatch.setattr(flow_fallback, "probe_runner_tiers", lambda r, tier="top": _probe_result(probed))
+    assert flow_fallback.resolve_tier_model("antigravity-agent", "top") == "gemini-pro-high"
+    assert run_holon_flow.resolve_next_model("antigravity-agent", "gemini-pro-high") == (
+        "antigravity-agent",
+        "gemini-flash-medium",
+    )
+
+
+def test_probe_runner_tiers_invokes_lowest_model_cli() -> None:
+    seen: list[list[str]] = []
+
+    def fake_run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+        seen.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(_probe_result(CLAUDE_LADDER)), stderr="")
+
+    result = flow_fallback.probe_runner_tiers("claude-agent", tier="middle", run_probe=fake_run)
+    assert result is not None and result["model"] == CLAUDE_LADDER[0]
+    assert "--probe" in seen[0] and "holon" in seen[0]
+    assert "--runner" in seen[0] and "claude-agent" in seen[0]
+    assert "--tier" in seen[0] and "middle" in seen[0]
+
+
+def test_probe_runner_tiers_returns_none_on_exit_one() -> None:
+    def fail_run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 1, stdout=json.dumps({"model": None}), stderr="")
+
+    assert flow_fallback.probe_runner_tiers("antigravity-agent", run_probe=fail_run) is None
+
+
 @pytest.mark.parametrize(
     ("suffixed_model", "expected_next"),
     [
@@ -110,8 +160,9 @@ def test_antigravity_ladder_starts_with_gemini_4_neon_then_argon_hydrogen_flash(
     ],
 )
 def test_antigravity_step_down_normalises_effort_suffixes(
-    suffixed_model: str, expected_next: tuple[str, str] | None
+    monkeypatch: pytest.MonkeyPatch, suffixed_model: str, expected_next: tuple[str, str] | None
 ) -> None:
+    monkeypatch.setattr(flow_fallback, "probe_runner_tiers", lambda r, tier="top": None)
     assert run_holon_flow.resolve_next_model("antigravity-agent", suffixed_model) == expected_next
 
 
@@ -127,19 +178,55 @@ def test_quota_error_patterns_match_gemini_and_usage_limit_messages(text: str) -
     assert run_holon_flow.is_quota_error(text) is True
 
 
-def test_cli_default_model_is_gemini_4_neon(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cli_default_model_resolves_antigravity_hard_rule_when_probe_exits_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     captured: dict[str, object] = {}
 
     def fake_run_flow(**kwargs: object) -> int:
         captured.update(kwargs)
         return 0
 
+    monkeypatch.setattr(flow_fallback, "probe_runner_tiers", lambda r, tier="top": None)
     monkeypatch.setattr(run_holon_flow, "run_flow", fake_run_flow)
     monkeypatch.setattr(sys, "argv", ["run_holon_flow.py", "todo/fake.json", "--dry-run"])
     with pytest.raises(SystemExit) as exc_info:
         run_holon_flow.main()
     assert exc_info.value.code == 0
     assert captured["model"] == "gemini-4-neon"
+
+
+def test_cli_resolves_tier_name_and_preserves_explicit_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_run_flow(**kwargs: object) -> int:
+        captured.update(kwargs)
+        return 0
+
+    monkeypatch.setattr(
+        flow_fallback,
+        "probe_runner_tiers",
+        lambda r, tier="top": {"model": f"resolved-{tier}", "ladder": []},
+    )
+    monkeypatch.setattr(run_holon_flow, "run_flow", fake_run_flow)
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["run_holon_flow.py", "todo/fake.json", "--agent", "claude-agent", "--model", "middle", "--dry-run"],
+    )
+    with pytest.raises(SystemExit):
+        run_holon_flow.main()
+    assert captured["model"] == "resolved-middle"
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["run_holon_flow.py", "todo/fake.json", "--agent", "claude-agent", "--model", "claude-opus-5-5", "--dry-run"],
+    )
+    with pytest.raises(SystemExit):
+        run_holon_flow.main()
+    assert captured["model"] == "claude-opus-5-5"
 
 
 @pytest.mark.parametrize(
@@ -175,6 +262,7 @@ def test_run_flow_stops_without_step_down_on_provider_wide_quota(
         calls.append(cmd)
         return 1, error_output
 
+    monkeypatch.setattr(flow_fallback, "probe_runner_tiers", lambda r, tier="top": _probe_result(CLAUDE_LADDER))
     monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda *a: None)
     monkeypatch.setattr(run_holon_flow, "launch_refusal", lambda *a: None)
     monkeypatch.setattr(run_holon_flow, "target_mismatch_refusal", lambda *a: None)
@@ -198,6 +286,7 @@ def test_run_flow_steps_down_on_model_quota_without_reset_time(tmp_path: Path, m
         calls.append(cmd)
         return next(responses)
 
+    monkeypatch.setattr(flow_fallback, "probe_runner_tiers", lambda r, tier="top": _probe_result(CLAUDE_LADDER))
     monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda *a: None)
     monkeypatch.setattr(run_holon_flow, "launch_refusal", lambda *a: None)
     monkeypatch.setattr(run_holon_flow, "target_mismatch_refusal", lambda *a: None)

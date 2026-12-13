@@ -24,9 +24,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from flow_base_ci import base_ci_refusal, flow_base_branch, starting_base_sha_for_worktree  # noqa: E402
 from flow_env import AuthRouteMissing, build_flow_env  # noqa: E402
 from flow_failure import CODE_HALT_MESSAGE, exit_failure_text, is_code_halt  # noqa: E402
+from flow_fallback import resolve_model_arg  # noqa: E402
+from flow_fallback import resolve_next_model as fallback_next_model  # noqa: E402
 from flow_gates import budget_change_refusal, forbidden_flag_refusal  # noqa: E402
 from flow_runs import record_flow_run  # noqa: E402
 from flow_target import target_description, target_mismatch_refusal  # noqa: E402
+from flow_worktree import clean_slug as sanitize_slug  # noqa: E402
+from flow_worktree import refresh_stale_flow_worktree  # noqa: E402
 from gh_retry import gh_error_tail, run_gh_with_retry  # noqa: E402
 from harness_shell import utc_stamp  # noqa: E402
 from host_power import host_kept_awake  # noqa: E402
@@ -56,19 +60,7 @@ COLOR_YELLOW = "\033[1;33m"
 COLOR_CYAN = "\033[1;36m"
 COLOR_RESET = "\033[0m"
 
-FALLBACK_LADDER_CLAUDE = [
-    "claude-fable-5-2",
-    "claude-opus-5-5",
-    "claude-sonnet-4-6",
-    "claude-haiku-4-5",
-]
-
-FALLBACK_LADDER_ANTIGRAVITY = [
-    "gemini-4-neon",
-    "gemini-4-argon",
-    "gemini-4-hydrogen",
-    "gemini-3.8-flash",
-]
+DEFAULT_TARGET_WORKTREE = Path("apps/holon-agentic-coder/main")
 
 OVERLAP_POLL_SECONDS = 60
 OVERLAP_REFUSAL = "Stage 3 refused: the touch set overlaps"
@@ -409,35 +401,7 @@ def is_provider_wide_quota_error(text: str) -> bool:
 
 
 def resolve_next_model(agent: str, current_model: str) -> tuple[str, str] | None:
-    if "claude" in agent.lower():
-        ladder = FALLBACK_LADDER_CLAUDE
-        try:
-            idx = ladder.index(current_model)
-            if idx + 1 < len(ladder):
-                return agent, ladder[idx + 1]
-        except ValueError:
-            return agent, ladder[1]
-
-        # why: the maintainer decides any runner switch; never auto-switch to antigravity/gemini
-        log_warn("Claude ladder exhausted; not switching runner without the maintainer's go-ahead.")
-        return None
-
-    elif "antigravity" in agent.lower() or "gemini" in agent.lower():
-        ladder = FALLBACK_LADDER_ANTIGRAVITY
-        base_model = re.sub(r"-(?:xhigh|high|medium|low)$", "", current_model)
-        lookup = current_model if current_model in ladder else base_model
-        try:
-            idx = ladder.index(lookup)
-            if idx + 1 < len(ladder):
-                return agent, ladder[idx + 1]
-        except ValueError:
-            return agent, ladder[1]
-
-        # why: the maintainer decides any runner switch
-        log_warn("Antigravity ladder exhausted; not switching runner without the maintainer's go-ahead.")
-        return None
-
-    return None
+    return fallback_next_model(agent, current_model, warn=log_warn)
 
 
 def run_prerequisites_check(target_worktree: Path) -> None:
@@ -710,7 +674,7 @@ def resolve_flow_worktree(target_worktree: Path, slug: str, dry_run: bool = Fals
         if target_worktree.exists() or not target_worktree.name.startswith("flow-") or not main_worktree.exists():
             return target_worktree
         target_worktree, slug = main_worktree, target_worktree.name.removeprefix("flow-")
-    clean_slug = re.sub(r"[^a-zA-Z0-9_\-]+", "-", slug.strip()).strip("-") or "flow"
+    clean_slug = sanitize_slug(slug)
     flow_worktree = target_worktree.parent / f"flow-{clean_slug}"
     if flow_worktree.exists():
         log_info(f"Reusing flow worktree {flow_worktree} (the 'main' worktree stays untouched).")
@@ -968,6 +932,11 @@ def run_flow(
             log_error(scope_err)
             return 2
 
+    base_branch = flow_base_branch(intent_data)
+    if not resuming:
+        with steps.step("preflight:worktree-refresh"):
+            refresh_stale_flow_worktree(target_worktree, slug, base_branch=base_branch, dry_run=dry_run, log=log_info)
+
     if not (dry_run or allow_overlap or _is_post_execution_resume(from_stage, checkpoint)):
         with steps.step("preflight:overlap"):
             overlap = launch_refusal(target_worktree, intent_data, supersedes)
@@ -976,7 +945,6 @@ def run_flow(
             return 2
 
     if not dry_run:
-        base_branch = flow_base_branch(intent_data)
         starting_base = starting_base_sha_for_worktree(target_worktree, base_branch, slug) if resuming else None
         with steps.step("preflight:base-ci"):
             red_base = (
@@ -1353,11 +1321,11 @@ def main() -> None:
     parser.add_argument(
         "--target-worktree",
         type=Path,
-        default=Path("apps/holon-agentic-coder/main"),
+        default=None,
         help=(
-            "Target repository worktree (default: apps/holon-agentic-coder/main). Naming the 'main' worktree selects "
-            "the repository and base branch only: the flow runs in a dedicated flow-<slug> worktree branched off "
-            "origin/main, and the 'main' worktree itself is never touched."
+            f"Target repository worktree (default: {DEFAULT_TARGET_WORKTREE}; pass explicitly). Naming the 'main' "
+            "worktree selects the repository and base branch only: the flow runs in a dedicated flow-<slug> worktree "
+            "branched off origin/main, and the 'main' worktree itself is never touched."
         ),
     )
     parser.add_argument(
@@ -1369,8 +1337,11 @@ def main() -> None:
     parser.add_argument(
         "--model",
         type=str,
-        default=FALLBACK_LADDER_ANTIGRAVITY[0],
-        help="Model tier for the agent runner (default: gemini-4-neon).",
+        default=None,
+        help=(
+            "Model id or tier (top, middle, lowest) for the agent runner (default: top tier resolved via "
+            "lowest_model.py, falling back to the AGENTS.md hard rule when the probe exits 1 for antigravity-agent)."
+        ),
     )
     parser.add_argument(
         "--from-stage",
@@ -1456,6 +1427,16 @@ def main() -> None:
     # why: redirected to a file, stdout is block-buffered and the log stays empty until exit
     enable_line_buffering()
 
+    target_omitted = args.target_worktree is None
+    if target_omitted:
+        args.target_worktree = DEFAULT_TARGET_WORKTREE
+
+    resolved_model = resolve_model_arg(args.agent, args.model)
+    if resolved_model is None:
+        log_error(f"Could not resolve model for agent {args.agent!r}; pass --model explicitly.")
+        sys.exit(2)
+    args.model = resolved_model
+
     outcome: dict = {"step_log": StepLog()}
     log_slug = None if args.dry_run else flow_log_slug(args.intent)
     flow_log = None
@@ -1465,6 +1446,10 @@ def main() -> None:
             outcome["log_path"] = flow_log.path
         except OSError as exc:
             log_warn(f"Could not open the flow log: {exc}")
+    if target_omitted:
+        log_warn(
+            f"No --target-worktree given; defaulting to {DEFAULT_TARGET_WORKTREE}. Pass --target-worktree explicitly."
+        )
     try:
         with contextlib.ExitStack() as held:
             if not args.dry_run:

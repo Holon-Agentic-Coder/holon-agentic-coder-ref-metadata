@@ -6,6 +6,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Never
 
+import pytest
+
 SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
@@ -14,6 +16,11 @@ import slot_keeper  # noqa: E402
 import slot_keeper_queue  # noqa: E402
 
 NOW = datetime(2026, 11, 27, 5, 0, 0, tzinfo=UTC)
+
+
+@pytest.fixture(autouse=True)
+def stub_model_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(slot_keeper_queue.flow_fallback, "probe_runner_tiers", lambda r, tier="top": None)
 
 
 class Harness:
@@ -199,12 +206,48 @@ def test_new_launch_passes_bean_agent_and_model(tmp_path: Path) -> None:
     slot_keeper.run_pass(harness.environment, [harness.entry("0042", "n42", ["src/a.py"])])
     argv = harness.launches[0][0]
     assert slot_keeper.DEFAULT_AGENT == "antigravity-agent"
-    assert slot_keeper.DEFAULT_MODEL == "gemini-4-neon"
+    assert slot_keeper.default_model("antigravity-agent") == "gemini-4-neon"
     assert argv[:4] == ["uv", "run", "python", slot_keeper.FLOW_SCRIPT_PATH]
     assert argv[argv.index("--bean") + 1] == "0042"
     assert argv[argv.index("--agent") + 1] == "antigravity-agent"
     assert argv[argv.index("--model") + 1] == "gemini-4-neon"
     assert harness.launches[0][2] == tmp_path / "todo" / "flow-n42.log"
+
+
+def test_default_model_resolves_from_lowest_model_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        slot_keeper_queue.flow_fallback,
+        "probe_runner_tiers",
+        lambda r, tier="top": {"model": "claude-fable-5-2", "ladder": ["claude-fable-5-2"]},
+    )
+    assert slot_keeper_queue.default_model("claude-agent") == "claude-fable-5-2"
+
+
+def test_slot_keeper_main_resolves_tier_and_keeps_explicit_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[str | None] = []
+    monkeypatch.setattr(slot_keeper, "list_process_lines", list)
+    monkeypatch.setattr(slot_keeper, "fetch_open_pr_files", dict)
+    monkeypatch.setattr(slot_keeper, "fetch_open_pr_heads", dict)
+    monkeypatch.setattr(slot_keeper, "fetch_merged_pr_heads", dict)
+    monkeypatch.setattr(
+        slot_keeper_queue.flow_fallback,
+        "probe_runner_tiers",
+        lambda r, tier="top": {"model": f"{r}-{tier}", "ladder": []},
+    )
+
+    def fake_pass(env: slot_keeper.Environment, q: Path, log: Path, dry: bool) -> slot_keeper.PassResult:
+        seen.append(env.model)
+        return slot_keeper.PassResult("2026-12-13T00:00:00Z", 0, 8)
+
+    monkeypatch.setattr(slot_keeper, "pass_once", fake_pass)
+    assert slot_keeper.main(["--root", str(tmp_path), "--agent", "claude-agent", "--dry-run"]) == 0
+    assert (
+        slot_keeper.main(["--root", str(tmp_path), "--agent", "claude-agent", "--model", "explicit-m", "--dry-run"])
+        == 0
+    )
+    assert seen == ["claude-agent-top", "explicit-m"]
 
 
 def test_check_failures_are_held_with_a_reason(tmp_path: Path) -> None:

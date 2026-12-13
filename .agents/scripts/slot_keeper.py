@@ -45,8 +45,8 @@ from slot_keeper_queue import (
     CLOSED_BEAN_STATUSES,
     DEFAULT_AGENT,
     DEFAULT_CAP,
-    DEFAULT_MODEL,
     DEFAULT_TARGET_WORKTREE,
+    DEFAULT_TIER,
     FLOW_SCRIPT,
     FLOW_SCRIPT_PATH,
     HEARTBEAT_LIMIT_SECONDS,
@@ -61,6 +61,8 @@ from slot_keeper_queue import (
     PassResult,
     append_log,
     check_heartbeat,
+    default_model,
+    flow_fallback,
     flow_key,
     heartbeat_problem,
     last_pass_time,
@@ -75,9 +77,9 @@ __all__ = [
     "CLOSED_BEAN_STATUSES",
     "DEFAULT_AGENT",
     "DEFAULT_CAP",
-    "DEFAULT_MODEL",
     "DEFAULT_REPOS",
     "DEFAULT_TARGET_WORKTREE",
+    "DEFAULT_TIER",
     "Entry",
     "Environment",
     "FLOW_SCRIPT",
@@ -97,6 +99,7 @@ __all__ = [
     "build_parser",
     "check_heartbeat",
     "checkpoint_path",
+    "default_model",
     "entry_slug",
     "fetch_merged_pr_heads",
     "fetch_open_pr_files",
@@ -163,6 +166,7 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
     parked = parked_holders(environment, active, live_keys)
     remaining: list[Entry] = []
     launched_count = 0
+    resolved_model = environment.model
     for entry in active:
         own_parked = [holder for held_entry, holder in parked if held_entry is not entry]
         own_prs = matching_own_prs(entry, entry_slug(environment.root, entry), pr_heads, environment.root)
@@ -172,8 +176,10 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
             result.held.append((entry.bean, reason))
             remaining.append(entry)
             continue
+        if resolved_model is None:
+            resolved_model = default_model(environment.agent)
         own_pr = own_prs[-1] if own_prs else None
-        argv = flow_argv(environment, entry, own_pr=own_pr)
+        argv = flow_argv(environment, entry, own_pr=own_pr, model=resolved_model)
         environment.launch(argv, environment.root, flow_log_path(environment, entry))
         launched_count += 1
         result.launched.append(entry.bean)
@@ -299,7 +305,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--log", type=Path, default=None)
     parser.add_argument("--cap", type=int, default=DEFAULT_CAP)
     parser.add_argument("--agent", default=DEFAULT_AGENT)
-    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--model", default=None)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--check-heartbeat", action="store_true")
     parser.add_argument("--loop-seconds", type=int, default=0)
@@ -313,6 +319,10 @@ def main(argv: list[str] | None = None) -> int:
     log_path = args.log or root / "todo" / "slot-keeper.log"
     if args.check_heartbeat:
         return check_heartbeat(log_path, log_path.with_name("slot-keeper-alerts.log"), utc_now())
+    resolved_model = flow_fallback.resolve_model_arg(args.agent, args.model)
+    if resolved_model is None:
+        print(f"could not resolve {DEFAULT_TIER} tier model for agent {args.agent!r}", file=sys.stderr)
+        return 2
     environment = Environment(
         root=root,
         process_lines=list_process_lines,
@@ -320,7 +330,7 @@ def main(argv: list[str] | None = None) -> int:
         launch=(lambda *_: None) if args.dry_run else launch_detached,
         now=utc_now,
         agent=args.agent,
-        model=args.model,
+        model=resolved_model,
         cap=args.cap,
         open_pr_heads=fetch_open_pr_heads,
         merged_pr_heads=fetch_merged_pr_heads,

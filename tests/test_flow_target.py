@@ -102,3 +102,22 @@ def test_file_whose_directory_is_missing_is_still_refused(tmp_path: Path) -> Non
     target = tmp_path / "repo" / "main"
     target.mkdir(parents=True)
     assert flow_target.target_mismatch_refusal(["src/other_pkg/module.py"], target) is not None
+
+
+def test_omitting_target_worktree_uses_default_with_explicit_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_run_flow(**kwargs: object) -> int:
+        captured.update(kwargs)
+        return 0
+
+    intent = intent_with_scope(tmp_path, ["src/a.py"])
+    monkeypatch.setattr(run_holon_flow, "run_flow", fake_run_flow)
+    monkeypatch.setattr(sys, "argv", ["run_holon_flow.py", str(intent), "--model", "m", "--dry-run"])
+    with pytest.raises(SystemExit) as exc_info:
+        run_holon_flow.main()
+    assert exc_info.value.code == 0
+    assert captured["target_worktree"] == run_holon_flow.DEFAULT_TARGET_WORKTREE
+    assert "No --target-worktree given" in capsys.readouterr().out
