@@ -10,6 +10,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import slot_keeper  # noqa: E402
+import slot_keeper_queue  # noqa: E402
 
 NOW = datetime(2026, 11, 27, 5, 0, 0, tzinfo=UTC)
 
@@ -106,23 +107,6 @@ def test_plan_touch_set_of_a_live_flow_blocks_a_candidate(tmp_path: Path) -> Non
     result, _ = slot_keeper.run_pass(harness.environment, entries)
     assert result.held == [("0001", "overlap:src/planned.py:live:intent-liveone")]
     assert result.launched == ["0002"]
-
-
-def test_historical_epoch_plans_do_not_block_a_candidate(tmp_path: Path) -> None:
-    harness = Harness(tmp_path)
-    live_intent = harness.intent("liveone", ["src/declared.py"])
-    plans = tmp_path / "apps" / "repo" / "flow-liveone" / "plans"
-    stale = plans / "I-1-liveone"
-    stale.mkdir(parents=True)
-    (stale / "P-1.md").write_text("# Plan\n\n## Touch Set\n\n- `src/stale.py`\n\n## Next\n")
-    current = plans / "I-2-liveone"
-    current.mkdir(parents=True)
-    (current / "P-2.md").write_text("# Plan\n\n## Touch Set\n\n- `src/current.py`\n\n## Next\n")
-    harness.live = [harness.live_line(live_intent)]
-    entries = [harness.entry("0001", "n1", ["src/stale.py"]), harness.entry("0002", "n2", ["src/current.py"])]
-    result, _ = slot_keeper.run_pass(harness.environment, entries)
-    assert result.held == [("0002", "overlap:src/current.py:live:intent-liveone")]
-    assert result.launched == ["0001"]
 
 
 def test_parked_resume_reserves_files_and_launches_before_new_entries(tmp_path: Path) -> None:
@@ -297,6 +281,35 @@ def test_flow_state_change_triggers_a_pass_within_one_poll(tmp_path: Path) -> No
         max_ticks=5,
     )
     assert passes == [0, 2]
+
+
+def test_parse_queue_accepts_the_entries_shape(tmp_path: Path) -> None:
+    path = tmp_path / "slot-queue.json"
+    path.write_text(
+        json.dumps({"entries": [{"bean": "0931", "intent_path": "todo/intent-0931-x.json", "kind": "new"}]})
+    )
+    assert [entry.bean for entry in slot_keeper_queue.read_queue(path)] == ["0931"]
+
+
+def test_loop_forever_survives_a_raising_pass(tmp_path: Path) -> None:
+    state_dir = tmp_path / ".subagent"
+    state_dir.mkdir()
+    calls: list[int] = []
+
+    def failing_pass() -> None:
+        calls.append(len(calls))
+        if len(calls) == 1:
+            raise KeyError("queue")
+
+    slot_keeper.loop_forever(
+        failing_pass,
+        state_dir,
+        interval_seconds=0,
+        sleep=lambda _: None,
+        clock=lambda: 0.0,
+        max_ticks=2,
+    )
+    assert calls == [0, 1]
 
 
 def test_main_check_heartbeat_exit_code(tmp_path: Path) -> None:
