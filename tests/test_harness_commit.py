@@ -28,7 +28,7 @@ def _git(repo: Path, *arguments: str) -> str:
 
 def _bean_text(number, created=PAST, status="todo") -> str:
     return (
-        f'---\n# holon-agentic-coder-ref-metadata-{number:04d}\ntitle: "Sample"\nstatus: {status}\n'
+        f'---\n# holon-agentic-coder-ref-metadata-{number:04d}\ntitle: "Sample {number:04d}"\nstatus: {status}\n'
         f"created_at: {created}\nupdated_at: {created}\n---\n"
     )
 
