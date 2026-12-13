@@ -9,7 +9,7 @@ tags:
   - hac
   - modularity
 created_at: 2026-12-05T11:50:47Z
-updated_at: 2026-12-11T00:21:42Z
+updated_at: 2026-12-13T21:43:03Z
 ---
 
 ## Notes
@@ -142,6 +142,13 @@ Split by responsibility, one module per flow, verbatim moves plus imports, as th
   todo/prototype-hac-split-local-llm.patch on HAC main d4ee233b9: full suite 15095 passed, 10 skipped, 0 failed; lint
   exit 0; patch applies on main e8d27e31d and lint (incl. ty check) passes there. launch_readiness --bean 0746 exit 0
   (also with --base origin/main), no Refused, no overlap. EV 45, P(clean) 0.85. Not launched.
+- 2026-12-13T21:43:03Z: Post-merge: PR #802 (hac-split-local-llm, merge e4958809, head 02cb8b4d, APPROVED on 48f92d91,
+  calibrated plans/I-1797169277-hac-split-local-llm/P-1797169295-PIA-Q3AOM_calibration.md, 18/18 CI SUCCESS) splits
+  local_llm.py to 304 lines via local_llm_container.py (310), local_llm_health.py (202), and local_llm_json.py (83); PR
+  #803 (hac-split-pipeline-execute, merge 000afc21, head 70dd4ef7, APPROVED on 975870ad, calibrated
+  plans/I-1797169258-hac-split-pipeline-execute/P-1797169276-PIA-Q3AOM_calibration.md, 18/18 CI SUCCESS) splits
+  flow/pipeline.py to 339 lines (pipeline_budget.py 32, pipeline_replan.py 93) and flow/stages/execute.py to 318 lines
+  (execute_outcome.py 155). Bean stays in-progress: 6 modules >350L remain (all 5 remaining slices drafted).
 
 ## Acceptance
 

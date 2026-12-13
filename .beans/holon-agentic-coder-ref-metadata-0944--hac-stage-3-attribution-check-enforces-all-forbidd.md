@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0944
 title: "HAC: Stage 3 attribution check enforces all forbidden trailer prefixes and fails closed before push"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - git
   - ci
 created_at: 2026-12-13T13:41:26Z
-updated_at: 2026-12-13T13:42:00Z
+updated_at: 2026-12-13T21:43:03Z
 ---
 
 ## Notes
@@ -39,12 +39,35 @@ updated_at: 2026-12-13T13:42:00Z
 
 ## Acceptance
 
-- [ ] `attribution_check.py` detects all forbidden trailer prefixes (`co-authored-by`, `co-developed-by`,
+- [x] `attribution_check.py` detects all forbidden trailer prefixes (`co-authored-by`, `co-developed-by`,
       `generated-by`, `assisted-by`, `generated with [claude code`, including leading robot-emoji prefix), matching
       `scripts/check_commit_trailers.py`.
-- [ ] Stage 3 `pre_push.py` (`attribution_allows_publish`, and target `scripts/check_commit_trailers.py` when present)
+- [x] Stage 3 `pre_push.py` (`attribution_allows_publish`, and target `scripts/check_commit_trailers.py` when present)
       fails closed before publishing an execution branch that introduces any forbidden trailer on `base_ref..HEAD`.
-- [ ] Unit tests cover `Co-authored-by: Holon Executor Agent` and the other forbidden prefixes failing
+- [x] Unit tests cover `Co-authored-by: Holon Executor Agent` and the other forbidden prefixes failing
       `attribution_allows_publish` and preventing branch publish under `uv run pytest`.
 
 ## Resolution
+
+Delivered via [PR #804](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/804)
+(`hac-attribution-strict-all`) and merged into `main` (`b624ef97da71228190de4bd492fc5f52705b46ef`):
+
+- **Key Architectural Deliverables**:
+  - Updated `apps/sandbox-executor/src/sandbox_executor/attribution_check.py` with `ATTRIBUTION_PREFIXES`
+    (`co-authored-by`, `co-developed-by`, `generated-by`, `assisted-by`, `generated with [claude code`), `ROBOT_EMOJI`,
+    `is_attribution_line()`, and `attribution_is_strict()` defaulting to `True` when `HOLON_ATTRIBUTION_STRICT` is
+    unset/invalid (opt-out only via `0`, `false`, `no`, `off`).
+  - Updated `apps/sandbox-executor/src/sandbox_executor/entrypoint/executor/pre_push.py` (`run_commit_trailers_check`
+    and `PrePushPublisher.attribution_gate()`) to fail closed before publishing an execution branch and execute target
+    `scripts/check_commit_trailers.py --range <base_ref>..HEAD` when present.
+  - Synchronized `HOLON_ATTRIBUTION_STRICT` metadata and documentation in `config_env_keys.py`,
+    `env_registry_workflow.py`, `apps/sandbox-executor/README.md`, `docs/environment_variables.md`, and
+    `docs/executor/execution_architecture_specification.md`.
+- **Verification & Tests**:
+  - Updated `apps/sandbox-executor/tests/test_attribution_check.py` and added
+    `apps/sandbox-executor/tests/test_pre_push_attribution.py`.
+  - `intent_coverage.py --bean 0944 --check-closure --pr 804 --slug hac-attribution-strict-all` exited `0`.
+  - `pr_readiness.py 804 --repo Holon-Agentic-Coder/holon-agentic-coder --record`: head
+    `d5d9fcec8128333570da359bb94a908d0dbd1d78`, consensus `APPROVED` on `4b215b83`, 18/18 CI `SUCCESS`.
+- **Holon Flow Traversal**: Completed all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration
+  `calibrate=success` at `plans/I-1797174576-hac-attribution-strict-all/P-1797174745-PIA-Q3AOM_calibration.md`).

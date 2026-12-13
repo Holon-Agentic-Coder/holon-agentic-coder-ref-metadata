@@ -2,7 +2,7 @@
 # holon-agentic-coder-ref-metadata-0384
 title:
   "The 90 s stall budget cuts long-thinking models: every Fable 5.2 reviewer failed, and the loop retried unchanged"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -12,7 +12,7 @@ tags:
   - models
   - holon-agentic-coder
 created_at: 2026-11-23T12:40:00Z
-updated_at: 2026-12-13T20:12:36Z
+updated_at: 2026-12-13T21:43:03Z
 ---
 
 ## Problem
@@ -115,4 +115,16 @@ cause was noticed: the failure reads as "the reviewer ensemble did not complete"
   `tests/test_container_env_stall.py`, and `tests/test_container_launch_characterisation.py`. `pr_readiness`
   (`--record`): `READY` on head `5c26e3bb`, consensus `APPROVED` on `4278e180`, 18/18 CI `SUCCESS`, Stage 5 calibration
   `success` (`plans/I-1796647355-hac-container-agent-stall-env-v2/P-1796647384-ANA-G4N_calibration.md`).
-- Remaining: Slice 2 (Stage 4 review-loop stall non-iteration-counting and identical-head retry refusal).
+- Remaining: none; Slice 2 delivered via [PR #807](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/807)
+  (`hac-review-stall-no-loop-v2`, merged into `main` as `ac27027635cdb021e03a98e5fd231016014b103a`):
+  - **Key Architectural Deliverables**: Added `apps/sandbox-executor/src/sandbox_executor/flow/review/stall_guard.py`
+    (`_handle_all_stall_round`, `_stall_retry_refusal`, `_stall_failure_message`), wired into
+    `flow/review/loop_iteration.py` and `flow/review/loop.py`, with fallback handling in `flow/stages/review.py` so an
+    all-stall round names `HOLON_TURN_STALL_SECONDS` without counting as a review iteration and
+    identical-head/same-budget retries refuse before dispatching reviewers/resolvers.
+  - **Verification & Tests**: Added `apps/sandbox-executor/tests/flow/review/test_stall_guard.py`.
+    `intent_coverage.py --bean 0384 --check-closure --pr 807 --slug hac-review-stall-no-loop-v2` exited `0`.
+    `pr_readiness.py 807 --repo Holon-Agentic-Coder/holon-agentic-coder --record`: head
+    `e43e8fbb4dcf59da89f6f3b4be1363a2f46d7248`, consensus `APPROVED` on `48c5c1c6`, 18/18 CI `SUCCESS`.
+  - **Holon Flow Traversal**: Completed all 5 stages (Intent -> Plan -> Execute -> Review Loop -> Calibration
+    `calibrate=success` at `plans/I-1797187089-hac-review-stall-no-loop-v2/P-1797187152-PIA-Q3AOM_calibration.md`).
