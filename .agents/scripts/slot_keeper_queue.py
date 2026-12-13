@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import json
 import shlex
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+
+OpenPrFiles = Mapping[int, Sequence[str]] | Mapping[str, Mapping[int, Sequence[str]]]
 
 FLOW_SCRIPT = "run_holon_flow.py"
 FLOW_SCRIPT_PATH = ".agents/skills/holon_flow/scripts/run_holon_flow.py"
@@ -56,7 +58,7 @@ class PassResult:
 class Environment:
     root: Path
     process_lines: Callable[[], list[str]]
-    open_pr_files: Callable[[], dict[int, list[str]]]
+    open_pr_files: Callable[[], OpenPrFiles]
     launch: Callable[[list[str], Path, Path], None]
     now: Callable[[], datetime]
     agent: str = DEFAULT_AGENT

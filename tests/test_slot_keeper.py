@@ -16,10 +16,15 @@ NOW = datetime(2026, 11, 27, 5, 0, 0, tzinfo=UTC)
 
 
 class Harness:
-    def __init__(self, root: Path, live: Iterable[str] = (), pr_files: dict[int, list[str]] | None = None) -> None:
+    def __init__(
+        self,
+        root: Path,
+        live: Iterable[str] = (),
+        pr_files: slot_keeper_queue.OpenPrFiles | None = None,
+    ) -> None:
         self.root = root
         self.live = list(live)
-        self.pr_files = pr_files or {}
+        self.pr_files: slot_keeper_queue.OpenPrFiles = pr_files or {}
         self.launches: list[tuple[list[str], Path, Path]] = []
         self.environment = slot_keeper.Environment(
             root=root,
@@ -315,6 +320,58 @@ def test_loop_forever_survives_a_raising_pass(tmp_path: Path) -> None:
 def test_main_check_heartbeat_exit_code(tmp_path: Path) -> None:
     (tmp_path / "todo").mkdir()
     assert slot_keeper.main(["--root", str(tmp_path), "--check-heartbeat"]) == 3
+
+
+def test_open_pr_files_are_scoped_by_target_repo(tmp_path: Path, monkeypatch: Any) -> None:
+    def fake_run(cmd: list[str], **_kwargs: Any) -> Any:
+        repo = cmd[cmd.index("--repo") + 1]
+        if repo.endswith("holon-coherence"):
+            payload = [
+                {
+                    "number": 185,
+                    "files": [{"path": ".github/workflows/test-hygiene.yml"}, {"path": ".github/workflows/ci.yml"}],
+                }
+            ]
+        else:
+            payload = [{"number": 185, "files": [{"path": "apps/sandbox-executor/src/a.py"}]}]
+
+        class Output:
+            returncode = 0
+            stdout = json.dumps(payload)
+            stderr = ""
+
+        return Output()
+
+    monkeypatch.setattr(slot_keeper.subprocess, "run", fake_run)
+    fetched = slot_keeper.fetch_open_pr_files()
+    assert fetched == {
+        "Holon-Agentic-Coder/holon-agentic-coder": {185: ["apps/sandbox-executor/src/a.py"]},
+        "Holon-Agentic-Coder/holon-coherence": {
+            185: [".github/workflows/test-hygiene.yml", ".github/workflows/ci.yml"]
+        },
+    }
+
+    harness = Harness(tmp_path, pr_files=fetched)
+    hac_ok = harness.entry("0933", "hac-ty", [".github/workflows/test-hygiene.yml"])
+    hac_blocked = harness.entry("0934", "hac-a", ["apps/sandbox-executor/src/a.py"])
+    coh_ok = harness.entry(
+        "0936",
+        "coh-free",
+        ["apps/sandbox-executor/src/a.py"],
+        target_worktree="apps/holon-coherence/main",
+    )
+    coh_blocked = harness.entry(
+        "0935",
+        "coh-hygiene",
+        [".github/workflows/ci.yml"],
+        target_worktree="apps/holon-coherence/main",
+    )
+    result, _ = slot_keeper.run_pass(harness.environment, [hac_ok, hac_blocked, coh_ok, coh_blocked])
+    assert result.launched == ["0933", "0936"]
+    assert result.held == [
+        ("0934", "overlap:apps/sandbox-executor/src/a.py:pr:185"),
+        ("0935", "overlap:.github/workflows/ci.yml:pr:185"),
+    ]
 
 
 def test_script_has_no_docstrings_or_explanatory_comments() -> None:

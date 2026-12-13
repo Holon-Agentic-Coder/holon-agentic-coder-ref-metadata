@@ -172,8 +172,8 @@ def list_process_lines() -> list[str]:
     return output.stdout.splitlines()
 
 
-def fetch_open_pr_files() -> dict[int, list[str]]:
-    files: dict[int, list[str]] = {}
+def fetch_open_pr_files() -> dict[str, dict[int, list[str]]]:
+    files: dict[str, dict[int, list[str]]] = {}
     for repo in DEFAULT_REPOS:
         output = subprocess.run(
             ["gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", "100", "--json", "number,files"],
@@ -184,8 +184,10 @@ def fetch_open_pr_files() -> dict[int, list[str]]:
         )
         if output.returncode != 0:
             raise RuntimeError(f"gh pr list failed for {repo}: {output.stderr.strip()}")
-        for pull_request in json.loads(output.stdout or "[]"):
-            files[pull_request["number"]] = [item["path"] for item in pull_request.get("files", [])]
+        files[repo] = {
+            pull_request["number"]: [item["path"] for item in pull_request.get("files", [])]
+            for pull_request in json.loads(output.stdout or "[]")
+        }
     return files
 
 

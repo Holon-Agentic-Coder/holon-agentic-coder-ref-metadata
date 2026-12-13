@@ -3,7 +3,7 @@ from __future__ import annotations
 import fnmatch
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -15,6 +15,7 @@ from slot_keeper_queue import (
     Entry,
     Environment,
     Holder,
+    OpenPrFiles,
     stamp,
 )
 
@@ -155,8 +156,35 @@ def live_holders(environment: Environment, keys: set[str]) -> list[Holder]:
     ]
 
 
-def pull_request_holders(pr_files: dict[int, list[str]], entry: Entry) -> list[Holder]:
-    return [Holder(f"pr:{number}", frozenset(files)) for number, files in pr_files.items() if number != entry.own_pr]
+def target_repo_name(target_worktree: str) -> str | None:
+    parts = Path(target_worktree).parts
+    if "apps" in parts:
+        idx = parts.index("apps")
+        if idx + 1 < len(parts):
+            return parts[idx + 1]
+    return None
+
+
+def _repo_pr_holders(prs: Mapping[int, Sequence[str]], own_pr: int | None) -> list[Holder]:
+    return [Holder(f"pr:{number}", frozenset(files)) for number, files in prs.items() if number != own_pr]
+
+
+def pull_request_holders(pr_files: OpenPrFiles, entry: Entry) -> list[Holder]:
+    target_repo = target_repo_name(entry.target_worktree)
+    holders: list[Holder] = []
+    legacy: dict[int, Sequence[str]] = {}
+    for key, value in pr_files.items():
+        if isinstance(key, int) and not isinstance(value, Mapping):
+            legacy[key] = value
+        elif (
+            isinstance(key, str)
+            and isinstance(value, Mapping)
+            and (target_repo is None or key.rsplit("/", 1)[-1] == target_repo)
+        ):
+            holders.extend(_repo_pr_holders(value, entry.own_pr))
+    if legacy:
+        holders.extend(_repo_pr_holders(legacy, entry.own_pr))
+    return holders
 
 
 def checkpoint_path(root: Path, entry: Entry) -> Path | None:
