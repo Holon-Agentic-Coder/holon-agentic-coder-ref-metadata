@@ -232,3 +232,117 @@ def test_verify_sweep_fails_closed_for_uncovered_621_623_624_or_moved_base(tmp_p
         )
         == 1
     )
+
+
+def _sweep_check(
+    harness: Path,
+    capsys: pytest.CaptureFixture[str],
+    repo: str,
+    merged: Sequence[tuple[int, str, str]],
+    extra_rows: Sequence[dict[str, Any]],
+) -> tuple[int, str]:
+    ledger = batch_ledger.ledger_path(harness)
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    for row in extra_rows:
+        batch_ledger.append(row, ledger)
+    by_number = {number: (merge_sha, head_sha, idx) for idx, (number, merge_sha, head_sha) in enumerate(merged)}
+
+    def api(path: str) -> dict[str, Any]:
+        parts = path.split("?")[0].split("/")
+        if parts[3] == "pulls":
+            number = int(parts[4])
+            merge_sha, head_sha, idx = by_number[number]
+            return {
+                "merge_commit_sha": merge_sha,
+                "merged_at": f"2026-12-05T14:40:{idx:02d}Z",
+                "head": {"sha": head_sha},
+            }
+        return {"check_runs": GREEN_UNIT}
+
+    capsys.readouterr()
+    argv = ["--repo", repo, *[arg for number, _, _ in merged for arg in ("--pr", str(number))]]
+    rc = main_ci_check.main(argv, api=api, repo_root=harness, sleep=lambda s: None)
+    return rc, capsys.readouterr().out
+
+
+def test_not_ready_row_green_subset_covers_coherence_0d29a4e_sweep_without_warning(
+    harness: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    coherence_heads = {
+        136: "b242dcab96a438c19a6ba250f54b016db6f34ba5",
+        135: "398307e5beeaf5890cc337c44d0df65e29c397ca",
+        134: "ffa237b75ff521c985e81eea62561419e179b652",
+        133: "f5403ff22f48cadc4b2146ef5484ff1a7719799d",
+        132: "ba476d97b4a927b3cddb6e038f902492d20d040f",
+        131: "e435dbcf126f6cdb01a1d615009c4d2b255bbc3e",
+        130: "c9c5fc79fc83a8f888f9510958e7f0ba96e7e5df",
+    }
+    row_0d29a4e = {
+        "recorded_at": "2026-12-05T13:52:23Z",
+        "repo": REPO,
+        "prs": [{"number": number, "head_sha": sha} for number, sha in coherence_heads.items()],
+        "base_sha": "5b3e6efdff38624d7c7a93352940ec415b2f805b",
+        "verdict": "not-ready",
+        "summary": (
+            "batch not ready: #135 not ready; combined check green for #136 #134 #133 #132 #131 #130 on `5b3e6efd`"
+        ),
+    }
+    green_subset = [(n, f"{n:040x}", coherence_heads[n]) for n in (130, 131, 132, 133, 134, 136)]
+    rc, out = _sweep_check(harness, capsys, REPO, green_subset, [row_0d29a4e])
+    assert rc == 0
+    assert out.startswith("MAIN GREEN")
+    assert "WARN" not in out
+
+    with_unready = [(n, f"{n:040x}", coherence_heads[n]) for n in (130, 131, 132, 133, 134, 135, 136)]
+    rc_unready, out_unready = _sweep_check(harness, capsys, REPO, with_unready, [])
+    assert rc_unready == 0
+    assert "WARN: no BATCH READY verdict recorded" in out_unready
+    assert "(uncovered: #135)" in out_unready
+
+    moved_134 = [
+        (n, f"{n:040x}", "aa" * 20 if n == 134 else coherence_heads[n]) for n in (130, 131, 132, 133, 134, 136)
+    ]
+    rc_moved, out_moved = _sweep_check(harness, capsys, REPO, moved_134, [])
+    assert rc_moved == 0
+    assert "(uncovered: #134)" in out_moved
+
+
+def test_not_ready_row_without_green_subset_does_not_cover() -> None:
+    row = {
+        "repo": REPO,
+        "prs": [{"number": 130, "head_sha": "a" * 40}, {"number": 131, "head_sha": "b" * 40}],
+        "verdict": "not-ready",
+        "summary": "batch not ready: combined check red on origin/main `12345678` + #130 #131",
+    }
+    assert not batch_ledger.covers(row, REPO, {130: "a" * 40, 131: "b" * 40})
+
+
+def test_warning_names_only_uncovered_pr_606_for_hac_sweep_599_to_607(
+    harness: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    hac = "Holon-Agentic-Coder/holon-agentic-coder"
+    hac_heads = {
+        599: "6ed909c4ec98935dec7fe6306078590eca616e87",
+        600: "0dda6b6a021b904783c862582489fb5530fcab4d",
+        601: "bbd2725537d455f7629d4487f0636c12c25374a5",
+        602: "67c9754bbb92f00aa7b113e8ec18ae498f8d54b7",
+        603: "411b2aa438f993b83c2c203b9ef86f05c9b55ba4",
+        604: "5ec0370b374f682589ddb95fea41ba30ea5adcc6",
+        605: "f0aaffea19a024075a78a808d1a4abc9fd1d7f97",
+        606: "6060606060606060606060606060606060606060",
+        607: "822642849207328cbede17b2ae57e04faa6d32d7",
+    }
+    row_141634 = {
+        "recorded_at": "2026-12-05T14:16:34Z",
+        "repo": hac,
+        "prs": [{"number": number, "head_sha": sha} for number, sha in hac_heads.items() if number != 606],
+        "base_sha": "d2c8d6a52aa5ae6b69e2126da2e2c525a93de791",
+        "verdict": "ready",
+        "summary": "BATCH READY: #599 #600 #601 #602 #603 #604 #605 #607 combined green on origin/main `d2c8d6a5`",
+    }
+    sweep = [(n, f"{n:040x}", hac_heads[n]) for n in range(599, 608)]
+    rc, out = _sweep_check(harness, capsys, hac, sweep, [row_141634])
+    assert rc == 0
+    assert out.startswith("MAIN GREEN")
+    assert "WARN: no BATCH READY verdict recorded for sweep #599 #600 #601 #602 #603 #604 #605 #606 #607" in out
+    assert "(uncovered: #606)" in out

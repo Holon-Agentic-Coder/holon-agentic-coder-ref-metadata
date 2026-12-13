@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -15,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RELATIVE_LEDGER = Path(".agents") / "ledger" / "batch-readiness.jsonl"
 LEDGER = ROOT / RELATIVE_LEDGER
 READY, NOT_READY = "ready", "not-ready"
+_GREEN_SUBSET_RE = re.compile(r"combined check green for ((?:#\d+\s*)+)")
 
 
 def ledger_path(repo_root: Path) -> Path:
@@ -53,11 +55,50 @@ def rows(ledger: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def _row_green_numbers(row: Mapping[str, Any]) -> set[int] | None:
+    verdict = row.get("verdict")
+    if verdict == READY:
+        return None
+    if verdict != NOT_READY:
+        return set()
+    match = _GREEN_SUBSET_RE.search(str(row.get("summary") or ""))
+    if not match:
+        return set()
+    return {int(number) for number in re.findall(r"#(\d+)", match.group(1))}
+
+
+def covered_prs(row: Mapping[str, Any], repo: str, heads: Mapping[int, str]) -> set[int]:
+    if row.get("repo") != repo:
+        return set()
+    green = _row_green_numbers(row)
+    if green is not None and not green:
+        return set()
+    recorded = _row_heads(row)
+    return {
+        number
+        for number, head in heads.items()
+        if number in recorded and (green is None or number in green) and (not head or recorded[number] == head)
+    }
+
+
 def covers(row: Mapping[str, Any], repo: str, heads: Mapping[int, str]) -> bool:
-    if row.get("repo") != repo or row.get("verdict") != READY:
+    if row.get("repo") != repo:
         return False
-    recorded = {pr["number"]: pr["head_sha"] for pr in row.get("prs", [])}
-    return all(number in recorded and (not head or recorded[number] == head) for number, head in heads.items())
+    green = _row_green_numbers(row)
+    if green is not None and not green:
+        return False
+    return len(covered_prs(row, repo, heads)) == len(heads)
+
+
+def uncovered_prs(ledger: Path, repo: str, heads: Mapping[int, str]) -> list[int]:
+    best: set[int] = set()
+    for row in rows(ledger):
+        covered = covered_prs(row, repo, heads)
+        if len(covered) == len(heads):
+            return []
+        if len(covered) >= len(best):
+            best = covered
+    return [number for number in heads if number not in best]
 
 
 def sweep_recorded(ledger: Path, repo: str, heads: Mapping[int, str]) -> bool:
