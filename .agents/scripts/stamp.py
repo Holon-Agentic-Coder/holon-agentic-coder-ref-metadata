@@ -110,7 +110,12 @@ def next_failure_id(rows: Sequence[dict[str, Any]]) -> str:
 
 
 def ledger_row(
-    rows: Sequence[dict[str, Any]], category: str, fields: dict[str, str], refs: list[str], stamp: str
+    rows: Sequence[dict[str, Any]],
+    category: str,
+    fields: dict[str, str],
+    refs: list[str],
+    stamp: str,
+    hac_home: str | None = None,
 ) -> dict[str, Any]:
     if category not in check_failure_ledger.CATEGORIES:
         allowed = ", ".join(sorted(check_failure_ledger.CATEGORIES))
@@ -118,7 +123,7 @@ def ledger_row(
     empty = [name for name in LEDGER_FIELDS if not fields[name].strip()]
     if empty:
         raise SystemExit(f"stamp: empty ledger fields: {empty}")
-    return {
+    row: dict[str, Any] = {
         "id": next_failure_id(rows),
         "created_at": stamp,
         "session_date": stamp[:10],
@@ -126,10 +131,22 @@ def ledger_row(
         **fields,
         "refs": refs,
     }
+    if hac_home is not None:
+        cleaned = hac_home.strip()
+        if not cleaned:
+            raise SystemExit("stamp: empty --hac-home")
+        row["hac_home"] = cleaned
+    return row
 
 
-def append_ledger_row(category: str, fields: dict[str, str], refs: list[str], ledger: Path = LEDGER) -> dict[str, Any]:
-    row = ledger_row(ledger_rows(ledger), category, fields, refs, current_stamp())
+def append_ledger_row(
+    category: str,
+    fields: dict[str, str],
+    refs: list[str],
+    ledger: Path = LEDGER,
+    hac_home: str | None = None,
+) -> dict[str, Any]:
+    row = ledger_row(ledger_rows(ledger), category, fields, refs, current_stamp(), hac_home=hac_home)
     existing = ledger.read_text(encoding="utf-8")
     separator = "" if existing.endswith("\n") or not existing else "\n"
     with ledger.open("a", encoding="utf-8") as handle:
@@ -155,6 +172,7 @@ def build_parser() -> argparse.ArgumentParser:
     ledger.add_argument("category")
     for name in LEDGER_FIELDS:
         ledger.add_argument(f"--{name.replace('_', '-')}", dest=name, required=True)
+    ledger.add_argument("--hac-home", dest="hac_home", default=None)
     ledger.add_argument("--ref", dest="refs", action="append", default=[])
     return parser
 
@@ -191,7 +209,7 @@ def _run_note(args: argparse.Namespace) -> str:
 
 def _run_ledger_append(args: argparse.Namespace) -> str:
     fields = {name: getattr(args, name) for name in LEDGER_FIELDS}
-    return append_ledger_row(args.category, fields, args.refs)["id"]
+    return append_ledger_row(args.category, fields, args.refs, hac_home=args.hac_home)["id"]
 
 
 _COMMAND_RUNNERS = {

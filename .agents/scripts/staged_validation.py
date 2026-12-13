@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_beans  # noqa: E402
 import check_code_shape  # noqa: E402
 import check_failure_ledger  # noqa: E402
+import check_hac_home  # noqa: E402
 import check_self_explaining  # noqa: E402
 import invariant_registry  # noqa: E402
 import timestamps  # noqa: E402
@@ -86,6 +87,9 @@ def staged_bean_problems(repo: Path, now: datetime) -> list[str]:
     # why: an untracked bean is an id another agent allocated with new_bean.py; it holds its place, not ours to check
     reserved = working_tree_only_beans(repo, entries)
     problems = check_beans.check_collection(entries, now, changed=changed, reserved=reserved)
+    for path, text, _ in entries:
+        if path.name in changed:
+            problems += check_hac_home.bean_hac_home_problems(path, text)
     audits = staged_blob(repo, AUDITS_PATH)
     if audits is not None:
         problems += check_beans.check_audits(audits, now)
@@ -100,9 +104,21 @@ def staged_ledger_problems(repo: Path, now: datetime) -> list[str]:
     head_text = head_blob(repo, LEDGER_PATH) or ""
     head_lines = head_text.splitlines()
     head_written = timestamps.blame_times(repo, LEDGER_PATH, "HEAD") if head_lines else None
-    return check_failure_ledger.check_lines(lines, None, now) + check_failure_ledger.check_append_only(
-        lines, head_lines, head_written
+    return (
+        check_failure_ledger.check_lines(lines, None, now)
+        + check_failure_ledger.check_append_only(lines, head_lines, head_written)
+        + check_hac_home.ledger_hac_home_problems(lines)
     )
+
+
+def staged_audit_hac_home_problems(repo: Path, paths: Sequence[str]) -> list[str]:
+    problems = []
+    for path in paths:
+        if path.startswith("docs/ecosystem-audit-report-") and path.endswith(".md"):
+            text = staged_blob(repo, path)
+            if text is not None:
+                problems += check_hac_home.audit_report_hac_home_problems(repo / path, text)
+    return problems
 
 
 def staged_bean_statuses(repo: Path) -> dict[str, str | None]:
@@ -207,6 +223,7 @@ def staged_problems(repo: Path, now: datetime | None = None) -> list[str]:
         problems += staged_registry_problems(repo)
     if LEDGER_PATH in paths:
         problems += staged_ledger_problems(repo, now)
+    problems += staged_audit_hac_home_problems(repo, paths)
     problems += staged_self_explaining_problems(repo, paths)
     problems += staged_code_shape_problems(repo, paths)
     problems += staged_type_problems(repo, paths)
