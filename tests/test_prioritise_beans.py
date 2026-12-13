@@ -1,11 +1,6 @@
-import sys
 from pathlib import Path
 
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "prioritise_beans" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import prioritise_beans  # noqa: E402
+import prioritise_beans
 
 
 def make_bean(beans_dir: Path, bean_num: str, frontmatter: str, body: str = "## Summary\n\nA bean.\n") -> Path:

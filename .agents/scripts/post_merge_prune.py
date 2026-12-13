@@ -6,13 +6,11 @@ import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / ".agents" / "skills" / "clean_workspace" / "scripts"))
-
-import clean_workspace  # noqa: E402
-import harness_root_guard  # noqa: E402
-from harness_shell import git  # noqa: E402
-from post_merge_prune_intents import (  # noqa: E402
+import harness_bootstrap
+import clean_workspace
+import harness_root_guard
+from harness_shell import git
+from post_merge_prune_intents import (
     ATTEMPT_SUFFIX,
     FINISHED_PR_STATES,
     GITHUB_REMOTE,
@@ -34,8 +32,10 @@ from post_merge_prune_intents import (  # noqa: E402
     unmerged_calibrated_branches,
     worktrees,
 )
-from post_merge_prune_plans import handle_all  # noqa: E402
-from post_merge_prune_superseded import PruneContext, PruneOutcome, fetch_open_pulls  # noqa: E402
+from post_merge_prune_plans import handle_all
+from post_merge_prune_superseded import PruneContext, PruneOutcome, fetch_open_pulls
+
+ROOT = harness_bootstrap.ROOT
 
 __all__ = [
     "ATTEMPT_SUFFIX",

@@ -1,25 +1,11 @@
-import importlib.util
 from datetime import UTC, datetime
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
-_scripts = Path(__file__).resolve().parents[1] / ".agents" / "scripts"
+import check_beans
+import timestamps as stamps
 
-
-def _load(name: str) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(name, _scripts / f"{name}.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-import sys  # noqa: E402
-
-sys.path.insert(0, str(_scripts))
-beans: Any = _load("check_beans")
-stamps = _load("timestamps")
+beans: Any = check_beans
 
 EVIDENCE_NOW = datetime(2026, 11, 26, 23, 7, 49, tzinfo=UTC)
 COMMIT_0550 = datetime(2026, 11, 26, 22, 54, 22, tzinfo=UTC)

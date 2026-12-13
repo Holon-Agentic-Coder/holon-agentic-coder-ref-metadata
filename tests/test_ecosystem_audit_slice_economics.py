@@ -2,23 +2,14 @@ from __future__ import annotations
 
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
-
-ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS_DIR = ROOT / ".agents" / "skills" / "ecosystem_audit" / "scripts"
-FLOW_SCRIPTS_DIR = ROOT / ".agents" / "skills" / "holon_flow" / "scripts"
-for scripts in (SCRIPTS_DIR, FLOW_SCRIPTS_DIR):
-    if str(scripts) not in sys.path:
-        sys.path.insert(0, str(scripts))
-
-from ecosystem_audit_aspects import slice_economics_notes  # noqa: E402
-from flow_runs import record_flow_run  # noqa: E402
-from gh_pr_timeline import PrTimeline, fetch_pr_timelines, pr_timeline, timeline_metrics  # noqa: E402
-from measure_slice_economics import FlowRecord, entropy_risk_correlation, measure_slice_economics, size_band  # noqa: E402
+from ecosystem_audit_aspects import slice_economics_notes
+from flow_runs import record_flow_run
+from gh_pr_timeline import PrTimeline, fetch_pr_timelines, pr_timeline, timeline_metrics
+from measure_slice_economics import FlowRecord, entropy_risk_correlation, measure_slice_economics, size_band
 
 REPO_URL = "https://github.com/Org/holon-agentic-coder"
 

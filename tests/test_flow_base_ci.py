@@ -6,15 +6,11 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Never
 
+import flow_base_ci
 import pytest
+import run_holon_flow
 
 SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-
-import flow_base_ci  # noqa: E402
-import run_holon_flow  # noqa: E402
 
 CheckRuns = Sequence[Mapping[str, object]]
 ApiReply = dict[str, object]

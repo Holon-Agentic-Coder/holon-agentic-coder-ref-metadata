@@ -1,14 +1,8 @@
 import subprocess
-import sys
 from pathlib import Path
 
+import check_main_worktrees
 import pytest
-
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import check_main_worktrees  # noqa: E402
 
 IDENTITY = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
 

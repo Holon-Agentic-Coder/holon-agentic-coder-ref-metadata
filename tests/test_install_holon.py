@@ -2,19 +2,15 @@ import argparse
 import importlib.util
 import json
 import subprocess
-import sys
 import threading
 import time
 from pathlib import Path
 from types import ModuleType
 
+import image_build_guard
 import pytest
 
 _scripts = Path(__file__).resolve().parents[1] / ".agents" / "scripts"
-if str(_scripts) not in sys.path:
-    sys.path.insert(0, str(_scripts))
-
-import image_build_guard  # noqa: E402
 
 
 def _load(name: str, path: Path) -> ModuleType:

@@ -398,10 +398,10 @@ live or parked flows and recently modified files:
 ```bash
 # Relocate the artifacts of closed/merged PRs into .subagent/<repo>_pr<N>_archive/
 # and prune archived intermediate bundles older than 30 days:
-python3 .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-only --archive --retention-days 30
+uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-only --archive --retention-days 30
 
 # Or delete them immediately:
-python3 .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-only
+uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-only
 ```
 
 > [!CAUTION] **Strict Preservation Rule**: Never run blanket deletion commands (such as `rm -rf .subagent/*` or

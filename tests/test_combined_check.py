@@ -8,13 +8,8 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
+import combined_check
 import pytest
-
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import combined_check  # noqa: E402
 
 NOT_BOTH = {"unit": "! { test -e moved.py && test -e allowance.py; }"}
 
@@ -265,8 +260,6 @@ def test_signal_termination_cleans_up_combined_check_worktree(target, tmp_path) 
     started = tmp_path / "started"
     suite_cmd = f"touch {shlex.quote(str(started))}; sleep 30"
     script = (
-        "import sys; "
-        f"sys.path.insert(0, {str(SCRIPT_DIR)!r}); "
         "import combined_check; "
         f"from pathlib import Path; "
         f"c = combined_check.Candidate({candidate.number}, {candidate.head_ref!r}, {candidate.head_sha!r}); "

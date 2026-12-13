@@ -8,10 +8,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import check_beans  # noqa: E402
-import check_failure_ledger  # noqa: E402
+import check_beans
+import check_failure_ledger
 
 ROOT = Path(__file__).resolve().parents[2]
 LEGACY_LEDGER_MAX = 219

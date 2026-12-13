@@ -1,14 +1,9 @@
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Never
 
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import beans_to_issues as b  # noqa: E402
+import beans_to_issues as b
 
 BEANS = Path(__file__).resolve().parent.parent / ".beans"
 

@@ -7,9 +7,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import staged_validation  # noqa: E402
+import staged_validation
 
 
 def commits_in_range(repo: Path, revision_range: str) -> list[str]:

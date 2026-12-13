@@ -6,26 +6,25 @@ import json
 import os
 import re
 import subprocess
-import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-HARNESS_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(HARNESS_ROOT / ".agents" / "skills" / "holon_flow" / "scripts"))
-
-import check_slot_utilisation  # noqa: E402
-import intent_coverage  # noqa: E402
-from harness_shell import git_stdout  # noqa: E402
-from launch_readiness_hygiene import (  # noqa: E402
+import harness_bootstrap
+import check_slot_utilisation
+import intent_coverage
+from harness_shell import git_stdout
+from launch_readiness_hygiene import (
     budget_headroom_refusal,
     harness_reference_refusal,
     import_cycle_advisories,
     slug_length_refusal,
     unverified_ratchet_refusal,
 )
-from launch_readiness_paths import intent_files  # noqa: E402
-from launch_readiness_resume import resume_refusal_lines  # noqa: E402
-from resume_preflight import resume_preflight_refusal  # noqa: E402
+from launch_readiness_paths import intent_files
+from launch_readiness_resume import resume_refusal_lines
+from resume_preflight import resume_preflight_refusal
+
+HARNESS_ROOT = harness_bootstrap.ROOT
 
 _DEFAULT_PROCESS_LISTER = check_slot_utilisation.list_process_lines
 

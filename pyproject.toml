@@ -1,3 +1,8 @@
+[build-system]
+requires = []
+build-backend = "harness_build"
+backend-path = [".agents/scripts"]
+
 [project]
 name = "holon-agentic-coder-ref-metadata"
 version = "0.1.0"
@@ -55,6 +60,9 @@ exclude = [
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "BLE", "S110", "S112", "TID251", "C90", "ANN201", "ANN202", "ANN204", "ANN205", "ANN206"]
+
+[tool.ruff.lint.isort]
+force-to-top = ["harness_bootstrap"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 15

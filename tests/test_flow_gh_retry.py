@@ -1,16 +1,10 @@
 import json
 import subprocess
-import sys
 from pathlib import Path
 
+import gh_retry
 import pytest
-
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import gh_retry  # noqa: E402
-import run_holon_flow as rhf  # noqa: E402
+import run_holon_flow as rhf
 
 PR = {"number": 7, "headRefName": "flow/demo", "title": "demo", "url": "https://x/pull/7", "state": "OPEN"}
 UNAVAILABLE = "HTTP 503: Service Unavailable (https://api.github.com/graphql)"

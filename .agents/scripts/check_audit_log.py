@@ -7,9 +7,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import timestamps  # noqa: E402
+import timestamps
 
 REPO = Path(__file__).resolve().parents[2]
 AUDITS = REPO / ".beans" / "self-improvement-audits.md"

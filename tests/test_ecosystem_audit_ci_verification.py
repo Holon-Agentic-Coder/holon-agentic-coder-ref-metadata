@@ -3,21 +3,16 @@ from __future__ import annotations
 import functools
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
+import ecosystem_audit
+import gh_ci_verification
+import measure_agent_loop
 import pytest
+import verification_history
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS_DIR = ROOT / ".agents" / "skills" / "ecosystem_audit" / "scripts"
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
-
-import ecosystem_audit  # noqa: E402
-import gh_ci_verification  # noqa: E402
-import measure_agent_loop  # noqa: E402
-import verification_history  # noqa: E402
 
 REPO_SLUG = "Org/sample-service"
 SHA_FLAKY = "1111111111111111111111111111111111111111"

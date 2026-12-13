@@ -1,16 +1,12 @@
 import subprocess
-import sys
 import tomllib
 from collections.abc import Sequence
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-SCRIPT_DIR = ROOT / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
+import check_code_shape
+import staged_validation
 
-import check_code_shape  # noqa: E402
-import staged_validation  # noqa: E402
+ROOT = Path(__file__).resolve().parent.parent
 
 RETURN_TYPE_RULES = {"ANN201", "ANN202", "ANN204", "ANN205", "ANN206"}
 

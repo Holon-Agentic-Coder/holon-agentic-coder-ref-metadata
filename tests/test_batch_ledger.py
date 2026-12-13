@@ -1,22 +1,16 @@
 import json
 import subprocess
-import sys
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Any, Never
 
+import batch_ledger
+import main_ci_check
+import pr_readiness
 import pytest
-
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import batch_ledger  # noqa: E402
-import main_ci_check  # noqa: E402
-import pr_readiness  # noqa: E402
-import timestamps  # noqa: E402
-from test_main_ci_check import GREEN_UNIT, REPO, SHA_111, SHA_115, SHA_116  # noqa: E402
-from test_pr_readiness import _batch_result, _sample_pr  # noqa: E402
+import timestamps
+from test_main_ci_check import GREEN_UNIT, REPO, SHA_111, SHA_115, SHA_116
+from test_pr_readiness import _batch_result, _sample_pr
 
 HEADS = {111: "a1" * 20, 115: "a5" * 20, 116: "a6" * 20}
 

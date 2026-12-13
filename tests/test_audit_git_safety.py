@@ -1,17 +1,11 @@
 import json
 import subprocess
-import sys
 from pathlib import Path
 
+import audit_git_safety
+import check_failure_ledger
+import check_hac_home
 import pytest
-
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import audit_git_safety  # noqa: E402
-import check_failure_ledger  # noqa: E402
-import check_hac_home  # noqa: E402
 
 
 def _init_repo(path: Path, branch: str = "flow-demo") -> Path:

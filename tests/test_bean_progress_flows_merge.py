@@ -1,15 +1,10 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "bean_progress" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import bean_progress  # noqa: E402
-from bean_progress_fixtures import NOW, _make_bean, _pr, _wt  # noqa: E402
+import bean_progress
+from bean_progress_fixtures import NOW, _make_bean, _pr, _wt
 
 
 def _live(wt: bean_progress.WorktreeFlow, pid: int, slug: str) -> bean_progress.LiveFlowTree:

@@ -5,23 +5,19 @@ import io
 import json
 import re
 import subprocess
-import sys
 import tokenize
 from pathlib import Path
 
+import ast_metrics
+import ecosystem_audit
+import measure_agent_loop
+import measure_codebase
 import pytest
+import worktree
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILL_DIR = ROOT / ".agents" / "skills" / "ecosystem_audit"
 SCRIPTS_DIR = SKILL_DIR / "scripts"
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
-
-import ast_metrics  # noqa: E402
-import ecosystem_audit  # noqa: E402
-import measure_agent_loop  # noqa: E402
-import measure_codebase  # noqa: E402
-import worktree  # noqa: E402
 
 
 def _git(cwd: Path, *args: str) -> str:

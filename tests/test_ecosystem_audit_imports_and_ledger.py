@@ -1,19 +1,13 @@
 from __future__ import annotations
 
 import json
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS_DIR = ROOT / ".agents" / "skills" / "ecosystem_audit" / "scripts"
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
-
-import ecosystem_audit_aspects  # noqa: E402
-import measure_agent_loop_knowledge  # noqa: E402
-import measure_agent_loop_ledger  # noqa: E402
-import measure_codebase  # noqa: E402
+import ecosystem_audit_aspects
+import measure_agent_loop_knowledge
+import measure_agent_loop_ledger
+import measure_codebase
 
 
 def _write_files(root: Path, files: dict[str, str]) -> None:

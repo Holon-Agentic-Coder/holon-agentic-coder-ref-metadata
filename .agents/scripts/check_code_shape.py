@@ -5,11 +5,11 @@ import ast
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills" / "ecosystem_audit" / "scripts"))
+import harness_bootstrap
+from ast_metrics import compute_cyclomatic_complexity, compute_max_nesting
+from check_self_explaining import harness_python_files
 
-from ast_metrics import compute_cyclomatic_complexity, compute_max_nesting  # noqa: E402
-from check_self_explaining import ROOT, harness_python_files  # noqa: E402
+ROOT = harness_bootstrap.ROOT
 
 MAX_SOURCE_LINES = 350
 MAX_TEST_LINES = 900
@@ -40,6 +40,44 @@ SHARED_SHELL_HELPERS = frozenset(
 DOMAIN_NAMES_SHADOWING_HELPERS = {".agents/scripts/combined_check.py": frozenset({"run"})}
 DUPLICATE_HELPER = "duplicate shell helper: import it from .agents/scripts/harness_shell.py instead of defining"
 SILENT_HANDLER = "silent handler: 'except ...: pass' hides the failure; act on it or use contextlib.suppress"
+# why: harness_bootstrap.py is the single allowed sys.path bootstrap for bare python3 entry points before uv sync
+SYS_PATH_EXEMPT = frozenset({".agents/scripts/harness_bootstrap.py"})
+SYS_PATH_HACK = "sys.path mutation: import from installed harness packages instead of mutating sys.path"
+
+
+def _is_sys_path(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Attribute)
+        and node.attr == "path"
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "sys"
+    )
+
+
+def _is_sys_path_target(node: ast.AST) -> bool:
+    return _is_sys_path(node) or (isinstance(node, ast.Subscript) and _is_sys_path(node.value))
+
+
+def _sys_path_mutation_line(node: ast.AST) -> int | None:
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+        if node.func.attr in {"insert", "append", "extend"} and _is_sys_path(node.func.value):
+            return node.lineno
+        return None
+    if isinstance(node, ast.Assign) and any(_is_sys_path_target(target) for target in node.targets):
+        return node.lineno
+    if isinstance(node, ast.AugAssign) and _is_sys_path(node.target):
+        return node.lineno
+    return None
+
+
+def sys_path_problems(relative_path: str, tree: ast.AST) -> list[str]:
+    if relative_path in SYS_PATH_EXEMPT:
+        return []
+    return [
+        f"{relative_path}:{line}: {SYS_PATH_HACK}"
+        for node in ast.walk(tree)
+        if (line := _sys_path_mutation_line(node)) is not None
+    ]
 
 
 def silent_handler_problems(relative_path: str, tree: ast.AST) -> list[str]:
@@ -103,6 +141,7 @@ def file_problems(relative_path: str, text: str) -> list[str]:
         + complexity_problems(relative_path, tree)
         + size_problems(relative_path, text)
         + return_annotation_problems(relative_path, tree)
+        + sys_path_problems(relative_path, tree)
     )
 
 

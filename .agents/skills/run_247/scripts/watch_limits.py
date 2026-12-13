@@ -13,13 +13,11 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from flow_env import AuthRouteMissing, build_flow_env
+from limit_reset import describe
+
 HARNESS = Path(__file__).resolve().parents[4]
 SCRIPTS = Path(__file__).resolve().parent
-sys.path.insert(0, str(SCRIPTS))
-sys.path.insert(0, str(HARNESS / ".agents" / "skills" / "holon_flow" / "scripts"))
-
-from flow_env import AuthRouteMissing, build_flow_env  # noqa: E402
-from limit_reset import describe  # noqa: E402
 
 CLI_DESCRIPTION = """\
 Watch the flow logs for usage-limit messages and, with --relaunch, resume the stopped flow after the reset.

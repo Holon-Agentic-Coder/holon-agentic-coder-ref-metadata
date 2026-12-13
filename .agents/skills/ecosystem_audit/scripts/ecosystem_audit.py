@@ -7,26 +7,22 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-_SCRIPT_DIR = Path(__file__).resolve().parent
-if str(_SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(_SCRIPT_DIR))
-
-from ecosystem_audit_aspects import TARGET_SCORE, build_aspect_summary  # noqa: E402
-from ecosystem_audit_report import compare_snapshots, render_markdown, timestamped_report_filename  # noqa: E402
-from flow_log_signals import window_start  # noqa: E402
-from held_out_benchmark import (  # noqa: E402
+from ecosystem_audit_aspects import TARGET_SCORE, build_aspect_summary
+from ecosystem_audit_report import compare_snapshots, render_markdown, timestamped_report_filename
+from flow_log_signals import window_start
+from held_out_benchmark import (
     OPEN_TASK_FLOORS_RELATIVE_PATH,
     BenchmarkEntrypoint,
     load_open_task_floors,
     saturation_note,
     saturation_verdict,
 )
-from held_out_history import collect_history  # noqa: E402
-from measure_agent_loop import measure_agent_loop  # noqa: E402
-from measure_codebase import measure_codebase  # noqa: E402
-from slow_improvements import build_slow_improvement_flags, flag_slow_metrics, load_snapshots  # noqa: E402
-from verification_history import collect_verification_history  # noqa: E402
-from worktree import RepoTarget, build_repo_target, discover_repos, temporary_worktree  # noqa: E402
+from held_out_history import collect_history
+from measure_agent_loop import measure_agent_loop
+from measure_codebase import measure_codebase
+from slow_improvements import build_slow_improvement_flags, flag_slow_metrics, load_snapshots
+from verification_history import collect_verification_history
+from worktree import RepoTarget, build_repo_target, discover_repos, temporary_worktree
 
 
 def audit_target(

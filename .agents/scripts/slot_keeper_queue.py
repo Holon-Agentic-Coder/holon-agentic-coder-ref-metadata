@@ -8,11 +8,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-FLOW_SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "skills" / "holon_flow" / "scripts"
-if str(FLOW_SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(FLOW_SCRIPTS_DIR))
+import harness_bootstrap
+import flow_fallback
 
-import flow_fallback  # noqa: E402
+HARNESS_ROOT = harness_bootstrap.ROOT
 
 OpenPrFiles = (
     Mapping[int, Sequence[str]] | Mapping[str, Mapping[int, Sequence[str]]] | Mapping[tuple[str, int], Sequence[str]]

@@ -6,15 +6,11 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-SCRIPT_DIR = Path(__file__).resolve().parent
-FLOW_SCRIPTS_DIR = SCRIPT_DIR.parent / "skills" / "holon_flow" / "scripts"
-for _path in (SCRIPT_DIR, FLOW_SCRIPTS_DIR):
-    if str(_path) not in sys.path:
-        sys.path.insert(0, str(_path))
+import harness_bootstrap
+import flow_fallback
+import slot_keeper_queue
 
-import flow_fallback  # noqa: E402
-import slot_keeper_queue  # noqa: E402
+ROOT = harness_bootstrap.ROOT
 
 HARD_RULE_PREFIX = "- **Default Holon coding model**:"
 BACKTICK_RE = re.compile(r"`([^`]+)`")

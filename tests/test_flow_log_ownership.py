@@ -9,12 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import run_holon_flow as rhf  # noqa: E402
+import run_holon_flow as rhf
 
 STAMP = r"\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\]"
 ENGINE_OUTPUT = [
@@ -124,7 +119,6 @@ def test_a_long_slug_logs_under_the_truncated_slug(tmp_path: Path) -> None:
 
 DRIVER = """
 import sys
-sys.path.insert(0, {scripts!r})
 import run_holon_flow as r
 log = r.open_flow_log("demo", ["x"], resuming=False, log_dir=__import__("pathlib").Path({log_dir!r}))
 print("wrapper line")
@@ -137,7 +131,7 @@ def test_a_launch_already_redirected_into_the_log_writes_each_line_once(tmp_path
     log_path = tmp_path / "flow-demo.log"
     with log_path.open("a") as out:
         subprocess.run(
-            [sys.executable, "-c", DRIVER.format(scripts=str(SCRIPTS), log_dir=str(tmp_path))],
+            [sys.executable, "-c", DRIVER.format(log_dir=str(tmp_path))],
             stdout=out,
             stderr=subprocess.STDOUT,
             check=True,
@@ -153,7 +147,7 @@ def test_a_launch_or_resume_teed_into_the_log_writes_each_line_once(tmp_path: Pa
     log_path = tmp_path / "flow-demo.log"
     log_path.write_text("[2026-12-04T00:00:00Z] earlier run\n")
     driver = DRIVER.replace("resuming=False", f"resuming={resuming}")
-    driver = driver.format(scripts=str(SCRIPTS), log_dir=str(tmp_path))
+    driver = driver.format(log_dir=str(tmp_path))
     subprocess.run(
         f"{shlex.quote(sys.executable)} -c {shlex.quote(driver)} 2>&1 | tee -a {shlex.quote(str(log_path))}",
         shell=True,
@@ -169,7 +163,7 @@ def test_a_launch_or_resume_teed_into_the_log_writes_each_line_once(tmp_path: Pa
 
 def test_a_launch_piped_elsewhere_keeps_its_own_output_too(tmp_path: Path) -> None:
     other = tmp_path / "subagent.out"
-    driver = DRIVER.format(scripts=str(SCRIPTS), log_dir=str(tmp_path / "todo"))
+    driver = DRIVER.format(log_dir=str(tmp_path / "todo"))
     subprocess.run(
         f"{shlex.quote(sys.executable)} -c {shlex.quote(driver)} 2>&1 | cat > {shlex.quote(str(other))}",
         shell=True,
@@ -201,7 +195,7 @@ def test_a_launch_redirected_elsewhere_keeps_its_own_output_too(tmp_path: Path) 
     other = tmp_path / "subagent.out"
     with other.open("w") as out:
         subprocess.run(
-            [sys.executable, "-c", DRIVER.format(scripts=str(SCRIPTS), log_dir=str(tmp_path / "todo"))],
+            [sys.executable, "-c", DRIVER.format(log_dir=str(tmp_path / "todo"))],
             stdout=out,
             stderr=subprocess.STDOUT,
             check=True,

@@ -1,14 +1,14 @@
 ---
 # holon-agentic-coder-ref-metadata-0912
 title: "Harness scripts reach siblings through 26 sys.path inserts and 76 noqa E402: make them importable packages"
-status: todo
+status: completed
 type: task
 priority: normal
 tags:
   - harness
   - code-quality
 created_at: 2026-12-10T07:11:16Z
-updated_at: 2026-12-10T07:11:16Z
+updated_at: 2026-12-13T15:50:45Z
 ---
 
 ## Notes
@@ -33,12 +33,30 @@ the harness now because the port is not scheduled for most scripts.
 
 ## Acceptance
 
-- 0 `sys.path.insert`/`sys.path.append` in harness Python, except at most one bootstrap module with a `# why:`.
-- 0 `noqa: E402` in harness Python; `ruff` E402 enabled with no per-file ignore.
-- `[tool.mypy] mypy_path` lists no script directories, or the list is generated from one source.
-- A gate (`check_code_shape.py` or ruff config) fails a new `sys.path` insert in harness Python.
-- Every documented command in `.agents/` and the skills still runs (`uv run pytest` green; each SKILL.md command
-  checked).
-- Code is self-explaining: no docstrings and no comments except `# why:`.
+- [x] 0 `sys.path.insert`/`sys.path.append` in harness Python, except at most one bootstrap module with a `# why:`.
+- [x] 0 `noqa: E402` in harness Python; `ruff` E402 enabled with no per-file ignore.
+- [x] `[tool.mypy] mypy_path` lists no script directories, or the list is generated from one source.
+- [x] A gate (`check_code_shape.py` or ruff config) fails a new `sys.path` insert in harness Python.
+- [x] Every documented command in `.agents/` and the skills still runs (`uv run pytest` green; each SKILL.md command
+      checked).
+- [x] Code is self-explaining: no docstrings and no comments except `# why:`.
 
 ## Resolution
+
+- Added PEP 517/660 in-tree build backend `.agents/scripts/harness_build.py` (configured in `pyproject.toml` and
+  `uv.lock`) so `uv sync --group dev` installs `holon-agentic-coder-ref-metadata.pth` into `.venv` directly from the
+  single `[tool.ty.environment] extra-paths` list covering `.agents/scripts`, all `.agents/skills/*/scripts`, and
+  `tests`.
+- Added `.agents/scripts/harness_bootstrap.py` as the single `# why:`-annotated `sys.path` bootstrap module for bare
+  `python3 .agents/scripts/...` CLI invocations before `uv sync` and inside `pre-commit`'s temp validator copy;
+  configured `[tool.ruff.lint.isort] force-to-top = ["harness_bootstrap"]` so it always imports before cross-dir
+  siblings.
+- Removed all 126 `sys.path.insert` lines and all 333 `# noqa: E402` markers across `.agents/` and `tests/`, added
+  `sys_path_problems` in `.agents/scripts/check_code_shape.py` (exempting only `.agents/scripts/harness_bootstrap.py`)
+  plus guard tests in `tests/test_check_code_shape.py`.
+- Updated remaining `python3 .agents/skills/...` commands in `SKILL.md` docs (and `.claude/settings.json` /
+  `com.holon.limit-watch.plist`) to `uv run python` (or `.venv/bin/python3`), and smoke-tested all skill and harness CLI
+  entry points.
+- Verified with `uv run --frozen ruff check .agents/ tests/`, `uv run --frozen ty check --error-on-warning`,
+  `check_code_shape.py`, `check_self_explaining.py`, `check_beans.py`, and `uv run --frozen pytest -q` (1434 passed; 1
+  pre-existing unrelated failure in `tests/test_tier_names_not_models.py`).

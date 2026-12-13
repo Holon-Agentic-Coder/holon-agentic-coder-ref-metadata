@@ -5,21 +5,17 @@ import json
 import re
 import shutil
 import subprocess
-import sys
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-SCRIPTS_DIR = Path(__file__).resolve().parent
-FLOW_SCRIPTS_DIR = SCRIPTS_DIR.parent / "skills" / "holon_flow" / "scripts"
-for _path in (SCRIPTS_DIR, FLOW_SCRIPTS_DIR):
-    if str(_path) not in sys.path:
-        sys.path.insert(0, str(_path))
+import harness_bootstrap
+from flow_worktree import clean_slug
+from harness_shell import git_stdout, utc_stamp
+from launch_readiness_paths import intent_files, parse_touch_set
+from launch_readiness_resume import _prettier_command, detect_pinned_prettier_version
 
-from flow_worktree import clean_slug  # noqa: E402
-from harness_shell import git_stdout, utc_stamp  # noqa: E402
-from launch_readiness_paths import intent_files, parse_touch_set  # noqa: E402
-from launch_readiness_resume import _prettier_command, detect_pinned_prettier_version  # noqa: E402
+HARNESS_ROOT = harness_bootstrap.ROOT
 
 FORMAT_FAIL_LINE = re.compile(r"Would reformat:\s+(.+?)\s*$")
 CHECK_FAIL_LINE = re.compile(r"^([^:\s][^:]*\.py):\d+:\d+:")

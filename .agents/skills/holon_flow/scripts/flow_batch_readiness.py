@@ -1,20 +1,15 @@
 from __future__ import annotations
 
 import subprocess
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-HARNESS_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
-if str(HARNESS_SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(HARNESS_SCRIPTS))
-
-import batch_ledger  # noqa: E402
-import combined_check  # noqa: E402
-import pr_readiness  # noqa: E402
-from launch_readiness_holders import github_repo  # noqa: E402
-from pr_readiness_evaluate import ReadinessReport, evaluate_pr  # noqa: E402
+import batch_ledger
+import combined_check
+import pr_readiness
+from launch_readiness_holders import github_repo
+from pr_readiness_evaluate import ReadinessReport, evaluate_pr
 
 Fetcher = Callable[[str, int], dict[str, Any]]
 OpenPrsFn = Callable[[str], list[dict[str, Any]]]
@@ -22,9 +17,7 @@ CombineFn = Callable[..., combined_check.CombinedResult]
 CiStateFn = Callable[[str, str], str | None]
 
 
-def _other_ready_reports(
-    repo: str, own_number: int, list_open_prs: OpenPrsFn
-) -> list[ReadinessReport]:
+def _other_ready_reports(repo: str, own_number: int, list_open_prs: OpenPrsFn) -> list[ReadinessReport]:
     reports: list[ReadinessReport] = []
     for data in sorted(list_open_prs(repo), key=lambda item: int(item.get("number") or 0)):
         if data.get("isDraft"):

@@ -7,7 +7,6 @@ import shlex
 import shutil
 import signal
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -17,10 +16,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import main_ci_check  # noqa: E402
-from harness_shell import git, git_checked  # noqa: E402
+import main_ci_check
+from harness_shell import git, git_checked
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE_BRANCH = "main"

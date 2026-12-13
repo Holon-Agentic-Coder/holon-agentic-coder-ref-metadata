@@ -7,20 +7,18 @@ import sys
 from collections.abc import Iterable
 from pathlib import Path
 
-HARNESS_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(HARNESS_ROOT / ".agents" / "skills" / "holon_flow" / "scripts"))
-
-import intent_coverage  # noqa: E402
-from launch_readiness_assumptions import assumption_schema_refusal  # noqa: E402
-from launch_readiness_checks import (  # noqa: E402
+import harness_bootstrap
+import intent_coverage
+from launch_readiness_assumptions import assumption_schema_refusal
+from launch_readiness_checks import (
     bean_refusals,
     extra_readiness_lines,
     launch_admission_refusal,
     maintainer_only_acceptance_refusal,
 )
-from launch_readiness_companions import companion_report  # noqa: E402
-from launch_readiness_compatibility import compatibility_refusal  # noqa: E402
-from launch_readiness_holders import (  # noqa: E402
+from launch_readiness_companions import companion_report
+from launch_readiness_compatibility import compatibility_refusal
+from launch_readiness_holders import (
     GITHUB_ORIGIN,
     PLAN_BRANCH,
     PR_LIMIT,
@@ -37,7 +35,7 @@ from launch_readiness_holders import (  # noqa: E402
     pr_files,
     pull_requests,
 )
-from launch_readiness_paths import (  # noqa: E402
+from launch_readiness_paths import (
     BACKTICKED,
     BOLD,
     BULLET,
@@ -55,8 +53,8 @@ from launch_readiness_paths import (  # noqa: E402
     overlaps,
     parse_touch_set,
 )
-from launch_readiness_prototype_report import prototype_report  # noqa: E402
-from launch_readiness_ratchets import (  # noqa: E402
+from launch_readiness_prototype_report import prototype_report
+from launch_readiness_ratchets import (
     WHOLE_TREE_RATCHETS_PATH,
     RatchetConfigInvalid,
     held_ratchet_collisions,
@@ -66,7 +64,9 @@ from launch_readiness_ratchets import (  # noqa: E402
     read_whole_tree_ratchets,
     unparseable_ratchets,
 )
-from launch_readiness_reserved import reserved_refusals  # noqa: E402
+from launch_readiness_reserved import reserved_refusals
+
+HARNESS_ROOT = harness_bootstrap.ROOT
 
 __all__ = [
     "GENERATED_PREFIXES", "NEW_FILE_SUFFIX", "TOUCH_SET_HEADING", "BULLET", "BACKTICKED", "BOLD", "GLOB_CHARACTERS",

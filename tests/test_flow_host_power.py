@@ -6,14 +6,9 @@ from pathlib import Path
 from types import TracebackType
 from typing import Never
 
+import host_power
 import pytest
-
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import host_power  # noqa: E402
-import run_holon_flow as rhf  # noqa: E402
+import run_holon_flow as rhf
 
 CONFIG_LOAD_REFUSAL = (
     "[2026-12-08T10:59:56Z] Stage 3 refused: the whole-tree ratchets config could not be loaded: "

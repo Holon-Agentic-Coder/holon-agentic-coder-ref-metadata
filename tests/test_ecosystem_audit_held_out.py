@@ -4,21 +4,16 @@ import functools
 import io
 import json
 import subprocess
-import sys
 from collections.abc import Mapping
 from pathlib import Path
 
+import ecosystem_audit
+import held_out_benchmark
+import held_out_history
+import measure_agent_loop
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS_DIR = ROOT / ".agents" / "skills" / "ecosystem_audit" / "scripts"
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
-
-import ecosystem_audit  # noqa: E402
-import held_out_benchmark  # noqa: E402
-import held_out_history  # noqa: E402
-import measure_agent_loop  # noqa: E402
 
 SHA = "693f8178909d68f8c57b3636e03b9350bcba3cfe"
 NESTED_BENCHMARK = "apps/sandbox/src/sandbox_pkg/benchmark/__main__.py"

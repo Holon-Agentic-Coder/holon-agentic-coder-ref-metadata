@@ -1,17 +1,10 @@
-import sys
 from pathlib import Path
 
+import check_coding_model
+import flow_fallback
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / ".agents" / "scripts"
-FLOW_SCRIPTS = ROOT / ".agents" / "skills" / "holon_flow" / "scripts"
-for _path in (SCRIPTS, FLOW_SCRIPTS):
-    if str(_path) not in sys.path:
-        sys.path.insert(0, str(_path))
-
-import check_coding_model  # noqa: E402
-import flow_fallback  # noqa: E402
 
 
 def test_real_harness_matches_agents_default_coding_model_rule() -> None:

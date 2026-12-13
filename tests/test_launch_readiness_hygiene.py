@@ -1,20 +1,12 @@
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
+import launch_readiness
+import launch_readiness_hygiene
 import pytest
-
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-FLOW_SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-for _path in (SCRIPTS, FLOW_SCRIPTS):
-    if str(_path) not in sys.path:
-        sys.path.insert(0, str(_path))
-
-import launch_readiness  # noqa: E402
-import launch_readiness_hygiene  # noqa: E402
-import run_holon_flow as rhf  # noqa: E402
+import run_holon_flow as rhf
 
 
 def _write_budgets(root: Path, default_max: int = 350, overrides: dict[str, int] | None = None) -> None:

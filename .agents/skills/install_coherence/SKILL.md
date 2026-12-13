@@ -102,19 +102,19 @@ A dedicated Python orchestrator is available at [install_coherence.py](scripts/i
 
 ```bash
 # Run full build and installation for holon-coherence
-python3 .agents/skills/install_coherence/scripts/install_coherence.py
+uv run python .agents/skills/install_coherence/scripts/install_coherence.py
 
 # Dry-run to preview actions
-python3 .agents/skills/install_coherence/scripts/install_coherence.py --dry-run
+uv run python .agents/skills/install_coherence/scripts/install_coherence.py --dry-run
 
 # Skip Docker build (reinstall CLI only)
-python3 .agents/skills/install_coherence/scripts/install_coherence.py --skip-image
+uv run python .agents/skills/install_coherence/scripts/install_coherence.py --skip-image
 
 # Skip CLI install (rebuild Docker image only)
-python3 .agents/skills/install_coherence/scripts/install_coherence.py --skip-tool
+uv run python .agents/skills/install_coherence/scripts/install_coherence.py --skip-tool
 
 # Force image rebuild even if image already matches origin/main or no image input changed
-python3 .agents/skills/install_coherence/scripts/install_coherence.py --force
+uv run python .agents/skills/install_coherence/scripts/install_coherence.py --force
 ```
 
 Image rebuilds share `holon-install.lock` with `install-holon`: concurrent callers serialize and reuse a build that

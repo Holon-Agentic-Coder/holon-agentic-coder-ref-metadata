@@ -1,18 +1,13 @@
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "bean_progress" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import bean_progress  # noqa: E402
-from bean_progress_fixtures import NOW, _make_bean, _pr, _wt  # noqa: E402
+import bean_progress
+from bean_progress_fixtures import NOW, _make_bean, _pr, _wt
 
 
 class TestParseFrontmatter:

@@ -18,19 +18,16 @@ from datetime import datetime
 from pathlib import Path
 from typing import IO, Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-
-from flow_base_ci import base_ci_refusal, flow_base_branch, starting_base_sha_for_worktree  # noqa: E402
-from flow_batch_readiness import record_batch_readiness  # noqa: E402
-from flow_env import AuthRouteMissing, build_flow_env  # noqa: E402
-from flow_failure import CODE_HALT_MESSAGE, exit_failure_text, is_code_halt  # noqa: E402
-from flow_fallback import resolve_model_arg  # noqa: E402
-from flow_fallback import resolve_next_model as fallback_next_model  # noqa: E402
-from flow_gates import budget_change_refusal, forbidden_flag_refusal, non_default_runner_refusal  # noqa: E402
-from flow_process import execute_flow_process as _run_engine_process  # noqa: E402
-from flow_process import execution_hooks  # noqa: E402
-from flow_quota import (  # noqa: E402
+from flow_base_ci import base_ci_refusal, flow_base_branch, starting_base_sha_for_worktree
+from flow_batch_readiness import record_batch_readiness
+from flow_env import AuthRouteMissing, build_flow_env
+from flow_failure import CODE_HALT_MESSAGE, exit_failure_text, is_code_halt
+from flow_fallback import resolve_model_arg
+from flow_fallback import resolve_next_model as fallback_next_model
+from flow_gates import budget_change_refusal, forbidden_flag_refusal, non_default_runner_refusal
+from flow_process import execute_flow_process as _run_engine_process
+from flow_process import execution_hooks
+from flow_quota import (
     LIMIT_WAIT_EXCEEDED_EXIT_CODE,
     is_account_wide_quota,
     limit_wait_exceeded_message,
@@ -40,23 +37,23 @@ from flow_quota import (  # noqa: E402
     quota_probe_refusal,
     record_quota_marker,
 )
-from flow_recovery import (  # noqa: E402
+from flow_recovery import (
     clear_run_record,
     interrupted_checkpoint_for_launch,
     reap_orphaned_containers,
     record_active_run_id,
     save_interrupted_checkpoint,
 )
-from flow_runs import record_flow_run  # noqa: E402
-from flow_state import find_live_branch_pr, write_running_state  # noqa: E402
-from flow_target import target_description, target_mismatch_refusal  # noqa: E402
-from flow_worktree import clean_slug as sanitize_slug  # noqa: E402
-from flow_worktree import refresh_stale_flow_worktree  # noqa: E402
-from gh_retry import gh_error_tail, run_gh_with_retry  # noqa: E402
-from harness_shell import utc_stamp  # noqa: E402
-from host_power import host_kept_awake  # noqa: E402
-from intent_coverage import coverage_refusal, full_suite_refusal  # noqa: E402
-from launch_readiness import (  # noqa: E402
+from flow_runs import record_flow_run
+from flow_state import find_live_branch_pr, write_running_state
+from flow_target import target_description, target_mismatch_refusal
+from flow_worktree import clean_slug as sanitize_slug
+from flow_worktree import refresh_stale_flow_worktree
+from gh_retry import gh_error_tail, run_gh_with_retry
+from harness_shell import utc_stamp
+from host_power import host_kept_awake
+from intent_coverage import coverage_refusal, full_suite_refusal
+from launch_readiness import (
     assumption_schema_refusal,
     compatibility_refusal,
     launch_admission_refusal,
@@ -66,21 +63,21 @@ from launch_readiness import (  # noqa: E402
     prototype_text,
     reserved_path_refusal,
 )
-from launch_readiness_checks import launch_advisories  # noqa: E402
-from launch_readiness_hygiene import (  # noqa: E402
+from launch_readiness_checks import launch_advisories
+from launch_readiness_hygiene import (
     budget_headroom_refusal,
     harness_reference_refusal,
     slug_length_refusal,
     unverified_ratchet_refusal,
 )
-from launch_readiness_resume import (  # noqa: E402
+from launch_readiness_resume import (
     intent_branch_scope_refusal,
     plan_branch_pick_refusal,
     prettier_check_refusal,
     retire_plan_branch,
 )
-from resume_preflight import resume_preflight_refusal  # noqa: E402
-from runner_image import stale_runner_image_refusal  # noqa: E402
+from resume_preflight import resume_preflight_refusal
+from runner_image import stale_runner_image_refusal
 
 COLOR_BOLD = "\033[1m"
 COLOR_GREEN = "\033[1;32m"

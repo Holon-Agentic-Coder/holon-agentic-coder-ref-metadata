@@ -1,19 +1,13 @@
 import json
 import subprocess
-import sys
 from collections.abc import Iterator, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Never
 
+import flow_fallback
 import pytest
-
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import flow_fallback  # noqa: E402
-import run_holon_flow as rhf  # noqa: E402
+import run_holon_flow as rhf
 
 SPEND = "You've hit your monthly spend limit. Switch to another model to continue."
 

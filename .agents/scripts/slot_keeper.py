@@ -12,7 +12,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import flow_gates  # noqa: E402
+import harness_bootstrap
+import flow_gates
 from harness_shell import utc_now
 from slot_keeper_holds import (
     bean_status,
@@ -74,6 +75,8 @@ from slot_keeper_queue import (
     stamp,
     write_queue,
 )
+
+HARNESS_ROOT = harness_bootstrap.ROOT
 
 __all__ = [
     "CLOSED_BEAN_STATUSES", "DEFAULT_AGENT", "DEFAULT_CAP", "DEFAULT_REPOS", "DEFAULT_TARGET_WORKTREE",

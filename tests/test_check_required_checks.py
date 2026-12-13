@@ -1,13 +1,8 @@
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import check_required_checks  # noqa: E402
+import check_required_checks
 
 HAC, COH = check_required_checks.REPOS
 BASE_RULES = [{"type": "deletion"}, {"type": "pull_request", "parameters": {}}, {"type": "merge_queue"}]

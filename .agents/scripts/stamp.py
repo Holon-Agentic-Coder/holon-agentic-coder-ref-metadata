@@ -9,11 +9,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import check_beans  # noqa: E402
-import check_failure_ledger  # noqa: E402
-import timestamps  # noqa: E402
+import check_beans
+import check_failure_ledger
+import timestamps
 
 ROOT = Path(__file__).resolve().parents[2]
 BEANS = ROOT / ".beans"

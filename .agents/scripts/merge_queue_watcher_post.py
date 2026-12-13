@@ -3,22 +3,18 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-FLOW_SCRIPT_DIR = SCRIPT_DIR.parent / "skills" / "holon_flow" / "scripts"
-for _path in (SCRIPT_DIR, FLOW_SCRIPT_DIR):
-    if str(_path) not in sys.path:
-        sys.path.insert(0, str(_path))
+import harness_bootstrap
+import check_beans
+import harness_root_guard
+import intent_coverage
+import post_merge_prune
+import stamp
 
-import check_beans  # noqa: E402
-import harness_root_guard  # noqa: E402
-import intent_coverage  # noqa: E402
-import post_merge_prune  # noqa: E402
-import stamp  # noqa: E402
+HARNESS_ROOT = harness_bootstrap.ROOT
 
 FLOW_HEAD_RE = re.compile(r"^I-\d+-(?P<slug>[^/]+)/")
 ATTEMPT_SUFFIX_RE = re.compile(r"-v\d+$")

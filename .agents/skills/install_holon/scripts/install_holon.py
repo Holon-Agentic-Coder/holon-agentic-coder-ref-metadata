@@ -12,12 +12,10 @@ from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-
-import harness_lock  # noqa: E402
-import image_build_guard  # noqa: E402
-import sync_main  # noqa: E402
-from harness_shell import run_echoed  # noqa: E402
+import harness_lock
+import image_build_guard
+import sync_main
+from harness_shell import run_echoed
 
 INSTALL_LOCK_NAME = "holon-install.lock"
 INSTALL_LOCK_SECONDS = 3600

@@ -7,9 +7,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import timestamps  # noqa: E402
+import timestamps
 
 LEDGER = Path(__file__).resolve().parents[1] / "ledger" / "coordinator-failures.jsonl"
 REQUIRED = ("id", "created_at", "session_date", "category", "failure", "my_part", "cost", "rule", "refs")

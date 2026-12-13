@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+
+import check_slot_utilisation
 
 REVIEW_ITERATION = re.compile(r"\[Review Loop\] Starting review iteration \d+")
 CI_SETTLED = re.compile(r"^\[(?P<at>[0-9T:-]+Z)\] \[Review Loop\] CI wait settled after (?P<seconds>\d+(?:\.\d+)?)s")
@@ -114,15 +115,6 @@ def window_start(snapshot_dir: Path | None, now: datetime) -> tuple[datetime, st
     return now - DEFAULT_WINDOW, "the last 24 h (no previous snapshot in the snapshot directory)"
 
 
-def _check_slot_utilisation_module() -> Any:
-    scripts_dir = str(Path(__file__).resolve().parents[3] / "scripts")
-    if scripts_dir not in sys.path:
-        sys.path.insert(0, scripts_dir)
-    import check_slot_utilisation
-
-    return check_slot_utilisation
-
-
 def slot_utilisation_metrics(
     harness_root: Path | None, since: datetime | None, now: datetime | None = None
 ) -> dict[str, Any]:
@@ -133,7 +125,7 @@ def slot_utilisation_metrics(
         return {"status": "NOT_MEASURED", "reason": f"{logs_dir} not found"}
     end = now or datetime.now(UTC)
     start = since or (end - DEFAULT_WINDOW)
-    metrics = _check_slot_utilisation_module().measure_idle_slot_hours(logs_dir, start, end)
+    metrics = check_slot_utilisation.measure_idle_slot_hours(logs_dir, start, end)
     return {
         "status": "MEASURED",
         "window_start": start.strftime("%Y-%m-%dT%H:%M:%SZ"),

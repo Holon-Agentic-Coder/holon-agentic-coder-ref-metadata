@@ -4,17 +4,12 @@ import sys
 from pathlib import Path
 from typing import Never
 
+import intent_coverage
+import merge_queue_watcher_post
 import pytest
+import run_holon_flow
 
 SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-HARNESS_SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-for _path in (SCRIPTS, HARNESS_SCRIPTS):
-    if str(_path) not in sys.path:
-        sys.path.insert(0, str(_path))
-
-import intent_coverage  # noqa: E402
-import merge_queue_watcher_post  # noqa: E402
-import run_holon_flow  # noqa: E402
 
 BEAN_0574 = """# 0574
 

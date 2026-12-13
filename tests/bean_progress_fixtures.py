@@ -1,15 +1,10 @@
 from __future__ import annotations
 
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "bean_progress" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import bean_progress  # noqa: E402
+import bean_progress
 
 NOW = datetime(2026, 11, 23, 12, 0, 0, tzinfo=UTC)
 

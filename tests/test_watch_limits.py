@@ -3,16 +3,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+import flow_env
 import pytest
+import watch_limits
 
 RUN_247_SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "run_247" / "scripts"
-FLOW_SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-for path in (RUN_247_SCRIPTS, FLOW_SCRIPTS):
-    if str(path) not in sys.path:
-        sys.path.insert(0, str(path))
-
-import flow_env  # noqa: E402
-import watch_limits  # noqa: E402
 
 
 @pytest.mark.parametrize(

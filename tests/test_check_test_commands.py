@@ -2,13 +2,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+import check_test_commands
+import staged_validation
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / ".agents" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import check_test_commands  # noqa: E402
-import staged_validation  # noqa: E402
 
 
 def test_real_harness_passes_test_command_scan() -> None:

@@ -5,17 +5,15 @@ import contextlib
 import os
 import re
 import subprocess
-import sys
 import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from urllib.parse import quote
 
-ROOT = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(ROOT / ".agents" / "scripts"))
+import main_ci_check
+import new_bean
 
-import main_ci_check  # noqa: E402
-import new_bean  # noqa: E402
+ROOT = Path(__file__).resolve().parents[4]
 
 DEFAULT_BASE_BRANCH = "main"
 BRANCH_REF_PREFIXES = ("refs/heads/", "refs/remotes/origin/", "origin/")

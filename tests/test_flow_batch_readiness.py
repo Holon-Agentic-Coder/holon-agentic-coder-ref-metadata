@@ -1,21 +1,13 @@
 import json
-import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Never
 
+import batch_ledger
+import combined_check
+import flow_batch_readiness
 import pytest
-
-SCRIPTS_FLOW = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-SCRIPTS_HARNESS = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-for path in (SCRIPTS_FLOW, SCRIPTS_HARNESS):
-    if str(path) not in sys.path:
-        sys.path.insert(0, str(path))
-
-import batch_ledger  # noqa: E402
-import combined_check  # noqa: E402
-import flow_batch_readiness  # noqa: E402
-import run_holon_flow as rhf  # noqa: E402
+import run_holon_flow as rhf
 
 REPO = "Holon-Agentic-Coder/holon-agentic-coder"
 

@@ -6,8 +6,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from flow_log_signals import slot_utilisation_metrics  # noqa: E402
-from gh_ci_verification import measure_ci_verification  # noqa: E402
+from flow_log_signals import slot_utilisation_metrics
+from gh_ci_verification import measure_ci_verification
 from gh_pr_timeline import GhRunner, run_gh
 from held_out_benchmark import (
     PASS_AT_ONE_METRIC,

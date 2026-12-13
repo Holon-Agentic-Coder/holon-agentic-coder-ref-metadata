@@ -2,19 +2,14 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
+import check_commit_replay
+import install_git_hooks
 import pytest
+import staged_validation
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT_DIR = ROOT / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import check_commit_replay  # noqa: E402
-import install_git_hooks  # noqa: E402
-import staged_validation  # noqa: E402
 
 LEDGER = ".agents/ledger/coordinator-failures.jsonl"
 PAST = "2026-11-26T10:00:00Z"

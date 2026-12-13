@@ -8,14 +8,9 @@ import time
 from pathlib import Path
 from typing import Any
 
+import flow_recovery
 import pytest
-
-FLOW_SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(FLOW_SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(FLOW_SCRIPTS))
-
-import flow_recovery  # noqa: E402
-import run_holon_flow as rhf  # noqa: E402
+import run_holon_flow as rhf
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -42,7 +37,7 @@ def test_killed_wrapper_does_not_end_child_on_closed_pipe_and_preserves_engine_l
         f"pathlib.Path({str(marker)!r}).write_text('ok')\n"
     )
     wrapper_code = (
-        f"import pathlib, sys; sys.path.insert(0, {str(FLOW_SCRIPTS)!r})\n"
+        "import pathlib, sys\n"
         "import flow_process\n"
         f"flow_process.execute_flow_process([sys.executable, '-c', {child_code!r}], "
         f"engine_log=pathlib.Path({str(engine_log)!r}))\n"

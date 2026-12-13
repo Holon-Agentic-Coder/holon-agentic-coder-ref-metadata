@@ -2,17 +2,11 @@ from __future__ import annotations
 
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS_DIR = ROOT / ".agents" / "skills" / "ecosystem_audit" / "scripts"
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
-
-import ecosystem_audit  # noqa: E402
-import slow_improvements  # noqa: E402
+import ecosystem_audit
+import slow_improvements
 
 REPO_URL = "https://github.com/Org/sample-service"
 

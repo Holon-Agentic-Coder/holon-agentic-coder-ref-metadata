@@ -7,16 +7,13 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
+import harness_commit
+import harness_lock
+import new_bean
 import pytest
+import staged_validation
 
 SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import harness_commit  # noqa: E402
-import harness_lock  # noqa: E402
-import new_bean  # noqa: E402
-import staged_validation  # noqa: E402
 
 LEDGER = ".agents/ledger/coordinator-failures.jsonl"
 PAST = "2026-11-26T10:00:00Z"

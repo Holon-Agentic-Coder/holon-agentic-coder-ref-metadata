@@ -1,20 +1,12 @@
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
 
+import flow_worktree
+import launch_readiness
 import pytest
-
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-FLOW_SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-for path in (SCRIPTS, FLOW_SCRIPTS):
-    if str(path) not in sys.path:
-        sys.path.insert(0, str(path))
-
-import flow_worktree  # noqa: E402
-import launch_readiness  # noqa: E402
-import run_holon_flow  # noqa: E402
+import run_holon_flow
 
 
 @pytest.fixture(autouse=True)

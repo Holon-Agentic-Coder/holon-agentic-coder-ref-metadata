@@ -3,15 +3,10 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import flow_gates
+import flow_quota
 import pytest
-
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import flow_gates  # noqa: E402
-import flow_quota  # noqa: E402
-import run_holon_flow  # noqa: E402
+import run_holon_flow
 
 
 @pytest.fixture
@@ -142,9 +137,7 @@ def test_0671_non_default_runner_refused_when_antigravity_probe_passes(
     assert "antigravity-agent" in capsys.readouterr().err
 
 
-def test_0671_non_default_runner_allowed_with_auth_or_exhausted_cooldown(
-    tmp_path: Path, maintainer_home: Path
-) -> None:
+def test_0671_non_default_runner_allowed_with_auth_or_exhausted_cooldown(tmp_path: Path, maintainer_home: Path) -> None:
     def fail_if_probed(agent: str, model: str) -> flow_quota.ProbeOutcome:
         raise AssertionError(f"probe should not run for {agent}/{model}")
 

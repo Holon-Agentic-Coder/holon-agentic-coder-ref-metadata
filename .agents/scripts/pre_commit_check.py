@@ -8,10 +8,8 @@ import sys
 from fnmatch import fnmatch
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import check_beans  # noqa: E402
-import timestamps  # noqa: E402
+import check_beans
+import timestamps
 
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("Google AI API Key", re.compile(r"AIza[0-9A-Za-z\-_]{30,40}")),

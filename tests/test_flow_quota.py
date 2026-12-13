@@ -1,16 +1,10 @@
 import json
-import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import flow_quota
 import pytest
-
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import flow_quota  # noqa: E402
-import run_holon_flow as rhf  # noqa: E402
+import run_holon_flow as rhf
 
 
 def _intent(tmp_path: Path, slug: str = "demo") -> Path:

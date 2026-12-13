@@ -1,17 +1,14 @@
+import re
 import subprocess
-import sys
 import tomllib
 from pathlib import Path
 
+import check_code_shape
+import check_self_explaining
 import pytest
+import staged_validation
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT_DIR = ROOT / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import check_code_shape  # noqa: E402
-import staged_validation  # noqa: E402
 
 SILENT_SOURCE = """import json
 
@@ -161,3 +158,49 @@ def test_pre_commit_refuses_a_staged_silent_handler_and_reads_the_staged_blob(re
     _git(repo, "add", ".agents/scripts/sample.py")
     script.write_text(EXPLICIT_SOURCE)
     assert f".agents/scripts/sample.py:7: {check_code_shape.SILENT_HANDLER}" in staged_validation.staged_problems(repo)
+
+
+def test_harness_python_has_no_sys_path_mutations_or_e402_noqa() -> None:
+    assert [p for p in check_code_shape.tree_problems(ROOT) if "sys.path" in p] == []
+    noqa_e402 = re.compile(r"#\s*noqa:[^\n]*\bE402\b")
+    e402_hits = [
+        path.relative_to(ROOT).as_posix()
+        for path in check_self_explaining.harness_python_files(ROOT)
+        if noqa_e402.search(path.read_text(encoding="utf-8"))
+    ]
+    assert e402_hits == []
+
+
+def test_a_sys_path_insert_append_or_assign_is_reported_and_only_bootstrap_is_exempt() -> None:
+    assert frozenset({".agents/scripts/harness_bootstrap.py"}) == check_code_shape.SYS_PATH_EXEMPT
+    bad_insert = "import sys\nsys.path.insert(0, 'x')\n"
+    bad_append = "import sys\nsys.path.append('x')\n"
+    bad_assign = "import sys\nsys.path = ['x']\n"
+    assert check_code_shape.file_problems(".agents/scripts/x.py", bad_insert) == [
+        f".agents/scripts/x.py:2: {check_code_shape.SYS_PATH_HACK}"
+    ]
+    assert check_code_shape.file_problems("tests/test_x.py", bad_append) == [
+        f"tests/test_x.py:2: {check_code_shape.SYS_PATH_HACK}"
+    ]
+    assert check_code_shape.file_problems(".agents/scripts/x.py", bad_assign) == [
+        f".agents/scripts/x.py:2: {check_code_shape.SYS_PATH_HACK}"
+    ]
+    assert check_code_shape.file_problems(".agents/scripts/harness_bootstrap.py", bad_insert) == []
+
+
+def test_ruff_enables_e402_with_no_per_file_ignore() -> None:
+    lint = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["ruff"]["lint"]
+    assert "E" in lint["select"] or "E402" in lint["select"]
+    ignored = {rule for rules in lint.get("per-file-ignores", {}).values() for rule in rules}
+    assert "E402" not in ignored
+
+
+def test_extra_paths_covers_every_harness_script_directory_and_build_backend() -> None:
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    assert pyproject["build-system"]["build-backend"] == "harness_build"
+    extra_paths = set(pyproject["tool"]["ty"]["environment"]["extra-paths"])
+    skill_scripts = [
+        p.relative_to(ROOT).as_posix() for p in sorted((ROOT / ".agents" / "skills").glob("*/scripts")) if p.is_dir()
+    ]
+    expected = {".agents/scripts", "tests", *skill_scripts}
+    assert expected <= extra_paths

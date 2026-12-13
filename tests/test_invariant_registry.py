@@ -2,15 +2,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+import install_git_hooks
+import invariant_registry as registry
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_DIR = ROOT / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import install_git_hooks  # noqa: E402
-import invariant_registry as registry  # noqa: E402
 
 AGENTS_TEXT = (ROOT / "AGENTS.md").read_text()
 ENTRIES = registry.load_registry()

@@ -1,20 +1,14 @@
 import json
 import os
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import launch_readiness
 import pytest
-
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import launch_readiness  # noqa: E402
-from launch_readiness_assumptions import assumption_schema_refusal  # noqa: E402
-from launch_readiness_companions import companion_report  # noqa: E402
-from test_launch_readiness import commit_file, fake_gh, git, install_fake_holon, isolated_git, make_repo  # noqa: E402
+from launch_readiness_assumptions import assumption_schema_refusal
+from launch_readiness_companions import companion_report
+from test_launch_readiness import commit_file, fake_gh, git, install_fake_holon, isolated_git, make_repo
 
 __all__ = ["fake_gh", "isolated_git"]
 

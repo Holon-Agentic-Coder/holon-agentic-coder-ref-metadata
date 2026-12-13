@@ -6,15 +6,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import merge_queue_watcher
+import merge_queue_watcher_post as watcher_post
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_DIR = ROOT / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import merge_queue_watcher  # noqa: E402
-import merge_queue_watcher_post as watcher_post  # noqa: E402
 
 NOW = datetime(2026, 12, 10, 12, 0, 0, tzinfo=UTC)
 FORBIDDEN_GH_SUBCOMMANDS = frozenset({"merge", "comment", "close", "edit", "create", "review", "ready"})

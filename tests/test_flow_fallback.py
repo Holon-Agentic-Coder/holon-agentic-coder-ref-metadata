@@ -4,14 +4,9 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+import flow_fallback
 import pytest
-
-ROOT = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-import flow_fallback  # noqa: E402
-import run_holon_flow  # noqa: E402
+import run_holon_flow
 
 CLAUDE_LADDER = ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-4-6", "claude-haiku-4-5"]
 

@@ -12,7 +12,7 @@ description:
 > model name here.
 
 ```bash
-python3 .agents/skills/run_247/scripts/limit_reset.py --runner <name> "<limit message>"
+uv run python .agents/skills/run_247/scripts/limit_reset.py --runner <name> "<limit message>"
 ```
 
 Prints JSON: `reset_at`, `resume_at` (reset + 1 min), `seconds_until_resume`, `kind`, `kind_source`, `label`.
@@ -38,7 +38,7 @@ secrets file, never printed). **Credit reset with no reset time named**: the wat
 `claude -p` call every `--probe-interval` seconds (default 600) and relaunches the stopped flow as soon as the probe
 answers. Review loops are conversation-driven, so they are logged only, never resumed.
 
-- Try it: `python3 .agents/skills/run_247/scripts/watch_limits.py --once --dry-run`; `--self-test` checks it.
+- Try it: `uv run python .agents/skills/run_247/scripts/watch_limits.py --once --dry-run`; `--self-test` checks it.
 - Starts itself: `.claude/settings.json` has a `SessionStart` hook that launches `watch_limits.py --relaunch` detached
   (async, output to `~/.holon/limit-watch/watch.log`). The watcher takes an exclusive lock on
   `~/.holon/limit-watch/watch.lock`, so a second session's launch exits at once and only one watcher ever runs. A

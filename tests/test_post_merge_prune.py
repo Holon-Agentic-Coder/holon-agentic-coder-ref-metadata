@@ -2,19 +2,13 @@ import fcntl
 import json
 import os
 import subprocess
-import sys
 import time
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+import post_merge_prune
 import pytest
-
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import post_merge_prune  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MERGED = "I-100-feat-x-v2"

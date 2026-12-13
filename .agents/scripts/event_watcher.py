@@ -12,9 +12,8 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from event_watcher_github import GhRunner, GitHubClient, GitHubError, Response, parse_include_output, run_gh  # noqa: E402
-from event_watcher_log import (  # noqa: E402
+from event_watcher_github import GhRunner, GitHubClient, GitHubError, Response, parse_include_output, run_gh
+from event_watcher_log import (
     DEFAULT_KEEP,
     DEFAULT_MAX_BYTES,
     FAILED_CONCLUSIONS,
@@ -27,7 +26,7 @@ from event_watcher_log import (  # noqa: E402
     summarise_check_runs,
     write_json_atomic,
 )
-from wait_for import redact  # noqa: E402
+from wait_for import redact
 
 __all__ = [
     "CLI_DESCRIPTION",

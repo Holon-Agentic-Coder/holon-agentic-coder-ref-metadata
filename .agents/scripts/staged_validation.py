@@ -8,18 +8,19 @@ from collections.abc import Callable, Collection, Sequence
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+import harness_bootstrap
+import check_audit_log
+import check_beans
+import check_code_shape
+import check_failure_ledger
+import check_hac_home
+import check_self_explaining
+import check_test_commands
+import invariant_registry
+import timestamps
+from timestamps import BeanEntry, LineTimes
 
-import check_audit_log  # noqa: E402
-import check_beans  # noqa: E402
-import check_code_shape  # noqa: E402
-import check_failure_ledger  # noqa: E402
-import check_hac_home  # noqa: E402
-import check_self_explaining  # noqa: E402
-import check_test_commands  # noqa: E402
-import invariant_registry  # noqa: E402
-import timestamps  # noqa: E402
-from timestamps import BeanEntry, LineTimes  # noqa: E402
+HARNESS_ROOT = harness_bootstrap.ROOT
 
 LEDGER_PATH = ".agents/ledger/coordinator-failures.jsonl"
 AUDITS_PATH = ".beans/self-improvement-audits.md"

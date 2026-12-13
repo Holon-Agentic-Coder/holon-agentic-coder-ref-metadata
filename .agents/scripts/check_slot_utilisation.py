@@ -11,13 +11,12 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+import harness_bootstrap
+from harness_shell import utc_now
+from slot_keeper_holds import bean_status, intent_failure, open_blocker, scope_of, slug_of
+from slot_keeper_queue import CLOSED_BEAN_STATUSES, DEFAULT_CAP, STAMP_FORMAT, Entry, live_flow_keys, read_queue
 
-from harness_shell import utc_now  # noqa: E402
-from slot_keeper_holds import bean_status, intent_failure, open_blocker, scope_of, slug_of  # noqa: E402
-from slot_keeper_queue import CLOSED_BEAN_STATUSES, DEFAULT_CAP, STAMP_FORMAT, Entry, live_flow_keys, read_queue  # noqa: E402
-
-HARNESS_ROOT = Path(__file__).resolve().parents[2]
+HARNESS_ROOT = harness_bootstrap.ROOT
 MIN_WAITING_DRAFTS = 3
 DRAFTER_PATTERNS = ("drafter", "draft_intent", "intent-drafter", "intent_drafter")
 LOG_STAMP = re.compile(r"^\[(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)\]\s*(.*)$")

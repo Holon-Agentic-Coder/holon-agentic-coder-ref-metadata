@@ -68,7 +68,7 @@ Closed beans then count toward the Executive Summary and the milestones narrativ
 To run the automated bean prioritisation script:
 
 ```bash
-python3 .agents/skills/prioritise_beans/scripts/prioritise_beans.py
+uv run python .agents/skills/prioritise_beans/scripts/prioritise_beans.py
 ```
 
 ### CLI Flags

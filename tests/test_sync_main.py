@@ -1,6 +1,5 @@
 import importlib.util
 import subprocess
-import sys
 import threading
 from pathlib import Path
 from types import ModuleType
@@ -8,7 +7,6 @@ from types import ModuleType
 import pytest
 
 _scripts = Path(__file__).resolve().parents[1] / ".agents" / "scripts"
-sys.path.insert(0, str(_scripts))
 
 
 def _load(name: str, path: Path) -> ModuleType:

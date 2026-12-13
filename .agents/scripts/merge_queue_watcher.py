@@ -12,20 +12,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
+import harness_bootstrap
+import harness_root_guard
+import harness_shell
+import merge_queue_watcher_gh as gh_helper
+import merge_queue_watcher_post as post_helper
+import post_merge_prune
+import stamp
+from merge_queue_watcher_gh import GhRunner, run_gh_args
+from merge_queue_watcher_post import MergedPull, RepoApplyResult
 
-import harness_root_guard  # noqa: E402
-import harness_shell  # noqa: E402
-import merge_queue_watcher_gh as gh_helper  # noqa: E402
-import merge_queue_watcher_post as post_helper  # noqa: E402
-import post_merge_prune  # noqa: E402
-import stamp  # noqa: E402
-from merge_queue_watcher_gh import GhRunner, run_gh_args  # noqa: E402
-from merge_queue_watcher_post import MergedPull, RepoApplyResult  # noqa: E402
-
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = harness_bootstrap.ROOT
 DEFAULT_REPOS: tuple[str, ...] = (
     "Holon-Agentic-Coder/holon-agentic-coder",
     "Holon-Agentic-Coder/holon-coherence",

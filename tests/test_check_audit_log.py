@@ -1,16 +1,12 @@
 import os
 import subprocess
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / ".agents" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+import check_audit_log
+import staged_validation
 
-import check_audit_log  # noqa: E402
-import staged_validation  # noqa: E402
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_incomplete_entry_without_supersede_fails() -> None:

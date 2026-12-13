@@ -1,15 +1,9 @@
 import json
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+import check_slot_utilisation
 import pytest
-
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import check_slot_utilisation  # noqa: E402
 
 
 def _write_bean(root: Path, bean_id: str, status: str = "todo") -> None:
@@ -156,9 +150,6 @@ def test_measure_idle_slot_hours_from_flow_logs(tmp_path: Path) -> None:
 def test_launch_admission_wired_into_launch_readiness_and_run_flow(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    flow_scripts = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-    if str(flow_scripts) not in sys.path:
-        sys.path.insert(0, str(flow_scripts))
     import launch_readiness
     import run_holon_flow
 
@@ -188,6 +179,7 @@ def test_launch_admission_wired_into_launch_readiness_and_run_flow(
     monkeypatch.setattr(run_holon_flow, "run_prerequisites_check", lambda w: None)
     monkeypatch.setattr(run_holon_flow, "build_flow_env", lambda agent: {})
     monkeypatch.setattr(run_holon_flow, "verify_pr_and_calibration", lambda *a, **k: {"ok": True, "problems": []})
+
     def fake_exec(cmd: list[str], **k: object) -> tuple[int, str]:
         executed.append(cmd)
         return (0, "")

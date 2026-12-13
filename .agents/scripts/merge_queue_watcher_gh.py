@@ -2,17 +2,11 @@
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Callable, Sequence
-from pathlib import Path
 from typing import Any
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import harness_shell  # noqa: E402
-from merge_queue_watcher_post import MergedPull  # noqa: E402
+import harness_shell
+from merge_queue_watcher_post import MergedPull
 
 POLL_QUERY = """
 query($owner: String!, $name: String!, $searchQuery: String!, $cursor: String) {

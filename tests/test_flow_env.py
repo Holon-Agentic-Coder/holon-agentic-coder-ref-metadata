@@ -1,19 +1,13 @@
 import json
 import os
 import subprocess
-import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, Never
 
+import flow_env
 import pytest
-
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import flow_env  # noqa: E402
-import run_holon_flow  # noqa: E402
+import run_holon_flow
 
 FAKE = "sk-ant-oat-fake-token-for-tests"
 

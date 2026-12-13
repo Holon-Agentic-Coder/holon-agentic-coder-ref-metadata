@@ -1,15 +1,10 @@
 import json
-import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Never
 
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import pr_readiness  # noqa: E402
-import pytest  # noqa: E402
+import pr_readiness
+import pytest
 
 Candidate = pr_readiness.combined_check.Candidate
 

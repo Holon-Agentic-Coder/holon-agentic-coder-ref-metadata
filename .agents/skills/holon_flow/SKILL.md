@@ -167,7 +167,7 @@ holon flow <intent_path> \
 Or using the automated companion orchestrator:
 
 ```bash
-python3 .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> \
+uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> \
   --bean <NNNN> \
   --target-worktree <target_worktree> \
   --agent <agent> \
@@ -404,8 +404,8 @@ stops, fails or waits on a usage limit sends nothing, and neither does the limit
 `HOLON_NTFY_TOPIC` or `~/.holon/secrets/ntfy-topic` (mode 600, never committed or printed in reports; anyone who knows
 it can read the messages). With no topic configured it silently does nothing. Messages stay on the ntfy server for a
 while, so they carry only the intent slug and the PR number (no URL or repository name). Send a manual one with
-`python3 .agents/skills/holon_flow/scripts/notify_ntfy.py "Title" "Message" --priority high`; use it after any hand-run
-`holon calibrate` that the maintainer is waiting on, and only once calibration has finished.
+`uv run python .agents/skills/holon_flow/scripts/notify_ntfy.py "Title" "Message" --priority high`; use it after any
+hand-run `holon calibrate` that the maintainer is waiting on, and only once calibration has finished.
 
 ### Step 5: Terminal Completion & Notification
 

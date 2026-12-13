@@ -6,21 +6,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import check_flow_states
+import post_merge_next
 import pytest
-
-ROOT = Path(__file__).resolve().parent.parent
-for rel in (
-    ".agents/scripts",
-    ".agents/skills/holon_flow/scripts",
-    ".agents/skills/post_pr_merge/scripts",
-):
-    path = ROOT / rel
-    if str(path) not in sys.path:
-        sys.path.insert(0, str(path))
-
-import check_flow_states  # noqa: E402
-import post_merge_next  # noqa: E402
-import run_holon_flow as rhf  # noqa: E402
+import run_holon_flow as rhf
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -146,7 +135,7 @@ def test_0654_post_merge_next_never_recommends_merged_pr_despite_stale_bean_note
     (beans_dir / "proj-0650--stale-parked.md").write_text(
         "---\n"
         "# proj-0650\n"
-        "title: \"Wire log rotation\"\n"
+        'title: "Wire log rotation"\n'
         "status: in-progress\n"
         "priority: high\n"
         "created_at: 2026-12-01T00:00:00Z\n"
@@ -158,7 +147,7 @@ def test_0654_post_merge_next_never_recommends_merged_pr_despite_stale_bean_note
     (beans_dir / "proj-0651--unblocked-parked.md").write_text(
         "---\n"
         "# proj-0651\n"
-        "title: \"Resume me\"\n"
+        'title: "Resume me"\n'
         "status: in-progress\n"
         "priority: high\n"
         "created_at: 2026-12-01T00:00:00Z\n"
@@ -170,7 +159,7 @@ def test_0654_post_merge_next_never_recommends_merged_pr_despite_stale_bean_note
     (beans_dir / "proj-0652--running-container.md").write_text(
         "---\n"
         "# proj-0652\n"
-        "title: \"Already running\"\n"
+        'title: "Already running"\n'
         "status: todo\n"
         "priority: critical\n"
         "created_at: 2026-12-01T00:00:00Z\n"
@@ -180,7 +169,7 @@ def test_0654_post_merge_next_never_recommends_merged_pr_despite_stale_bean_note
     (beans_dir / "proj-0653--ready-todo.md").write_text(
         "---\n"
         "# proj-0653\n"
-        "title: \"Ready todo\"\n"
+        'title: "Ready todo"\n'
         "status: todo\n"
         "priority: medium\n"
         "created_at: 2026-12-01T00:00:00Z\n"

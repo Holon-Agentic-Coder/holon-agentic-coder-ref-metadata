@@ -1,20 +1,9 @@
 #!/usr/bin/env python3
-import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-# why: run as a script this module is __main__; its sibling modules reach its patchable seams as clean_workspace
-sys.modules.setdefault("clean_workspace", sys.modules[__name__])
-
-import harness_root_guard  # noqa: E402
-from clean_workspace_cli import (  # noqa: E402
-    _build_parser,
-    _clean_git_targets,
-    _clean_subagent_artifacts,
-    _clean_todo_scratchpad,
-    _prune_run_locks,
-)
-from clean_workspace_common import (  # noqa: E402, F401
+import clean_workspace_cli
+import harness_root_guard
+from clean_workspace_common import (
     ATTEMPT_LOG,
     CLOSED_BEAN_STATUSES,
     DEFAULT_ARCHIVE_RETENTION_DAYS,
@@ -30,7 +19,7 @@ from clean_workspace_common import (  # noqa: E402, F401
     SUBAGENT_PR_FILE,
     format_rel,
 )
-from clean_workspace_flows import (  # noqa: E402, F401
+from clean_workspace_flows import (
     _expand_slugs,
     _has_active_or_parked_checkpoint,
     _has_held_run_lock,
@@ -38,25 +27,60 @@ from clean_workspace_flows import (  # noqa: E402, F401
     _names_worktree_in_command,
     prune_stale_run_locks,
 )
-from clean_workspace_git import (  # noqa: E402, F401
+from clean_workspace_git import (
     clean_orphaned_dirs,
     clean_remotes,
     clean_worktrees,
     get_merged_intent_trees,
 )
-from clean_workspace_subagent import (  # noqa: E402, F401
+from clean_workspace_subagent import (
     SubagentScope,
     clean_subagent_files,
     is_permanent_subagent_file,
     prune_archived_subagent_bundles,
 )
-from clean_workspace_todo import (  # noqa: E402, F401
+from clean_workspace_todo import (
     TodoProtection,
     bean_status,
     clean_flow_todo_files,
     clean_todo_files,
 )
-from harness_shell import run_cmd  # noqa: E402
+from harness_shell import run_cmd
+
+__all__ = [
+    "ATTEMPT_LOG",
+    "CLOSED_BEAN_STATUSES",
+    "DEFAULT_ARCHIVE_RETENTION_DAYS",
+    "DEFAULT_TODO_RECENT_HOURS",
+    "FINISHED_PR_STATES",
+    "FLOW_STATE_FILE",
+    "FOREIGN_SUBAGENT_PREFIXES",
+    "PERMANENT_SUBAGENT_FILES",
+    "PR_URL",
+    "REPO_MAP",
+    "RUN_LOCK_PREFIX",
+    "SUBAGENT_ARCHIVE_DIR",
+    "SUBAGENT_PR_FILE",
+    "SubagentScope",
+    "TodoProtection",
+    "_expand_slugs",
+    "_has_active_or_parked_checkpoint",
+    "_has_held_run_lock",
+    "_names_slug_in_flow_command",
+    "_names_worktree_in_command",
+    "bean_status",
+    "clean_flow_todo_files",
+    "clean_orphaned_dirs",
+    "clean_remotes",
+    "clean_subagent_files",
+    "clean_todo_files",
+    "clean_worktrees",
+    "format_rel",
+    "get_merged_intent_trees",
+    "is_permanent_subagent_file",
+    "prune_archived_subagent_bundles",
+    "prune_stale_run_locks",
+]
 
 
 def is_git_clean(worktree: Path) -> bool:
@@ -113,7 +137,7 @@ def _list_process_commands() -> list[str]:
 
 
 def main() -> None:
-    args = _build_parser().parse_args()
+    args = clean_workspace_cli._build_parser().parse_args()
 
     root = Path.cwd()
     refusal = harness_root_guard.real_workspace_refusal("clean_workspace", "working directory", root)
@@ -126,16 +150,16 @@ def main() -> None:
     print("═════════════════════════════════════════════════════════════════════")
 
     if clean_all or args.git_only:
-        _clean_git_targets(root, args.dry_run)
+        clean_workspace_cli._clean_git_targets(root, args.dry_run)
 
     if clean_all or args.subagent_only:
-        _clean_subagent_artifacts(root, args)
+        clean_workspace_cli._clean_subagent_artifacts(root, args)
 
     if clean_all or args.todo_only:
-        _clean_todo_scratchpad(root, args)
+        clean_workspace_cli._clean_todo_scratchpad(root, args)
 
     if clean_all or args.git_only:
-        _prune_run_locks(root, args.dry_run)
+        clean_workspace_cli._prune_run_locks(root, args.dry_run)
 
     print("\n═════════════════════════════════════════════════════════════════════")
     print("✅  Workspace cleanup audit completed.")

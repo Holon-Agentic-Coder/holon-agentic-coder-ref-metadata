@@ -55,7 +55,7 @@ squashed or force-pushed. For any other branch, still prefer the merge unless th
 ### Step 3: Resolve the append-only files mechanically
 
 ```bash
-python3 .agents/skills/resolve_conflict/scripts/resolve_known.py --repo <worktree>   # merging origin/main into the branch; add --base-stage 2 for the reverse direction
+uv run python .agents/skills/resolve_conflict/scripts/resolve_known.py --repo <worktree>   # merging origin/main into the branch; add --base-stage 2 for the reverse direction
 ```
 
 It handles, and stages:

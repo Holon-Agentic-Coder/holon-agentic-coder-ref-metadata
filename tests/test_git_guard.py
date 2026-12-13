@@ -6,15 +6,11 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+import git_guard
 import pytest
 
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import git_guard  # noqa: E402
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
+SCRIPT_DIR = REPO_ROOT / ".agents" / "scripts"
 WRAPPER = REPO_ROOT / ".agents" / "bin" / "git"
 HARNESS = "/work/harness"
 MAIN_CODER = "/work/harness/apps/holon-agentic-coder/main"

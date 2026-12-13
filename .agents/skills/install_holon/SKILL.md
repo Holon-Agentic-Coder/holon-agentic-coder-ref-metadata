@@ -129,25 +129,25 @@ A consolidated Python orchestrator is available at [install_holon.py](scripts/in
 
 ```bash
 # Run full build and installation for both repositories
-python3 .agents/skills/install_holon/scripts/install_holon.py
+uv run python .agents/skills/install_holon/scripts/install_holon.py
 
 # Dry-run to preview actions
-python3 .agents/skills/install_holon/scripts/install_holon.py --dry-run
+uv run python .agents/skills/install_holon/scripts/install_holon.py --dry-run
 
 # Skip Docker builds (reinstall CLIs only)
-python3 .agents/skills/install_holon/scripts/install_holon.py --skip-images
+uv run python .agents/skills/install_holon/scripts/install_holon.py --skip-images
 
 # Skip CLI install (rebuild Docker images only)
-python3 .agents/skills/install_holon/scripts/install_holon.py --skip-tools
+uv run python .agents/skills/install_holon/scripts/install_holon.py --skip-tools
 
 # Target only holon-agentic-coder
-python3 .agents/skills/install_holon/scripts/install_holon.py --holon-only
+uv run python .agents/skills/install_holon/scripts/install_holon.py --holon-only
 
 # Target only holon-coherence
-python3 .agents/skills/install_holon/scripts/install_holon.py --coherence-only
+uv run python .agents/skills/install_holon/scripts/install_holon.py --coherence-only
 
 # Force image rebuild even if images already match origin/main or no image input changed
-python3 .agents/skills/install_holon/scripts/install_holon.py --force
+uv run python .agents/skills/install_holon/scripts/install_holon.py --force
 ```
 
 Image rebuilds are single-flight across concurrent callers (`holon-install.lock` and `runner-image-rebuild.lock`): a

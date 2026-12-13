@@ -10,26 +10,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import bean_layout  # noqa: E402
-import timestamps  # noqa: E402
-from bean_layout import (  # noqa: E402
-    LAYOUT_STATUSES as LAYOUT_STATUSES,
-)
-from bean_layout import (  # noqa: E402
-    SECTION_ORDER as SECTION_ORDER,
-)
-from bean_layout import (  # noqa: E402
-    is_acceptance as is_acceptance,
-)
-from bean_layout import (  # noqa: E402
-    parse_frontmatter as parse_frontmatter,
-)
-from bean_layout import (  # noqa: E402
-    sections as sections,
-)
-from timestamps import BeanEntry, LineTimes  # noqa: E402
+import bean_layout
+import timestamps
+from bean_layout import LAYOUT_STATUSES as LAYOUT_STATUSES
+from bean_layout import SECTION_ORDER as SECTION_ORDER
+from bean_layout import is_acceptance as is_acceptance
+from bean_layout import parse_frontmatter as parse_frontmatter
+from bean_layout import sections as sections
+from timestamps import BeanEntry, LineTimes
 
 REPO = Path(__file__).resolve().parents[2]
 BEANS = REPO / ".beans"

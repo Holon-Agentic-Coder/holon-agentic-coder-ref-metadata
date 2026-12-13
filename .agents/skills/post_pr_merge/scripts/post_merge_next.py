@@ -11,13 +11,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[2]
-SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
+import bean_layout
+import launch_readiness_parked as parked_helper
 
-import bean_layout  # noqa: E402
-import launch_readiness_parked as parked_helper  # noqa: E402
+ROOT = Path(__file__).resolve().parents[2]
 
 DEFAULT_REPOS: tuple[str, ...] = (
     "Holon-Agentic-Coder/holon-agentic-coder",
@@ -104,9 +101,7 @@ def _intent_slugs_by_bean(root: Path) -> dict[str, set[str]]:
     return found
 
 
-def _pr_matches_bean(
-    pr: dict[str, Any], bean_id: str, bean_slugs: set[str], cited_prs: set[int]
-) -> bool:
+def _pr_matches_bean(pr: dict[str, Any], bean_id: str, bean_slugs: set[str], cited_prs: set[int]) -> bool:
     num = pr.get("number")
     if isinstance(num, int) and num in cited_prs:
         return True
@@ -232,8 +227,7 @@ def _recommend_bean(
             priority=bean["priority"],
             title=bean["title"],
             evidence=(
-                f"checkpoint {cp_path.relative_to(root)}, blockers cleared, "
-                "no running container, no open or merged PR"
+                f"checkpoint {cp_path.relative_to(root)}, blockers cleared, no running container, no open or merged PR"
             ),
         )
     if bean["status"] != "todo":

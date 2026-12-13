@@ -10,12 +10,10 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import harness_root_guard  # noqa: E402
-import stamp  # noqa: E402
-from git_guard_git import FLOW_BRANCH, is_flow_worktree  # noqa: E402
-from harness_shell import git  # noqa: E402
+import harness_root_guard
+import stamp
+from git_guard_git import FLOW_BRANCH, is_flow_worktree
+from harness_shell import git
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TARGETS = (".", "apps/holon-agentic-coder/main", "apps/holon-coherence/main")

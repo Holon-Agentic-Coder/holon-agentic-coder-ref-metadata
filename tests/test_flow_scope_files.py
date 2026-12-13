@@ -1,14 +1,8 @@
 import json
-import sys
 from pathlib import Path
 
 import pytest
-
-ROOT = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-import run_holon_flow  # noqa: E402
+import run_holon_flow
 
 
 def test_a_trailing_slash_entry_is_a_directory() -> None:

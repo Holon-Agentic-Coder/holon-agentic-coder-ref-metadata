@@ -1,13 +1,7 @@
-import sys
 from pathlib import Path
 
+import pre_commit_check
 import pytest
-
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import pre_commit_check  # noqa: E402
 
 
 def _write_bean(

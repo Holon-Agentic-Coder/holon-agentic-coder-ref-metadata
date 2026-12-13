@@ -1,16 +1,10 @@
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
-
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-from launch_readiness_prototype_report import prototype_report  # noqa: E402
-from prototype_patch import PrototypeUnreadable, apply_change, parse_patch  # noqa: E402
+from launch_readiness_prototype_report import prototype_report
+from prototype_patch import PrototypeUnreadable, apply_change, parse_patch
 
 DELTA_REVIEW = """def _pull_request_base(repo, branch, head):
     return head

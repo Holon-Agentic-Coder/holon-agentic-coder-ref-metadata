@@ -1,19 +1,15 @@
 import json
 import subprocess
-import sys
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Never
 
 import pytest
+import slot_keeper
+import slot_keeper_queue
 
 SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import slot_keeper  # noqa: E402
-import slot_keeper_queue  # noqa: E402
 
 NOW = datetime(2026, 11, 27, 5, 0, 0, tzinfo=UTC)
 

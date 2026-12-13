@@ -4,13 +4,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import limit_reset
 import pytest
 
 SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "run_247" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import limit_reset  # noqa: E402
 
 
 @pytest.mark.parametrize(

@@ -8,11 +8,9 @@ import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import harness_lock  # noqa: E402
-import staged_validation  # noqa: E402
-from harness_shell import git, git_checked  # noqa: E402
+import harness_lock
+import staged_validation
+from harness_shell import git, git_checked
 
 PROTECTED_BRANCHES = {"main", "master"}
 INDEX_WAIT_SECONDS = 120

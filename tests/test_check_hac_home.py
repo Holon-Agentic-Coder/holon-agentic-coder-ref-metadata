@@ -1,16 +1,11 @@
 import json
-import sys
 from pathlib import Path
 
+import check_hac_home
 import pytest
+import stamp
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT_DIR = ROOT / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import check_hac_home  # noqa: E402
-import stamp  # noqa: E402
 
 
 def _ledger_row(cf_id: str, **extra: object) -> str:

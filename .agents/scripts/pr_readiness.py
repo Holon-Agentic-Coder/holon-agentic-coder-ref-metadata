@@ -9,11 +9,9 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import batch_ledger  # noqa: E402
-import combined_check  # noqa: E402
-from pr_readiness_evaluate import (  # noqa: E402
+import batch_ledger
+import combined_check
+from pr_readiness_evaluate import (
     CALIBRATION_FILE_RE,
     CLOSED_OR_MERGED_STATES,
     DEFAULT_REPO,
@@ -26,7 +24,7 @@ from pr_readiness_evaluate import (  # noqa: E402
     evaluate_pr,
     parse_pr_target,
 )
-from pr_readiness_report import (  # noqa: E402
+from pr_readiness_report import (
     _format_sweep_report,
     _origin_main_sha,
     check_batch,
