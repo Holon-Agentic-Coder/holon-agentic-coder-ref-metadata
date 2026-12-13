@@ -1,7 +1,9 @@
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import prioritise_beans
+import prioritise_beans_document
 import prioritise_beans_live
 import pytest
 
@@ -186,6 +188,55 @@ class TestGenerateTriageDocument:
         assert "## Parked Flows" in doc
         assert "| 9101 | holon-agentic-coder | `parked-demo` | PR #801 (cli.py) |" in doc
         assert "9101" in doc.split("## Recommended Next Execution Sequence")[1]
+
+    def test_untouched_critical_and_high_harness_beans_age_summary(self, tmp_path: Path) -> None:
+        make_bean(
+            tmp_path,
+            "9110",
+            "title: Critical harness\nstatus: todo\npriority: critical\ntags:\n  - harness\n"
+            "created_at: 2026-12-13T08:00:00Z\nupdated_at: 2026-12-13T09:00:00Z",
+        )
+        make_bean(
+            tmp_path,
+            "9111",
+            "title: High harness\nstatus: todo\npriority: high\ntags:\n  - harness\n"
+            "created_at: 2026-12-13T11:30:00Z\nupdated_at: 2026-12-13T11:30:00Z",
+        )
+        make_bean(
+            tmp_path,
+            "9112",
+            "title: Active harness\nstatus: in-progress\npriority: critical\ntags:\n  - harness\n"
+            "updated_at: 2026-12-13T01:00:00Z",
+        )
+        make_bean(
+            tmp_path,
+            "9113",
+            "title: Normal harness\nstatus: todo\npriority: normal\ntags:\n  - harness\n"
+            "updated_at: 2026-12-13T01:00:00Z",
+        )
+        make_bean(
+            tmp_path,
+            "9114",
+            "title: Non-harness critical\nstatus: todo\npriority: critical\ntags:\n  - flow\n"
+            "updated_at: 2026-12-13T01:00:00Z",
+        )
+        out_id = next(iter(prioritise_beans.OUT_OF_AUDIT_SCOPE))
+        make_bean(
+            tmp_path,
+            out_id,
+            "title: Deferred harness\nstatus: todo\npriority: high\ntags:\n  - harness\n"
+            "updated_at: 2026-12-13T01:00:00Z",
+        )
+        active, stats = prioritise_beans.scan_beans(str(tmp_path))
+        now = datetime(2026, 12, 13, 12, 0, 0, tzinfo=UTC)
+        doc = prioritise_beans_document.generate_triage_document(
+            active,
+            stats,
+            timestamp_str="2026-12-13 12:00:00 UTC",
+            out_of_scope_ids=set(prioritise_beans.OUT_OF_AUDIT_SCOPE),
+            now=now,
+        )
+        assert "- **Untouched critical/high harness beans**: 2 (oldest 3h00m: 9110 (3h00m), 9111 (30m))" in doc
 
 
 class TestStaleNarrativeValidationAndParkedScan:

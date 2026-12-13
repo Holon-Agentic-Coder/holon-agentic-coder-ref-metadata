@@ -414,12 +414,11 @@ npx prettier --write .beans/bean-triage-prioritisation.md
 
 ### Step 7: Self-Improvement Audit Check
 
-Count the pull requests merged into `main` of `holon-agentic-coder` and `holon-coherence` since the newest entry in
-`.beans/self-improvement-audits.md` (the first entry under `## Entries`):
+Count the pull requests merged into `main` of `holon-agentic-coder` and `holon-coherence` since the newest completed
+entry in `.beans/self-improvement-audits.md` (the first entry under `## Entries`):
 
 ```bash
-gh pr list --repo <owner>/holon-agentic-coder --state merged --base main --json number,mergedAt
-gh pr list --repo <owner>/holon-coherence --state merged --base main --json number,mergedAt
+uv run python .agents/scripts/check_audit_log.py --check-due
 ```
 
 1. Count the merges with `mergedAt` after that entry's timestamp, across both repositories. If the log has no entry,

@@ -186,7 +186,8 @@ improvements, comprehensive timing around all the steps are to be done").
   `.beans/` and adds to an existing open bean instead of duplicating it. Commit each new bean on creation via
   `harness_commit.py`, naming only its own new files and never unrelated working-tree edits.
 - **A short report** to the main agent: the suggestions ranked by value, the updated architecture & code-quality
-  scorecard, the beans created or extended, and what was examined but found in order.
+  scorecard, the beans created or extended, which untouched critical/high harness beans moved since the last audit (bean
+  0604), and what was examined but found in order.
 - **An entry in the audit log**, `.beans/self-improvement-audits.md`: the date and time (UTC), the trigger (session
   start or fifth merge), the last merged pull request of each target repository at that moment, a link and summary of
   the new timestamped `docs/ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md` architecture & code-quality report, and the

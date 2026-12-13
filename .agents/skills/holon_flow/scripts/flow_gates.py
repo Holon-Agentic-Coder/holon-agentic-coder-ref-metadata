@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 
+import check_coding_model
 import flow_fallback
 import flow_quota
 
@@ -148,14 +149,24 @@ def run_preflight_probe(agent: str, model: str) -> flow_quota.ProbeOutcome:
 def non_default_runner_refusal(
     agent: str,
     *,
+    model: str | None = None,
     environ: Mapping[str, str] | None = None,
     home: Path | None = None,
     env: Mapping[str, str] | None = None,
     probe: flow_quota.ProbeFn | None = None,
     now: datetime | None = None,
 ) -> str | None:
-    if agent == DEFAULT_RUNNER or maintainer_authorised(environ, home):
+    if maintainer_authorised(environ, home):
         return None
+    if agent == DEFAULT_RUNNER:
+        if model is None:
+            return None
+        return check_coding_model.check_launch_model(
+            agent,
+            model,
+            expected_runner=DEFAULT_RUNNER,
+            ladder=flow_fallback.ANTIGRAVITY_HARD_RULE_LADDER,
+        )
     default_model = _default_runner_model()
     marker = flow_quota.read_active_quota_marker(DEFAULT_RUNNER, default_model, home=home, now=now, env=env)
     if marker is not None:

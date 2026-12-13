@@ -91,3 +91,61 @@ def test_staged_validation_rejects_incomplete_staged_audit_entry(tmp_path: Path)
     _git(tmp_path, "add", ".beans/self-improvement-audits.md")
     problems = staged_validation.staged_problems(tmp_path, datetime(2026, 12, 1, 0, 5, 0, tzinfo=UTC))
     assert any("not completed" in problem for problem in problems)
+
+
+def test_audit_due_trigger_flags_fifth_merge_and_session_start_and_passes_under_threshold(tmp_path: Path) -> None:
+    log_path = tmp_path / "self-improvement-audits.md"
+    log_path.write_text(
+        "# Self-Improvement Audit Log\n\n## Entries\n\n"
+        "### 2026-12-13T10:00:00Z — Fifth-Merge Audit (supersedes the 2026-12-13T09:00:00Z entry)\n\n"
+        "- **Trigger:** merge 5.\n\n"
+        "### 2026-12-13T09:00:00Z — Partial Audit\n\n"
+        "- **Per-step timing table:** **not completed** (Superseded by 2026-12-13T10:00:00Z).\n",
+        encoding="utf-8",
+    )
+    four_merges = {
+        "Holon-Agentic-Coder/holon-agentic-coder": [
+            {"number": 1, "mergedAt": "2026-12-13T10:30:00Z"},
+            {"number": 2, "mergedAt": "2026-12-13T11:30:00Z"},
+        ],
+        "Holon-Agentic-Coder/holon-coherence": [
+            {"number": 3, "mergedAt": "2026-12-13T12:00:00Z"},
+            {"number": 4, "mergedAt": "2026-12-13T12:30:00Z"},
+            {"number": 9, "mergedAt": "2026-12-13T09:00:00Z"},
+        ],
+    }
+    text = log_path.read_text(encoding="utf-8")
+    msg, errs = check_audit_log.audit_due_problems(
+        text, four_merges, session_started_at=datetime(2026, 12, 13, 9, 30, 0, tzinfo=UTC)
+    )
+    assert errs == [] and "4 of 5 merges" in msg
+
+    five_merges = {
+        **four_merges,
+        "Holon-Agentic-Coder/holon-coherence": [
+            *four_merges["Holon-Agentic-Coder/holon-coherence"],
+            {"number": 5, "mergedAt": "2026-12-13T13:00:00Z"},
+        ],
+    }
+    due_msg, due_errs = check_audit_log.audit_due_problems(text, five_merges)
+    assert len(due_errs) == 1 and "5 merges since" in due_msg
+
+    sess_msg, sess_errs = check_audit_log.audit_due_problems(
+        text, four_merges, session_started_at=datetime(2026, 12, 13, 10, 15, 0, tzinfo=UTC)
+    )
+    assert len(sess_errs) == 1 and "session start" in sess_msg
+
+    assert (
+        check_audit_log.main(
+            [str(log_path), "--check-due"],
+            pr_fetcher=lambda repo: four_merges[repo],
+        )
+        == 0
+    )
+    assert (
+        check_audit_log.main(
+            [str(log_path), "--check-due"],
+            pr_fetcher=lambda repo: five_merges[repo],
+        )
+        == 1
+    )

@@ -1086,7 +1086,7 @@ def run_flow(
 
     if not (dry_run or skip_preflight):
         with steps.step("preflight:runner-policy"):
-            runner_err = non_default_runner_refusal(agent)
+            runner_err = non_default_runner_refusal(agent, model=model)
         if runner_err:
             log_error(runner_err)
             return 2

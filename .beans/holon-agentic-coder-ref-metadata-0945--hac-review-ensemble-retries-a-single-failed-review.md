@@ -10,7 +10,7 @@ tags:
   - review
   - reliability
 created_at: 2026-12-13T13:41:26Z
-updated_at: 2026-12-13T13:42:00Z
+updated_at: 2026-12-13T17:13:09Z
 ---
 
 ## Notes
@@ -33,6 +33,8 @@ updated_at: 2026-12-13T13:42:00Z
   the iteration.
 - Expected gain / cost: avoids full Stage 4 container teardown, keeper wait, and resume cycles (~9 min saved per
   transient reviewer blip); small isolated change in `review_ensemble.py` / `review_failure.py` + unit tests.
+- 2026-12-13T17:13:09Z: Parked after 2 Stage 3 output-token truncation halts on 925L review_ensemble.py; waiting for
+  0746 split of review_ensemble.py.
 
 ## Acceptance
 

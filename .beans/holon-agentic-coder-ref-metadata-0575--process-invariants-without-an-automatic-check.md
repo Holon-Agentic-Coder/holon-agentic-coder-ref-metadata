@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0575
 title: "Process invariants still without an automatic check (registry gaps)"
-status: todo
+status: in-progress
 type: task
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - invariants
   - tests
 created_at: 2026-11-26T23:22:20Z
-updated_at: 2026-12-13T15:08:00Z
+updated_at: 2026-12-13T17:13:09Z
 ---
 
 ## Origin
@@ -53,3 +53,8 @@ entry moves to `enforced`.
   requiring human reviewer), default-holon-coding-model & subagents-follow-model-tiers launch-time enforcement,
   coordinator-failure-ledger halt-row coverage check, self-improvement-audit session-start / 5-merge trigger check,
   single-commit-and-bean-id-path direct git commit refusal, and hooks-installed auto-check on clone.
+- 2026-12-13T17:13:09Z: Enforced all 6 remaining local-checkable registry entries and upgraded them to enforced in
+  .agents/invariants.yml: default-holon-coding-model, subagents-follow-model-tiers, hooks-installed,
+  single-commit-and-bean-id-path, coordinator-failure-ledger (halt coverage), and self-improvement-audit (session-start
+  / 5-merge trigger). Remaining strictly external GitHub server-side / target-PR-gate entries kept missing under 0575:
+  sole-change-path and never-merge-into-main (separate from 0566 flow-branch force-push rulesets).

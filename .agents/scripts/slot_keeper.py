@@ -312,7 +312,7 @@ def main(argv: list[str] | None = None) -> int:
     log_path = args.log or root / "todo" / "slot-keeper.log"
     if args.check_heartbeat:
         return check_heartbeat(log_path, log_path.with_name("slot-keeper-alerts.log"), utc_now())
-    if not args.dry_run and (runner_err := flow_gates.non_default_runner_refusal(args.agent)):
+    if not args.dry_run and (runner_err := flow_gates.non_default_runner_refusal(args.agent, model=args.model)):
         print(runner_err, file=sys.stderr)
         return 2
     resolved_model = flow_fallback.resolve_model_arg(args.agent, args.model)

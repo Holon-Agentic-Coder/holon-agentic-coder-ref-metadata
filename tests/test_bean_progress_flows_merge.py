@@ -124,12 +124,17 @@ class TestMultiRowFlows:
         app = tmp_path / "apps" / "holon-agentic-coder"
         (app / "main").mkdir(parents=True)
         (app / "audit-tmp").mkdir()
+        (app / "audit-test-suite").mkdir()
+        (app / "proto-demo").mkdir()
         (app / "flow-real").mkdir()
         (app / "other" / ".holon" / "flow").mkdir(parents=True)
         (app / "other" / ".holon" / "flow" / "checkpoint-other.json").write_text("{}", encoding="utf-8")
         repo = bean_progress.RepoTarget("HAC", app, True)
-        names = {w.dir_name for w in bean_progress.scan_worktrees([repo])}
-        assert names == {"flow-real", "other"}
+        worktrees = bean_progress.scan_worktrees([repo])
+        assert {w.dir_name for w in worktrees} == {"flow-real", "other"}
+        (tmp_path / ".beans").mkdir()
+        rows = bean_progress.collect_progress(tmp_path, no_gh=True, no_ps=True)
+        assert {r.slug for r in rows} == {"real", "other"}
 
     def test_decomposed_flow_shows_child_n_of_m_and_child_prs(self, tmp_path: Path) -> None:
         beans = self._beans(tmp_path, ["0201"])

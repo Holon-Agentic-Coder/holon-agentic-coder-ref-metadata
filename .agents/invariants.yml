@@ -202,21 +202,24 @@ invariants:
   - id: "default-holon-coding-model"
     agents_rules:
       - "Default Holon coding model"
-    status: "partial"
-    open_beans:
-      - "0575"
+    status: "enforced"
+    open_beans: []
     runs_at:
       - "ci"
+      - "flow-gate"
       - "on-demand"
     checks:
       - "script:.agents/scripts/check_coding_model.py"
       - "script:.agents/skills/holon_flow/scripts/flow_fallback.py"
+      - "script:.agents/skills/holon_flow/scripts/flow_gates.py"
+      - "script:.agents/skills/holon_flow/scripts/run_holon_flow.py"
       - "workflow:.github/workflows/test-hygiene.yml#hygiene"
       - "test:tests/test_check_coding_model.py::test_real_harness_matches_agents_default_coding_model_rule"
       - "test:tests/test_check_coding_model.py::test_mismatched_fallback_ladder_is_reported"
       - "test:tests/test_check_coding_model.py::test_check_launch_model_refuses_off_ladder_model_and_unexpected_runner"
       - "test:tests/test_flow_fallback.py::test_antigravity_falls_back_to_agents_md_hard_rule_only_when_probe_exits_one"
       - "test:tests/test_flow_fallback.py::test_cli_default_model_resolves_antigravity_hard_rule_when_probe_exits_one"
+      - "test:tests/test_flow_gates.py::test_0575_default_runner_off_ladder_model_refused_unless_authorised"
   - id: "never-merge-into-main"
     agents_rules:
       - "Never merge a PR that targets `main`"
@@ -402,14 +405,21 @@ invariants:
   - id: "subagents-follow-model-tiers"
     agents_rules:
       - "Subagents"
-    status: "partial"
-    open_beans:
-      - "0575"
+    status: "enforced"
+    open_beans: []
     runs_at:
+      - "ci"
+      - "flow-gate"
       - "on-demand"
     checks:
+      - "script:.agents/scripts/lowest_model.py"
+      - "script:.agents/scripts/check_coding_model.py"
+      - "script:.agents/skills/holon_flow/scripts/flow_gates.py"
+      - "workflow:.github/workflows/test-hygiene.yml#hygiene"
       - "test:tests/test_lowest_model.py::test_picks_smallest_family_then_lowest_effort"
       - "test:tests/test_lowest_model.py::test_each_tier_takes_its_family"
+      - "test:tests/test_check_coding_model.py::test_tier_compliance_rejects_bad_skill_tier_and_fixed_subagent_model_env"
+      - "test:tests/test_tier_names_not_models.py::test_harness_docs_and_skills_name_tiers_never_models"
   - id: "tier-names-not-models"
     agents_rules: []
     status: "enforced"
@@ -490,24 +500,25 @@ invariants:
   - id: "coordinator-failure-ledger"
     agents_rules:
       - "Coordinator failure ledger"
-    status: "partial"
-    open_beans:
-      - "0575"
+    status: "enforced"
+    open_beans: []
     runs_at:
       - "pre-commit"
       - "ci"
+      - "on-demand"
     checks:
       - "script:.agents/scripts/check_failure_ledger.py"
       - "test:tests/test_failure_ledger.py::test_append_only"
+      - "test:tests/test_failure_ledger.py::test_halt_coverage_flags_uncovered_halt_and_passes_covered_and_quota"
   - id: "self-improvement-audit"
     agents_rules:
       - "Self-improvement audit"
-    status: "partial"
-    open_beans:
-      - "0575"
+    status: "enforced"
+    open_beans: []
     runs_at:
       - "pre-commit"
       - "ci"
+      - "on-demand"
     checks:
       - "script:.agents/scripts/check_audit_log.py"
       - "script:.agents/scripts/check_beans.py"
@@ -521,6 +532,7 @@ invariants:
       - "test:tests/test_check_audit_log.py::test_older_entry_cannot_supersede_a_newer_incomplete_entry"
       - "test:tests/test_check_audit_log.py::test_real_audit_log_passes"
       - "test:tests/test_check_audit_log.py::test_staged_validation_rejects_incomplete_staged_audit_entry"
+      - "test:tests/test_check_audit_log.py::test_audit_due_trigger_flags_fifth_merge_and_session_start_and_passes_under_threshold"
   - id: "every-review-finding-actioned"
     agents_rules: []
     status: "enforced"
@@ -546,21 +558,24 @@ invariants:
   - id: "single-commit-and-bean-id-path"
     agents_rules:
       - "Single commit and bean-id path"
-    status: "partial"
-    open_beans:
-      - "0575"
+    status: "enforced"
+    open_beans: []
     runs_at:
       - "pre-commit"
+      - "agent-hook"
       - "on-demand"
     checks:
       - "script:.agents/scripts/harness_commit.py"
       - "script:.agents/scripts/new_bean.py"
       - "script:.agents/scripts/staged_validation.py"
+      - "script:.agents/scripts/git_guard.py"
+      - "script:.agents/scripts/git_guard_git.py"
       - "hook:.agents/hooks/pre-commit"
       - "test:tests/test_harness_commit.py::test_bad_staged_ledger_row_is_refused_and_unstaged"
       - "test:tests/test_harness_commit.py::test_concurrent_allocations_across_processes_get_distinct_ids"
       - "test:tests/test_harness_commit.py::test_concurrent_commits_serialise_under_the_lock"
       - "test:tests/test_harness_commit.py::test_mismatched_staged_file_is_refused_and_preserved"
+      - "test:tests/test_git_guard.py::test_direct_git_commit_on_harness_repo_is_refused_unless_via_harness_commit"
   - id: "hooks-validate-staged-blobs"
     agents_rules: []
     status: "enforced"
@@ -580,15 +595,18 @@ invariants:
       - "test:tests/test_staged_validation.py::test_hygiene_workflow_runs_commit_replay_on_pull_requests"
   - id: "hooks-installed"
     agents_rules: []
-    status: "partial"
-    open_beans:
-      - "0575"
+    status: "enforced"
+    open_beans: []
     runs_at:
+      - "agent-hook"
+      - "pre-commit"
       - "on-demand"
     checks:
       - "script:.agents/scripts/install_git_hooks.py"
+      - "script:.agents/scripts/harness_commit.py"
       - "test:tests/test_invariant_registry.py::test_installer_is_idempotent_and_installs_every_hook"
       - "test:tests/test_invariant_registry.py::test_check_flag_reports_missing_stale_and_non_executable_hooks"
+      - "test:tests/test_invariant_registry.py::test_session_start_registers_hook_installer_and_harness_commit_checks_hooks"
   - id: "review-loop-child-suite-contract"
     agents_rules: []
     status: "enforced"

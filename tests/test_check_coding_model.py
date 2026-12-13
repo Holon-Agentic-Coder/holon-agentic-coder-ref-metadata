@@ -43,3 +43,16 @@ def test_check_launch_model_refuses_off_ladder_model_and_unexpected_runner() -> 
         "claude-agent", "claude-opus-5-5", expected_runner="antigravity-agent", ladder=ladder
     )
     assert other is not None and "not default runner" in other
+
+
+def test_tier_compliance_rejects_bad_skill_tier_and_fixed_subagent_model_env(tmp_path: Path) -> None:
+    assert check_coding_model.tier_compliance_problems(ROOT) == []
+    skill = tmp_path / ".agents" / "skills" / "demo" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text("> [!NOTE] **Model tier: haiku.**\n", encoding="utf-8")
+    settings = tmp_path / ".claude" / "settings.json"
+    settings.parent.mkdir(parents=True)
+    settings.write_text('{"env": {"CLAUDE_CODE_SUBAGENT_MODEL": "claude-haiku-4-5"}}\n', encoding="utf-8")
+    problems = check_coding_model.tier_compliance_problems(tmp_path)
+    assert any("invalid Model tier 'haiku'" in p for p in problems)
+    assert any("CLAUDE_CODE_SUBAGENT_MODEL" in p for p in problems)

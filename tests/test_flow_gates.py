@@ -218,6 +218,48 @@ def test_0671_run_preflight_probe_invokes_holon_python_and_parses_status(
     assert "run_preflight_probe" in seen_cmds[0][2]
 
 
+def test_0575_default_runner_off_ladder_model_refused_unless_authorised(
+    tmp_path: Path, maintainer_home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert (
+        flow_gates.non_default_runner_refusal("antigravity-agent", model="gemini-4-neon", environ={}, home=tmp_path)
+        is None
+    )
+    assert (
+        flow_gates.non_default_runner_refusal(
+            "antigravity-agent", model="gemini-4-argon-medium", environ={}, home=tmp_path
+        )
+        is None
+    )
+    refusal = flow_gates.non_default_runner_refusal(
+        "antigravity-agent", model="gemini-2.5-pro", environ={}, home=tmp_path
+    )
+    assert refusal is not None and "not on the antigravity-agent ladder" in refusal
+    assert (
+        flow_gates.non_default_runner_refusal(
+            "antigravity-agent",
+            model="gemini-2.5-pro",
+            environ={flow_gates.AUTH_ENV: "maintainer-secret"},
+            home=maintainer_home,
+        )
+        is None
+    )
+    intent = write_intent(tmp_path, scope=["src/a.py"])
+    monkeypatch.setattr(run_holon_flow, "target_mismatch_refusal", lambda *a: None)
+    monkeypatch.setattr(
+        run_holon_flow,
+        "non_default_runner_refusal",
+        lambda agent, **kw: flow_gates.non_default_runner_refusal(
+            agent, model=kw.get("model"), environ={}, home=tmp_path
+        ),
+    )
+    launched: list[object] = []
+    monkeypatch.setattr(run_holon_flow, "execute_flow_process", lambda *a, **k: (launched.append(a), (0, ""))[1])
+    code = run_holon_flow.run_flow(intent, tmp_path, "antigravity-agent", "gemini-2.5-pro")
+    assert code == 2 and launched == []
+    assert "not on the antigravity-agent ladder" in capsys.readouterr().err
+
+
 def test_0605_foreground_run_refusal_blocks_tty_unless_foreground_detach_dry_run_or_detached() -> None:
     class FakeStream:
         def __init__(self, tty: bool) -> None:
@@ -235,6 +277,4 @@ def test_0605_foreground_run_refusal_blocks_tty_unless_foreground_detach_dry_run
     assert flow_gates.foreground_run_refusal(foreground=True, environ={}, stdin=tty, stdout=tty) is None
     assert flow_gates.foreground_run_refusal(detach=True, environ={}, stdin=tty, stdout=tty) is None
     assert flow_gates.foreground_run_refusal(dry_run=True, environ={}, stdin=tty, stdout=tty) is None
-    assert (
-        flow_gates.foreground_run_refusal(environ={"HOLON_FLOW_DETACHED": "1"}, stdin=tty, stdout=tty) is None
-    )
+    assert flow_gates.foreground_run_refusal(environ={"HOLON_FLOW_DETACHED": "1"}, stdin=tty, stdout=tty) is None

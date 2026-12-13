@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import json
 import re
 import sys
 from collections.abc import Sequence
@@ -16,6 +17,8 @@ HARD_RULE_PREFIX = "- **Default Holon coding model**:"
 BACKTICK_RE = re.compile(r"`([^`]+)`")
 EFFORT_SUFFIX_RE = re.compile(r"-(?:minimal|low|medium|high|xhigh)$")
 RUNNER_DEFAULT_RE = re.compile(r'"--agent"\s*,\s*\n\s*type=str,\s*\n\s*default="([^"]+)"')
+SKILL_TIER_RE = re.compile(r"\bModel tier:\s*([A-Za-z0-9_-]+)", re.IGNORECASE)
+VALID_TIERS = frozenset({"lowest", "middle", "top"})
 
 
 def parse_agents_coding_model_rule(agents_text: str) -> tuple[str | None, tuple[str, ...]]:
@@ -57,6 +60,46 @@ def check_launch_model(
     return None
 
 
+def _skill_tier_problems(root: Path) -> list[str]:
+    skills_dir = root / ".agents" / "skills"
+    if not skills_dir.is_dir():
+        return []
+    problems: list[str] = []
+    for skill in sorted(skills_dir.glob("*/SKILL.md")):
+        for match in SKILL_TIER_RE.finditer(skill.read_text(encoding="utf-8")):
+            if match.group(1).lower() not in VALID_TIERS:
+                problems.append(f"{skill.relative_to(root)}: invalid Model tier {match.group(1)!r}")
+    return problems
+
+
+def _settings_tier_problems(root: Path) -> list[str]:
+    settings_path = root / ".claude" / "settings.json"
+    if not settings_path.is_file():
+        return []
+    try:
+        settings = json.loads(settings_path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        return [f".claude/settings.json: invalid JSON ({error})"]
+    env_map = settings.get("env") if isinstance(settings, dict) else None
+    if isinstance(env_map, dict) and "CLAUDE_CODE_SUBAGENT_MODEL" in env_map:
+        return [".claude/settings.json: CLAUDE_CODE_SUBAGENT_MODEL hard-codes a fixed model"]
+    return []
+
+
+def tier_compliance_problems(root: Path = ROOT) -> list[str]:
+    problems = _skill_tier_problems(root) + _settings_tier_problems(root)
+    if not (root / ".agents").is_dir():
+        return problems
+    for tier in ("top", "middle", "lowest"):
+        try:
+            resolved = flow_fallback.resolve_tier_model(slot_keeper_queue.DEFAULT_AGENT, tier)
+        except IndexError:
+            resolved = None
+        if not resolved or resolved not in flow_fallback.ANTIGRAVITY_HARD_RULE_LADDER:
+            problems.append(f"tier {tier!r} did not resolve onto {flow_fallback.ANTIGRAVITY_HARD_RULE_LADDER!r}")
+    return problems
+
+
 def tree_problems(root: Path = ROOT) -> list[str]:
     agents_path = root / "AGENTS.md"
     if not agents_path.is_file():
@@ -79,6 +122,7 @@ def tree_problems(root: Path = ROOT) -> list[str]:
         match = RUNNER_DEFAULT_RE.search(wrapper.read_text(encoding="utf-8"))
         if match and match.group(1) != runner:
             problems.append(f"run_holon_flow.py default --agent {match.group(1)!r} != {runner!r}")
+    problems.extend(tier_compliance_problems(root))
     return problems
 
 

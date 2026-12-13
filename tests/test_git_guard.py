@@ -453,3 +453,19 @@ def test_session_env_prepends_git_guard_bin_to_path(tmp_path: Path, wrapper_repo
     )
     assert shell_check.returncode == 1
     assert "git-guard blocked" in shell_check.stderr
+
+
+def test_direct_git_commit_on_harness_repo_is_refused_unless_via_harness_commit(tmp_path: Path) -> None:
+    repo = tmp_path / "harness"
+    (repo / ".agents" / "scripts").mkdir(parents=True)
+    (repo / ".agents" / "scripts" / "harness_commit.py").write_text("#!/usr/bin/env python3\n")
+    (repo / ".beans").mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "docs/harness-test", str(repo)], check=True)
+    flow_wt = repo / "apps" / "holon-agentic-coder" / "flow-demo"
+    flow_wt.mkdir(parents=True)
+
+    assert "harness_commit.py" in (git_guard.check_command("git commit -m direct", str(repo)) or "")
+    assert run_hook("git commit -m direct", str(repo)).returncode == 2
+    assert run_hook("git commit -m ok", str(repo), {"HOLON_HARNESS_COMMIT": "1"}).returncode == 0
+    assert run_wrapper(["commit", "-m", "direct"], str(repo)).returncode == 1
+    assert git_guard.check_command("git commit -m flow", str(flow_wt)) is None

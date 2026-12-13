@@ -83,7 +83,9 @@ code in this repository.
    - **Never write a one-off Python, JavaScript/Node, or other script to read, filter, pretty-print, compare or validate
      JSON, YAML, CSV or plain text.** Use the installed tool instead: `jq -r '.status' f.json`,
      `jq -s 'add' a.json b.json`, `jq -e . f.json` to validate, `jq -r 'keys[]' f.json`; `yq` for YAML; `grep`/`awk` for
-     line extraction; `diff`/`cmp` for comparison; `gh api --jq` for API responses.
+     line extraction; `diff`/`cmp` for comparison; `gh api --jq` for API responses. Keep `stderr` separate from `stdout`
+     (or pass `2>/dev/null` in shell reads, never `2>&1` or `stderr=subprocess.STDOUT`) on `gh pr view` / `gh api` reads
+     because `gh` writes its `event listen` hint block to `stderr` for open PRs (bean `0658`).
    - The tell is reaching for `import json`, `json.load`, `require('fs')`, or a `python - <<'PY'` heredoc **to look at
      data**. That is inspection, not implementation: stop and use `jq`.
    - Reserve writing a program for logic that must be committed, tested and maintained. Inspection and verification are

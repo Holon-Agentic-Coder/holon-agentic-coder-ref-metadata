@@ -5,6 +5,8 @@ import re
 import subprocess
 
 MAIN_WORKTREE = re.compile(r"(?:^|/)apps/(?:holon-agentic-coder|holon-coherence)/main(?:/|$)")
+TARGET_SUBDIR = re.compile(r"(?:^|/)apps/(?:holon-agentic-coder|holon-coherence)(?:/|$)")
+HARNESS_COMMIT_BYPASS_ENV = "HOLON_HARNESS_COMMIT"
 FLOW_BRANCH = re.compile(r"^(?:[IPE]-|flow-)")
 FORCE_PUSH_CLUSTER = re.compile(r"^-[A-Za-z]*f[A-Za-z]*$")
 OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
@@ -43,6 +45,26 @@ def is_flow_worktree(directory: str) -> bool:
     return bool(FLOW_BRANCH.match(result.stdout.strip()))
 
 
+def is_harness_repo(directory: str) -> bool:
+    if TARGET_SUBDIR.search(directory + "/"):
+        return False
+    current = os.path.abspath(directory)
+    if not os.path.isdir(current):
+        return False
+    for _ in range(10):
+        if os.path.isfile(os.path.join(current, ".agents", "scripts", "harness_commit.py")) and os.path.isdir(
+            os.path.join(current, ".beans")
+        ):
+            return True
+        if os.path.exists(os.path.join(current, ".git")):
+            return False
+        parent = os.path.dirname(current)
+        if parent == current:
+            return False
+        current = parent
+    return False
+
+
 def resolve_directory(base: str, target: str) -> str:
     return os.path.normpath(os.path.join(base, os.path.expanduser(target)))
 
@@ -58,7 +80,15 @@ def check_git_tokens(tokens: list[str], cwd: str) -> str | None:
         return refusal
     if _rebases(subcommand, arguments) and is_flow_worktree(directory):
         return "rebasing a flow branch is forbidden: merge origin/main into it instead"
-    return _main_worktree_refusal(directory, subcommand, arguments)
+    main_refusal = _main_worktree_refusal(directory, subcommand, arguments)
+    if main_refusal:
+        return main_refusal
+    if subcommand == "commit" and os.environ.get(HARNESS_COMMIT_BYPASS_ENV) != "1" and is_harness_repo(directory):
+        return (
+            "direct git commit on the harness branch is forbidden: "
+            'commit via uv run python .agents/scripts/harness_commit.py "<message>" <paths...>'
+        )
+    return None
 
 
 def _skip_git_options(tokens: list[str], cwd: str) -> tuple[str, int]:

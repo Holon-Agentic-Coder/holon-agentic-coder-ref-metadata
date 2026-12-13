@@ -94,6 +94,9 @@ interactive session remains responsive:
     in-flight, parked, or halted flow can be resumed, unblocked, or re-scoped into an open slot. When a Holon flow
     breaks mid-lifecycle, manually kick off its resume (or re-cut/re-scope when blocked by a touch-set omission or stale
     branch) until all 5 stages complete, until Bean `0630` makes the flow engine self-recover automatically.
+  - **Untouched critical/high harness beans (bean 0604)**: monitor the `Untouched critical/high harness beans` age line
+    in `.beans/bean-triage-prioritisation.md`; launch any untouched critical harness bean older than 2 hours ahead of
+    `0153` slices, and cap `0153` slices at 2 of 8 slots while a critical or high flow or harness bean is ready.
   - **Resume from checkpoint**: once the blocker merges or releases the files, resume the parked flow with
     `--checkpoint` (never a fresh launch, which re-runs intent and plan and leaves duplicate `I-*` branches). Resuming
     takes the next free slot ahead of new beans.

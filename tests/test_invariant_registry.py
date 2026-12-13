@@ -1,7 +1,9 @@
+import json
 import subprocess
 import sys
 from pathlib import Path
 
+import harness_commit
 import install_git_hooks
 import invariant_registry as registry
 import pytest
@@ -200,3 +202,26 @@ def test_check_flag_reports_missing_stale_and_non_executable_hooks(tmp_path: Pat
     install_git_hooks.main(["--repo", str(repo)])
     (hooks_dir / "commit-msg").chmod(0o644)
     assert install_git_hooks.main(["--check", "--repo", str(repo)]) == 1
+
+
+def test_session_start_registers_hook_installer_and_harness_commit_checks_hooks(tmp_path: Path) -> None:
+    settings = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    session_cmds = [h["command"] for entry in settings["hooks"]["SessionStart"] for h in entry["hooks"]]
+    assert any("install_git_hooks.py" in cmd for cmd in session_cmds)
+
+    repo = tmp_path / "harness"
+    repo.mkdir()
+    subprocess.run(["git", "-C", str(repo), "init", "-q", "-b", "docs/harness-test"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "t@example.com"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "t"], check=True)
+    (repo / "seed.txt").write_text("seed\n")
+    subprocess.run(["git", "-C", str(repo), "add", "seed.txt"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "seed"], check=True)
+    (repo / ".agents" / "hooks").mkdir(parents=True)
+    (repo / ".agents" / "hooks" / "pre-commit").write_text("#!/bin/sh\nexit 0\n")
+    (repo / "a.txt").write_text("hi\n")
+    with pytest.raises(harness_commit.HarnessCommitError, match="git hooks are missing or stale"):
+        harness_commit.commit_and_push(repo, "msg", ["a.txt"], push=False, formatter=lambda *_: None)
+    install_git_hooks.main(["--repo", str(repo)])
+    sha = harness_commit.commit_and_push(repo, "msg", ["a.txt"], push=False, formatter=lambda *_: None)
+    assert sha

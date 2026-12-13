@@ -19,7 +19,7 @@ from prioritise_beans_data import EXECUTIVE_SUMMARY_UPDATE as EXECUTIVE_SUMMARY_
 from prioritise_beans_data import MILESTONES_HEADING as MILESTONES_HEADING
 from prioritise_beans_data import NEXT_EXECUTION_SEQUENCE as NEXT_EXECUTION_SEQUENCE
 from prioritise_beans_data import OUT_OF_AUDIT_SCOPE, OVERRIDES
-from prioritise_beans_document import generate_triage_document
+from prioritise_beans_document import extract_frontmatter_tags, generate_triage_document
 from prioritise_beans_live import (
     build_recommendations,
     collect_live_context,
@@ -135,6 +135,9 @@ def extract_bean_metadata(filepath: str) -> dict[str, Any] | None:
         "sizing": sizing,
         "domain": domain,
         "notes": notes,
+        "tags": extract_frontmatter_tags(content),
+        "created_at": fm.get("created_at", ""),
+        "updated_at": fm.get("updated_at", ""),
         "filepath": filepath,
     }
 
@@ -248,9 +251,7 @@ def _triage_write_lock(output_path: Path) -> Generator[None]:
             yield
             return
     except (subprocess.CalledProcessError, OSError):
-        with harness_lock.exclusive_file_lock(
-            output_path.with_suffix(".lock"), harness_lock.LOCK_TIMEOUT_SECONDS
-        ):
+        with harness_lock.exclusive_file_lock(output_path.with_suffix(".lock"), harness_lock.LOCK_TIMEOUT_SECONDS):
             yield
 
 

@@ -16,7 +16,7 @@ PAST = "2026-11-26T10:00:00Z"
 
 
 def _git(repo: Path, *arguments: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    merged_env = {**os.environ, **(env or {})}
+    merged_env = {**os.environ, "HOLON_HARNESS_COMMIT": "1", **(env or {})}
     return subprocess.run(["git", *arguments], cwd=repo, capture_output=True, text=True, env=merged_env)
 
 
