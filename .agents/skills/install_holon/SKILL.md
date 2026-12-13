@@ -145,4 +145,15 @@ python3 .agents/skills/install_holon/scripts/install_holon.py --holon-only
 
 # Target only holon-coherence
 python3 .agents/skills/install_holon/scripts/install_holon.py --coherence-only
+
+# Force image rebuild even if images already match origin/main or no image input changed
+python3 .agents/skills/install_holon/scripts/install_holon.py --force
 ```
+
+Image rebuilds are single-flight across concurrent callers (`holon-install.lock` and `runner-image-rebuild.lock`): a
+second caller waits and reuses the freshly built images when they already match `origin/main`. Rebuilds are also skipped
+(and the skipped images and reason are logged) when the diff from the built commit to `origin/main` touches no image
+input (`apps/sandbox-executor/src/`, `apps/sandbox-executor/entrypoint/`, `Dockerfile`, `docker-bake.hcl`,
+`build_all_images.sh`, `pyproject.toml`, `uv.lock` for `holon-agentic-coder`; `src/`, `Dockerfile`, `docker-bake.hcl`,
+`build_image.sh`, `pyproject.toml`, `uv.lock`, `.dockerignore` for `holon-coherence`). Pass `--force` (or `--no-cache`)
+to rebuild unconditionally.

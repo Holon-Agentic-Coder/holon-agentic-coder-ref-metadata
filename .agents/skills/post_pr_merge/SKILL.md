@@ -160,11 +160,15 @@ It reads the harness `pyproject.toml` and each target's freshly fetched `origin/
 
 ### Step 2: Rebuild Images & Reinstall CLI Tools
 
-Run the ecosystem build pipeline based on which repository was modified:
+Run the ecosystem build pipeline **once per batch** (when several PRs merge in one batch, invoke the installer once for
+that batch rather than once per PR). Both scripts serialize on `holon-install.lock` (a concurrent caller waits and
+reuses the build if images already match `origin/main`), and skip the Docker image rebuild—logging which images were
+skipped and why—when the merged range touches no image input (`--force` overrides):
 
-#### For `holon-agentic-coder` changes:
+#### For `holon-agentic-coder` changes (or mixed batches):
 
-Run the automated installation orchestrator:
+Run the automated installation orchestrator (pass `--holon-only` when only `holon-agentic-coder` merged, or default
+`--all` when both repositories merged in the batch):
 
 ```bash
 python3 .agents/skills/install_holon/scripts/install_holon.py

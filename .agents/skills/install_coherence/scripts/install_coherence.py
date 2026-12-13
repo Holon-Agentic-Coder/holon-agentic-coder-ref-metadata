@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
 import harness_lock  # noqa: E402
+import image_build_guard  # noqa: E402
 import sync_main  # noqa: E402
 from harness_shell import run_echoed  # noqa: E402
 
@@ -172,6 +173,19 @@ def verify_installation(dry_run: bool = False) -> None:
         log_warn("Docker image holon-coherence:latest was not found in local Docker store.")
 
 
+def _build_coherence_image(coherence_path: Path, *, no_cache: bool, dry_run: bool, force: bool) -> None:
+    spec = image_build_guard.COHERENCE_SPEC
+    decision = image_build_guard.decide_image_build(coherence_path, spec, force=force, no_cache=no_cache)
+    if not decision.should_build:
+        log_info(f"Skipping {spec.component} image build ({', '.join(spec.images)}): {decision.reason}.")
+        return
+    log_info(f"Building {spec.component} image: {decision.reason}.")
+    with build_worktree(coherence_path, dry_run=dry_run) as build_path:
+        build_image(build_path, no_cache=no_cache, dry_run=dry_run)
+    if not dry_run:
+        image_build_guard.record_built_images(spec, decision.target_commit)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Build Docker container image and install holon-coherence CLI via uv tool install."
@@ -179,6 +193,9 @@ def main() -> None:
     parser.add_argument("--skip-image", action="store_true", help="Skip Docker image build")
     parser.add_argument("--skip-tool", action="store_true", help="Skip uv tool install step")
     parser.add_argument("--no-cache", action="store_true", help="Build Docker image without cache")
+    parser.add_argument(
+        "--force", action="store_true", help="Force Docker image rebuild even when inputs are unchanged"
+    )
     parser.add_argument("--no-sync", action="store_true", help="Skip git fetch/pull")
     parser.add_argument("--non-editable", action="store_true", help="Install standard wheel instead of editable mode")
     parser.add_argument("--dry-run", action="store_true", help="Print actions without modifying state")
@@ -201,8 +218,7 @@ def main() -> None:
             sync_git_worktree(coherence_path, dry_run=args.dry_run)
 
         if not args.skip_image:
-            with build_worktree(coherence_path, dry_run=args.dry_run) as build_path:
-                build_image(build_path, no_cache=args.no_cache, dry_run=args.dry_run)
+            _build_coherence_image(coherence_path, no_cache=args.no_cache, dry_run=args.dry_run, force=args.force)
 
         if not args.skip_tool:
             install_cli(coherence_path, editable=not args.non_editable, dry_run=args.dry_run)
