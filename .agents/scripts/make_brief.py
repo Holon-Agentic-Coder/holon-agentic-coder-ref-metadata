@@ -39,7 +39,20 @@ WRAPPER_CHECKS = {
     "[-<slug>].json (new launches with --bean)",
     "full_suite_refusal": "the coverage file records a passing full-suite run on the prototype (new launches with "
     "--bean)",
-    "launch_refusal": "the intent scope shares no file with an open pull request or a local flow (new launches)",
+    "maintainer_only_acceptance_refusal": "no unchecked acceptance item names module_budgets.json without a "
+    "recorded maintainer instruction (new launches with --bean)",
+    "assumption_schema_refusal": "every declared assumption has validation and risk entries matching the schema "
+    "(new launches)",
+    "compatibility_refusal": "new tools, gates, workflows, pins, tasks or steps state a compatibility plan and "
+    "retirement condition and never remove the old one in the same slice (new launches)",
+    "plan_branch_pick_refusal": "--from-stage plan prints the newest complete plan branch and requires "
+    "--confirm-adopt-plan or --retire-plan",
+    "intent_branch_scope_refusal": "--from-stage plan refuses when the intent JSON scope differs from the I-branch "
+    "intents row scope",
+    "prettier_check_refusal": "checks the flow's own plans/ and executions/ files with the target's pinned Prettier "
+    "after Stage 2 and Stage 3",
+    "launch_refusal": "the intent scope shares no file with an open pull request, local flow or parked checkpoint "
+    "(new launches and pre-review resumes)",
     "reserved_path_refusal": "neither the intent scope nor its prototype patch touches a maintainer-reserved path in "
     ".agents/reserved_paths.json (new launches, even with --allow-overlap)",
     "stale_runner_image_refusal": "the runner image is rebuilt when it is older than the installed engine",

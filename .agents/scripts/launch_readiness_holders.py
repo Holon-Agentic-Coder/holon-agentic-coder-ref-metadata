@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from harness_shell import gh, git_stdout
-from launch_readiness_paths import kept, parse_touch_set
+from launch_readiness_paths import intent_files, kept, parse_touch_set
 
 GITHUB_ORIGIN = re.compile(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$")
 PLAN_BRANCH = re.compile(r"^I-(\d+)-(?P<slug>.+)/P-(\d+)-[^/]+/_$")
@@ -79,11 +79,96 @@ def diff_files(worktree: Path) -> set[str]:
     return kept((git_stdout(worktree, "diff", "--name-only", base.strip()) or "").splitlines())
 
 
+def _read_json_dict(path: Path) -> dict | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _checkpoint_files(worktree: Path) -> list[Path]:
+    flow_dir = worktree / ".holon" / "flow"
+    return sorted(flow_dir.glob("checkpoint-*.json")) if flow_dir.is_dir() else []
+
+
+def _is_superseded_checkpoint(data: dict) -> bool:
+    if data.get("status") == "superseded" or data.get("superseded") or data.get("superseded_by"):
+        return True
+    ctx = data.get("context")
+    return isinstance(ctx, dict) and bool(ctx.get("superseded") or ctx.get("superseded_by"))
+
+
+def _superseded_prs_from_worktrees(local: Path | None) -> set[int]:
+    found: set[int] = set()
+    if local is None:
+        return found
+    for worktree in sorted(local.glob("flow-*")):
+        for cp in _checkpoint_files(worktree):
+            data = _read_json_dict(cp)
+            if data is None:
+                continue
+            raw_ctx = data.get("context")
+            ctx = raw_ctx if isinstance(raw_ctx, dict) else {}
+            for raw in (data.get("superseded_pull_requests"), ctx.get("superseded_pull_requests")):
+                if isinstance(raw, list):
+                    found.update(n for n in raw if isinstance(n, int) and not isinstance(n, bool))
+    return found
+
+
+def _checkpoint_plan_touch_set(worktree: Path, data: dict) -> set[str] | None:
+    raw_ctx = data.get("context")
+    ctx = raw_ctx if isinstance(raw_ctx, dict) else {}
+    plan_branch = ctx.get("plan_branch")
+    if isinstance(plan_branch, str) and plan_branch.count("/") >= 2:
+        parts = plan_branch.split("/")
+        plan_file = f"plans/{parts[0]}/{parts[1]}.md"
+        for ref in (plan_branch, f"refs/remotes/origin/{plan_branch}"):
+            markdown = git_stdout(worktree, "show", f"{ref}:{plan_file}")
+            if markdown and (parsed := parse_touch_set(markdown)):
+                return parsed
+        disk_plan = worktree / plan_file
+        if disk_plan.is_file() and (parsed := parse_touch_set(disk_plan.read_text(encoding="utf-8"))):
+            return parsed
+    plans_dir = worktree / "plans"
+    if plans_dir.is_dir():
+        for plan_md in sorted(plans_dir.glob("I-*/P-*.md"), reverse=True):
+            if not plan_md.name.endswith("_calibration.md"):
+                parsed = parse_touch_set(plan_md.read_text(encoding="utf-8"))
+                if parsed:
+                    return parsed
+    return None
+
+
+def _checkpoint_scope_files(data: dict) -> set[str]:
+    raw_ctx = data.get("context")
+    ctx = raw_ctx if isinstance(raw_ctx, dict) else {}
+    intent_data = ctx.get("intent_data")
+    return intent_files(intent_data) if isinstance(intent_data, dict) else set()
+
+
+def _checkpoint_holdings(worktree: Path) -> tuple[str, set[str]] | None:
+    for cp in _checkpoint_files(worktree):
+        data = _read_json_dict(cp)
+        if data is None or _is_superseded_checkpoint(data):
+            continue
+        plan_files = _checkpoint_plan_touch_set(worktree, data)
+        if plan_files:
+            return "parked checkpoint plan touch set", plan_files
+        scope_files = _checkpoint_scope_files(data)
+        if scope_files:
+            return "parked checkpoint", scope_files | diff_files(worktree)
+    return None
+
+
 def flow_holdings(worktree: Path) -> tuple[str, set[str]]:
     slug = worktree.name.removeprefix("flow-")
     touch_set = plan_touch_set(worktree, slug)
     if touch_set is not None:
         return "plan touch set", touch_set
+    cp_held = _checkpoint_holdings(worktree)
+    if cp_held is not None:
+        return cp_held
     return "diff vs origin/main", diff_files(worktree)
 
 
@@ -92,15 +177,34 @@ def finished(slug: str, prs: list[dict]) -> bool:
     return bool(own) and all(pr.get("state") != "OPEN" for pr in own)
 
 
+def _is_superseded_flow(worktree: Path, slug: str, prs: list[dict], superseded_prs: set[int]) -> bool:
+    for cp in _checkpoint_files(worktree):
+        data = _read_json_dict(cp)
+        if data is not None and _is_superseded_checkpoint(data):
+            return True
+    own_open = [pr for pr in prs if pr.get("state") == "OPEN" and names_slug(pr.get("headRefName", ""), slug)]
+    if own_open and all(pr["number"] in superseded_prs for pr in own_open):
+        return True
+    if worktree.parent.parent.name == "apps":
+        harness = worktree.parent.parent.parent
+        for folder in ("todo", ".subagent"):
+            state = _read_json_dict(harness / folder / f"flow_{slug}_state.json")
+            if state is not None and state.get("status") == "superseded":
+                return True
+    return False
+
+
 def holders(
     local: Path | None, repo: str, exclude_slugs: Iterable[str], skip_prs: Iterable[int] = ()
 ) -> dict[str, set[str]]:
     excluded = [slug for slug in exclude_slugs if slug]
     skipped = set(skip_prs)
     prs = pull_requests(repo)
+    superseded_prs = _superseded_prs_from_worktrees(local)
+    skipped |= superseded_prs
     held = _open_pr_holdings(repo, prs, excluded, skipped)
     skipped_heads = [pr.get("headRefName", "") for pr in prs if pr.get("number") in skipped]
-    held.update(_flow_worktree_holdings(local, prs, excluded, skipped_heads))
+    held.update(_flow_worktree_holdings(local, prs, excluded, skipped_heads, superseded_prs))
     return held
 
 
@@ -119,19 +223,51 @@ def _open_pr_holdings(repo: str, prs: list[dict], excluded: list[str], skipped: 
     return held
 
 
-def _counts_as_flow_holder(worktree: Path, prs: list[dict], excluded: list[str], skipped_heads: list[str]) -> bool:
+def _counts_as_flow_holder(
+    worktree: Path, prs: list[dict], excluded: list[str], skipped_heads: list[str], superseded_prs: set[int]
+) -> bool:
     slug = worktree.name.removeprefix("flow-")
     if not worktree.is_dir() or slug in excluded or finished(slug, prs):
         return False
-    return not any(names_slug(head, slug) for head in skipped_heads)
+    if any(names_slug(head, slug) for head in skipped_heads):
+        return False
+    return not _is_superseded_flow(worktree, slug, prs, superseded_prs)
+
+
+def _standalone_checkpoint_holdings(
+    local: Path | None, prs: list[dict], excluded: list[str], seen_slugs: set[str]
+) -> dict[str, set[str]]:
+    held: dict[str, set[str]] = {}
+    if local is None:
+        return held
+    for cp in _checkpoint_files(local):
+        data = _read_json_dict(cp)
+        if data is None or _is_superseded_checkpoint(data):
+            continue
+        slug = str(data.get("intent_slug") or cp.stem.removeprefix("checkpoint-"))
+        if slug in excluded or slug in seen_slugs or finished(slug, prs):
+            continue
+        files = _checkpoint_plan_touch_set(local, data) or _checkpoint_scope_files(data)
+        if files:
+            held[f"parked checkpoint {slug}"] = files
+    return held
 
 
 def _flow_worktree_holdings(
-    local: Path | None, prs: list[dict], excluded: list[str], skipped_heads: list[str]
+    local: Path | None,
+    prs: list[dict],
+    excluded: list[str],
+    skipped_heads: list[str],
+    superseded_prs: set[int] | None = None,
 ) -> dict[str, set[str]]:
     held: dict[str, set[str]] = {}
+    seen_slugs: set[str] = set()
+    superseded = superseded_prs or set()
     for worktree in sorted(local.glob("flow-*")) if local else []:
-        if _counts_as_flow_holder(worktree, prs, excluded, skipped_heads):
+        if _counts_as_flow_holder(worktree, prs, excluded, skipped_heads, superseded):
+            slug = worktree.name.removeprefix("flow-")
+            seen_slugs.add(slug)
             source, files = flow_holdings(worktree)
-            held[f"flow {worktree.name.removeprefix('flow-')} ({source})"] = files
+            held[f"flow {slug} ({source})"] = files
+    held.update(_standalone_checkpoint_holdings(local, prs, excluded, seen_slugs))
     return held

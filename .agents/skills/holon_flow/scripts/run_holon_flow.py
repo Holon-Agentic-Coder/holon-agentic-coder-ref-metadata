@@ -31,7 +31,22 @@ from gh_retry import gh_error_tail, run_gh_with_retry  # noqa: E402
 from harness_shell import utc_stamp  # noqa: E402
 from host_power import host_kept_awake  # noqa: E402
 from intent_coverage import coverage_refusal, full_suite_refusal  # noqa: E402
-from launch_readiness import assumption_schema_refusal, launch_refusal, reserved_path_refusal  # noqa: E402
+from launch_readiness import (  # noqa: E402
+    assumption_schema_refusal,
+    compatibility_refusal,
+    launch_refusal,
+    maintainer_only_acceptance_refusal,
+    prototype_path,
+    prototype_text,
+    reserved_path_refusal,
+)
+from launch_readiness_checks import launch_advisories  # noqa: E402
+from launch_readiness_resume import (  # noqa: E402
+    intent_branch_scope_refusal,
+    plan_branch_pick_refusal,
+    prettier_check_refusal,
+    retire_plan_branch,
+)
 from runner_image import stale_runner_image_refusal  # noqa: E402
 
 COLOR_BOLD = "\033[1m"
@@ -356,16 +371,22 @@ class StepLog:
         self.end(name)
 
 
-def engine_stage_tracker(steps: StepLog) -> Callable[[str], None]:
+def engine_stage_tracker(
+    steps: StepLog, on_stage_exit: Callable[[str, str], None] | None = None
+) -> Callable[[str], None]:
     def on_line(line: str) -> None:
         event = ENGINE_STAGE_EVENT.search(line)
         if event is None:
             return
-        name = f"stage:{event.group(2).lower()}"
+        stage = event.group(2).lower()
+        name = f"stage:{stage}"
         if event.group(1) == "Entering":
             steps.start(name)
         else:
-            steps.end(name, event.group(3) or "ok")
+            status = event.group(3) or "ok"
+            steps.end(name, status)
+            if on_stage_exit is not None:
+                on_stage_exit(stage, status)
 
     return on_line
 
@@ -824,6 +845,18 @@ def wait_for_overlapping_prs(numbers: list[int], repo_dir: Path, poll_seconds: i
             time.sleep(poll_seconds)
 
 
+def _is_post_execution_resume(from_stage: str | None, checkpoint: Path | None) -> bool:
+    if from_stage in ("review", "calibrate"):
+        return True
+    if checkpoint is None or not checkpoint.is_file():
+        return False
+    with contextlib.suppress(OSError, ValueError):
+        data = json.loads(checkpoint.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return data.get("current_stage") in ("review", "calibrate") or "execute" in data.get("completed_stages", [])
+    return False
+
+
 # why: above the complexity limit until its port into holon-agentic-coder lands (bean 0887)
 def run_flow(
     intent_path: Path,
@@ -843,6 +876,8 @@ def run_flow(
     bean: str | None = None,
     supersedes: tuple[int, ...] = (),
     repairs_base: str | None = None,
+    confirm_adopt_plan: bool = False,
+    retire_plans: tuple[str, ...] = (),
 ) -> int:
     outcome = outcome if outcome is not None else {}
     steps = outcome.setdefault("step_log", StepLog())
@@ -890,7 +925,11 @@ def run_flow(
             "launch; it will become mandatory."
         )
     else:
-        coverage = coverage_refusal(intent_data, bean) or full_suite_refusal(intent_data, bean)
+        coverage = (
+            coverage_refusal(intent_data, bean)
+            or full_suite_refusal(intent_data, bean)
+            or maintainer_only_acceptance_refusal(intent_data, bean)
+        )
         if coverage:
             log_error(coverage)
             return 2
@@ -901,13 +940,35 @@ def run_flow(
         if assumption_err:
             log_error(assumption_err)
             return 2
+        with steps.step("preflight:compatibility"):
+            compat_err = compatibility_refusal(intent_data, prototype_text(prototype_path(slug)))
+        if compat_err:
+            log_error(compat_err)
+            return 2
         with steps.step("preflight:reserved-paths"):
             reserved = reserved_path_refusal(target_worktree, intent_data)
         if reserved:
             log_error(reserved)
             return 2
+        for advisory in launch_advisories(intent_data, target_worktree, bean):
+            log_warn(advisory)
+    elif from_stage == "plan":
+        if not dry_run and target_worktree.is_dir():
+            for branch in retire_plans:
+                for note in retire_plan_branch(target_worktree, slug, branch):
+                    log_info(note)
+        notice, pick_err = plan_branch_pick_refusal(target_worktree, slug, from_stage, confirm_adopt_plan, retire_plans)
+        if notice:
+            log_info(notice)
+        if pick_err:
+            log_error(pick_err)
+            return 2
+        scope_err = intent_branch_scope_refusal(target_worktree, intent_data, from_stage)
+        if scope_err:
+            log_error(scope_err)
+            return 2
 
-    if not (dry_run or resuming or allow_overlap):
+    if not (dry_run or allow_overlap or _is_post_execution_resume(from_stage, checkpoint)):
         with steps.step("preflight:overlap"):
             overlap = launch_refusal(target_worktree, intent_data, supersedes)
         if overlap:
@@ -982,10 +1043,17 @@ def run_flow(
             return 1
         steps.end("preflight")
 
+        def check_stage_prettier(stage: str, status: str) -> None:
+            if not dry_run and status == "success" and stage in ("plan", "execute"):
+                prettier_err = prettier_check_refusal(target_worktree)
+                if prettier_err:
+                    log_error(prettier_err)
+                    outcome.setdefault("prettier_errors", []).append(prettier_err)
+
         run_step = f"holon-run:{current_agent}:{current_model}"
         steps.start(run_step)
         returncode, output = execute_flow_process(
-            cmd, dry_run=dry_run, env=flow_env, on_line=engine_stage_tracker(steps)
+            cmd, dry_run=dry_run, env=flow_env, on_line=engine_stage_tracker(steps, check_stage_prettier)
         )
         steps.end_matching("stage:", "interrupted")
         steps.end(run_step, f"exit {returncode}")
@@ -1367,6 +1435,17 @@ def main() -> None:
         help=f"How often an overlap wait polls the overlapping pull requests (default: {OVERLAP_POLL_SECONDS}).",
     )
     parser.add_argument(
+        "--confirm-adopt-plan",
+        action="store_true",
+        help="Confirm adopting the newest complete plan branch on --from-stage plan.",
+    )
+    parser.add_argument(
+        "--retire-plan",
+        action="append",
+        default=[],
+        help="Plan branch to back up and delete before resuming with --from-stage plan.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Simulate execution without running docker or mutating git state.",
@@ -1417,6 +1496,8 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         bean=args.bean,
         supersedes=tuple(args.supersedes or ()),
         repairs_base=args.repairs_base,
+        confirm_adopt_plan=args.confirm_adopt_plan,
+        retire_plans=tuple(args.retire_plan or ()),
     )
     outcome["step_log"].close_open("stopped")
     outcome.setdefault("intent", str(args.intent))

@@ -1,0 +1,240 @@
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+import re
+import sys
+from collections.abc import Mapping
+from pathlib import Path
+
+HARNESS_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(HARNESS_ROOT / ".agents" / "skills" / "holon_flow" / "scripts"))
+
+import intent_coverage  # noqa: E402
+from harness_shell import git_stdout  # noqa: E402
+from launch_readiness_paths import intent_files  # noqa: E402
+from launch_readiness_resume import resume_refusal_lines  # noqa: E402
+
+CHECKED_ITEM = re.compile(r"^\s*[-*]\s+\[[xX]\]\s+")
+UNCHECKED_ITEM = re.compile(r"^\s*[-*]\s+\[\s\]\s+(.*\S)\s*$")
+MAINTAINER_ONLY_TARGET = re.compile(
+    r"(?:holon-config/hygiene/)?module_budgets\.json|\bmodule\s+budget\s+file\b|reserved_paths\.json",
+    re.IGNORECASE,
+)
+NEGATED_EDIT = re.compile(
+    r"\b(?:never|do\s+not|don't|without|must\s+not|not)\s+(?:edit|touch|modify|change|prun)\w*",
+    re.IGNORECASE,
+)
+POSITIVE_MAINTAINER_AUTH = re.compile(
+    r"(?:maintainer\s+instruction\s*:|maintainer,\s*\d{4}-\d{2}-\d{2}\s*:)",
+    re.IGNORECASE,
+)
+NEGATED_MAINTAINER_NOTE = re.compile(r"no\s+maintainer\s+instruction|blocked\s+on", re.IGNORECASE)
+PUBLIC_NAME_CUE = re.compile(
+    r"\b(?:new\s+(?:public\s+)?(?:function|constant|helper|class|symbol|name)|add\w*\s+public)\b",
+    re.IGNORECASE,
+)
+NETWORK_READ_CUE = re.compile(
+    r"\b(?:git\s+fetch|gh\s+(?:pr|run|api|issue)|network|urllib|https?://|base[- ]ci)\b",
+    re.IGNORECASE,
+)
+
+
+def unchecked_acceptance_items(markdown: str) -> list[str]:
+    items: list[str] = []
+    section_level: int | None = None
+    for line in markdown.splitlines():
+        heading = intent_coverage.SECTION_HEADING.match(line)
+        if heading:
+            level = len(heading.group(1))
+            if section_level is None or level <= section_level:
+                section_level = level if intent_coverage.is_section_heading(heading.group(2)) else None
+            continue
+        if section_level is None:
+            continue
+        if CHECKED_ITEM.match(line):
+            continue
+        unchecked = UNCHECKED_ITEM.match(line)
+        if unchecked:
+            items.append(unchecked.group(1).strip())
+        elif items and line.strip() and line.startswith((" ", "\t")) and not line.lstrip().startswith("|"):
+            items[-1] = f"{items[-1]} {line.strip()}"
+    return items
+
+
+def _has_recorded_maintainer_instruction(intent: Mapping[str, object], markdown: str) -> bool:
+    if str(intent.get("module_budget_change") or "").strip():
+        return True
+    for line in markdown.splitlines():
+        if POSITIVE_MAINTAINER_AUTH.search(line) and not NEGATED_MAINTAINER_NOTE.search(line):
+            return True
+    return False
+
+
+def maintainer_only_acceptance_refusal(
+    intent: Mapping[str, object], bean_id: str, root: Path = HARNESS_ROOT
+) -> str | None:
+    path = intent_coverage.bean_file(bean_id, root)
+    if path is None:
+        return None
+    markdown = path.read_text(encoding="utf-8")
+    if _has_recorded_maintainer_instruction(intent, markdown):
+        return None
+    blocked = [
+        item
+        for item in unchecked_acceptance_items(markdown)
+        if MAINTAINER_ONLY_TARGET.search(item) and not NEGATED_EDIT.search(item)
+    ]
+    if not blocked:
+        return None
+    listed = "; ".join(blocked)
+    return (
+        f"Refused (maintainer-only acceptance): bean {bean_id} has unchecked acceptance item(s) naming a "
+        f"maintainer-only path with no recorded maintainer instruction (module_budget_change): {listed}"
+    )
+
+
+def _cwd_pair(node: ast.expr) -> str | None:
+    if not isinstance(node, ast.Tuple) or len(node.elts) != 2:
+        return None
+    left, right = node.elts
+    if (
+        isinstance(left, ast.Constant)
+        and isinstance(left.value, str)
+        and isinstance(right, ast.Constant)
+        and isinstance(right.value, str)
+    ):
+        return f"{left.value}::{right.value}"
+    return None
+
+
+def _feature_worktree_cwd_tests(repo_dir: Path) -> list[str]:
+    for rel in ("apps/sandbox-executor/tests/conftest.py", "tests/conftest.py"):
+        conftest = repo_dir / rel
+        if not conftest.is_file():
+            continue
+        try:
+            tree = ast.parse(conftest.read_text(encoding="utf-8"))
+        except SyntaxError:
+            continue
+        for node in tree.body:
+            if not isinstance(node, ast.Assign):
+                continue
+            if not any(isinstance(t, ast.Name) and t.id == "_FEATURE_WORKTREE_CWD_TESTS" for t in node.targets):
+                continue
+            if isinstance(node.value, ast.Call) and node.value.args and isinstance(node.value.args[0], ast.Set):
+                pairs = (_cwd_pair(e) for e in node.value.args[0].elts)
+                return sorted(pair for pair in pairs if pair is not None)
+    return []
+
+
+def _init_shape_tests(repo_dir: Path, scope: set[str]) -> list[str]:
+    if not any(path.endswith("__init__.py") for path in scope):
+        return []
+    hits = git_stdout(repo_dir, "grep", "-l", "__init__.py", "--", "tests/", "apps/*/tests/") or ""
+    return sorted(line.strip() for line in hits.splitlines() if line.strip())
+
+
+def _stale_base_advisory(intent: Mapping[str, object], repo_dir: Path, bean_id: str | None, root: Path) -> str | None:
+    if not bean_id:
+        return None
+    record = intent_coverage.coverage_file(bean_id, root, str(intent.get("slug") or "")).get(
+        intent_coverage.FULL_SUITE_KEY
+    )
+    base_sha = str(record.get("base_sha") or "") if isinstance(record, dict) else ""
+    head_sha = (git_stdout(repo_dir, "rev-parse", "origin/main") or "").strip()
+    if base_sha and head_sha and not head_sha.startswith(base_sha):
+        return (
+            f"Advisory (stale-full-suite-base): full_suite.base_sha ({base_sha}) differs from current "
+            f"origin/main ({head_sha[:12]})."
+        )
+    return None
+
+
+def _lazy_exports_advisory(scope: set[str], joined: str) -> str | None:
+    touches_flow = any(
+        path.endswith(".py") and ("/flow/" in path or path.startswith("flow/")) and "tests/" not in path
+        for path in scope
+    )
+    if (
+        touches_flow
+        and PUBLIC_NAME_CUE.search(joined)
+        and "lazy_exports.json" not in joined
+        and "flow_export_map" not in joined
+    ):
+        return (
+            "Advisory (lazy-exports): intent touches HAC flow/ and may add a public name; state whether "
+            "flow/lazy_exports.json is regenerated with flow_export_map --write."
+        )
+    return None
+
+
+def launch_advisories(
+    intent: Mapping[str, object],
+    repo_dir: Path | None,
+    bean_id: str | None = None,
+    root: Path = HARNESS_ROOT,
+) -> list[str]:
+    advisories: list[str] = []
+    scope = intent_files(dict(intent))
+    joined = f"{intent.get('goal') or ''}\n{intent.get('description') or ''}"
+    if repo_dir is not None and repo_dir.is_dir():
+        init_tests = _init_shape_tests(repo_dir, scope)
+        if init_tests:
+            advisories.append(
+                f"Advisory (file-shape-tests): scope touches __init__.py; check target hygiene tests: "
+                f"{', '.join(init_tests)}"
+            )
+        if any("/flow/" in path or path.startswith("flow/") for path in scope) and NETWORK_READ_CUE.search(joined):
+            cwd_tests = _feature_worktree_cwd_tests(repo_dir)
+            if cwd_tests:
+                advisories.append(
+                    "Advisory (feature-worktree-cwd-tests): goal adds network/git/gh calls on a flow path; "
+                    f"_FEATURE_WORKTREE_CWD_TESTS in conftest.py lists: {', '.join(cwd_tests)}"
+                )
+        if stale := _stale_base_advisory(intent, repo_dir, bean_id, root):
+            advisories.append(stale)
+    if lazy := _lazy_exports_advisory(scope, joined):
+        advisories.append(lazy)
+    return advisories
+
+
+def advisory_lines(
+    intent: Mapping[str, object] | None,
+    repo_dir: Path | None,
+    bean_id: str | None = None,
+    root: Path = HARNESS_ROOT,
+) -> list[str]:
+    if intent is None:
+        return []
+    lines = launch_advisories(intent, repo_dir, bean_id, root)
+    for line in lines:
+        print(line)
+    return lines
+
+
+def bean_refusals(intent_path: Path, bean_id: str, root: Path = HARNESS_ROOT) -> list[str]:
+    intent = json.loads(intent_path.read_text(encoding="utf-8"))
+    checks = (
+        ("intent-coverage", intent_coverage.coverage_refusal),
+        ("full-suite", intent_coverage.full_suite_refusal),
+        ("maintainer-only-acceptance", maintainer_only_acceptance_refusal),
+    )
+    return [
+        r if r.startswith("Refused (") else f"Refused ({name}): {r}"
+        for name, check in checks
+        if (r := check(intent, bean_id, root))
+    ]
+
+
+def extra_readiness_lines(
+    args: argparse.Namespace,
+    intent: Mapping[str, object] | None,
+    repo_dir: Path | None,
+    root: Path = HARNESS_ROOT,
+) -> list[str]:
+    advisory_lines(intent, repo_dir, args.bean, root)
+    return resume_refusal_lines(
+        repo_dir, intent, args.from_stage, args.confirm_adopt_plan, args.retire_plan, args.check_prettier
+    )

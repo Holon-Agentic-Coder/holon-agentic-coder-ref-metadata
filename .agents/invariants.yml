@@ -28,7 +28,7 @@ invariants:
     agents_rules: []
     status: "partial"
     open_beans:
-      - "0887"
+      - "0894"
     runs_at:
       - "pre-commit"
       - "ci"
@@ -46,7 +46,6 @@ invariants:
     agents_rules: []
     status: "partial"
     open_beans:
-      - "0887"
       - "0894"
     runs_at:
       - "pre-commit"
@@ -386,23 +385,35 @@ invariants:
   - id: "port-harness-learnings-into-hac"
     agents_rules:
       - "Port harness learnings into HAC"
-    status: "partial"
-    open_beans:
-      - "0887"
+    status: "enforced"
+    open_beans: []
     runs_at:
+      - "pre-commit"
+      - "ci"
       - "on-demand"
     checks:
       - "script:.agents/scripts/check_failure_ledger.py"
+      - "script:.agents/scripts/check_hac_home.py"
+      - "script:.agents/scripts/staged_validation.py"
+      - "hook:.agents/hooks/pre-commit"
+      - "workflow:.github/workflows/test-hygiene.yml#hygiene"
+      - "test:tests/test_check_hac_home.py::test_real_workspace_passes_hac_home_check"
+      - "test:tests/test_check_hac_home.py::test_new_ledger_rule_without_hac_home_fails_and_with_hac_home_passes"
+      - "test:tests/test_check_hac_home.py::test_new_harness_bean_without_hac_home_fails_and_target_bean_passes"
+      - "test:tests/test_check_hac_home.py::test_new_audit_report_harness_finding_requires_hac_home"
   - id: "merges-never-hold-slots"
     agents_rules:
       - "Merges never hold slots"
-    status: "partial"
-    open_beans:
-      - "0886"
+    status: "enforced"
+    open_beans: []
     runs_at:
       - "on-demand"
     checks:
       - "script:.agents/scripts/slot_keeper.py"
+      - "script:.agents/scripts/check_slot_utilisation.py"
+      - "test:tests/test_check_slot_utilisation.py::test_flagged_when_fewer_than_8_live_no_drafter_and_fewer_than_3_waiting"
+      - "test:tests/test_check_slot_utilisation.py::test_clean_when_drafter_running_or_3_waiting_or_at_cap"
+      - "test:tests/test_check_slot_utilisation.py::test_launch_cap_refuses_ninth_and_admits_eighth"
   - id: "merge-queue-watcher"
     agents_rules:
       - "Merge-queue watcher"
@@ -723,20 +734,26 @@ invariants:
   - id: "compatibility-built-in"
     agents_rules:
       - "Compatibility built in"
-    status: "partial"
-    open_beans:
-      - "0934"
+    status: "enforced"
+    open_beans: []
     runs_at:
+      - "flow-gate"
       - "on-demand"
     checks:
       - "script:.agents/scripts/launch_readiness_compatibility.py"
       - "script:.agents/scripts/launch_readiness.py"
+      - "script:.agents/skills/holon_flow/scripts/run_holon_flow.py"
+      - "script:.agents/scripts/make_brief.py"
       - "test:tests/test_launch_readiness_compatibility.py::test_an_intent_introducing_something_new_without_a_compatibility_plan_is_refused"
       - "test:tests/test_launch_readiness_compatibility.py::test_a_compatibility_plan_with_a_retirement_condition_passes"
       - "test:tests/test_launch_readiness_compatibility.py::test_a_plan_without_a_retirement_condition_is_refused_naming_only_that"
       - "test:tests/test_launch_readiness_compatibility.py::test_a_new_check_script_workflow_or_hook_in_scope_needs_a_plan"
       - "test:tests/test_launch_readiness_compatibility.py::test_goals_that_introduce_nothing_new_need_no_plan"
       - "test:tests/test_launch_readiness_compatibility.py::test_launch_readiness_refuses_an_unplanned_introduction_with_exit_one"
+      - "test:tests/test_launch_readiness_compatibility.py::test_replay_of_bean_0934_six_intents_fixes_false_positives_and_catches_false_negatives"
+      - "test:tests/test_launch_readiness_compatibility.py::test_same_slice_add_and_remove_is_refused_even_with_compatibility_statement"
+      - "test:tests/test_launch_readiness_compatibility.py::test_run_flow_runs_preflight_compatibility_on_new_launch_and_skips_on_resume"
+      - "test:tests/test_launch_readiness_compatibility.py::test_make_brief_describes_compatibility_refusal"
   - id: "one-ty-version-across-repos"
     agents_rules: []
     status: "enforced"
