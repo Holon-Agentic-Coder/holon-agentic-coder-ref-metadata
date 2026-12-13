@@ -26,6 +26,8 @@ from launch_readiness_resume import resume_refusal_lines
 from resume_preflight import resume_preflight_refusal
 
 HARNESS_ROOT = harness_bootstrap.ROOT
+STATIC_ONLY_ENV = "HOLON_LAUNCH_STATIC_ONLY"
+TRUTHY_ENV = frozenset({"1", "true", "yes", "on"})
 
 _DEFAULT_PROCESS_LISTER = check_slot_utilisation.list_process_lines
 
@@ -228,13 +230,25 @@ def advisory_lines(
     return lines
 
 
-def bean_refusals(intent_path: Path, bean_id: str, root: Path = HARNESS_ROOT) -> list[str]:
+def is_static_only(args: argparse.Namespace, environ: Mapping[str, str] | None = None) -> bool:
+    if getattr(args, "static_only", False):
+        return True
+    if getattr(args, "prototype", None) is not None:
+        return False
+    env = os.environ if environ is None else environ
+    return env.get(STATIC_ONLY_ENV, "").strip().lower() in TRUTHY_ENV
+
+
+def bean_refusals(
+    intent_path: Path, bean_id: str, root: Path = HARNESS_ROOT, *, static_only: bool = False
+) -> list[str]:
     intent = json.loads(intent_path.read_text(encoding="utf-8"))
-    checks = (
+    checks = [
         ("intent-coverage", intent_coverage.coverage_refusal),
-        ("full-suite", intent_coverage.full_suite_refusal),
         ("maintainer-only-acceptance", maintainer_only_acceptance_refusal),
-    )
+    ]
+    if not static_only:
+        checks.insert(1, ("full-suite", intent_coverage.full_suite_refusal))
     return [
         r if r.startswith("Refused (") else f"Refused ({name}): {r}"
         for name, check in checks

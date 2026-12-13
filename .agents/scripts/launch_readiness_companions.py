@@ -18,6 +18,7 @@ from launch_readiness_symbols import (
     text_entries,
     text_matches_token,
 )
+from prototype_imports import ModuleIndex, bindings, imported_paths, parsed
 
 CHANGE_CUE = re.compile(
     r"\b(?:retir\w*|remov\w*|delet\w*|drop\w*|deprecat\w*|replac\w*|eliminat\w*|chang\w*|modif\w*|updat\w*|alter\w*|"
@@ -246,6 +247,42 @@ def _snapshot_companion_findings(
     return surfaced, omissions
 
 
+def _collect_neighbour_edges(
+    snapshot: RepoSnapshot, index: ModuleIndex, scoped_py: list[str], excluded: set[str]
+) -> dict[str, set[str]]:
+    neighbours: dict[str, set[str]] = {}
+    for path in scoped_py:
+        if (tree := parsed(snapshot.read(path))) is not None:
+            for imported in imported_paths(tree, path, index) & excluded:
+                neighbours.setdefault(imported, set()).add(path)
+    scoped_set = set(scoped_py)
+    for ext in sorted(p for p in excluded if p.endswith(".py")):
+        if (tree := parsed(snapshot.read(ext))) is not None:
+            for bound in bindings(tree, ext, index).values():
+                if bound.module_path in scoped_set:
+                    neighbours.setdefault(ext, set()).add(bound.module_path)
+    return neighbours
+
+
+def _static_neighbour_advisories(
+    snapshot: RepoSnapshot | None, intent: Mapping[str, object], scope: set[str]
+) -> list[str]:
+    if snapshot is None:
+        return []
+    out_of_scope = set(text_entries(intent, ("out_of_scope",)))
+    excluded = {p for p in snapshot.tracked if any(p == r or p.endswith("/" + r.lstrip("./")) for r in out_of_scope)}
+    index = ModuleIndex(snapshot.tracked)
+    scoped_py = [p for p in sorted(scope) if p.endswith(".py") and p in index.files]
+    if not excluded or not scoped_py:
+        return []
+    neighbours = _collect_neighbour_edges(snapshot, index, scoped_py, excluded)
+    return [
+        f"Advisory (static import neighbours): {n} is excluded from the scope but is a direct AST import "
+        f"neighbour of {', '.join(sorted(c))}; confirm it is unaffected."
+        for n, c in sorted(neighbours.items())
+    ]
+
+
 def companion_report(
     intent: Mapping[str, object],
     intent_path: Path | None,
@@ -255,6 +292,7 @@ def companion_report(
     ack_excluded_companions: str | None = None,
     gate_commands: Sequence[str] = (),
     gate_runner: GateRunner | None = None,
+    static_only: bool = False,
 ) -> tuple[list[str], list[str]]:
     scope = intent_files(dict(intent))
     texts = text_entries(intent, ("goal", "description", "acceptance_criteria"))
@@ -275,6 +313,8 @@ def companion_report(
     omissions.extend(snap_omissions)
     if advisory := _size_advisory(intent, scope):
         surfaced.append(advisory)
+    if static_only:
+        surfaced.extend(_static_neighbour_advisories(snapshot, intent, scope))
 
     gate_surfaced, gate_refusals = gate_failure_refusals(
         intent, repo_dir, snapshot, scope, gate_commands=gate_commands, gate_runner=gate_runner

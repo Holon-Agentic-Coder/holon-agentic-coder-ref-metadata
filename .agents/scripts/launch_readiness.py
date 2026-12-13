@@ -13,6 +13,7 @@ from launch_readiness_assumptions import assumption_schema_refusal
 from launch_readiness_checks import (
     bean_refusals,
     extra_readiness_lines,
+    is_static_only,
     launch_admission_refusal,
     maintainer_only_acceptance_refusal,
 )
@@ -68,6 +69,7 @@ from launch_readiness_reserved import reserved_refusals
 
 HARNESS_ROOT = harness_bootstrap.ROOT
 
+# fmt: off
 __all__ = [
     "GENERATED_PREFIXES", "NEW_FILE_SUFFIX", "TOUCH_SET_HEADING", "BULLET", "BACKTICKED", "BOLD", "GLOB_CHARACTERS",
     "generated", "clean_path", "kept", "intent_files", "parse_touch_set", "bullet_path", "matches", "overlaps",
@@ -78,6 +80,7 @@ __all__ = [
     "assumption_schema_refusal", "companion_report", "compatibility_refusal", "launch_admission_refusal",
     "maintainer_only_acceptance_refusal",
 ]
+# fmt: on
 
 
 def resolve_repo(repo: str, root: Path = HARNESS_ROOT) -> tuple[Path | None, str | None]:
@@ -151,8 +154,12 @@ def _load_intent(path: Path | None) -> dict | None:
     return json.loads(path.read_text(encoding="utf-8")) if path is not None else None
 
 
+def _effective_prototype_path(args: argparse.Namespace, slug: str) -> Path | None:
+    return None if is_static_only(args) else prototype_path(slug, args.prototype)
+
+
 def reserved_path_lines(args: argparse.Namespace, files: set[str], slug: str, repo: str) -> list[str]:
-    lines = reserved_refusals(repo, files, prototype_text(prototype_path(slug, args.prototype)))
+    lines = reserved_refusals(repo, files, prototype_text(_effective_prototype_path(args, slug)))
     for line in lines:
         print(line)
     return lines
@@ -162,14 +169,14 @@ def intent_schema_lines(args: argparse.Namespace) -> list[str]:
     intent = _load_intent(args.intent)
     if intent is None:
         return []
-    patch_text = prototype_text(prototype_path(str(intent.get("slug", "")), args.prototype))
+    patch_text = prototype_text(_effective_prototype_path(args, str(intent.get("slug", ""))))
     lines = [x for x in (compatibility_refusal(intent, patch_text), assumption_schema_refusal(intent)) if x is not None]
     for line in lines:
         print(line)
     return lines
 
 
-def companion_lines(args: argparse.Namespace, local: Path | None) -> list[str]:
+def companion_lines(args: argparse.Namespace, local: Path | None, *, static_only: bool = False) -> list[str]:
     intent = _load_intent(args.intent)
     if intent is None:
         return []
@@ -181,6 +188,7 @@ def companion_lines(args: argparse.Namespace, local: Path | None) -> list[str]:
         intent_check_json=args.intent_check_json,
         ack_excluded_companions=args.ack_excluded_companions,
         gate_commands=args.gate_cmd,
+        static_only=static_only,
     )
     for line in (*surfaced, *refusals):
         print(line)
@@ -214,6 +222,11 @@ def _argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--retire-plan", action="append", default=[], help="Plan branch to retire before plan resume.")
     parser.add_argument("--check-prettier", action="store_true", help="Check plans/executions with pinned Prettier.")
     parser.add_argument("--check-launch-cap", action="store_true", help="Refuse when 8 live flows are running.")
+    parser.add_argument(
+        "--static-only",
+        action="store_true",
+        help="Skip prototype patch and full-suite checks while keeping all static AST, budget and overlap checks.",
+    )
     return parser
 
 
@@ -274,7 +287,9 @@ def _report_overlap(
 
 
 def _initial_refusals(args: argparse.Namespace) -> list[str]:
-    refusals = bean_refusals(args.intent, args.bean, HARNESS_ROOT) if args.bean else []
+    refusals = (
+        bean_refusals(args.intent, args.bean, HARNESS_ROOT, static_only=is_static_only(args)) if args.bean else []
+    )
     for refusal in refusals:
         print(refusal)
     return refusals + intent_schema_lines(args)
@@ -303,12 +318,16 @@ def main(argv: list[str] | None = None) -> int:
 def _check_target(
     args: argparse.Namespace, refusals: list[str], files: set[str], slug: str, local: Path | None, repo: str
 ) -> int:
+    static_only = is_static_only(args)
     refusals += reserved_path_lines(args, files, slug, repo)
-    refusals += companion_lines(args, local)
+    refusals += companion_lines(args, local, static_only=static_only)
     held = _held_or_exit_code(local, repo, args, slug or None)
     if isinstance(held, int):
         return held
-    refusals += prototype_refusals(args, slug, local, held)
+    if static_only:
+        print(f"Static-only launch readiness active for {repo} (prototype patch and full-suite checks skipped).")
+    else:
+        refusals += prototype_refusals(args, slug, local, held)
     overlap_code = _report_overlap(
         files, held, local, repo, chain_head_note(local, repo, [*args.exclude_slug, slug], args.skip_pr)
     )
