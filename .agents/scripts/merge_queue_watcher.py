@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import harness_bootstrap
+import archive_old_project_done
 import harness_root_guard
 import harness_shell
 import merge_queue_post_merge
@@ -246,6 +247,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--status", action="store_true")
     parser.add_argument("--max-age", type=int, default=STATUS_MAX_AGE_SECONDS)
+    parser.add_argument("--archive-done-days", type=int, default=0)
+    parser.add_argument(
+        "--archive-done-interval",
+        type=int,
+        default=archive_old_project_done.DEFAULT_ARCHIVE_INTERVAL_SECONDS,
+    )
     parser.add_argument("--json", action="store_true")
     return parser
 
@@ -270,6 +277,19 @@ def _make_apply_fn(
         stamp_fn=stamp_fn,
         cmd_runner=cmd_runner,
     )
+
+
+def _maybe_archive_done(args: argparse.Namespace, root: Path, now_fn: Callable[[], datetime]) -> None:
+    if not args.apply or args.dry_run or args.archive_done_days <= 0:
+        return
+    archive_note = archive_old_project_done.maybe_archive_stale_done(
+        root,
+        days=args.archive_done_days,
+        interval_seconds=args.archive_done_interval,
+        now_fn=now_fn,
+    )
+    if archive_note and not args.json:
+        print(archive_note, flush=True)
 
 
 def main(
@@ -305,6 +325,7 @@ def main(
                 print(json.dumps({"report": asdict(report), "applied": [asdict(a) for a in applied]}, default=str))
             else:
                 print(format_report(report, applied), flush=True)
+            _maybe_archive_done(args, root, now_fn)
             cycles += 1
             if max_cycles and cycles >= max_cycles:
                 break
