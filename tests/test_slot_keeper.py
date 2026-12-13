@@ -105,7 +105,7 @@ def test_pr_holds_are_scoped_to_the_entry_target_repo(tmp_path: Path) -> None:
         "0001", "n1", [".github/workflows/test-hygiene.yml"], target_worktree="apps/holon-coherence/main"
     )
     hac_entry = harness.entry("0002", "n2", [".github/workflows/test-hygiene.yml"])
-    result, _ = slot_keeper.run_pass(harness.environment, [hac_entry, coh_entry])
+    result, _ = slot_keeper.run_pass(harness.environment, [coh_entry, hac_entry])
     assert result.held == [("0001", "overlap:.github/workflows/test-hygiene.yml:pr:185")]
     assert result.launched == ["0002"]
 
