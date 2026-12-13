@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-10T22:25:23Z
-updated_at: 2026-12-13T13:41:56Z
+updated_at: 2026-12-13T13:55:03Z
 ---
 
 ## Notes
@@ -94,6 +94,8 @@ HAC home: the lint and typecheck tasks, CI workflow and typing ratchet tests of 
   trailers; COH PR #185 (coh-ty-beside-mypy-v3) open and approved/calibrated; HAC intent-0933 re-ran unnecessarily on
   2026-12-13T11:18:54Z (693.7 s wasted, tracked in bean 0943); ecosystem_audit.py still reports typecheckers=[mypy] for
   both HAC and harness.
+- 2026-12-13T13:55:03Z: PR #185 (753b608a) merged; TY PIN OK across harness, HAC, Coherence; only later mypy-retirement
+  slices remain (bean 0933 kept open until mypy is fully removed).
 
 ## Acceptance
 
