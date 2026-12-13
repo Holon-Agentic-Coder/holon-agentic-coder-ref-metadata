@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0906
 title: "Merge-queue watcher script: poll both targets for merged PRs and run post-merge per batch"
-status: todo
+status: completed
 type: feature
 priority: high
 created_at: 2026-12-10T06:33:27Z
-updated_at: 2026-12-10T12:12:56Z
+updated_at: 2026-12-13T14:09:49Z
 ---
 
 ## Notes
@@ -25,15 +25,31 @@ updated_at: 2026-12-10T12:12:56Z
 
 ## Acceptance
 
-- [ ] .agents/scripts/merge_queue_watcher.py polls both targets (default 240 s), records the last seen merge per repo
+- [x] .agents/scripts/merge_queue_watcher.py polls both targets (default 240 s), records the last seen merge per repo
       outside the tracked tree, and prints one batch per repo (PR numbers, merge commits, head branches) plus each
       repo's merge-queue length.
-- [ ] It runs no gh merge, enqueue or comment command; a test asserts the gh calls are read-only.
-- [ ] A bean with unticked Acceptance items is noted, not closed; a test covers both cases.
-- [ ] Pruning is limited to the merged PRs' flow worktrees; a test covers an unrelated worktree left in place.
-- [ ] Merges are detected by `mergedAt` after the last handled time with no fixed small limit; a test with 5 merges in
+- [x] It runs no gh merge, enqueue or comment command; a test asserts the gh calls are read-only.
+- [x] A bean with unticked Acceptance items is noted, not closed; a test covers both cases.
+- [x] Pruning is limited to the merged PRs' flow worktrees; a test covers an unrelated worktree left in place.
+- [x] Merges are detected by `mergedAt` after the last handled time with no fixed small limit; a test with 5 merges in
       one poll sees all 5 (CF-0201).
-- [ ] .agents/pr-merging.md and the post_pr_merge skill name the script; tests under tests/ pass with uv run pytest.
-- [ ] A HAC port bean or issue is logged for holon watch-merges.
+- [x] .agents/pr-merging.md and the post_pr_merge skill name the script; tests under tests/ pass with uv run pytest.
+- [x] A HAC port bean or issue is logged for holon watch-merges.
 
 ## Resolution
+
+Implemented `.agents/scripts/merge_queue_watcher.py` (with `.agents/scripts/merge_queue_watcher_gh.py` and
+`.agents/scripts/merge_queue_watcher_post.py`):
+
+- Polls `Holon-Agentic-Coder/holon-agentic-coder` and `Holon-Agentic-Coder/holon-coherence` (default 240 s interval)
+  using read-only `gh api graphql` queries with cursor pagination and `merged:>={last_seen}` filtering (with same-second
+  PR deduplication), recording state outside the tracked tree at `.subagent/merge_queue_watcher_state.json`.
+- Emits one batch per repo (PR numbers, merge commits, head branches) and each repo's `mergeQueue(branch: "main")`
+  length, flagging queue lengths rising across 3 polls.
+- Under `--apply`, notes beans that still have unticked `- [ ]` Acceptance items via `stamp.append_note` without closing
+  them, closes beans with no unticked items via `stamp.set_status(..., "completed")`, and delegates scoped pruning to
+  `post_merge_prune.py --no-sweep` so unrelated worktrees and files remain untouched.
+- Updated `.agents/pr-merging.md` and `.agents/skills/post_pr_merge/SKILL.md` to name
+  `.agents/scripts/merge_queue_watcher.py`, logged HAC port bean `0946`
+  (`.beans/holon-agentic-coder-ref-metadata-0946--hac-add-holon-watch-merges-command-in-flow-github.md`), and verified
+  with `tests/test_merge_queue_watcher.py`.

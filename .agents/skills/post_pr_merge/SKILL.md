@@ -14,8 +14,8 @@ description:
 > model name here. Name the subagent `#<N> - post-merge` (see
 > [subagents.md, "Subagent names"](../../subagents.md#subagent-names)).
 
-> [!NOTE] **Normally invoked by the merge-queue watcher**, once per batch of PRs merged since its last poll, without
-> waiting for the maintainer or the coordinator (see
+> [!NOTE] **Normally invoked by the merge-queue watcher** (`.agents/scripts/merge_queue_watcher.py`), once per batch of
+> PRs merged since its last poll, without waiting for the maintainer or the coordinator (see
 > [pr-merging.md](../../pr-merging.md#merge-queue-watcher-maintainer-2026-12-10)). Under the watcher: close a bean only
 > when every Acceptance item is delivered (note multi-slice beans instead), and prune with `--no-sweep`.
 

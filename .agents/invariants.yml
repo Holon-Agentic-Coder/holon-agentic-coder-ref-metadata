@@ -406,16 +406,22 @@ invariants:
   - id: "merge-queue-watcher"
     agents_rules:
       - "Merge-queue watcher"
-    status: "partial"
-    open_beans:
-      - "0907"
-      - "0906"
+    status: "enforced"
+    open_beans: []
     runs_at:
       - "on-demand"
     checks:
+      - "script:.agents/scripts/merge_queue_watcher.py"
+      - "script:.agents/scripts/merge_queue_watcher_gh.py"
+      - "script:.agents/scripts/merge_queue_watcher_post.py"
       - "script:.agents/scripts/post_merge_prune.py"
       - "test:tests/test_post_merge_prune.py::test_no_sweep_removes_only_the_merged_flows_files"
       - "test:tests/test_post_merge_prune.py::test_a_bean_that_stays_open_keeps_its_intent_and_coverage"
+      - "test:tests/test_merge_queue_watcher.py::test_status_exits_zero_when_polled_within_ten_minutes_and_nonzero_when_stopped"
+      - "test:tests/test_merge_queue_watcher.py::test_five_merges_in_one_poll_are_all_detected_and_state_recorded"
+      - "test:tests/test_merge_queue_watcher.py::test_gh_calls_are_strictly_read_only"
+      - "test:tests/test_merge_queue_watcher.py::test_bean_with_unticked_acceptance_is_noted_not_closed"
+      - "test:tests/test_merge_queue_watcher.py::test_pruning_removes_merged_worktree_and_leaves_unrelated_worktree"
   - id: "coordinator-failure-ledger"
     agents_rules:
       - "Coordinator failure ledger"
