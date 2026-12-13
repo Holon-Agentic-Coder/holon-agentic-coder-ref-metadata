@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-10T22:25:23Z
-updated_at: 2026-12-13T15:29:04Z
+updated_at: 2026-12-13T20:12:36Z
 ---
 
 ## Notes
@@ -105,6 +105,9 @@ HAC home: the lint and typecheck tasks, CI workflow and typing ratchet tests of 
   run_mypy from .agents/scripts/staged_validation.py (keeping run_ty blocking with --error-on-warning), and updated
   tests/test_type_gate.py and .agents/invariants.yml so ty==1.4.0 is the sole blocking type checker in the harness; HAC
   and Coherence mypy-retirement slices still remain.
+- 2026-12-13T20:12:36Z: HAC PR #806 (hac-retire-mypy-v2, head 700d46f7) READY: 3/3 APPROVED (0/0/0), calibrated
+  (Predicted EV 62.87 / Actual 55.07), 18/18 CI green, MERGEABLE/CLEAN, certified in 5-PR HAC batch #802 #803 #804 #806
+  #807 on origin/main 08bafd21. Closes 0933 once both #806 and Coherence #186 merge.
 
 ## Acceptance
 

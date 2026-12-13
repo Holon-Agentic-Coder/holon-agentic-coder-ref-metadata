@@ -10,7 +10,7 @@ tags:
   - hygiene
   - holon-agentic-coder
 created_at: 2026-11-23T09:30:00Z
-updated_at: 2026-12-07T01:20:11Z
+updated_at: 2026-12-13T20:12:36Z
 ---
 
 ## Rule (maintainer, 2026-11-23)
@@ -69,6 +69,7 @@ re-export, or are empty.
   runner_spec_for to runners/registry.py and removed runners/**init**.py from TRANSITIONAL_EXCEPTIONS; flow/**init**.py
   remains for final slice. pr_readiness.py 626 --record: READY (head 46b41df0, consensus APPROVED on a12a1130, 18/18 CI
   SUCCESS, calibrate=success).
+- 2026-12-13T20:12:36Z: Launched hac-flow-init-no-logic on pi-agent / Qwen4-35B-A3B-oQ4e-mtp (3 files, 0 overlap).
 
 ## Acceptance Criteria
 

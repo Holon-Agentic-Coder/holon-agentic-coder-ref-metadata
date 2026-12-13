@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0927
 title: "Flow runs leave holon-flow-run-*.lock files behind in the target git dirs"
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-10T14:32:47Z
-updated_at: 2026-12-10T14:32:47Z
+updated_at: 2026-12-13T20:12:36Z
 ---
 
 ## Notes
@@ -15,6 +15,8 @@ holon-agentic-coder and 121 in holon-coherence on 2026-12-10 (found by the branc
 but they pile up and make stale-lock diagnosis harder.
 
 HAC home: the engine's flow run lock (release removes the file; a stale-lock sweep removes files whose holder is dead).
+
+- 2026-12-13T20:12:36Z: Launched hac-flow-run-lock-cleanup on pi-agent / Qwen4-35B-A3B-oQ4e-mtp (5 files, 0 overlap).
 
 ## Acceptance
 
