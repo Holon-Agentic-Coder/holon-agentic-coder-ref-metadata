@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0887
 title: "Inventory harness learnings and their target home in holon-agentic-coder"
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-10T00:15:52Z
-updated_at: 2026-12-13T13:41:56Z
+updated_at: 2026-12-13T14:20:37Z
 ---
 
 ## Notes
@@ -31,10 +31,24 @@ updated_at: 2026-12-13T13:41:56Z
 
 ## Acceptance
 
-- [ ] An inventory lists every harness learning (coordinator-failure ledger rules, invariants and their checks, brief
+- [x] An inventory lists every harness learning (coordinator-failure ledger rules, invariants and their checks, brief
       rules, readiness and coverage gates, `.agents/` knowledge) with its target home in holon-agentic-coder.
-- [ ] The inventory orders the learnings into a port plan with a first slice that can be a flow.
-- [ ] A check fails when a new ledger rule or harness finding names no HAC home, and the port-harness-learnings-into-hac
+- [x] The inventory orders the learnings into a port plan with a first slice that can be a flow.
+- [x] A check fails when a new ledger rule or harness finding names no HAC home, and the port-harness-learnings-into-hac
       entry in .agents/invariants.yml becomes enforced.
 
 ## Resolution
+
+- **Inventory & Port Plan**: Created
+  [docs/harness-learnings-port-inventory.md](docs/harness-learnings-port-inventory.md) mapping all 12
+  coordinator-failure ledger categories (`CF-0001`–`CF-0219`), all 55 invariants in `.agents/invariants.yml`, brief
+  rules, readiness and coverage gates, and `.agents/` operational knowledge/skills to verified target modules in
+  `holon-agentic-coder` (`apps/sandbox-executor/src/sandbox_executor/{cli,flow,launcher, entrypoint,knowledge,ledger}/`,
+  `scripts/`, `.github/workflows/`), ordered into 5 port waves with Wave 1 (`hac-port-flow-preflight-and-runner-image`)
+  ready to launch as a `holon flow` intent.
+- **Enforcement Check**: Added `.agents/scripts/check_hac_home.py` (failing on `CF-0220+` ledger rules, `0948+` harness
+  beans, or newer audit report harness findings that name no HAC home), added optional `--hac-home` to
+  `.agents/scripts/stamp.py ledger-append`, wired `check_hac_home` into `.agents/scripts/staged_validation.py` and
+  `.github/workflows/test-hygiene.yml`, and added unit tests in `tests/test_check_hac_home.py`.
+- **Invariants Registry**: Marked `port-harness-learnings-into-hac` `enforced` in `.agents/invariants.yml` and moved
+  `complexity-limits` / `file-size-limits` open bean tracking to `0894` (tracking the `run_holon_flow.py` port).
