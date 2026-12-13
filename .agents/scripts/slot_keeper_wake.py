@@ -195,9 +195,7 @@ def _parked_ready_pid(
     return pid if _overlap_park_ready(root, state, live_keys, is_dead, pr_heads, pr_files) else None
 
 
-def _stale_dead_pid(
-    state: Any, now: datetime, stale_seconds: float, is_dead: Callable[[int], bool]
-) -> int | None:
+def _stale_dead_pid(state: Any, now: datetime, stale_seconds: float, is_dead: Callable[[int], bool]) -> int | None:
     if not isinstance(state, dict) or state.get("status") != "running" or state.get("exit_code") is not None:
         return None
     pid = state.get("pid")
@@ -211,6 +209,42 @@ def _stale_dead_pid(
     return pid
 
 
+def _read_json_dict(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    with contextlib.suppress(OSError, ValueError):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    return None
+
+
+def _fallback_heartbeat_at(root: Path, state_dir: Path, state: Mapping[str, Any], slug: str) -> object:
+    candidates: list[Path] = [state_dir / "flows" / f"{slug}.json"]
+    worktree = _resolve_worktree(root, dict(state), slug)
+    if worktree is not None:
+        candidates.append(flow_recovery.run_record_path(worktree, slug, state_dir=state_dir))
+        candidates.append(flow_recovery.legacy_run_record_path(worktree, slug))
+    for candidate in candidates:
+        entry = _read_json_dict(candidate)
+        if entry and entry.get("heartbeat_at"):
+            return entry["heartbeat_at"]
+    return None
+
+
+def _resolve_entry_state(root: Path, path: Path) -> tuple[dict[str, Any], str] | None:
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(state, dict):
+        return None
+    slug = str(state.get("slug") or path.name.removeprefix("flow_").removesuffix("_state.json"))
+    if not state.get("heartbeat_at") and (fallback_hb := _fallback_heartbeat_at(root, path.parent, state, slug)):
+        updated: dict[str, Any] = {**state, "heartbeat_at": fallback_hb}
+        return updated, slug
+    return state, slug
+
+
 def _entry_from_state_file(
     root: Path,
     path: Path,
@@ -222,18 +256,15 @@ def _entry_from_state_file(
     pr_files: OpenPrFiles | None = None,
     outage_cooldown_seconds: float = OUTAGE_COOLDOWN_SECONDS,
 ) -> tuple[Entry, int] | None:
-    try:
-        state = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    resolved = _resolve_entry_state(root, path)
+    if resolved is None:
         return None
+    state, slug = resolved
     pid = _stale_dead_pid(state, now, stale_seconds, is_dead)
     if pid is None:
-        pid = _parked_ready_pid(
-            root, state, live_keys, now, is_dead, pr_heads, pr_files, outage_cooldown_seconds
-        )
+        pid = _parked_ready_pid(root, state, live_keys, now, is_dead, pr_heads, pr_files, outage_cooldown_seconds)
     if pid is None:
         return None
-    slug = str(state.get("slug") or path.name.removeprefix("flow_").removesuffix("_state.json"))
     worktree = _resolve_worktree(root, state, slug)
     if worktree is None or _lock_holder_alive(worktree, slug, is_dead):
         return None

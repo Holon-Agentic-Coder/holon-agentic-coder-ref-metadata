@@ -404,3 +404,92 @@ def test_0477_relaunch_without_checkpoint_resumes_overlap_parked_and_failed_chec
     )
     assert rhf.run_flow(intent, main_wt, "claude-agent", "claude-opus-5-5") == 0
     assert "--checkpoint" not in seen_cmds[0]
+
+
+def test_record_active_run_id_writes_to_harness_state_dir_not_worktree_holon_and_reads_legacy(
+    tmp_path: Path,
+) -> None:
+    wt = _make_worktree(tmp_path, "rec")
+    state_dir = tmp_path / ".subagent"
+    lock_file = wt / ".git" / "holon-flow-run-rec.lock"
+    lock_file.write_text(
+        json.dumps({"pid": 999997, "slug": "rec", "run_id": "run-rec-1"}),
+        encoding="utf-8",
+    )
+
+    recorded = flow_recovery.record_active_run_id(wt, "rec", 999997, state_dir=state_dir)
+    assert recorded == "run-rec-1"
+    assert not flow_recovery.legacy_run_record_path(wt, "rec").exists()
+    assert not (wt / ".holon").exists()
+    new_record = flow_recovery.run_record_path(wt, "rec", state_dir=state_dir)
+    assert new_record.is_file()
+    assert json.loads(new_record.read_text(encoding="utf-8"))["run_id"] == "run-rec-1"
+
+    lock_file.unlink()
+    assert flow_recovery.dead_run_ids(wt, "rec", target_pid=999997, state_dir=state_dir) == ["run-rec-1"]
+    flow_recovery.clear_run_record(wt, "rec", state_dir=state_dir)
+    assert not new_record.exists()
+
+    legacy = flow_recovery.legacy_run_record_path(wt, "rec")
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text(json.dumps({"pid": 999996, "run_id": "legacy-run-2", "slug": "rec"}), encoding="utf-8")
+    assert flow_recovery.dead_run_ids(wt, "rec", target_pid=999996, state_dir=state_dir) == ["legacy-run-2"]
+    flow_recovery.clear_run_record(wt, "rec", state_dir=state_dir)
+    assert not legacy.exists()
+
+
+def test_running_flow_writes_nothing_to_worktree_holon_during_execution(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import host_sleep
+
+    wt = _make_worktree(tmp_path, "noguard")
+    (wt / ".holon" / "flow").mkdir(parents=True)
+    intent = tmp_path / "intent.json"
+    intent.write_text(json.dumps({"slug": "noguard", "goal": "g", "scope": ["a.py"]}), encoding="utf-8")
+    (wt / "a.py").write_text("x = 1\n", encoding="utf-8")
+
+    lock_file = wt / ".git" / "holon-flow-run-noguard.lock"
+    child_script = (
+        "import json, os, pathlib, time\n"
+        f"pathlib.Path({str(lock_file)!r}).write_text(json.dumps("
+        "{'pid': os.getpid(), 'host': __import__('socket').gethostname(), "
+        "'slug': 'noguard', 'run_id': 'run-noguard-1'}))\n"
+        "time.sleep(1.3)\n"
+    )
+    real_popen = subprocess.Popen
+
+    def fake_popen(cmd: list[str], **kwargs: Any) -> subprocess.Popen[Any]:
+        if cmd and cmd[0] == "holon":
+            return real_popen([sys.executable, "-c", child_script], **kwargs)
+        return real_popen(cmd, **kwargs)
+
+    monkeypatch.setattr(rhf.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(rhf, "base_ci_refusal", lambda *a, **k: None)
+    monkeypatch.setattr(rhf, "launch_refusal", lambda *a, **k: None)
+    monkeypatch.setattr(rhf, "run_prerequisites_check", lambda _w: None)
+    monkeypatch.setattr(rhf, "build_flow_env", lambda _a: {})
+    monkeypatch.setattr(rhf, "verify_pr_and_calibration", lambda *a, **k: {"ok": True, "problems": []})
+    tick_snapshots: list[bool] = []
+
+    class FastHeartbeat(host_sleep.FlowHeartbeat):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            kwargs.setdefault("interval_seconds", 0.1)
+            super().__init__(*args, **kwargs)
+
+        def tick(self) -> None:
+            super().tick()
+            tick_snapshots.append((tmp_path / ".subagent" / "runs" / "run-noguard.json").is_file())
+
+    monkeypatch.setattr(rhf, "FlowHeartbeat", FastHeartbeat)
+
+    holon_before = sorted(p.relative_to(wt).as_posix() for p in (wt / ".holon").rglob("*"))
+    rc = rhf.run_flow(intent, wt, "claude-agent", "claude-opus-5-5")
+    holon_after = sorted(p.relative_to(wt).as_posix() for p in (wt / ".holon").rglob("*"))
+    assert rc == 0
+    assert holon_before == holon_after == [".holon/flow"]
+    assert any(tick_snapshots)
+    state = json.loads((tmp_path / ".subagent" / "flow_noguard_state.json").read_text(encoding="utf-8"))
+    assert state["status"] == "running"
+    assert state["heartbeat_at"]
+    assert not (tmp_path / ".subagent" / "runs" / "run-noguard.json").exists()

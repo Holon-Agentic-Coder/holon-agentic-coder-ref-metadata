@@ -17,7 +17,16 @@ from harness_shell import git_stdout, utc_stamp
 FLOW_RUN_LABEL = "holon.flow.run"
 STAGE_ORDER = ("intent", "plan", "execute", "review", "calibrate")
 LOCK_SLUG_INVALID = re.compile(r"[^A-Za-z0-9_-]+")
+DEFAULT_STATE_DIR = Path(__file__).resolve().parents[4] / ".subagent"
+STATE_DIR_ENV = "HOLON_FLOW_STATE_DIR"
 DockerRunner = Any
+
+
+def _effective_state_dir(state_dir: Path | None = None) -> Path:
+    if state_dir is not None:
+        return state_dir
+    override = os.environ.get(STATE_DIR_ENV)
+    return Path(override) if override else DEFAULT_STATE_DIR
 
 
 def candidate_flow_worktree(target_worktree: Path, slug: str) -> Path:
@@ -31,8 +40,13 @@ def checkpoint_file(worktree: Path, slug: str) -> Path:
     return worktree / ".holon" / "flow" / f"checkpoint-{clean_slug(slug)}.json"
 
 
-def run_record_path(worktree: Path, slug: str) -> Path:
+def legacy_run_record_path(worktree: Path, slug: str) -> Path:
     return worktree / ".holon" / "flow" / f"run-{clean_slug(slug)}.json"
+
+
+def run_record_path(worktree: Path, slug: str, state_dir: Path | None = None) -> Path:
+    del worktree
+    return _effective_state_dir(state_dir) / "runs" / f"run-{clean_slug(slug)}.json"
 
 
 def _atomic_write_json(path: Path, payload: Mapping[str, Any]) -> None:
@@ -171,8 +185,7 @@ def lock_holder_for_slug(worktree: Path, slug: str) -> dict[str, Any] | None:
     return None
 
 
-def _read_run_record(worktree: Path, slug: str) -> dict[str, Any] | None:
-    path = run_record_path(worktree, slug)
+def _read_json_dict(path: Path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     with contextlib.suppress(OSError, ValueError):
@@ -181,7 +194,18 @@ def _read_run_record(worktree: Path, slug: str) -> dict[str, Any] | None:
     return None
 
 
-def record_active_run_id(worktree: Path, slug: str, child_pid: int) -> str | None:
+def _read_run_record(worktree: Path, slug: str, state_dir: Path | None = None) -> dict[str, Any] | None:
+    for path in (
+        run_record_path(worktree, slug, state_dir=state_dir),
+        legacy_run_record_path(worktree, slug),
+    ):
+        data = _read_json_dict(path)
+        if data is not None:
+            return data
+    return None
+
+
+def record_active_run_id(worktree: Path, slug: str, child_pid: int, state_dir: Path | None = None) -> str | None:
     holder = lock_holder_for_slug(worktree, slug)
     if holder is None:
         return None
@@ -191,13 +215,20 @@ def record_active_run_id(worktree: Path, slug: str, child_pid: int) -> str | Non
     holder_pid = holder.get("pid")
     if isinstance(holder_pid, int) and holder_pid != child_pid and not is_pid_dead(holder_pid):
         return None
-    _atomic_write_json(run_record_path(worktree, slug), {"pid": child_pid, "run_id": run_id, "slug": slug})
+    _atomic_write_json(
+        run_record_path(worktree, slug, state_dir=state_dir),
+        {"pid": child_pid, "run_id": run_id, "slug": slug},
+    )
     return run_id
 
 
-def clear_run_record(worktree: Path, slug: str) -> None:
+def clear_run_record(worktree: Path, slug: str, state_dir: Path | None = None) -> None:
     with contextlib.suppress(OSError):
-        run_record_path(worktree, slug).unlink()
+        run_record_path(worktree, slug, state_dir=state_dir).unlink()
+    legacy = legacy_run_record_path(worktree, slug)
+    if legacy.is_file():
+        with contextlib.suppress(OSError):
+            legacy.unlink()
 
 
 def _holder_is_reapable(holder: Mapping[str, Any], target_pid: int | None) -> bool:
@@ -212,9 +243,14 @@ def _holder_is_reapable(holder: Mapping[str, Any], target_pid: int | None) -> bo
     return is_pid_dead(pid)
 
 
-def dead_run_ids(worktree: Path, slug: str, target_pid: int | None = None) -> list[str]:
+def dead_run_ids(worktree: Path, slug: str, target_pid: int | None = None, state_dir: Path | None = None) -> list[str]:
     found: list[str] = []
-    for entry in (_read_run_record(worktree, slug), lock_holder_for_slug(worktree, slug)):
+    entries = (
+        _read_json_dict(run_record_path(worktree, slug, state_dir=state_dir)),
+        _read_json_dict(legacy_run_record_path(worktree, slug)),
+        lock_holder_for_slug(worktree, slug),
+    )
+    for entry in entries:
         if entry is None:
             continue
         run_id = str(entry.get("run_id") or "").strip()
@@ -236,8 +272,9 @@ def reap_orphaned_containers(
     slug: str,
     docker_run: DockerRunner | None = None,
     target_pid: int | None = None,
+    state_dir: Path | None = None,
 ) -> list[str]:
-    run_ids = dead_run_ids(worktree, slug, target_pid=target_pid)
+    run_ids = dead_run_ids(worktree, slug, target_pid=target_pid, state_dir=state_dir)
     if not run_ids:
         return []
     docker = docker_run or _default_docker
@@ -252,5 +289,5 @@ def reap_orphaned_containers(
         docker(["stop", "--time", "5", *ids])
         docker(["rm", "-f", *ids])
         reaped.extend(ids)
-    clear_run_record(worktree, slug)
+    clear_run_record(worktree, slug, state_dir=state_dir)
     return reaped

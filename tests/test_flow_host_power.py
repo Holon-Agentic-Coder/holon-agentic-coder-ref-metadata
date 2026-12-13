@@ -261,9 +261,7 @@ def test_0862_battery_warning_logged_on_battery_and_none_on_ac() -> None:
         host_sleep.battery_power_warning(platform="darwin", which=lambda n: "/usr/bin/pmset", run_cmd=run_batt)
         == host_sleep.BATTERY_WARNING
     )
-    assert (
-        host_sleep.battery_power_warning(platform="darwin", which=lambda n: "/usr/bin/pmset", run_cmd=run_ac) is None
-    )
+    assert host_sleep.battery_power_warning(platform="darwin", which=lambda n: "/usr/bin/pmset", run_cmd=run_ac) is None
     assert (
         host_sleep.battery_power_warning(platform="linux", which=lambda n: "/usr/bin/pmset", run_cmd=run_batt) is None
     )
@@ -332,3 +330,69 @@ def test_0862_resume_logs_dead_run_stage_step_and_last_heartbeat(
     out = capsys.readouterr().out
     assert host_sleep.BATTERY_WARNING in out
     assert "previous run died at execute/stage:execute after 2026-12-09T06:04:00Z" in out
+
+
+def test_heartbeat_tick_does_not_create_or_modify_worktree_run_record(tmp_path: Path) -> None:
+    worktree = tmp_path / "flow-demo"
+    (worktree / ".holon" / "flow").mkdir(parents=True)
+    state_path = tmp_path / ".subagent" / "flow_demo_state.json"
+    state_path.parent.mkdir(parents=True)
+    state_path.write_text(json.dumps({"slug": "demo", "status": "running"}), encoding="utf-8")
+
+    steps = rhf.StepLog()
+    steps.start("stage:execute")
+    outcome: dict[str, object] = {"step_log": steps}
+    times = iter(
+        [
+            datetime(2026, 12, 13, 18, 0, 0, tzinfo=UTC),
+            datetime(2026, 12, 13, 18, 1, 0, tzinfo=UTC),
+            datetime(2026, 12, 13, 18, 2, 0, tzinfo=UTC),
+        ]
+    )
+    hb = host_sleep.FlowHeartbeat(
+        state_path,
+        "demo",
+        outcome,
+        worktree,
+        lambda _msg: None,
+        wall_clock=lambda: next(times),
+        pmset_log_reader=lambda: "",
+    )
+    hb.tick()
+    legacy_run = host_sleep.flow_recovery.legacy_run_record_path(worktree, "demo")
+    assert not legacy_run.exists()
+    saved = json.loads(state_path.read_text(encoding="utf-8"))
+    assert saved["heartbeat_at"] == "2026-12-13T18:01:00Z"
+
+    legacy_run.write_text(json.dumps({"pid": 123, "run_id": "r1", "slug": "demo"}), encoding="utf-8")
+    before_bytes = legacy_run.read_bytes()
+    before_stat = legacy_run.stat()
+    hb.tick()
+    assert legacy_run.read_bytes() == before_bytes
+    assert legacy_run.stat().st_mtime_ns == before_stat.st_mtime_ns
+    assert json.loads(state_path.read_text(encoding="utf-8"))["heartbeat_at"] == "2026-12-13T18:02:00Z"
+
+
+def test_dead_run_message_falls_back_to_legacy_run_record_when_state_lacks_heartbeat(tmp_path: Path) -> None:
+    state_dir = tmp_path / ".subagent"
+    state_dir.mkdir()
+    wt = tmp_path / "flow-demo"
+    legacy = host_sleep.flow_recovery.legacy_run_record_path(wt, "demo")
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text(json.dumps({"heartbeat_at": "2026-12-13T17:00:00Z"}), encoding="utf-8")
+    (state_dir / "flow_demo_state.json").write_text(
+        json.dumps(
+            {
+                "slug": "demo",
+                "status": "running",
+                "exit_code": None,
+                "pid": 999999,
+                "worktree": str(wt),
+                "current_stage": "execute",
+                "current_step": "stage:execute",
+            }
+        ),
+        encoding="utf-8",
+    )
+    msg = host_sleep.dead_run_message(state_dir, "demo", is_dead=lambda pid: pid == 999999)
+    assert msg == "previous run died at execute/stage:execute after 2026-12-13T17:00:00Z"

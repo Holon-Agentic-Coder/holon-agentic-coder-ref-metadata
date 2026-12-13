@@ -168,8 +168,6 @@ class FlowHeartbeat:
             updates["completed_stages"] = stages
             updates["stage_reached"] = stages[-1]
         _atomic_merge_json(self._state_path, updates)
-        if self._worktree is not None:
-            _atomic_merge_json(flow_recovery.run_record_path(self._worktree, self._slug), {"heartbeat_at": stamp})
 
     def _loop(self) -> None:
         while not self._stop_event.wait(self._interval_seconds):
@@ -231,6 +229,33 @@ def _read_dead_running_state(
     return data
 
 
+def _read_json_dict(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    with contextlib.suppress(OSError, ValueError):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    return None
+
+
+def _resolve_heartbeat_at(state_dir: Path | None, slug: str, data: Mapping[str, Any]) -> object:
+    if hb := data.get("heartbeat_at"):
+        return hb
+    candidates: list[Path] = []
+    if state_dir is not None and slug:
+        candidates.append(state_dir / "flows" / f"{slug}.json")
+    raw_wt = data.get("worktree")
+    if isinstance(raw_wt, str) and raw_wt.strip():
+        wt = Path(raw_wt)
+        candidates.append(flow_recovery.run_record_path(wt, slug, state_dir=state_dir))
+        candidates.append(flow_recovery.legacy_run_record_path(wt, slug))
+    for path in candidates:
+        entry = _read_json_dict(path)
+        if entry and entry.get("heartbeat_at"):
+            return entry["heartbeat_at"]
+    return data.get("start_time") or "unknown"
+
+
 def dead_run_message(
     state_dir: Path | None,
     slug: str,
@@ -247,7 +272,7 @@ def dead_run_message(
         "unknown",
     )
     step = data.get("current_step") or last_step
-    last_hb = data.get("heartbeat_at") or data.get("start_time") or "unknown"
+    last_hb = _resolve_heartbeat_at(state_dir, slug, data)
     return f"previous run died at {stage}/{step} after {last_hb}"
 
 

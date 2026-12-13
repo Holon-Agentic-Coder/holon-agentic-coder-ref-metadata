@@ -689,9 +689,7 @@ def test_0523_slot_keeper_auto_resumes_parked_flow_when_blocker_merges(
     assert repeat.launched == []
 
 
-def test_0480_slot_keeper_resumes_parked_outage_after_cooldown(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_0480_slot_keeper_resumes_parked_outage_after_cooldown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import slot_keeper_wake
 
     harness = Harness(tmp_path)
@@ -765,3 +763,41 @@ def test_0523_parked_flows_on_blocker_queries_states_and_checkpoints(tmp_path: P
     assert [row["slug"] for row in by_pr] == ["alpha", "gamma"]
     by_cause = launch_readiness_parked.parked_flows_on_blocker(tmp_path, "tls")
     assert [row["slug"] for row in by_cause] == ["beta"]
+
+
+def test_slot_keeper_wake_reads_legacy_run_record_heartbeat_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import slot_keeper_wake
+
+    harness = Harness(tmp_path)
+    intent_rel = harness.intent("0862-legacy", ["src/legacy.py"])
+    wt = tmp_path / "apps" / "holon-agentic-coder" / "flow-0862-legacy"
+    (wt / ".git").mkdir(parents=True)
+    chk = wt / ".holon" / "flow" / "checkpoint-0862-legacy.json"
+    chk.parent.mkdir(parents=True)
+    chk.write_text(json.dumps({"current_stage": "execute", "completed_stages": ["intent", "plan"]}), encoding="utf-8")
+    legacy_run = slot_keeper_wake.flow_recovery.legacy_run_record_path(wt, "0862-legacy")
+    legacy_run.write_text(
+        json.dumps({"heartbeat_at": slot_keeper.stamp(NOW - timedelta(minutes=10))}),
+        encoding="utf-8",
+    )
+
+    state_dir = tmp_path / ".subagent"
+    state_dir.mkdir()
+    (state_dir / "flow_0862-legacy_state.json").write_text(
+        json.dumps(
+            {
+                "slug": "0862-legacy",
+                "status": "running",
+                "exit_code": None,
+                "pid": 999999,
+                "worktree": str(wt),
+                "intent_path": intent_rel,
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(slot_keeper_wake.flow_recovery, "is_pid_dead", lambda pid: pid >= 999998)
+    first, _ = slot_keeper.run_pass(harness.environment, [])
+    assert first.launched == ["0862"]

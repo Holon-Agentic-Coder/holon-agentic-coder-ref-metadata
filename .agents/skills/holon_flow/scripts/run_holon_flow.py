@@ -750,10 +750,7 @@ def verify_pr_and_calibration(
     )
     changed_paths, diff_detail = _fetch_pr_changed_paths(target_worktree, pr_number, pr, info, sleep)
     if changed_paths is None:
-        problem(
-            f"Could not read the diff of PR #{pr_number} ({diff_detail}); "
-            "the calibration report is unverified."
-        )
+        problem(f"Could not read the diff of PR #{pr_number} ({diff_detail}); the calibration report is unverified.")
     else:
         result["calibration"] = [f for f in changed_paths if "_calibration.md" in f]
         if result["calibration"]:
@@ -1167,7 +1164,7 @@ def run_flow(
                 log_warn(dead_msg)
                 outcome["dead_run_logged"] = True
             mark_dead_run_interrupted(target_worktree, slug)
-        reaped = reap_orphaned_containers(target_worktree, slug)
+        reaped = reap_orphaned_containers(target_worktree, slug, state_dir=_effective_state_dir())
         if reaped:
             log_info(f"Reaped {len(reaped)} orphaned container(s) for flow '{slug}': {', '.join(reaped)}")
     with (
@@ -1277,12 +1274,12 @@ def run_flow(
                 save_interrupted_checkpoint(
                     target_worktree, slug, intent_data, agent_name, model_name, completed, active
                 )
-                reap_orphaned_containers(target_worktree, slug)
+                reap_orphaned_containers(target_worktree, slug, state_dir=_effective_state_dir())
                 outcome["halt_kind"] = "signal"
                 outcome["signal_interrupted"] = True
 
             def poll_run_id(child_pid: int) -> bool:
-                return bool(record_active_run_id(target_worktree, slug, child_pid))
+                return bool(record_active_run_id(target_worktree, slug, child_pid, state_dir=_effective_state_dir()))
 
             log_path_obj = Path(outcome["log_path"]) if outcome.get("log_path") else None
             engine_log = log_path_obj.with_suffix(".engine.log") if log_path_obj is not None else None
@@ -1308,7 +1305,7 @@ def run_flow(
 
             if returncode == 0:
                 if not dry_run:
-                    clear_run_record(target_worktree, slug)
+                    clear_run_record(target_worktree, slug, state_dir=_effective_state_dir())
                 log_success(f"Holon flow for '{slug}' completed successfully!")
                 with steps.step("verify"):
                     verification = verify_pr_and_calibration(target_worktree, slug, dry_run=dry_run)
@@ -1473,9 +1470,7 @@ def run_flow(
             if quota_park := quota_park_of(read_checkpoint(target_worktree, slug)):
                 reset_raw = quota_park.get("reset_at")
                 reset_dt = (
-                    datetime.fromisoformat(reset_raw.replace("Z", "+00:00"))
-                    if isinstance(reset_raw, str)
-                    else None
+                    datetime.fromisoformat(reset_raw.replace("Z", "+00:00")) if isinstance(reset_raw, str) else None
                 )
                 record_quota_marker(
                     current_agent,
@@ -1584,9 +1579,7 @@ def outage_park_action(slug: str, outcome: dict, worktree: Path | None) -> str:
         worktree / f".holon/flow/checkpoint-{slug}.json" if worktree else Path(f".holon/flow/checkpoint-{slug}.json")
     )
     intent = outcome.get("intent") or "<intent.json>"
-    return (
-        f"relaunch from checkpoint later after connectivity recovers: holon flow {intent} --checkpoint {checkpoint}"
-    )
+    return f"relaunch from checkpoint later after connectivity recovers: holon flow {intent} --checkpoint {checkpoint}"
 
 
 def flow_status(exit_code: int, quota_park: dict | None, parked: bool, outage: bool = False) -> str:
