@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0897
 title: "Stage 3 executor git commands time out under host load and leave a stale index.lock that breaks the resume"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-10T01:23:03Z
-updated_at: 2026-12-10T23:52:49Z
+updated_at: 2026-12-13T13:39:18Z
 ---
 
 ## Notes

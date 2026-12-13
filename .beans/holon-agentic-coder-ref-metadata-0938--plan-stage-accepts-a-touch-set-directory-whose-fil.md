@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0938
 title: "Plan stage accepts a Touch Set directory whose files are all in intent.scope"
-status: in-progress
+status: completed
 type: bug
 priority: high
 created_at: 2026-12-10T23:36:16Z
-updated_at: 2026-12-11T00:07:15Z
+updated_at: 2026-12-13T13:39:16Z
 ---
 
 ## Notes
