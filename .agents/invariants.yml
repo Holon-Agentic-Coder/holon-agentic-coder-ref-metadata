@@ -202,12 +202,21 @@ invariants:
   - id: "default-holon-coding-model"
     agents_rules:
       - "Default Holon coding model"
-    status: "missing"
+    status: "partial"
     open_beans:
       - "0575"
     runs_at:
+      - "ci"
       - "on-demand"
-    checks: []
+    checks:
+      - "script:.agents/scripts/check_coding_model.py"
+      - "script:.agents/skills/holon_flow/scripts/flow_fallback.py"
+      - "workflow:.github/workflows/test-hygiene.yml#hygiene"
+      - "test:tests/test_check_coding_model.py::test_real_harness_matches_agents_default_coding_model_rule"
+      - "test:tests/test_check_coding_model.py::test_mismatched_fallback_ladder_is_reported"
+      - "test:tests/test_check_coding_model.py::test_check_launch_model_refuses_off_ladder_model_and_unexpected_runner"
+      - "test:tests/test_flow_fallback.py::test_antigravity_falls_back_to_agents_md_hard_rule_only_when_probe_exits_one"
+      - "test:tests/test_flow_fallback.py::test_cli_default_model_resolves_antigravity_hard_rule_when_probe_exits_one"
   - id: "never-merge-into-main"
     agents_rules:
       - "Never merge a PR that targets `main`"
@@ -295,12 +304,21 @@ invariants:
   - id: "tests-only-via-uv-run-pytest"
     agents_rules:
       - "Tests"
-    status: "missing"
-    open_beans:
-      - "0575"
+    status: "enforced"
+    open_beans: []
     runs_at:
-      - "on-demand"
-    checks: []
+      - "pre-commit"
+      - "ci"
+    checks:
+      - "script:.agents/scripts/check_test_commands.py"
+      - "script:.agents/scripts/staged_validation.py"
+      - "hook:.agents/hooks/pre-commit"
+      - "workflow:.github/workflows/test-hygiene.yml#hygiene"
+      - "test:tests/test_check_test_commands.py::test_real_harness_passes_test_command_scan"
+      - "test:tests/test_check_test_commands.py::test_bare_pytest_unittest_and_pythonpath_in_docs_and_scripts_are_reported"
+      - "test:tests/test_check_test_commands.py::test_uv_run_pytest_and_prohibition_prose_pass"
+      - "test:tests/test_check_test_commands.py::test_staged_validation_and_hygiene_workflow_run_test_command_check"
+      - "test:tests/test_check_code_shape.py::test_ruff_bans_blind_and_silent_excepts_and_unittest"
   - id: "three-append-only-ledgers"
     agents_rules: []
     status: "enforced"
@@ -334,17 +352,28 @@ invariants:
       - "test:apps/holon-coherence/main/tests/test_check_no_harness_references.py::test_diff_mode_fails_closed_on_unreadable_diff_and_inputs"
   - id: "intent-covers-bean-acceptance"
     agents_rules: []
-    status: "partial"
-    open_beans:
-      - "0589"
+    status: "enforced"
+    open_beans: []
     runs_at:
       - "flow-gate"
+      - "on-demand"
     checks:
       - "script:.agents/skills/holon_flow/scripts/intent_coverage.py"
+      - "script:.agents/skills/holon_flow/scripts/intent_coverage_ledger.py"
+      - "script:.agents/skills/holon_flow/scripts/intent_coverage_text.py"
+      - "script:.agents/scripts/merge_queue_watcher_post.py"
       - "test:tests/test_intent_coverage.py::test_bean_0574_missing_second_goal_copy_is_refused_and_complete_passes"
       - "test:tests/test_intent_coverage.py::test_bean_0570_missing_ci_read_is_refused_and_complete_passes"
       - "test:tests/test_intent_coverage.py::test_bean_0558_missing_summary_calibration_and_pre_push_is_refused_and_complete_passes"
       - "test:tests/test_intent_coverage.py::test_run_flow_refuses_an_uncovered_bean_with_exit_2"
+      - "test:tests/test_intent_coverage.py::test_a_one_token_explicit_mapping_is_refused"
+      - "test:tests/test_intent_coverage.py::test_bean_0532_and_0570_free_text_exclusions_are_refused"
+      - "test:tests/test_intent_coverage.py::test_sibling_intent_exclusion_requires_existing_file_and_strict_mode_checks_out_of_scope"
+      - "test:tests/test_intent_coverage.py::test_half_bean_coverage_floor_refuses_unless_every_sibling_is_queued"
+      - "test:tests/test_intent_coverage.py::test_record_coverage_writes_scores_and_preserves_legacy_fields"
+      - "test:tests/test_intent_coverage.py::test_cli_requires_bean_on_launch_and_resume_and_writes_scores"
+      - "test:tests/test_intent_coverage.py::test_bean_0558_four_intent_split_blocks_closure_until_all_prs_merge"
+      - "test:tests/test_intent_coverage.py::test_recheck_bean_against_diff_reports_pass_and_gaps"
   - id: "intent-scope-lists-files-only"
     agents_rules: []
     status: "enforced"
@@ -394,12 +423,19 @@ invariants:
   - id: "flow-concurrency"
     agents_rules:
       - "Flow concurrency & merge backfill"
-    status: "missing"
-    open_beans:
-      - "0575"
+    status: "enforced"
+    open_beans: []
     runs_at:
+      - "flow-gate"
       - "on-demand"
-    checks: []
+    checks:
+      - "script:.agents/scripts/check_slot_utilisation.py"
+      - "script:.agents/scripts/slot_keeper.py"
+      - "script:.agents/scripts/launch_readiness.py"
+      - "script:.agents/skills/holon_flow/scripts/run_holon_flow.py"
+      - "test:tests/test_check_slot_utilisation.py::test_over_cap_is_flagged"
+      - "test:tests/test_check_slot_utilisation.py::test_launch_cap_refuses_ninth_and_admits_eighth"
+      - "test:tests/test_check_slot_utilisation.py::test_launch_admission_wired_into_launch_readiness_and_run_flow"
   - id: "port-harness-learnings-into-hac"
     agents_rules:
       - "Port harness learnings into HAC"
@@ -473,7 +509,18 @@ invariants:
       - "pre-commit"
       - "ci"
     checks:
+      - "script:.agents/scripts/check_audit_log.py"
+      - "script:.agents/scripts/check_beans.py"
+      - "script:.agents/scripts/staged_validation.py"
+      - "hook:.agents/hooks/pre-commit"
+      - "workflow:.github/workflows/test-hygiene.yml#hygiene"
       - "test:tests/test_check_beans.py::test_audit_entries_must_be_newest_first"
+      - "test:tests/test_check_audit_log.py::test_incomplete_entry_without_supersede_fails"
+      - "test:tests/test_check_audit_log.py::test_incomplete_entry_with_inline_superseded_by_passes"
+      - "test:tests/test_check_audit_log.py::test_incomplete_entry_superseded_by_newer_entry_passes"
+      - "test:tests/test_check_audit_log.py::test_older_entry_cannot_supersede_a_newer_incomplete_entry"
+      - "test:tests/test_check_audit_log.py::test_real_audit_log_passes"
+      - "test:tests/test_check_audit_log.py::test_staged_validation_rejects_incomplete_staged_audit_entry"
   - id: "every-review-finding-actioned"
     agents_rules: []
     status: "enforced"
@@ -541,6 +588,7 @@ invariants:
     checks:
       - "script:.agents/scripts/install_git_hooks.py"
       - "test:tests/test_invariant_registry.py::test_installer_is_idempotent_and_installs_every_hook"
+      - "test:tests/test_invariant_registry.py::test_check_flag_reports_missing_stale_and_non_executable_hooks"
   - id: "review-loop-child-suite-contract"
     agents_rules: []
     status: "enforced"

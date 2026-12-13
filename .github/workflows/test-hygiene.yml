@@ -48,6 +48,8 @@ jobs:
           python3 .agents/scripts/check_audit_log.py
           python3 .agents/scripts/check_failure_ledger.py
           python3 .agents/scripts/check_hac_home.py
+          python3 .agents/scripts/check_test_commands.py
+          python3 .agents/scripts/check_coding_model.py
 
       - name: Validate Markdown Links
         run: node .agents/scripts/validate-links.js

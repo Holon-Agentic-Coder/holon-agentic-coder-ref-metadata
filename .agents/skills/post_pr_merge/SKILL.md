@@ -201,6 +201,17 @@ holon-coherence -h
 
 Locate the bean corresponding to the merged work under `.beans/`.
 
+0. Re-check bean acceptance coverage against the merged PR and coverage ledger before closing:
+
+   ```bash
+   uv run python .agents/skills/holon_flow/scripts/intent_coverage.py --bean <NNNN> --check-closure --pr <N> --slug <slug>
+   ```
+
+   Verify each bean acceptance item against the merged diff (`gh pr diff <N> --repo <owner>/<repo>` /
+   `intent_coverage.recheck_bean_against_diff`) and record pass or gap in `## Resolution`. If any acceptance item lacks
+   a merged PR in `todo/intent-coverage-<NNNN>*.json` (exit 2) or has an unaddressed diff gap, keep the bean open
+   (`status: in-progress`) and append a clock-read note instead of closing.
+
 1. Update frontmatter:
    ```yaml
    status: completed
@@ -382,7 +393,13 @@ npx prettier --write .beans/bean-triage-prioritisation.md
    git commit -m "docs(post-merge): complete bean XXXX following PR #<N> merge"
    git push origin <current_harness_branch>
    ```
-2. Review the Active Beans Matrix in `.beans/bean-triage-prioritisation.md`.
+2. Derive next and resume recommendations from live PR, checkpoint, and container state (never from stale bean notes or
+   state files alone):
+   ```bash
+   uv run python .agents/skills/post_pr_merge/scripts/post_merge_next.py
+   ```
+   A bean whose PR is already merged is never recommended, and each recommendation states the evidence line it rests on.
+   Also review the Active Beans Matrix in `.beans/bean-triage-prioritisation.md`.
 3. **Backfill up to 8 concurrent `holon-flow` subagents (hosted runtimes; maintainer, 2026-11-24)**: first list parked
    flows (beans noted `parked <date>`) whose blocker was this PR or whose files this PR released, and recommend resuming
    them from checkpoint (`--checkpoint`) before any new bean (maintainer, 2026-11-26). Then count currently active

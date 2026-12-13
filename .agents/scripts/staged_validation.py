@@ -16,6 +16,7 @@ import check_code_shape  # noqa: E402
 import check_failure_ledger  # noqa: E402
 import check_hac_home  # noqa: E402
 import check_self_explaining  # noqa: E402
+import check_test_commands  # noqa: E402
 import invariant_registry  # noqa: E402
 import timestamps  # noqa: E402
 from timestamps import BeanEntry, LineTimes  # noqa: E402
@@ -237,6 +238,19 @@ def staged_code_shape_problems(repo: Path, paths: Sequence[str], rev: str | None
     return problems
 
 
+def staged_test_command_problems(repo: Path, paths: Sequence[str], rev: str | None = None) -> list[str]:
+    problems = []
+    spec = "" if rev is None else rev
+    for path in paths:
+        if (
+            path.endswith((".py", ".sh", ".md", ".yml", ".yaml"))
+            and not path.startswith(".beans/")
+            and (text := blob_at(repo, spec, path)) is not None
+        ):
+            problems += check_test_commands.file_problems(path, text)
+    return problems
+
+
 def tool_configured(repo: Path, section: str) -> bool:
     pyproject = repo / "pyproject.toml"
     return pyproject.is_file() and section in pyproject.read_text(encoding="utf-8")
@@ -302,6 +316,7 @@ def revision_problems(repo: Path, paths: Sequence[str], now: datetime, rev: str 
     problems += staged_audit_hac_home_problems(repo, paths, rev)
     problems += staged_self_explaining_problems(repo, paths, rev)
     problems += staged_code_shape_problems(repo, paths, rev)
+    problems += staged_test_command_problems(repo, paths, rev)
     if rev is None:
         problems += staged_type_problems(repo, paths)
     return problems

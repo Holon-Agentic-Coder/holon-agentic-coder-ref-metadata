@@ -183,3 +183,23 @@ def test_installer_is_idempotent_and_installs_every_hook(tmp_path) -> None:
 
 def test_the_real_hooks_directory_resolves_inside_git() -> None:
     assert install_git_hooks.git_hooks_directory(ROOT).name == "hooks"
+
+
+def test_check_flag_reports_missing_stale_and_non_executable_hooks(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    (repo / ".agents" / "hooks").mkdir(parents=True)
+    (repo / ".agents" / "hooks" / "pre-commit").write_text("#!/bin/sh\nexit 0\n")
+    (repo / ".agents" / "hooks" / "commit-msg").write_text("#!/bin/sh\nexit 0\n")
+    subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+    hooks_dir = install_git_hooks.git_hooks_directory(repo)
+
+    assert install_git_hooks.main(["--check", "--repo", str(repo)]) == 1
+    assert install_git_hooks.main(["--repo", str(repo)]) == 0
+    assert install_git_hooks.main(["--check", "--repo", str(repo)]) == 0
+
+    (hooks_dir / "pre-commit").write_text("#!/bin/sh\nexit 9\n")
+    assert install_git_hooks.main(["--check", "--repo", str(repo)]) == 1
+
+    install_git_hooks.main(["--repo", str(repo)])
+    (hooks_dir / "commit-msg").chmod(0o644)
+    assert install_git_hooks.main(["--check", "--repo", str(repo)]) == 1

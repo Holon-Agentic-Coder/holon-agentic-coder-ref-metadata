@@ -9,11 +9,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
+FLOW_SCRIPT_DIR = SCRIPT_DIR.parent / "skills" / "holon_flow" / "scripts"
+for _path in (SCRIPT_DIR, FLOW_SCRIPT_DIR):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 import check_beans  # noqa: E402
 import harness_root_guard  # noqa: E402
+import intent_coverage  # noqa: E402
 import post_merge_prune  # noqa: E402
 import stamp  # noqa: E402
 
@@ -162,6 +165,11 @@ def update_bean_for_pr(
     unticked, _ = acceptance_checkbox_counts(text)
     ts = stamp_fn()
     short_sha = pr.merge_commit[:7] if pr.merge_commit else "unknown"
+    slug = flow_slug(pr.head_ref) or ""
+    closure_err = None
+    if intent_coverage.has_coverage_files(bean_id, root):
+        intent_coverage.record_pr_merge(bean_id, pr.number, root, slug=slug)
+        closure_err = intent_coverage.bean_closure_refusal(bean_id, root)
     if unticked > 0:
         stamp.append_note(
             bean_path,
@@ -169,7 +177,15 @@ def update_bean_for_pr(
             ts,
         )
         return BeanUpdate(bean_id, "noted", bean_path)
-    set_resolution(bean_path, f"Delivered via PR #{pr.number} (`{short_sha}`, `{pr.head_ref}`).")
+    if closure_err is not None:
+        stamp.append_note(
+            bean_path,
+            f"PR #{pr.number} merged ({short_sha}); coverage ledger keeps bean open: {closure_err}",
+            ts,
+        )
+        return BeanUpdate(bean_id, "noted", bean_path)
+    suffix = "; coverage ledger verified." if intent_coverage.has_coverage_files(bean_id, root) else "."
+    set_resolution(bean_path, f"Delivered via PR #{pr.number} (`{short_sha}`, `{pr.head_ref}`){suffix}")
     stamp.set_status(bean_path, "completed", ts)
     return BeanUpdate(bean_id, "closed", bean_path)
 
