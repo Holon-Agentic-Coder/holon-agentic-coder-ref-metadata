@@ -15,7 +15,7 @@ BEAN_FILE_RE = re.compile(r"^holon-agentic-coder-ref-metadata-(\d{4})--(.+)\.md$
 INTENT_FILE_RE = re.compile(r"^intent-((?:\d{4}-)+)(.+)\.json$")
 
 
-WORKTREE_BEAN_RE = re.compile(r"(?:^|-)bean-(\d{4})(?:-|$)")
+WORKTREE_BEAN_RE = re.compile(r"(?:^|-)(?:bean|intent)-(\d{4})(?:-|$)")
 
 
 BRANCH_SLUG_RE = re.compile(r"^I-\d+-([^/]+)/")

@@ -2,18 +2,30 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import glob
 import os
 import re
+import subprocess
 import sys
+import tempfile
+from collections.abc import Generator
+from pathlib import Path
 from typing import Any
 
+import harness_lock
 from prioritise_beans_data import EXECUTIVE_SUMMARY_NARRATIVE as EXECUTIVE_SUMMARY_NARRATIVE
 from prioritise_beans_data import EXECUTIVE_SUMMARY_UPDATE as EXECUTIVE_SUMMARY_UPDATE
 from prioritise_beans_data import MILESTONES_HEADING as MILESTONES_HEADING
 from prioritise_beans_data import NEXT_EXECUTION_SEQUENCE as NEXT_EXECUTION_SEQUENCE
 from prioritise_beans_data import OUT_OF_AUDIT_SCOPE, OVERRIDES
 from prioritise_beans_document import generate_triage_document
+from prioritise_beans_live import (
+    build_recommendations,
+    collect_live_context,
+    scrub_stale_override_notes,
+    validate_narrative_references,
+)
 
 
 def _append_continuation(res: dict[str, Any], current_key: str, cont: str) -> str | None:
@@ -146,9 +158,11 @@ def _display_override(bean_num: str) -> dict[str, Any] | None:
 
 
 def _apply_display_fields(b: dict[str, Any]) -> None:
+    b["summary_notes"] = b.get("notes", "")
     ov = _display_override(b["bean_num"])
     if ov is None:
         b["priority_display"] = f"**{b['priority_level']}**"
+        b["from_override"] = False
         return
     b["title"] = ov.get("title", b["title"])
     b["priority_display"] = ov["priority"]
@@ -156,9 +170,10 @@ def _apply_display_fields(b: dict[str, Any]) -> None:
     b["sizing"] = ov["sizing"]
     b["domain"] = ov["domain"]
     b["notes"] = ov["notes"]
+    b["from_override"] = True
 
 
-def scan_beans(beans_dir: str) -> tuple[list[dict[str, Any]], dict[str, int]]:
+def scan_beans_with_statuses(beans_dir: str) -> tuple[list[dict[str, Any]], dict[str, int], dict[str, str]]:
     files = sorted(glob.glob(os.path.join(beans_dir, "holon-agentic-coder-ref-metadata-*.md")))
     total_tracked = 0
     completed_count = 0
@@ -166,6 +181,7 @@ def scan_beans(beans_dir: str) -> tuple[list[dict[str, Any]], dict[str, int]]:
     in_progress_count = 0
     draft_count = 0
     active_beans: list[dict[str, Any]] = []
+    statuses: dict[str, str] = {}
 
     for fpath in files:
         b = extract_bean_metadata(fpath)
@@ -173,6 +189,7 @@ def scan_beans(beans_dir: str) -> tuple[list[dict[str, Any]], dict[str, int]]:
             continue
         total_tracked += 1
         status = b["status"]
+        statuses[b["bean_num"]] = status
         if status in ("completed", "done"):
             completed_count += 1
             continue
@@ -214,29 +231,106 @@ def scan_beans(beans_dir: str) -> tuple[list[dict[str, Any]], dict[str, int]]:
         "in_progress": in_progress_count,
         "draft": draft_count,
     }
+    return active_beans, stats, statuses
+
+
+def scan_beans(beans_dir: str) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    active_beans, stats, _ = scan_beans_with_statuses(beans_dir)
     return active_beans, stats
 
 
-def main() -> int:
+@contextlib.contextmanager
+def _triage_write_lock(output_path: Path) -> Generator[None]:
+    parent = output_path.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with harness_lock.exclusive_lock(parent, "triage-matrix.lock", harness_lock.LOCK_TIMEOUT_SECONDS):
+            yield
+            return
+    except (subprocess.CalledProcessError, OSError):
+        with harness_lock.exclusive_file_lock(
+            output_path.with_suffix(".lock"), harness_lock.LOCK_TIMEOUT_SECONDS
+        ):
+            yield
+
+
+def _write_atomic(output_path: Path, content: str) -> None:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".triage-", suffix=".md.tmp", dir=output_path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(content)
+        os.replace(tmp_name, output_path)
+    except BaseException:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(tmp_name)
+        raise
+
+
+def _annotate_parked_beans(active_beans: list[dict[str, Any]], parked_flows: list[dict[str, str]]) -> None:
+    by_bean: dict[str, list[str]] = {}
+    for flow in parked_flows:
+        label = f"parked `{flow['slug']}` (blocked by {flow['blocked_by']})"
+        for raw_id in str(flow.get("beans") or "").split(","):
+            bnum = raw_id.strip()
+            if bnum and bnum != "—":
+                by_bean.setdefault(bnum, []).append(label)
+    for bean in active_beans:
+        tags = by_bean.get(bean["bean_num"])
+        if not tags:
+            continue
+        suffix = "; ".join(tags)
+        bean["notes"] = f"{bean['notes']}; {suffix}" if bean.get("notes") else suffix
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Triage and prioritise beans across the Holon ecosystem.")
     parser.add_argument("--beans-dir", default=".beans", help="Path to .beans/ directory")
     parser.add_argument("--output", help="Explicit output file path")
     parser.add_argument("--dry-run", action="store_true", help="Print output to stdout without writing to disk")
-    args = parser.parse_args()
+    parser.add_argument("--no-gh", action="store_true", help="Skip querying GitHub PRs via gh CLI")
+    args = parser.parse_args(argv)
 
-    active_beans, stats = scan_beans(args.beans_dir)
+    beans_dir = Path(args.beans_dir).resolve()
+    repo_root = beans_dir.parent
+    active_beans, stats, statuses = scan_beans_with_statuses(str(beans_dir))
+    live_context = collect_live_context(repo_root, no_gh=args.no_gh)
+    open_prs = live_context.get("open_prs")
+    open_pr_nums = (
+        {int(pr["number"]) for prs in open_prs.values() for pr in prs} if isinstance(open_prs, dict) else None
+    )
+    summary_notes = {b["bean_num"]: str(b.get("summary_notes") or "") for b in active_beans}
+    scrub_stale_override_notes(active_beans, open_pr_nums, summary_notes)
+    _annotate_parked_beans(active_beans, live_context.get("parked_flows") or [])
 
-    output_path = args.output or os.path.join(args.beans_dir, "bean-triage-prioritisation.md")
-    previous_checkpoint = read_previous_checkpoint(output_path)
-    doc = generate_triage_document(active_beans, stats, previous_checkpoint=previous_checkpoint)
+    recs = build_recommendations(active_beans, set(OUT_OF_AUDIT_SCOPE))
+    stale_errors = validate_narrative_references(
+        statuses,
+        open_pr_numbers=open_pr_nums,
+        narrative_lines=EXECUTIVE_SUMMARY_NARRATIVE,
+        next_sequence_lines=NEXT_EXECUTION_SEQUENCE,
+        recommended_lines=recs,
+    )
+    if stale_errors:
+        for err in stale_errors:
+            print(f"ERROR: stale triage narrative reference: {err}", file=sys.stderr)
+        return 1
+
+    output_path = Path(args.output) if args.output else beans_dir / "bean-triage-prioritisation.md"
+    previous_checkpoint = read_previous_checkpoint(str(output_path))
+    doc = generate_triage_document(
+        active_beans,
+        stats,
+        previous_checkpoint=previous_checkpoint,
+        live_context=live_context,
+    )
 
     if args.dry_run:
         print(doc)
         return 0
 
-    os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
-    with open(output_path, "w", encoding="utf-8") as f:
-        f.write(doc)
+    with _triage_write_lock(output_path):
+        _write_atomic(output_path, doc)
 
     if previous_checkpoint:
         print(f"Previous triage checkpoint: {previous_checkpoint}")

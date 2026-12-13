@@ -130,3 +130,17 @@ def _truncate(text: str, limit: int = 64) -> str:
 
 def _escape_cell(text: str) -> str:
     return " ".join(text.split()).replace("|", "\\|")
+
+
+def truncate_slug(slug: str, limit: int = 32) -> str:
+    if len(slug) <= limit:
+        return slug
+    head = slug[: limit + 1]
+    cut = head[:limit] if "-" not in head[1:] else head[: head.rindex("-")]
+    return cut[:limit].rstrip("-") or slug[:limit]
+
+
+def slug_aliases(slug: str, limit: int = 32) -> list[str]:
+    if not slug:
+        return []
+    return list(dict.fromkeys(alias for alias in (slug, truncate_slug(slug, limit), slug[:limit].rstrip("-")) if alias))

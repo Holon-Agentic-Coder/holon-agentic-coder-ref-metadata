@@ -137,6 +137,9 @@ Inside the background subagent, perform pre-flight verification:
    (`CF-0102`).
 4. **Verify Target Worktree**: Ensure `--target-worktree` is a dedicated `flow-<slug>` worktree (never the `main`
    worktree itself) that exists and is a clean git repository. Create it from `origin/main` first if it does not exist.
+   **Never edit, copy, or rewrite `todo/intent-*.json` files** inside a `holon-flow` driver subagent (never create
+   `todo/intent-modified-*` or `todo/intent-truncated-*` copies or alter `"slug"`), and **never add `intent-<id>-`
+   prefixes to `flow-<slug>` worktree names** (bean 0426).
 5. **Intent check (bean 0508, PR #348)**: with the target worktree at current `origin/main`, run
    `holon intent-check <intent_path> --target-worktree <target_worktree>`. Add each companion file it lists as missing
    to the intent's scope (files only, never directories), or record in the bean why not. Proposed companions and

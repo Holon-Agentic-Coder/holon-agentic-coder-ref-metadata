@@ -39,7 +39,7 @@ from bean_progress_row_index import (
     _worktree_title,
 )
 from bean_progress_stages import _derive_stage
-from bean_progress_timing import _truncate, branch_started, format_duration, root_slug_of
+from bean_progress_timing import _truncate, branch_started, format_duration, root_slug_of, slug_aliases
 
 
 def _worktree_row(index: _RowIndex, wt: WorktreeFlow) -> InFlightRow | None:
@@ -90,9 +90,10 @@ def _live_already_covered(index: _RowIndex, live: LiveFlowTree) -> bool:
         return True
     if not live.slug:
         return False
-    covering = index.wt_by_slug.get(live.slug)
-    if covering is not None and str(covering.path) in index.used_worktrees:
-        return True
+    for alias in slug_aliases(live.slug):
+        covering = index.wt_by_slug.get(alias)
+        if covering is not None and str(covering.path) in index.used_worktrees:
+            return True
     return index.is_slug_completed_only(live.slug)
 
 
@@ -232,12 +233,16 @@ def build_in_flight_rows(
     pr_state: Callable[[str, int], str | None] | None = None,
     closed_prs: list[PullRequestInfo] | None = None,
 ) -> list[InFlightRow]:
+    wt_by_slug: dict[str, WorktreeFlow] = {w.slug: w for w in worktrees}
+    for wt in worktrees:
+        for alias in slug_aliases(wt.slug):
+            wt_by_slug.setdefault(alias, wt)
     index = _RowIndex(
         beans=beans,
         prs=prs,
         closed_prs=closed_prs or [],
         live_by_key=live_by_key,
-        wt_by_slug={w.slug: w for w in worktrees},
+        wt_by_slug=wt_by_slug,
         now=now or datetime.now(UTC),
         pr_state=pr_state,
     )

@@ -290,12 +290,12 @@ def _run_install_steps(args: argparse.Namespace, targets: _InstallTargets, edita
         _install_tools(targets, editable, args.dry_run)
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Build Docker images and install latest holon and holon-coherence CLIs via uv tool install."
     )
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--all", action="store_true", default=True, help="Build and install both components (default)")
+    group.add_argument("--all", action="store_true", help="Build and install both components (default)")
     group.add_argument("--holon-only", action="store_true", help="Build and install holon-agentic-coder only")
     group.add_argument("--coherence-only", action="store_true", help="Build and install holon-coherence only")
 
@@ -308,8 +308,11 @@ def main() -> None:
     parser.add_argument("--no-sync", action="store_true", help="Skip git fetch/pull")
     parser.add_argument("--non-editable", action="store_true", help="Install standard wheels instead of editable mode")
     parser.add_argument("--dry-run", action="store_true", help="Print actions without modifying state")
+    return parser
 
-    args = parser.parse_args()
+
+def main() -> None:
+    args = build_parser().parse_args()
 
     script_dir = Path(__file__).resolve().parent
     workspace_root = script_dir.parents[3]

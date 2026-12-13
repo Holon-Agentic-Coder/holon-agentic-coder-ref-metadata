@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 
 from bean_progress_models import CHILD_RE, PullRequestInfo, WorktreeFlow
-from bean_progress_timing import _truncate
+from bean_progress_timing import _truncate, slug_aliases
 
 
 def _match_pr_for_unit(
@@ -17,10 +17,11 @@ def _match_pr_for_unit(
             if pr.head_ref_name == wt.execution_branch:
                 return pr
     if slug:
-        slug_re = re.compile(rf"^I-\d+-{re.escape(slug)}/")
-        for pr in prs:
-            if slug_re.match(pr.head_ref_name):
-                return pr
+        for alias in slug_aliases(slug):
+            slug_re = re.compile(rf"^I-\d+-{re.escape(alias)}/")
+            for pr in prs:
+                if slug_re.match(pr.head_ref_name):
+                    return pr
     for bnum in bean_nums:
         num_re = re.compile(rf"(?<!\d){bnum}(?!\d)")
         for pr in prs:

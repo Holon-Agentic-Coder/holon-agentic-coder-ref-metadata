@@ -15,6 +15,7 @@ from bean_progress_processes import (
     _parse_docker_flow_info,
     detect_session_owner,
 )
+from bean_progress_timing import slug_aliases
 
 AGENT_TOKENS = frozenset({"claude-agent", "antigravity-agent", "codex-agent"})
 
@@ -87,8 +88,11 @@ def _link_worktree(
 ) -> None:
     if facts.wt_path and facts.wt_path in wt_by_path:
         facts.slug = facts.slug or wt_by_path[facts.wt_path].slug
-    elif not facts.wt_path and facts.slug and facts.slug in wt_by_slug:
-        facts.wt_path = str(wt_by_slug[facts.slug].path)
+    elif not facts.wt_path and facts.slug:
+        for alias in slug_aliases(facts.slug):
+            if alias in wt_by_slug:
+                facts.wt_path = str(wt_by_slug[alias].path)
+                break
 
 
 def _live_flow_kind(
@@ -121,6 +125,9 @@ def match_live_flows(
     by_pid = {p.pid: p for p in processes}
     wt_by_path = {str(w.path): w for w in worktrees}
     wt_by_slug = {w.slug: w for w in worktrees}
+    for wt in worktrees:
+        for alias in slug_aliases(wt.slug):
+            wt_by_slug.setdefault(alias, wt)
     intent_by_name = {i.path.name: i for i in intents}
 
     flow_procs: dict[int, tuple[ProcessInfo, str]] = {}

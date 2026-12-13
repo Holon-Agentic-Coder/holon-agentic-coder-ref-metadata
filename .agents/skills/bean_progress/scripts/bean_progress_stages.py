@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from bean_progress_models import BRANCH_SLUG_RE, STAGE_LABELS, Blocker, LiveFlowTree, PullRequestInfo, WorktreeFlow
+from bean_progress_timing import slug_aliases
 from bean_progress_worktrees import _dict_field
 
 STAGE_CELL_LIMIT = 40
@@ -44,8 +45,12 @@ def _pull_request_blocker(
 def _open_flow_pr(slug: str | None, open_prs: list[PullRequestInfo]) -> PullRequestInfo | None:
     if not slug:
         return None
-    slug_re = re.compile(rf"^I-\d+-{re.escape(slug)}/")
-    return next((p for p in open_prs if slug_re.match(p.head_ref_name)), None)
+    for alias in slug_aliases(slug):
+        slug_re = re.compile(rf"^I-\d+-{re.escape(alias)}/")
+        found = next((p for p in open_prs if slug_re.match(p.head_ref_name)), None)
+        if found is not None:
+            return found
+    return None
 
 
 def _local_flow_blocker_name(flow_pr: PullRequestInfo | None, bean: str | None, slug: str | None, worktree: str) -> str:
@@ -136,15 +141,27 @@ def _stage_status(stage_results: dict[str, Any], stage: str) -> Any:
     return _dict_field(stage_results, stage).get("status")
 
 
+LIVE_ROLE_STAGES = {
+    "intent-creator": "Stage 1 (Intent)",
+    "intent": "Stage 1 (Intent)",
+    "planner": "Stage 2 (Plan)",
+    "plan": "Stage 2 (Plan)",
+    "executor": "Stage 3 (Executing)",
+    "conflict-resolver": "Stage 4 (Resolving conflict)",
+}
+
+
 def _live_stage(wt: WorktreeFlow | None, live: LiveFlowTree | None, blockers: list[Blocker] | None) -> str | None:
     if live is None:
         return None
-    if live.docker_role == "review-loop":
+    if live.docker_role in {"review-loop", "review"} or (
+        live.docker_role is None and (live.docker_resolve or live.docker_iteration is not None)
+    ):
         mode = "Resolve" if live.docker_resolve else "Review"
         iter_part = f" iter {live.docker_iteration}" if live.docker_iteration is not None else ""
         return f"Stage 4 ({mode}{iter_part})"
-    if live.docker_role == "executor":
-        return "Stage 3 (Executing)"
+    if live.docker_role in LIVE_ROLE_STAGES:
+        return LIVE_ROLE_STAGES[live.docker_role]
     if wt and wt.admission.get("state") == "blocked":
         return _blocked_stage(wt, blockers, live)
     return None
@@ -158,6 +175,8 @@ def _checkpoint_stage(wt: WorktreeFlow, live: LiveFlowTree | None, blockers: lis
     if wt.admission.get("state") == "blocked" and _stage_status(sr, "execute") != "success":
         return _blocked_stage(wt, blockers, live)
     if wt.current_stage == "review" and rev_status == "failed":
+        if live is not None and live.kind == "running":
+            return "Stage 4 (Review)"
         iter_part = f" iter {wt.review_iterations_done}" if wt.review_iterations_done else ""
         return f"Stage 4 (Halted{iter_part})"
     if wt.current_stage:

@@ -340,3 +340,19 @@ def test_install_coherence_skips_image_build_without_input_changes_and_force_ove
 
     install_coherence._build_coherence_image(clone, no_cache=False, dry_run=False, force=True)
     assert builds == [True]
+
+
+def test_install_holon_parser_all_flag_has_no_true_default_in_mutex_group() -> None:
+    parser = install_holon.build_parser()
+    holon_only = parser.parse_args(["--holon-only"])
+    assert holon_only.holon_only is True
+    assert holon_only.all is False
+    assert holon_only.coherence_only is False
+
+    coherence_only = parser.parse_args(["--coherence-only"])
+    assert coherence_only.coherence_only is True
+    assert coherence_only.all is False
+
+    default_args = parser.parse_args([])
+    assert default_args.holon_only is False
+    assert default_args.coherence_only is False

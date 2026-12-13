@@ -1,6 +1,9 @@
+import json
 from pathlib import Path
 
 import prioritise_beans
+import prioritise_beans_live
+import pytest
 
 
 def make_bean(beans_dir: Path, bean_num: str, frontmatter: str, body: str = "## Summary\n\nA bean.\n") -> Path:
@@ -145,3 +148,101 @@ class TestGenerateTriageDocument:
     def test_draft_beans_are_not_counted_as_todo(self) -> None:
         doc = prioritise_beans.generate_triage_document([], self._stats(23, 3, 2), timestamp_str="TS")
         assert "of which 3 are in progress, 18 are todo and 2 are draft" in doc
+
+    def test_live_context_and_parked_flows_render_without_completed_beans(self) -> None:
+        active = [
+            {
+                "bean_num": "9101",
+                "title": "Active item",
+                "status": "todo",
+                "priority_display": "**P0**",
+                "impact": "High",
+                "sizing": "S",
+                "domain": "Flow",
+                "notes": "Fix bug",
+            }
+        ]
+        live = {
+            "main_commits": {"holon-agentic-coder": "abc1234", "holon-coherence": "def5678"},
+            "open_prs": {"holon-agentic-coder": [{"number": 801}], "holon-coherence": []},
+            "parked_flows": [
+                {
+                    "repo": "holon-agentic-coder",
+                    "slug": "parked-demo",
+                    "beans": "9101",
+                    "blocked_by": "PR #801 (cli.py)",
+                }
+            ],
+        }
+        doc = prioritise_beans.generate_triage_document(
+            active,
+            self._stats(1, 0, 0),
+            timestamp_str="TS",
+            live_context=live,
+            out_of_scope_ids=set(),
+        )
+        assert "`holon-agentic-coder` at `abc1234`" in doc
+        assert "`holon-agentic-coder`: 1 open (#801)" in doc
+        assert "## Parked Flows" in doc
+        assert "| 9101 | holon-agentic-coder | `parked-demo` | PR #801 (cli.py) |" in doc
+        assert "9101" in doc.split("## Recommended Next Execution Sequence")[1]
+
+
+class TestStaleNarrativeValidationAndParkedScan:
+    def test_validate_narrative_references_rejects_completed_beans_and_closed_prs(self) -> None:
+        statuses = {"0333": "completed", "0400": "scrapped", "0900": "todo"}
+        errors = prioritise_beans_live.validate_narrative_references(
+            statuses,
+            open_pr_numbers={700},
+            narrative_lines=["PR #243 is open and READY."],
+            next_sequence_lines=["Recommend bean 0333 next."],
+            recommended_lines=["- `0400`: scrapped bean"],
+        )
+        assert any("0333" in e for e in errors)
+        assert any("0400" in e for e in errors)
+        assert any("#243" in e for e in errors)
+
+    def test_scrub_stale_override_notes_clears_merged_ready_pr_claim(self) -> None:
+        active = [
+            {
+                "bean_num": "0713",
+                "notes": "READY PR #670 (APPROVED 3/3)",
+                "from_override": True,
+            }
+        ]
+        prioritise_beans_live.scrub_stale_override_notes(active, {801}, {"0713": "Bean summary"})
+        assert active[0]["notes"] == "Bean summary"
+
+    def test_main_collects_parked_flows_and_fails_on_stale_narrative(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        beans_dir = tmp_path / ".beans"
+        beans_dir.mkdir()
+        make_bean(beans_dir, "0333", "title: Done bean\nstatus: completed\n")
+        make_bean(beans_dir, "0901", "title: Parked bean\nstatus: in-progress\n")
+
+        todo_dir = tmp_path / "todo"
+        todo_dir.mkdir()
+        (todo_dir / "intent-0901-parked-demo.json").write_text(
+            json.dumps({"slug": "parked-demo", "goal": "g", "scope": ["a.py"]}),
+            encoding="utf-8",
+        )
+        cp_dir = tmp_path / "apps" / "holon-agentic-coder" / "flow-parked-demo" / ".holon" / "flow"
+        cp_dir.mkdir(parents=True)
+        (cp_dir / "checkpoint-parked-demo.json").write_text(
+            json.dumps({"admission": {"state": "blocked", "blocked_by": [{"number": 802, "files": ["cli.py"]}]}}),
+            encoding="utf-8",
+        )
+
+        out = tmp_path / "triage.md"
+        rc = prioritise_beans.main(["--beans-dir", str(beans_dir), "--output", str(out), "--no-gh"])
+        assert rc == 0
+        text = out.read_text(encoding="utf-8")
+        assert "| 0901 | holon-agentic-coder | `parked-demo` | PR #802 (cli.py) |" in text
+        assert "parked `parked-demo` (blocked by PR #802 (cli.py))" in text
+        assert "0333" not in text.split("## Recommended Next Execution Sequence")[1]
+
+        monkeypatch.setattr(prioritise_beans, "EXECUTIVE_SUMMARY_NARRATIVE", ["Ready now: bean 0333"])
+        bad_rc = prioritise_beans.main(["--beans-dir", str(beans_dir), "--output", str(out), "--no-gh"])
+        assert bad_rc == 1
+        assert "0333" in capsys.readouterr().err

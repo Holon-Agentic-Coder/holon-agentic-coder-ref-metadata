@@ -167,11 +167,11 @@ skipped and why—when the merged range touches no image input (`--force` overri
 
 #### For `holon-agentic-coder` changes (or mixed batches):
 
-Run the automated installation orchestrator (pass `--holon-only` when only `holon-agentic-coder` merged, or default
-`--all` when both repositories merged in the batch):
+Run the automated installation orchestrator (pass `--holon-only --no-sync` when only `holon-agentic-coder` merged, or
+`--all --no-sync` when both repositories merged in the batch; Step 1 already synced `apps/<repo>/main`):
 
 ```bash
-python3 .agents/skills/install_holon/scripts/install_holon.py
+python3 .agents/skills/install_holon/scripts/install_holon.py --holon-only --no-sync
 ```
 
 This rebuilds all 8 sandboxed role images (`holon/base`, `holon/orchestrator`, `holon/agent-*`) and reinstalls `holon`
@@ -386,12 +386,11 @@ npx prettier --write .beans/bean-triage-prioritisation.md
 
 ### Step 6: Commit Harness State, Recommend & Backfill Next Task
 
-1. Stage and commit harness changes by explicit path (never `git add .beans/`, `git add .` or `git add -A`; other agents
-   may hold edits in the same tree):
+1. Commit and push harness changes strictly through `harness_commit.py` by explicit path (never `git add .beans/`,
+   `git add .`, `git add -A`, or manual `git add`/`git commit`; `harness_commit.py` takes `harness_lock`, enforces an
+   empty index, runs Prettier, validates staged blobs, commits, and pushes):
    ```bash
-   git add <each bean file closed this run> <any other harness file this run edited>
-   git commit -m "docs(post-merge): complete bean XXXX following PR #<N> merge"
-   git push origin <current_harness_branch>
+   uv run python .agents/scripts/harness_commit.py "docs(post-merge): complete bean XXXX following PR #<N> merge" <each bean file closed this run> <any other harness file this run edited>
    ```
 2. Derive next and resume recommendations from live PR, checkpoint, and container state (never from stale bean notes or
    state files alone):

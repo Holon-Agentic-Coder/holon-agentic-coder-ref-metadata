@@ -19,12 +19,18 @@ from bean_progress_models import (
 )
 from bean_progress_pr_match import _match_pr_for_unit, _split_prs, _split_stage
 from bean_progress_stages import _compact_stage, _derive_stage, resolve_blockers
+from bean_progress_timing import slug_aliases
 
 
 def _slug_lookup(index: dict[str, list[str]], slug: str) -> list[str]:
-    if slug in index:
-        return index[slug]
-    return index.get(VERSION_SUFFIX_RE.sub("", slug), [])
+    for cand in slug_aliases(slug):
+        if cand in index:
+            return index[cand]
+    for cand in slug_aliases(slug):
+        stripped = VERSION_SUFFIX_RE.sub("", cand)
+        if stripped in index:
+            return index[stripped]
+    return []
 
 
 @dataclass
@@ -52,6 +58,14 @@ class _RowIndex:
                 self.all_by_slug.setdefault(key, []).extend(intent.bean_nums)
                 if active_nums:
                     self.active_by_slug.setdefault(key, []).extend(active_nums)
+        for intent in intents:
+            active_nums = [n for n in intent.bean_nums if not self.is_closed(n)]
+            aliases = {alias for raw in (intent.slug, intent.file_slug) if raw for alias in slug_aliases(raw)}
+            for alias in aliases:
+                if alias not in self.all_by_slug:
+                    self.all_by_slug[alias] = list(intent.bean_nums)
+                    if active_nums:
+                        self.active_by_slug[alias] = list(active_nums)
 
     def active_beans_for(self, slug: str) -> list[str]:
         return list(_slug_lookup(self.active_by_slug, slug))
@@ -69,7 +83,10 @@ class _RowIndex:
     def resolve_live(self, wt: WorktreeFlow) -> LiveFlowTree | None:
         if str(wt.path) in self.live_by_key:
             return self.live_by_key[str(wt.path)]
-        return self.live_by_key.get(f"slug:{wt.slug}") if wt.slug else None
+        for alias in slug_aliases(wt.slug):
+            if (found := self.live_by_key.get(f"slug:{alias}")) is not None:
+                return found
+        return None
 
     def claim(self, cand_beans: list[str], pr: PullRequestInfo | None) -> None:
         if pr:

@@ -9,7 +9,9 @@ from prioritise_beans_data import (
     MILESTONES,
     MILESTONES_HEADING,
     NEXT_EXECUTION_SEQUENCE,
+    OUT_OF_AUDIT_SCOPE,
 )
+from prioritise_beans_live import build_recommendations, format_live_summary, format_parked_section
 
 MATRIX_HEADER: list[str] = [
     "---",
@@ -21,11 +23,30 @@ MATRIX_HEADER: list[str] = [
 ]
 
 
+def _summary_lead(previous_checkpoint: str | None, live_context: dict[str, Any] | None) -> list[str]:
+    live_lines = format_live_summary(live_context) if live_context else []
+    if live_lines:
+        return [*EXECUTIVE_SUMMARY_NARRATIVE, *live_lines] if EXECUTIVE_SUMMARY_NARRATIVE else live_lines
+    if EXECUTIVE_SUMMARY_NARRATIVE:
+        return list(EXECUTIVE_SUMMARY_NARRATIVE)
+    return [
+        f"Since the previous triage checkpoint on {previous_checkpoint}, the Holon ecosystem has progressed "
+        "through automated Holon flow cycles, multi-agent consensus review loops, and infrastructure hardening."
+        if previous_checkpoint
+        else (
+            "As of this checkpoint, the Holon ecosystem has progressed through automated Holon flow cycles, "
+            "multi-agent consensus review loops, and infrastructure hardening."
+        )
+    ]
+
+
 def generate_triage_document(
     active_beans: list[dict[str, Any]],
     stats: dict[str, int],
     timestamp_str: str | None = None,
     previous_checkpoint: str | None = None,
+    live_context: dict[str, Any] | None = None,
+    out_of_scope_ids: set[str] | None = None,
 ) -> str:
     total = stats["total_tracked"]
     completed = stats["completed"]
@@ -48,19 +69,8 @@ def generate_triage_document(
         "",
         "## Executive Summary",
         "",
+        *_summary_lead(previous_checkpoint, live_context),
     ]
-    if EXECUTIVE_SUMMARY_NARRATIVE:
-        lines.extend(EXECUTIVE_SUMMARY_NARRATIVE)
-    else:
-        lines.append(
-            f"Since the previous triage checkpoint on {previous_checkpoint}, the Holon ecosystem has progressed "
-            "through automated Holon flow cycles, multi-agent consensus review loops, and infrastructure hardening."
-            if previous_checkpoint
-            else (
-                "As of this checkpoint, the Holon ecosystem has progressed through automated Holon flow cycles, "
-                "multi-agent consensus review loops, and infrastructure hardening."
-            )
-        )
     lines.extend(
         [
             "",
@@ -84,6 +94,9 @@ def generate_triage_document(
             f"| {b['bean_num']} | {b['title']} | {b['domain']} | {b['notes']} |"
         )
         lines.append(row)
+
+    if live_context and "parked_flows" in live_context:
+        lines.extend(format_parked_section(live_context["parked_flows"]))
 
     lines.extend(
         [
@@ -121,7 +134,9 @@ def generate_triage_document(
             ]
         )
     else:
-        lines.extend(NEXT_EXECUTION_SEQUENCE)
+        scope_excluded = set(OUT_OF_AUDIT_SCOPE) if out_of_scope_ids is None else out_of_scope_ids
+        recs = build_recommendations(active_beans, scope_excluded) or list(NEXT_EXECUTION_SEQUENCE)
+        lines.extend(recs)
         lines.append("")
 
     return "\n".join(lines)

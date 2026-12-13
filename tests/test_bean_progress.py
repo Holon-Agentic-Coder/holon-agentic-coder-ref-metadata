@@ -689,3 +689,123 @@ class TestBlockedStage:
         ]
         other = bean_progress.InFlightRow(["0001"], "HAC", "t", "Not started", "—", "idle", "—", 3)
         assert other.as_dict()["blocked_by"] == []
+
+
+class TestLiveStageAndTruncatedSlugs:
+    def test_env_file_and_name_role_suppress_stale_halted_stage(self, tmp_path: Path) -> None:
+        wt_path = (tmp_path / "flow-review-live").resolve()
+        wt_path.mkdir()
+        env_file = tmp_path / "holon-env-123"
+        env_file.write_text("HOLON_ROLE=review-loop\n", encoding="utf-8")
+        wt = _wt(
+            tmp_path,
+            "flow-review-live",
+            "review-live",
+            current_stage="review",
+            review_iterations_done=2,
+            stage_results={"review": {"status": "failed", "error": "Autonomous review halted."}},
+        )
+        procs = [
+            bean_progress.ProcessInfo(
+                501,
+                1,
+                "05:00",
+                "Ss+",
+                f"python3 run_holon_flow.py --target-worktree {wt_path}",
+            ),
+            bean_progress.ProcessInfo(
+                502,
+                501,
+                "03:00",
+                "S+",
+                f"docker run --rm --env-file {env_file} --name holon-review-live-review-loop-r1-1 "
+                f"--label holon.flow.run=r1 -v {wt_path}:/home/holon/.holon-sandbox/workspace "
+                "holon/agent-antigravity antigravity-agent gemini-4-neon --iteration=3",
+            ),
+        ]
+        live = bean_progress.match_live_flows(procs, [wt], [])
+        tree = live[str(wt_path)]
+        assert tree.docker_role == "review-loop"
+        assert tree.docker_iteration == 3
+        assert bean_progress._derive_stage(wt, tree, True) == "Stage 4 (Review iter 3)"
+
+        no_docker_tree = bean_progress.LiveFlowTree(
+            501, "05:00", "running", "terminal", str(wt_path), "review-live", [], None, None, None, False, None
+        )
+        assert bean_progress._derive_stage(wt, no_docker_tree, True) == "Stage 4 (Review)"
+        assert bean_progress._derive_stage(wt, None, True) == "Stage 4 (Halted iter 2)"
+
+    def test_orchestrator_and_name_roles_detected(self, tmp_path: Path) -> None:
+        wt_path = (tmp_path / "flow-plan-live").resolve()
+        wt_path.mkdir()
+        wt = _wt(
+            tmp_path,
+            "flow-plan-live",
+            "plan-live",
+            current_stage="review",
+            review_iterations_done=1,
+            stage_results={"review": {"status": "failed"}},
+        )
+        procs = [
+            bean_progress.ProcessInfo(
+                601,
+                1,
+                "01:00",
+                "S+",
+                f"docker run --rm --name holon-plan-live-planner-r2-1 --label holon.flow.run=r2 "
+                f"-v {wt_path}:/home/holon/.holon-sandbox/workspace holon/agent-antigravity",
+            ),
+        ]
+        live = bean_progress.match_live_flows(procs, [wt], [])
+        assert bean_progress._derive_stage(wt, live[str(wt_path)], False) == "Stage 2 (Plan)"
+
+        orch_procs = [
+            bean_progress.ProcessInfo(
+                602,
+                1,
+                "00:30",
+                "S+",
+                f"docker run --rm --name holon-plan-live-intent-creator-r3-1 --label holon.flow.run=r3 "
+                f"-v {wt_path}:/home/holon/.holon-sandbox/workspace holon/orchestrator",
+            ),
+        ]
+        orch_live = bean_progress.match_live_flows(orch_procs, [wt], [])
+        assert bean_progress._derive_stage(wt, orch_live[str(wt_path)], False) == "Stage 1 (Intent)"
+
+    def test_truncated_slug_attributes_bean_worktree_pr_and_live(self, tmp_path: Path) -> None:
+        beans_dir = tmp_path / ".beans"
+        beans_dir.mkdir()
+        _make_bean(beans_dir, "0380", "budgets", "title: Module line budget\nstatus: in-progress\n")
+        _make_bean(beans_dir, "0393", "retry", "title: Preflight retry\nstatus: in-progress\n")
+        beans = bean_progress.scan_beans(beans_dir)
+
+        full_slug = "coherence-module-line-budget-all-packages"
+        truncated_slug = "coherence-module-line-budget-all"
+        intents = [
+            bean_progress.IntentMapping(
+                path=tmp_path / f"intent-0380-{full_slug}.json",
+                slug=full_slug,
+                bean_nums=["0380"],
+                file_slug=full_slug,
+            )
+        ]
+        wt_380 = _wt(tmp_path, f"flow-{truncated_slug}", truncated_slug, current_stage="review")
+        wt_393 = _wt(tmp_path, "flow-intent-0393-preflight-retry", "preflight-retry", current_stage="execute")
+        wt_393.embedded_bean_nums = ["0393"]
+        pr = _pr(55, f"I-1795521016-{truncated_slug}/P-1/E-1/_")
+        procs = [
+            bean_progress.ProcessInfo(
+                701,
+                1,
+                "02:00",
+                "Ss+",
+                f"python3 run_holon_flow.py todo/intent-0380-{full_slug}.json --model gemini-4-neon",
+            )
+        ]
+        live = bean_progress.match_live_flows(procs, [wt_380, wt_393], intents)
+        rows = bean_progress.build_in_flight_rows(beans, intents, [wt_380, wt_393], [pr], live, now=NOW)
+        by_bean = {tuple(r.bean_nums): r for r in rows}
+        assert ("0380",) in by_bean
+        assert "#55" in by_bean[("0380",)].pr_ci
+        assert by_bean[("0380",)].live is True
+        assert ("0393",) in by_bean
