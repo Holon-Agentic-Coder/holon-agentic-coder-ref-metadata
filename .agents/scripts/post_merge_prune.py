@@ -18,6 +18,7 @@ from post_merge_prune_intents import (  # noqa: E402
     FINISHED_PR_STATES,
     GITHUB_REMOTE,
     INTENT_SEGMENT,
+    SUPERSEDES_MARK,
     GhCli,
     Intent,
     PullSource,
@@ -27,6 +28,7 @@ from post_merge_prune_intents import (  # noqa: E402
     gather_intents,
     gh_repo_of,
     git_lines,
+    intent_prefix_of_pull,
     intent_segment,
     local_branches,
     merged_prefix,
@@ -50,6 +52,8 @@ __all__ = [
     "gh_repo_of",
     "git_lines",
     "intent_segment",
+    "SUPERSEDES_MARK",
+    "intent_prefix_of_pull",
     "local_branches",
     "merged_prefix",
     "origin_branches",
@@ -130,6 +134,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--todo-recent-hours", type=float, default=clean_workspace.DEFAULT_TODO_RECENT_HOURS)
     parser.add_argument("--force-delete-calibrated", action="store_true")
     parser.add_argument("--no-sweep", action="store_true")
+    parser.add_argument("--supersedes", type=int, action="append", default=None)
+    parser.add_argument("--close-superseded", action="store_true")
     return parser
 
 
@@ -236,13 +242,45 @@ def _handle_intent(
         prune_intent(repo, intent, args.backup_dir, preserved=preserved)
 
 
+def _pull_field(context: _PruneContext, number: int, field: str) -> str:
+    try:
+        return str(context.github.pull(number).get(field) or "")
+    except Exception:  # noqa: BLE001  # why: a superseded PR may be absent from the API entirely
+        return ""
+
+
+def _close_superseded(context: _PruneContext, number: int, superseded: list[int]) -> None:
+    for sup in superseded:
+        if _pull_field(context, sup, "state") != "OPEN":
+            continue
+        if context.args.dry_run:
+            print(f"would close superseded PR #{sup} (merged PR #{number})")
+            continue
+        context.github.close(sup, f"Superseded by merged PR #{number}")
+        print(f"CLOSED SUPERSEDED: #{sup} by #{number}")
+
+
+def _supersede_prefixes(context: _PruneContext, superseded: list[int]) -> list[str]:
+    prefixes: list[str] = []
+    for sup in superseded:
+        segment = intent_segment(_pull_field(context, sup, "headRefName"))
+        if segment:
+            prefixes.append(segment)
+    return prefixes
+
+
 def _handle_pr(context: _PruneContext, outcome: _PruneOutcome, number: int) -> None:
     prefix, problem = merged_prefix(context.github, number)
     if problem or prefix is None:
         print(f"REFUSED: {problem}")
         outcome.failed = True
         return
-    intents = gather_intents(context.repo, prefix)
+    body = _pull_field(context, number, "body")
+    superseded = sorted({*(context.args.supersedes or ()), *(int(match) for match in SUPERSEDES_MARK.findall(body))})
+    if superseded and context.args.close_superseded and _pull_field(context, number, "state") == "MERGED":
+        _close_superseded(context, number, superseded)
+        context.open_heads = context.github.open_head_refs()
+    intents = gather_intents(context.repo, prefix, _supersede_prefixes(context, superseded))
     reasons = [refusal(context.repo, intent, context.open_heads, context.processes) for intent in intents]
     if not any(reasons):
         outcome.pr_states[(context.repo_key, str(number))] = context.github.pull(number)["state"]

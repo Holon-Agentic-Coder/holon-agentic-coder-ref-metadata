@@ -34,12 +34,19 @@ class FakeGitHub:
     def __init__(self, pulls: dict[int, dict[str, str]], open_heads: Iterable[str] = ()) -> None:
         self.pulls = pulls
         self.open_heads = set(open_heads)
+        self.closed: list[int] = []
 
     def pull(self, number: int) -> dict[str, str]:
         return self.pulls[number]
 
     def open_head_refs(self) -> set[str]:
         return self.open_heads
+
+    def close(self, number: int, comment: str) -> None:
+        self.closed.append(number)
+        head = str(self.pulls[number].get("headRefName") or "")
+        segment = head.split("/", 1)[0] + "/" if "/" in head else head
+        self.open_heads = {ref for ref in self.open_heads if not ref.startswith(segment)}
 
 
 def git(*args: str, cwd: Path) -> str:
@@ -118,6 +125,56 @@ def test_an_earlier_attempt_is_bundled_before_it_is_deleted(repos: Repos) -> Non
     assert len(bundles) == 1
     heads = git("bundle", "list-heads", str(bundles[0]), cwd=repos["local"])
     assert f"refs/heads/{EARLIER}/P-91-M/_" in heads
+
+
+def test_a_body_supersedes_marker_closes_and_prunes_the_renamed_v2_attempt(
+    repos: Repos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    github = FakeGitHub(
+        {
+            7: {"state": "MERGED", "headRefName": HEAD_REF, "body": "Supersedes #90"},
+            90: {"state": "OPEN", "headRefName": f"{EARLIER}/P-91-M/_"},
+        },
+        open_heads=[f"{EARLIER}/P-91-M/_"],
+    )
+    assert run(repos, github, extra=("--close-superseded",)) == 0
+    out = capsys.readouterr().out
+    assert "CLOSED SUPERSEDED: #90 by #7" in out
+    assert github.closed == [90]
+    assert not set(EARLIER_BRANCHES) & local_branches(repos)
+    assert not set(EARLIER_BRANCHES) & origin_branches(repos)
+
+
+def test_the_supersedes_flag_matches_a_renamed_slug_without_a_body_marker(
+    repos: Repos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    github = FakeGitHub(
+        {
+            7: {"state": "MERGED", "headRefName": HEAD_REF, "body": ""},
+            90: {"state": "OPEN", "headRefName": f"{EARLIER}/P-91-M/_"},
+        },
+        open_heads=[f"{EARLIER}/P-91-M/_"],
+    )
+    assert run(repos, github, extra=("--supersedes", "90", "--close-superseded")) == 0
+    assert "CLOSED SUPERSEDED: #90 by #7" in capsys.readouterr().out
+    assert not set(EARLIER_BRANCHES) & local_branches(repos)
+
+
+def test_without_close_superseded_an_open_earlier_pr_still_refuses(
+    repos: Repos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    github = FakeGitHub(
+        {
+            7: {"state": "MERGED", "headRefName": HEAD_REF, "body": "Supersedes #90"},
+            90: {"state": "OPEN", "headRefName": f"{EARLIER}/P-91-M/_"},
+        },
+        open_heads=[f"{EARLIER}/P-91-M/_"],
+    )
+    assert run(repos, github) == 1
+    out = capsys.readouterr().out
+    assert "REFUSED" in out
+    assert github.closed == []
+    assert set(EARLIER_BRANCHES) <= local_branches(repos)
 
 
 def test_a_held_run_lock_refuses_the_intent_and_fails_closed(repos: Repos, capsys: pytest.CaptureFixture[str]) -> None:
