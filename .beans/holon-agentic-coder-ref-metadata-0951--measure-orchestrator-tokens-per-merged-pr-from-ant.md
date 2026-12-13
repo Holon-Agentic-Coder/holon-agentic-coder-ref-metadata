@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0951
 title: "Measure orchestrator_tokens_per_merged_pr from Antigravity transcripts in ecosystem_audit"
-status: todo
+status: completed
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - observability
   - tokens
 created_at: 2026-12-13T22:34:54Z
-updated_at: 2026-12-13T22:35:36Z
+updated_at: 2026-12-13T22:47:46Z
 ---
 
 ## Notes
@@ -26,14 +26,19 @@ HAC home: `apps/sandbox-executor/src/sandbox_executor/audit/` (next to `measure_
 
 ## Acceptance
 
-- [ ] `.agents/skills/ecosystem_audit/scripts/measure_agent_loop.py` aggregates Antigravity `transcript.jsonl`
+- [x] `.agents/skills/ecosystem_audit/scripts/measure_agent_loop.py` aggregates Antigravity `transcript.jsonl`
       conversation trees over the audit window and reports `orchestrator_tokens_per_merged_pr` (uncached input, cache
       read, output, and total turns) alongside `tokens_per_verified_merge`.
-- [ ] Breakdown splits orchestrator tokens by category (`coordinator`, `pollers`, `drafters`, `harness_workers`,
+- [x] Breakdown splits orchestrator tokens by category (`coordinator`, `pollers`, `drafters`, `harness_workers`,
       `post_merge`, `audits`, `flow_drivers`) and by model.
-- [ ] Missing or unreadable local transcript directories degrade cleanly to `NOT_MEASURED` without failing the audit.
-- [ ] Unit tests under `uv run pytest` cover tree aggregation, category classification, window filtering, and
+- [x] Missing or unreadable local transcript directories degrade cleanly to `NOT_MEASURED` without failing the audit.
+- [x] Unit tests under `uv run pytest` cover tree aggregation, category classification, window filtering, and
       `NOT_MEASURED` fallback.
-- [ ] Code is self-explaining: no docstrings and no comments except `# why:`.
+- [x] Code is self-explaining: no docstrings and no comments except `# why:`.
 
 ## Resolution
+
+Implemented `.agents/skills/ecosystem_audit/scripts/orchestrator_tokens.py` (242L) and wired it into
+`measure_agent_loop.py`, `ecosystem_audit.py`, `ecosystem_audit_aspects.py`, and `ecosystem_audit_report.py`. Added unit
+tests in `tests/test_orchestrator_tokens.py` covering conversation tree aggregation, window filtering, all 7 category
+classifications, model breakdown, `NOT_MEASURED` fallbacks, and CLI/audit integration.

@@ -130,6 +130,17 @@ def idle_slot_note(agent_loop: dict[str, Any]) -> str:
     )
 
 
+def orchestrator_tokens_note(agent_loop: dict[str, Any]) -> str:
+    orch = agent_loop.get("orchestrator_tokens") or {}
+    per_pr = orch.get("orchestrator_tokens_per_merged_pr")
+    if orch.get("status") != "MEASURED" or not isinstance(per_pr, dict):
+        return "orchestrator_tokens_per_pr=NOT_MEASURED"
+    return (
+        f"orchestrator_tokens_per_pr=in:{per_pr['input_tokens']}, cache:{per_pr['cache_read_tokens']}, "
+        f"out:{per_pr['output_tokens']}, turns:{per_pr['turns']}"
+    )
+
+
 def _tokens_label(kn: dict[str, Any]) -> str:
     tokens_med = kn.get("tokens_median")
     tokens_measured = int(kn.get("tokens_measured_count") or 0)
@@ -236,7 +247,8 @@ def build_aspect_summary(repo_result: dict[str, Any]) -> list[dict[str, str]]:
             f"hot_files={len(gh['hot_files'])}, {cal_note}, {size_cal_note}, {pass_note}, "
             f"{slow_improvement_note(al.get('slow_improvement_flags') or {})}"
         ),
-        f"{eff_note}; {tool_fail_note}; {slot_note}; {idle_slot_note(al)}; compaction_loss=NOT_MEASURED",
+        f"{eff_note}; {tool_fail_note}; {slot_note}; {idle_slot_note(al)}; "
+        f"{orchestrator_tokens_note(al)}; compaction_loss=NOT_MEASURED",
     ]
     return [
         {"aspect": title, "signals": signal, "target": f"{TARGET_SCORE}+ (advisory, not enforced)"}

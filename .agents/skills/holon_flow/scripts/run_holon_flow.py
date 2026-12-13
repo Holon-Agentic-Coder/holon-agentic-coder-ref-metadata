@@ -79,6 +79,7 @@ from flow_registry import (
 from flow_runs import record_flow_run
 from flow_state import find_live_branch_pr, write_running_state
 from flow_target import target_description, target_mismatch_refusal
+from flow_transient_recovery import DEFAULT_TRANSIENT_RETRY_CAP, attempt_transient_recovery
 from flow_worktree import clean_slug as sanitize_slug
 from flow_worktree import refresh_stale_flow_worktree
 from gh_retry import gh_error_tail, run_gh_with_retry
@@ -947,6 +948,7 @@ def run_flow(
     foreground: bool = False,
     detach: bool = False,
     exclusive_host_slot: bool = False,
+    transient_retry_cap: int = DEFAULT_TRANSIENT_RETRY_CAP,
 ) -> int:
     outcome = outcome if outcome is not None else {}
     outcome.setdefault("intent", str(intent_path))
@@ -1210,6 +1212,7 @@ def run_flow(
             hb_stack.enter_context(FlowHeartbeat(state_path, slug, outcome, target_worktree, log_warn))
         last_preflight_ok_at: float | None = None
         overlap_retry = False
+        transient_retries_used = 0
         while True:
             cmd = ["holon", "flow", str(effective_intent_path)]
             cmd.extend(["--target-worktree", str(target_worktree)])
@@ -1474,6 +1477,25 @@ def run_flow(
                     f"{OUTAGE_RETRY_EXIT_CODE} so the flow can relaunch {resume_hint} later."
                 )
                 return OUTAGE_RETRY_EXIT_CODE
+
+            if not dry_run and outcome.get("halt_kind") != "code":
+                with steps.step("transient-recovery"):
+                    recovery = attempt_transient_recovery(
+                        output,
+                        worktree=target_worktree,
+                        retries_used=transient_retries_used,
+                        retry_cap=transient_retry_cap,
+                        warn=log_warn,
+                        info=log_info,
+                    )
+                if recovery.should_retry and recovery.from_stage:
+                    transient_retries_used += 1
+                    outcome.setdefault("transient_recoveries", []).append(recovery.reason)
+                    current_from_stage = recovery.from_stage
+                    current_checkpoint = None
+                    overlap_retry = True
+                    log_warn(recovery.message)
+                    continue
 
             if quota_park := quota_park_of(read_checkpoint(target_worktree, slug)):
                 reset_raw = quota_park.get("reset_at")
@@ -1886,6 +1908,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Require an exclusive host slot (no other live engines) for timing measurements.",
     )
+    parser.add_argument(
+        "--transient-retry-cap",
+        type=int,
+        default=DEFAULT_TRANSIENT_RETRY_CAP,
+        help=f"Maximum transient Stage 4/CI auto-recoveries per run (default: {DEFAULT_TRANSIENT_RETRY_CAP}).",
+    )
     return parser
 
 
@@ -2002,6 +2030,7 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         foreground=bool(getattr(args, "foreground", False)),
         detach=bool(getattr(args, "detach", False)),
         exclusive_host_slot=bool(getattr(args, "exclusive_host_slot", False)),
+        transient_retry_cap=int(getattr(args, "transient_retry_cap", DEFAULT_TRANSIENT_RETRY_CAP)),
     )
     outcome["step_log"].close_open("stopped")
     outcome.setdefault("intent", str(args.intent))

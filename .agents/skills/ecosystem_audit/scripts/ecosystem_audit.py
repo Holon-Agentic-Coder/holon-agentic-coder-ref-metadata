@@ -20,6 +20,7 @@ from held_out_benchmark import (
 from held_out_history import collect_history
 from measure_agent_loop import measure_agent_loop
 from measure_codebase import measure_codebase
+from orchestrator_tokens import measure_orchestrator_tokens
 from slow_improvements import build_slow_improvement_flags, flag_slow_metrics, load_snapshots
 from verification_history import collect_verification_history
 from worktree import RepoTarget, build_repo_target, discover_repos, temporary_worktree
@@ -33,6 +34,7 @@ def audit_target(
     open_task_floor: dict[str, Any] | None = None,
     window_since: datetime | None = None,
     slot_cap: int | None = None,
+    brain_dir: Path | None = None,
 ) -> dict[str, Any]:
     with temporary_worktree(target.git_dir, target.commit_sha) as wt:
         codebase = measure_codebase(wt)
@@ -45,6 +47,7 @@ def audit_target(
             benchmark_entrypoint=benchmark_entrypoint,
             window_since=window_since,
             slot_cap=slot_cap,
+            brain_dir=brain_dir,
         )
     agent_loop["held_out_benchmark"].update(saturation_verdict(agent_loop["held_out_benchmark"], open_task_floor))
     repo_result: dict[str, Any] = {
@@ -96,6 +99,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--history-dir", type=Path, action="append", default=None)
     parser.add_argument("--open-task-floors", type=Path, default=None)
     parser.add_argument("--slot-cap", "--cap", dest="slot_cap", type=int, default=None)
+    parser.add_argument("--brain-dir", type=Path, default=None)
     return parser
 
 
@@ -211,9 +215,24 @@ def main(argv: list[str] | None = None) -> int:
             open_task_floor=open_task_floors.get(t.name),
             window_since=window_since,
             slot_cap=args.slot_cap,
+            brain_dir=args.brain_dir,
         )
         for t in targets
     ]
+    merged_counts = [
+        pr_tl["window_prs"]
+        for repo in repo_results
+        if isinstance(
+            (pr_tl := (repo["agent_loop"].get("slice_economics") or {}).get("pr_timeline") or {}).get("window_prs"),
+            int,
+        )
+    ]
+    total_merged_prs = sum(merged_counts) if merged_counts else None
+    orchestrator_tokens = measure_orchestrator_tokens(
+        brain_dir=args.brain_dir,
+        window_since=window_since,
+        merged_prs=total_merged_prs,
+    )
 
     report: dict[str, Any] = {
         "schema_version": 1,
@@ -221,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         "audit_window": {"since": window_since.strftime("%Y-%m-%dT%H:%M:%SZ"), "source": window_source},
         "target_score": TARGET_SCORE,
         "target_enforced": False,
+        "orchestrator_tokens": orchestrator_tokens,
         "repos": repo_results,
     }
 

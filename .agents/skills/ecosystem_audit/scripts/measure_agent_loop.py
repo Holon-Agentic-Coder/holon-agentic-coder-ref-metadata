@@ -21,6 +21,7 @@ from measure_agent_loop_knowledge import inspect_holon_knowledge
 from measure_agent_loop_ledger import measure_tool_call_telemetry as measure_tool_call_telemetry
 from measure_agent_loop_ledger import read_jsonl
 from measure_slice_economics import measure_slice_economics, origin_repo
+from orchestrator_tokens import measure_orchestrator_tokens
 from slow_improvements import build_slow_improvement_flags, flag_slow_beans
 
 _GUARDRAIL_KEYWORDS = ("module_budgets.json", ".github/workflows/", "scripts/check_")
@@ -137,6 +138,16 @@ def _ci_not_measured(ci_verification: dict[str, Any]) -> dict[str, str]:
     return gaps
 
 
+def _orchestrator_tokens_for_slice(
+    slice_economics: dict[str, Any],
+    brain_dir: Path | None,
+    window_since: datetime | None,
+) -> dict[str, Any]:
+    window_prs_raw = (slice_economics.get("pr_timeline") or {}).get("window_prs")
+    merged_prs = int(window_prs_raw) if isinstance(window_prs_raw, int) else None
+    return measure_orchestrator_tokens(brain_dir=brain_dir, window_since=window_since, merged_prs=merged_prs)
+
+
 def measure_agent_loop(
     worktree: Path,
     git_dir: Path,
@@ -148,6 +159,7 @@ def measure_agent_loop(
     window_since: datetime | None = None,
     gh_runner: GhRunner = run_gh,
     slot_cap: int | None = None,
+    brain_dir: Path | None = None,
 ) -> dict[str, Any]:
     knowledge = inspect_holon_knowledge(worktree, window_since=window_since)
     git_history = inspect_git_history(git_dir, commit_sha, window=window)
@@ -156,6 +168,7 @@ def measure_agent_loop(
     slice_economics = measure_slice_economics(worktree, git_dir, harness_root, window_since=window_since)
     slot_utilisation = slot_utilisation_metrics(harness_root, window_since, cap=slot_cap)
     ci_verification = measure_ci_verification(origin_repo(git_dir), run_limit=window, runner=gh_runner)
+    orchestrator_tokens = _orchestrator_tokens_for_slice(slice_economics, brain_dir, window_since)
     has_harness = harness_root is not None and (harness_root / ".subagent").is_dir()
     slow_flags = build_slow_improvement_flags(
         flag_slow_beans(worktree, git_dir, harness_root), [], measured=has_harness
@@ -188,6 +201,10 @@ def measure_agent_loop(
         )
     if held_out["status"] != "MEASURED":
         not_measured[PASS_AT_ONE_METRIC] = f"NOT_MEASURED: {held_out['reason']}"
+    if orchestrator_tokens.get("status") != "MEASURED":
+        not_measured["orchestrator_tokens_per_merged_pr"] = (
+            f"NOT_MEASURED: {orchestrator_tokens.get('reason', 'unavailable')}"
+        )
 
     return {
         "knowledge": knowledge,
@@ -197,6 +214,7 @@ def measure_agent_loop(
         "slice_economics": slice_economics,
         "slot_utilisation": slot_utilisation,
         "ci_verification": ci_verification,
+        "orchestrator_tokens": orchestrator_tokens,
         "slow_improvement_flags": slow_flags,
         "not_measured": not_measured,
     }

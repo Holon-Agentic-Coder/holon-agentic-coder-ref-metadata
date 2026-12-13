@@ -114,6 +114,17 @@ def _idle_slot_hours_cell(repo: dict[str, Any]) -> str:
     return f"{su['idle_slot_hours']}/{su['total_slot_hours']} ({su['idle_share_pct']}%)"
 
 
+def _orchestrator_tokens_cell(repo: dict[str, Any]) -> str:
+    orch = repo["agent_loop"].get("orchestrator_tokens") or {}
+    per_pr = orch.get("orchestrator_tokens_per_merged_pr")
+    if orch.get("status") != "MEASURED" or not isinstance(per_pr, dict):
+        return "NOT_MEASURED"
+    return (
+        f"in:{per_pr['input_tokens']} cache:{per_pr['cache_read_tokens']} "
+        f"out:{per_pr['output_tokens']} ({per_pr['turns']}t)"
+    )
+
+
 def _render_slow_improvement_flags(repos: list[dict[str, Any]]) -> list[str]:
     entries: list[str] = []
     for repo in repos:
@@ -210,6 +221,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         ("Patch-to-verdict latency (median)", _patch_to_verdict_cell),
         ("Slow improvements (>2 attempts, small increments)", _slow_improvements_cell),
         ("Idle slot-hours (window)", _idle_slot_hours_cell),
+        ("Orchestrator tokens / merged PR", _orchestrator_tokens_cell),
         ("Tool-call failure rate (measured/total executions)", tool_call_failure_cell),
         (
             "Reverts in window",
