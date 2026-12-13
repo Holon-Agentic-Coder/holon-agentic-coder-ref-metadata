@@ -10,7 +10,7 @@ tags:
   - hygiene
   - holon-agentic-coder
 created_at: 2026-11-23T09:30:00Z
-updated_at: 2026-12-13T20:12:36Z
+updated_at: 2026-12-13T21:19:47Z
 ---
 
 ## Rule (maintainer, 2026-11-23)
@@ -70,6 +70,9 @@ re-export, or are empty.
   remains for final slice. pr_readiness.py 626 --record: READY (head 46b41df0, consensus APPROVED on a12a1130, 18/18 CI
   SUCCESS, calibrate=success).
 - 2026-12-13T20:12:36Z: Launched hac-flow-init-no-logic on pi-agent / Qwen4-35B-A3B-oQ4e-mtp (3 files, 0 overlap).
+- 2026-12-13T21:19:47Z: HAC PR #808 (hac-flow-init-no-logic, head 807c24a2) READY: 3/3 APPROVED iter 1, calibrated
+  (Predicted EV 38.14 / Actual 27.17), 18/18 CI green, MERGEABLE/CLEAN, certified in 6-PR HAC batch #802 #803 #804 #806
+  #807 #808 on origin/main 08bafd21.
 
 ## Acceptance Criteria
 

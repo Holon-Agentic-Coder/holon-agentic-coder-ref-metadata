@@ -12,7 +12,7 @@ tags:
   - stage-5
   - ledger
 created_at: 2026-12-10T05:31:39Z
-updated_at: 2026-12-10T11:50:21Z
+updated_at: 2026-12-13T21:19:47Z
 ---
 
 ## Notes
@@ -71,6 +71,8 @@ flow/review/consensus_withdrawal.py, flow/calibrate_sync.py, flow/review/merged_
   calibrate boundary: _PRE_SYNC_BOUNDARIES is only {FLOW_START, STAGE_START}, so a SyncBoundary.CALIBRATE target sync
   does not commit pending engine ledger rows first (the run-exit commit in restore_starting_branch runs after it). Main
   CI on 1b54be0b: Test - Unit still queued at 11:49Z; engine rebuild not yet run. Bean stays in-progress.
+- 2026-12-13T21:19:47Z: Launched hac-commit-pending-ledger-rows on pi-agent / Qwen4-35B-A3B-oQ4e-mtp (3 files, 0
+  overlap).
 
 ## Acceptance
 
