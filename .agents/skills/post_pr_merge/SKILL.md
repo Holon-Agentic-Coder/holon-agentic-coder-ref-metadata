@@ -261,7 +261,7 @@ The squash merge leaves the flow's own branches behind. Delete them with the pru
 repository, one `--pr` each:
 
 ```bash
-uv run python .agents/scripts/post_merge_prune.py --repo apps/<repo> --pr <N> [--pr <M> ...] [--no-sweep] [--dry-run]
+uv run python .agents/scripts/post_merge_prune.py --repo apps/<repo> --pr <N> [--pr <M> ...] [--supersedes <S> ...] --close-superseded [--no-sweep] [--dry-run]
 ```
 
 Pass `--no-sweep` whenever any other flow, driver or audit is live in the workspace (the usual case): the run then
@@ -271,10 +271,16 @@ also switches off the scoped cleanup. The workspace-wide sweep belongs to the `c
 
 For each `MERGED`/`CLOSED` PR it takes the `I-<ts>-<slug>/` prefix from the head ref and, scoped strictly to that
 prefix, removes the intent's worktrees and `flow-<slug>`, then deletes its `_`, `P-.../_`, `E-.../_` and `calibrated`
-branches locally and on origin. Earlier attempts of the same bean (the same slug with or without a `-vN` suffix and an
-older intent timestamp) are bundled to `todo/stale-worktree-backups/` first and then deleted the same way. It refuses an
-intent held by a live `holon-flow-run-<slug>.lock` `flock`, a live flow process, a parked or active checkpoint, or an
-open PR, and leaves it in place. It finishes with `fetch --prune` and re-lists local refs, origin heads and worktrees.
+branches locally and on origin. Earlier attempts — matched by `base_slug` (same slug with or without a `-vN` suffix and
+an older intent timestamp), `--supersedes <S>`, `Supersedes #S` / `--supersedes` in the PR body, checkpoint
+`superseded_pull_requests`, or `<!-- holon-pr-superseded-by:#<M> -->` on an open PR, including renamed `-v2` slugs — are
+bundled to `todo/stale-worktree-backups/` first and then deleted the same way. Because Step 1 already verified the
+superseding PR is `MERGED`, `--close-superseded` closes confirmed superseded open PRs via
+`gh pr close <S> --comment "Superseded by merged PR #<M>"` (never `gh pr merge`) before bundling and pruning them. It
+refuses an intent held by a live `holon-flow-run-<slug>.lock` `flock`, a live flow process, a parked or active
+checkpoint, or an unclosed open PR, and leaves it in place; an unclosed superseded-attempt open PR does not block
+pruning the merged PR's own branches or running `clean_transients`. It finishes with `fetch --prune` and re-lists local
+refs, origin heads and worktrees.
 
 After the branches, the same run cleans the harness `todo/` and `.subagent/` for every PR whose intents were not refused
 (maintainer, 2026-12-05; bean 0756), through the guarded cleanup in `clean_workspace.py`:

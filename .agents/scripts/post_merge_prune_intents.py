@@ -44,7 +44,37 @@ class GhCli:
 
     def pull(self, number: int) -> dict[str, Any]:
         out = subprocess.run(
-            ["gh", "pr", "view", str(number), "--repo", self.gh_repo, "--json", "state,headRefName"],
+            [
+                "gh",
+                "pr",
+                "view",
+                str(number),
+                "--repo",
+                self.gh_repo,
+                "--json",
+                "number,state,headRefName,body,comments",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return json.loads(out.stdout)
+
+    def open_pulls(self) -> list[dict[str, Any]]:
+        out = subprocess.run(
+            [
+                "gh",
+                "pr",
+                "list",
+                "--repo",
+                self.gh_repo,
+                "--state",
+                "open",
+                "--limit",
+                "500",
+                "--json",
+                "number,headRefName,body,comments",
+            ],
             capture_output=True,
             text=True,
             check=True,
@@ -52,13 +82,15 @@ class GhCli:
         return json.loads(out.stdout)
 
     def open_head_refs(self) -> set[str]:
-        out = subprocess.run(
-            ["gh", "pr", "list", "--repo", self.gh_repo, "--state", "open", "--limit", "500", "--json", "headRefName"],
+        return {str(pull["headRefName"]) for pull in self.open_pulls() if pull.get("headRefName")}
+
+    def close_pull(self, number: int, comment: str) -> None:
+        subprocess.run(
+            ["gh", "pr", "close", str(number), "--repo", self.gh_repo, "--comment", comment],
             capture_output=True,
             text=True,
             check=True,
         )
-        return {pull["headRefName"] for pull in json.loads(out.stdout)}
 
 
 def git_lines(repo: Path | str, *args: str) -> list[str]:
@@ -155,7 +187,7 @@ def _attach_branches_and_worktrees(repo: Path | str, intent: Intent, locals_: li
     ]
 
 
-def refusal(repo: Path | str, intent: Intent, open_heads: set[str], processes: list[str]) -> str | None:
+def local_refusal(repo: Path | str, intent: Intent, processes: list[str]) -> str | None:
     slugs = clean_workspace._expand_slugs({intent.slug})
     lock_dir = common_dir(repo)
     places = intent.worktrees or [lock_dir / intent.flow_branch]
@@ -171,26 +203,34 @@ def refusal(repo: Path | str, intent: Intent, open_heads: set[str], processes: l
     for place in intent.worktrees:
         if clean_workspace._has_active_or_parked_checkpoint(place, pr_state="MERGED"):
             return f"parked or active checkpoint in {place}"
+    return None
+
+
+def refusal(repo: Path | str, intent: Intent, open_heads: set[str], processes: list[str]) -> str | None:
+    reason = local_refusal(repo, intent, processes)
+    if reason is not None:
+        return reason
     open_refs = sorted(ref for ref in open_heads if ref.startswith(intent.prefix))
     if open_refs:
         return f"open pull request on {open_refs[0]}"
     return None
 
 
-def backup(repo: Path | str, intent: Intent, backup_dir: Path) -> Path:
+def backup(repo: Path | str, intent: Intent, backup_dir: Path) -> Path | None:
     backup_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     bundle = backup_dir / f"{intent.slug}-{intent.timestamp}-{stamp}.bundle"
     refs = [f"refs/heads/{b}" for b in intent.local] + [
         f"refs/remotes/origin/{b}" for b in intent.remote if b not in intent.local
     ]
-    git(repo, "bundle", "create", str(bundle), *refs, check=True)
+    if refs:
+        git(repo, "bundle", "create", str(bundle), *refs, check=True)
     for place in intent.worktrees:
         patch = git(place, "diff", "HEAD", check=False).stdout
         untracked = git(place, "ls-files", "--others", "--exclude-standard", check=False).stdout
         if patch or untracked:
             (backup_dir / f"{intent.slug}-{place.name}-{stamp}.patch").write_text(patch + untracked)
-    return bundle
+    return bundle if refs else None
 
 
 def _resolve_ref(repo: Path | str, *candidates: str) -> str | None:
@@ -236,11 +276,14 @@ def unmerged_calibrated_branches(repo: Path | str, intent: Intent) -> set[str]:
     return preserved
 
 
-def merged_prefix(github: PullSource, number: int) -> tuple[str | None, str | None]:
-    pull = github.pull(number)
+def merged_prefix_for_pull(pull: dict[str, Any], number: int) -> tuple[str | None, str | None]:
     if pull["state"] not in FINISHED_PR_STATES:
         return None, f"PR #{number} is {pull['state']}, not MERGED/CLOSED"
     prefix = intent_segment(pull["headRefName"])
     if not prefix or not INTENT_SEGMENT.match(prefix.rstrip("/")):
         return None, f"PR #{number} head {pull['headRefName']!r} is not a flow intent branch"
     return prefix, None
+
+
+def merged_prefix(github: PullSource, number: int) -> tuple[str | None, str | None]:
+    return merged_prefix_for_pull(github.pull(number), number)
