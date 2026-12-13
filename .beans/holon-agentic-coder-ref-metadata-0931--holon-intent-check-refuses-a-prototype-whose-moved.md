@@ -5,7 +5,7 @@ status: in-progress
 type: feature
 priority: high
 created_at: 2026-12-10T17:54:32Z
-updated_at: 2026-12-10T23:52:49Z
+updated_at: 2026-12-13T11:23:57Z
 ---
 
 Engine side of coordinator failure CF-0207 (HAC intent 0746). `holon intent-check` should refuse an intent whose
@@ -40,6 +40,8 @@ still references it through the old module, the way the harness launch gate now 
   classes and constants); removed names refused even with a full-path assumption, re-exported ones waivable by full path
   with a Waived warning. Suite 15109 passed on ef7281bb0, lint green, launch_readiness exit 0 no overlap. EV 40,
   P(clean) 0.82. Not launched.
+- 2026-12-13T11:23:57Z: Stale draft PR #796 closed as superseded; new flow epoch I-1797160750 relaunched
+  2026-12-13T11:26Z and running
 
 ## Acceptance
 

@@ -5,7 +5,7 @@ status: in-progress
 type: bug
 priority: high
 created_at: 2026-12-10T23:36:16Z
-updated_at: 2026-12-11T00:07:15Z
+updated_at: 2026-12-13T11:23:57Z
 ---
 
 ## Notes
@@ -26,6 +26,8 @@ HAC home: the plan-stage touch-set check (the check that compares the plan's `##
   it (pinned by test); resume re-adopts and re-checks (end-to-end test). Prototype
   todo/prototype-hac-plan-touch-set-dir.patch on HAC main 9b0af6de5: full suite 15102 passed, 10 skipped, 0 failed; lint
   exit 0. launch_readiness --bean 0938 exit 0, no Refused, no overlap. EV 40, P(clean) 0.88. Not launched.
+- 2026-12-13T11:23:57Z: PR #799 CI-green, consensus APPROVED 3/3, READY-TO-MERGE comment posted; state OPEN awaiting
+  maintainer merge
 
 ## Acceptance
 

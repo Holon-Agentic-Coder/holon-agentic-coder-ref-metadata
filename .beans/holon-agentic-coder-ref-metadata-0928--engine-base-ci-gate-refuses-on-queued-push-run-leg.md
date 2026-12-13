@@ -9,7 +9,7 @@ tags:
   - ci
   - holon-agentic-coder
 created_at: 2026-12-10T15:34:20Z
-updated_at: 2026-12-12T14:02:04Z
+updated_at: 2026-12-13T11:23:57Z
 ---
 
 ## Notes
@@ -79,6 +79,8 @@ the move with bean 0887).
   mistaken resume worktree flow-hac-base-ci-gate-queue-green (epoch I-1797079855, halted execute) stays until the 4c
   two-hour window passes at ~15:00Z, then bundle+delete; bean stays in-progress until acceptance item 3 (0 Stage 2
   pending halts) is observable in the next audit window
+- 2026-12-13T11:23:57Z: Post-merge run for PR #789 completed 2026-12-12 (PR #73 merged); bean stays in-progress until
+  acceptance item 3 (0 Stage-2 halts) is observable in the next audit window
 
 ## Acceptance
 
