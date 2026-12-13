@@ -5,10 +5,14 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-12T00:48:50Z
-updated_at: 2026-12-12T03:44:32Z
+updated_at: 2026-12-13T13:41:56Z
 ---
 
 ## Notes
+
+- 2026-12-13T13:41:56Z: Audit 2026-12-13T13:37:52Z (CF-0213): two resumed flows (0931, 0936) failed Stage 1 at
+  2026-12-12T12:15:24Z with exit 125 because ~/.holon/sessions/antigravity/{log,cache,brain,conversations} were absent
+  after cleanup.
 
 ## Acceptance
 

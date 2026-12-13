@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-10T22:25:23Z
-updated_at: 2026-12-11T00:22:13Z
+updated_at: 2026-12-13T13:41:56Z
 ---
 
 ## Notes
@@ -90,6 +90,10 @@ HAC home: the lint and typecheck tasks, CI workflow and typing ratchet tests of 
   no overlap, no Refused. Intent todo/intent-0933-coh-ty-beside-mypy-v2.json, prototype
   todo/prototype-coh-ty-beside-mypy-v2.patch, coverage todo/intent-coverage-0933-coh-ty-beside-mypy-v2.json. Not
   launched.
+- 2026-12-13T13:41:56Z: Audit 2026-12-13T13:37:52Z: HAC #793 merged (f31c0f20); COH PR #184 unmergeable due to CF-0216
+  trailers; COH PR #185 (coh-ty-beside-mypy-v3) open and approved/calibrated; HAC intent-0933 re-ran unnecessarily on
+  2026-12-13T11:18:54Z (693.7 s wasted, tracked in bean 0943); ecosystem_audit.py still reports typecheckers=[mypy] for
+  both HAC and harness.
 
 ## Acceptance
 

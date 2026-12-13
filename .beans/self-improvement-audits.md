@@ -5,6 +5,48 @@ first.
 
 ## Entries
 
+### 2026-12-13T13:42:31Z — Session-Start Audit (`holon-agentic-coder` + `holon-coherence` + harness)
+
+- **Trigger:** session start (`2026-12-13` UTC). Since the `2026-12-10T23:21:52Z` entry, HAC `#790`–`#795`,
+  `#798`–`#800` and COH `#182`, `#183` merged (11; `todo/ecosystem-audit-report-2026-12-12T14-03-06Z.json` / untracked
+  report also captured `HAC 16b391166`). Measured at `HAC #800` (`ea2e94202`), `COH #183` (`d568ad7d9`), and
+  `harness HEAD` (`7f3578e99`). Last merged at this entry: `HAC #800`, `COH #183`. The count of five restarts here.
+- **Evidence weighed:**
+  `ecosystem_audit.py --repo apps/holon-agentic-coder --repo apps/holon-coherence --repo . --baseline todo/ecosystem-baseline-hac.json --out-dir docs --snapshot-dir todo`
+  (`todo/ecosystem-audit-report-2026-12-13T13-37-52Z.json`); window flow logs since `2026-12-10T23:07:00Z`,
+  `.subagent/flow_runs.jsonl`, `todo/slot-keeper.log`, `todo/slot-queue.json`; `gh` PR and merge-queue timelines;
+  `.agents/scripts/slot_keeper.py` & `slot_keeper_holds.py`, HAC `attribution_check.py` & `review_ensemble.py`;
+  `CF-0209`–`CF-0218`.
+- **Headline:** `0935` (`#794` / `#182` `macos-group-head-only`) cut HAC merge-queue wait from `69.6 min` to
+  **`9.8 min`** median across `#793`–`#795`, `#798`–`#800` (`0` ejections; COH `7.4 min`). Meanwhile `slot_keeper` lost
+  ~40+ slot-hours across `CF-0217`/`CF-0218` (~18h crash), a live cross-repo PR overlap bug (COH `#185` blocking HAC
+  `0933` across 30 passes, ~4 slot-hours idle), and re-launching already-merged `0928` (`545.6 s`) and `0933`
+  (`693.7 s`). Three Stage 4 local-reviewer blips burned ~27 min on `0938` (`CF-0215`), and `attribution_check.py`
+  failed to catch `Co-authored-by: Holon ...` on COH `#184` (`CF-0216`).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-13T13-37-52Z.md](../docs/ecosystem-audit-report-2026-12-13T13-37-52Z.md).
+  - HAC mean **9.15** (`+0.02`): Modularity `+0.1` (`>350L` `10 -> 9`, stale overrides `13 -> 14`), Clean code `+0.1`
+    (`ty` blocking in `#793`), Resilience `-0.1`, Security `-0.1`, Loop `+0.2` (`queue_min` `9.5` / `9.8` post-`#794`).
+  - Coherence mean **9.32** (=): Architecture `-0.1` (`unimported` `0 -> 2`), Loop `+0.1` (`queue_min` `7.4`).
+  - Harness mean **7.89** (`-0.04`): Resilience `-0.1`, Loop `-0.3` (`slot_keeper` outage & cross-repo overlap).
+- **Slice economics:** EV per slot-hour HAC `35.884` (normalised `0.630`; was `35.482`), COH `2.746` (normalised
+  `1.659`; was `2.974`). Halt rate HAC `0.397` (wrapper `0.341`, ledger `0.154`), COH `0.308` (wrapper `0.215`, ledger
+  `0.108`). Merge-queue median post-`#794` HAC `9.8 min` (`0` ejections), COH `7.4 min`.
+- **Timing summary (since `2026-12-10T23:07:00Z`; count / median / longest):** pre-flight `27 / 16.0s / 45.8s`; S1 ok
+  `20 / 15.8s / 50.8s`; S2 ok `19 / 218.0s / 792.2s`; S3 ok `11 / 915.4s / 2094.4s`, failed `7 / 128.8s / 438.7s`; S4
+  approved `9 / 862.9s / 1759.7s`, failed `4 / 689.2s / 915.9s`; S5 calibrate `9 / 170.0s / 224.2s`; CI wait
+  `12 / 98.1s / 162.0s`; verify `9 / 3.8s / 4.3s`.
+- **Beans created:**
+  - `0943` (high): `slot_keeper` scopes open-PR overlap by target repository and skips fulfilled or `own_pr` queue
+    entries (HAC home `launcher/admission` + `holon status`).
+  - `0944` (high): Stage 3 `attribution_check.py` enforces all forbidden trailer prefixes and fails closed before push
+    (`CF-0216`).
+  - `0945` (high): `review_ensemble.py` retries a single failed reviewer on transient provider or tool errors before
+    halting Stage 4 (`CF-0215`).
+- **Beans extended:** `0886` (Dec 12–13 idle slots), `0941` (`CF-0213` exit 125), `0933` (`#793` merged, `ty` audit
+  detector), `0636` (pending fragments `1,359 / 351`), `0537` (stale overrides `14`), `0883` (queue wait `9.8 min` /
+  `7.4 min`), `0887` (`CF-0209..CF-0218` + `0943`–`0945` HAC homes).
+
 ### 2026-12-10T23:21:52Z — Fifth-Merge Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
 - **Trigger:** fifth merge. Since the `15:35:57Z` entry, HAC `#783`, `#785`, `#786`, `#787`, `#788`, `#789` and COH

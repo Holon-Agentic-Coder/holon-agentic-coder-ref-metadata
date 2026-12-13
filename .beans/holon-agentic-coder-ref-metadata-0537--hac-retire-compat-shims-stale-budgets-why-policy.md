@@ -10,7 +10,7 @@ tags:
   - clean-code
   - testing
 created_at: 2026-11-26T13:35:00Z
-updated_at: 2026-12-10T15:35:00Z
+updated_at: 2026-12-13T13:41:56Z
 ---
 
 ## Problem
@@ -83,3 +83,5 @@ explanations from subtle safety/platform invariants.
   tests/test_flow_export_map.py), so unimported modules went 0 to 1.
 - 2026-12-10T15:35:00Z: Audit 2026-12-10T15:28:42Z: HAC stale budget overrides rose from 11 to 13 (Coherence fell from 6
   to 5); files over 350 lines fell from 12 to 10.
+- 2026-12-13T13:41:56Z: Audit 2026-12-13T13:37:52Z: HAC stale budget overrides rose from 13 to 14 after #792 shrank
+  preflight.py (548 -> 342L); orphaned override calibration.py and unimported flow/review/workspace.py remain.

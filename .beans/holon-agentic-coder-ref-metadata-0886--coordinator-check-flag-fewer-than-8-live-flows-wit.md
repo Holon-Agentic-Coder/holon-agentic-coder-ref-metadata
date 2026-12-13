@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: high
 created_at: 2026-12-10T00:13:22Z
-updated_at: 2026-12-10T23:20:22Z
+updated_at: 2026-12-13T13:41:56Z
 ---
 
 ## Notes
@@ -43,6 +43,10 @@ updated_at: 2026-12-10T23:20:22Z
   coordinator-failure ledger has no row for these gaps (CF-0207 and CF-0208 only). Up from 35% (15:28Z audit) and 22%
   (07:06Z). Repeat of CF-0182 / CF-0194 class; the check this bean asks for would have flagged the 2 h 7 min gap. HAC
   home: holon status (with 0887).
+- 2026-12-13T13:41:56Z: Audit 2026-12-13T13:37:52Z (docs/ecosystem-audit-report-2026-12-13T13-37-52Z.md): Dec 12-13 idle
+  capacity losses from CF-0217 (slot-keeper died 2026-12-12T13:59Z on gh timeout, ~18h x 2 slots idle), CF-0218 (queue
+  schema mismatch), and 2026-12-13T11:38:47Z-13:35:41Z (30 consecutive keeper passes live=0 cap=2 while 0933 was held on
+  cross-repo COH PR #185 overlap, logged as bean 0943).
 
 ## Acceptance
 
