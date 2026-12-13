@@ -133,7 +133,7 @@ def measure_agent_loop(
     benchmark_entrypoint: BenchmarkEntrypoint | None = None,
     window_since: datetime | None = None,
 ) -> dict[str, Any]:
-    knowledge = inspect_holon_knowledge(worktree)
+    knowledge = inspect_holon_knowledge(worktree, window_since=window_since)
     git_history = inspect_git_history(git_dir, commit_sha, window=window)
     harness = inspect_harness_ledger(harness_root)
     held_out = measure_held_out_pass_at_1(worktree, commit_sha, benchmark_runner, benchmark_entrypoint)

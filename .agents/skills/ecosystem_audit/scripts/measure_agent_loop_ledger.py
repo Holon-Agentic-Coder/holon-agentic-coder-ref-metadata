@@ -1,20 +1,53 @@
 from __future__ import annotations
 
 import json
+import re
 import statistics
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+_FRACTIONAL_SECONDS_RE = re.compile(r"T\d{2}:\d{2}:\d{2}\.(\d+)")
+_INTENT_BRANCH_RE = re.compile(r"(I-[^/]+)")
+_INTENT_TEXT_FIELDS = (
+    "intent_branch",
+    "branch",
+    "plan_branch",
+    "execution_branch",
+    "target",
+    "parent_action_id",
+    "calibration_report_path",
+)
 
-def _parse_iso_ts(value: Any) -> datetime | None:
+
+def _ts_step_microseconds(value: str) -> int:
+    match = _FRACTIONAL_SECONDS_RE.search(value)
+    if not match:
+        return 1_000_000
+    return 10 ** (6 - min(len(match.group(1)), 6))
+
+
+def _normalize_utc(ts: datetime) -> datetime:
+    return ts.replace(tzinfo=UTC) if ts.tzinfo is None else ts.astimezone(UTC)
+
+
+def _parse_iso_ts_with_step(value: Any) -> tuple[datetime, int] | None:
     if not isinstance(value, str) or not value:
         return None
     normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
     try:
-        return datetime.fromisoformat(normalized)
+        parsed = datetime.fromisoformat(normalized)
     except ValueError:
         return None
+    return _normalize_utc(parsed), _ts_step_microseconds(value)
+
+
+def _truncate_to_step(ts: datetime, step_us: int) -> datetime:
+    if step_us <= 1:
+        return ts
+    if step_us >= 1_000_000:
+        return ts.replace(microsecond=0)
+    return ts.replace(microsecond=(ts.microsecond // step_us) * step_us)
 
 
 def read_jsonl(path: Path) -> tuple[list[dict[str, Any]], int]:
@@ -48,16 +81,79 @@ def mean_or_none(values: list[float]) -> float | None:
     return round(float(statistics.fmean(values)), 3)
 
 
-def count_chronological_violations(rows: list[dict[str, Any]]) -> int:
+def _direct_intent_key(row: dict[str, Any]) -> str | None:
+    intent_id = row.get("intent_id")
+    if isinstance(intent_id, str) and intent_id:
+        return intent_id
+    row_id = row.get("id")
+    if isinstance(row_id, str) and row_id.startswith("I-"):
+        return row_id
+    for field in _INTENT_TEXT_FIELDS:
+        value = row.get(field)
+        if not isinstance(value, str) or not value:
+            continue
+        match = _INTENT_BRANCH_RE.search(value)
+        if match:
+            return match.group(1)
+    return None
+
+
+def _build_execution_intent_map(rows: list[dict[str, Any]]) -> dict[str, str]:
+    exec_to_intent: dict[str, str] = {}
+    for row in rows:
+        execution_id = row.get("execution_id")
+        if not isinstance(execution_id, str) or not execution_id:
+            continue
+        intent = _direct_intent_key(row)
+        if intent is not None:
+            exec_to_intent[execution_id] = intent
+    return exec_to_intent
+
+
+def _row_group_key(row: dict[str, Any], exec_to_intent: dict[str, str]) -> str:
+    direct = _direct_intent_key(row)
+    if direct is not None:
+        return direct
+    execution_id = row.get("execution_id")
+    if isinstance(execution_id, str) and execution_id:
+        return exec_to_intent.get(execution_id, execution_id)
+    return ""
+
+
+def count_raw_chronological_violations(rows: list[dict[str, Any]]) -> int:
     violations = 0
     prev: datetime | None = None
     for row in rows:
-        ts = _parse_iso_ts(row.get("created_at"))
-        if ts is None:
+        parsed = _parse_iso_ts_with_step(row.get("created_at"))
+        if parsed is None:
             continue
+        ts, _ = parsed
         if prev is not None and ts < prev:
             violations += 1
         prev = ts
+    return violations
+
+
+def count_chronological_violations(rows: list[dict[str, Any]], *, since: datetime | None = None) -> int:
+    exec_to_intent = _build_execution_intent_map(rows)
+    since_utc = _normalize_utc(since) if since is not None else None
+    violations = 0
+    prev_by_group: dict[str, tuple[datetime, int]] = {}
+    for row in rows:
+        parsed = _parse_iso_ts_with_step(row.get("created_at"))
+        if parsed is None:
+            continue
+        ts, step = parsed
+        if since_utc is not None and ts < since_utc:
+            continue
+        group = _row_group_key(row, exec_to_intent)
+        prev = prev_by_group.get(group)
+        if prev is not None:
+            prev_ts, prev_step = prev
+            common_step = max(step, prev_step)
+            if _truncate_to_step(ts, common_step) < _truncate_to_step(prev_ts, common_step):
+                violations += 1
+        prev_by_group[group] = (ts, step)
     return violations
 
 

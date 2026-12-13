@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-10T22:25:23Z
-updated_at: 2026-12-13T13:55:03Z
+updated_at: 2026-12-13T14:13:55Z
 ---
 
 ## Notes
@@ -96,6 +96,10 @@ HAC home: the lint and typecheck tasks, CI workflow and typing ratchet tests of 
   both HAC and harness.
 - 2026-12-13T13:55:03Z: PR #185 (753b608a) merged; TY PIN OK across harness, HAC, Coherence; only later mypy-retirement
   slices remain (bean 0933 kept open until mypy is fully removed).
+- 2026-12-13T14:13:55Z: ecosystem_audit now detects ty in measure_codebase_supply_chain.py (_TY_TOOL_RE matching
+  [tool.ty] and word-bounded ty invocations while ignoring .ty_cache); verified static_typecheckers_configured=['mypy',
+  'ty'] across holon-agentic-coder, holon-coherence, and holon-agentic-coder-ref-metadata (unit tests in
+  tests/test_ecosystem_audit.py).
 
 ## Acceptance
 

@@ -119,6 +119,7 @@ def build_aspect_summary(repo_result: dict[str, Any]) -> list[dict[str, str]]:
     )
     ledger_note = (
         f"extra_stores={len(kn['extra_ledger_stores'])}, chrono_bad={kn['chronological_violations']}, "
+        f"chrono_hist={kn.get('chronological_violations_historical', 0)}, "
         f"pending={kn['pending_fragment_files']}f/{kn['pending_fragment_rows']}r, "
         f"kb={kn['kb_files']}, wisdom={kn['wisdom_files']}"
         if kn.get("present")

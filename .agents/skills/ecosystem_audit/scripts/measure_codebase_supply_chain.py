@@ -16,6 +16,8 @@ _MYPY_TOOL_RE = re.compile(r"\[tool\.mypy\b|(?<![\w.-])mypy(?![\w-])")
 
 _PYRIGHT_TOOL_RE = re.compile(r"\[tool\.(?:based)?pyright\b|(?<![\w.-])(?:based)?pyright(?![\w-])")
 
+_TY_TOOL_RE = re.compile(r"\[tool\.ty\b|(?<![\w.-])ty(?![\w-])")
+
 
 def _scan_dockerfile(path: Path, relpath: str) -> list[dict[str, Any]]:
     unpinned: list[dict[str, Any]] = []
@@ -42,6 +44,8 @@ def _typecheckers_named_in(text: str) -> set[str]:
         found.add("mypy")
     if _PYRIGHT_TOOL_RE.search(text):
         found.add("pyright")
+    if _TY_TOOL_RE.search(text):
+        found.add("ty")
     return found
 
 
