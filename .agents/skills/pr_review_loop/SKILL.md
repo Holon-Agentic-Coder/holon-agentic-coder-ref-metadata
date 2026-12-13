@@ -349,9 +349,11 @@ resolution step is executed in a dedicated, fresh subagent**.
     interactive session, the main agent MUST NOT execute the loop inline. Running the multi-iteration loop directly in
     the main interactive thread hijacks the user's conversation across dozens of subagent wakeups. Instead, the main
     agent immediately delegates the entire loop lifecycle to a dedicated background **PR Review Loop Orchestrator**
-    subagent (`invoke_subagent` with `TypeName: "self"`, `Model: "inherit"`, `Role: "#<N> - review loop orchestrator"`,
-    named per [subagents.md, "Subagent names"](../../subagents.md#subagent-names)) and immediately returns control to
-    the user (see [Step 0](#step-0-entrypoint-delegation--spawn-the-background-loop-orchestrator-subagent) and
+    subagent via the matching recipe from
+    [subagents.md Dispatch Recipes](../../subagents.md#dispatch-recipes-per-runtime) (in AGY: `invoke_subagent` with
+    `TypeName: "self"`, `Model: "inherit"`, `Role: "#<N> - review loop orchestrator"`, named per
+    [subagents.md, "Subagent names"](../../subagents.md#subagent-names)) and immediately returns control to the user
+    (see [Step 0](#step-0-entrypoint-delegation--spawn-the-background-loop-orchestrator-subagent) and
     [`.agents/coordination.md`](../../coordination.md)).
 
 ---
@@ -387,9 +389,9 @@ Before executing any loop setup or iteration steps, evaluate the **Re-Entrancy G
      In runtimes without a subagent tool (Codex, pi, any CLI-only agent), the equivalent is a background one-shot
      print-mode child per the [pi child sessions recipe](../../subagents.md#pi-child-sessions-and-other-cli-only-agents)
      carrying the same `Prompt` text (for pi:
-     `timeout <budget_s> pi -p --model <model> --provider <provider> "<prompt>" </dev/null`, launched detached so the
-     parent stays responsive); a background flow orchestrator executing Stage 4 already passes the re-entrancy guard and
-     skips this spawn entirely.
+     `timeout <budget_s> pi -p --model <model> --provider <provider> --session-dir <session_dir> "<prompt>" </dev/null`,
+     launched detached so the parent stays responsive); a background flow orchestrator executing Stage 4 already passes
+     the re-entrancy guard and skips this spawn entirely.
 
   3. The spawned `#<N> - review loop orchestrator` subagent owns the entire loop lifecycle across all phases and
      iterations:
@@ -442,8 +444,9 @@ Before launching the new dry-run code review pass on Iteration 1:
 
 1. Check for pre-existing review comments on the target PR (`gh pr view <pr> --json reviews`).
 2. If actionable review comments exist from human reviewers or previous review passes:
-   - Spawn a resolver subagent (in AGY via `invoke_subagent` with `TypeName: "self"`, or native child agent delegation)
-     to execute `pr-review-resolver` on `<pr_url_or_number>`.
+   - Spawn a resolver subagent using the matching recipe from
+     [subagents.md Dispatch Recipes](../../subagents.md#dispatch-recipes-per-runtime) (in AGY via `invoke_subagent` with
+     `TypeName: "self"`, or native child agent delegation) to execute `pr-review-resolver` on `<pr_url_or_number>`.
    - The resolver will critically evaluate each comment for diff grounding, technical accuracy, actionability, and
      scope.
    - If any comment is verified to be true and valid, apply the fix, commit

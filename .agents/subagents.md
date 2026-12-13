@@ -44,17 +44,19 @@ time; on hosted runtimes they may run concurrently.
 | Antigravity (AGY)         | `invoke_subagent` tool     | `invoke_subagent` with `TypeName: "self"` (write-capable) or `"research"` (read-only), `Model: "inherit"`, and the `#<PR> - <what>` role; completion arrives via reactive wakeup, never poll. |
 | Claude Code               | Task/Agent tool            | One Task per child with `subagent_type` set to a write-capable agent, the brief as the prompt, and the `#<PR> - <what>` name; completion on tool return.                                      |
 | Codex                     | `codex exec` child process | `timeout <budget_s> codex exec --full-auto "<brief>"` from the worktree root; completion on process exit.                                                                                     |
-| pi and any CLI-only agent | print-mode one-shot child  | `timeout <budget_s> pi -p --model <model> --provider <provider> "<brief>"` (see below).                                                                                                       |
+| pi and any CLI-only agent | print-mode one-shot child  | `timeout <budget_s> pi -p --model <model> --provider <provider> --session-dir <session_dir> "<brief>"` (see below).                                                                           |
 
 ### pi child sessions (and other CLI-only agents)
 
 Runtimes without a subagent tool spawn children as one-shot print-mode processes:
 
 ```bash
-timeout <budget_s> pi -p --model <model> --provider <provider> "<brief>" </dev/null
+timeout <budget_s> pi -p --model <model> --provider <provider> --session-dir <session_dir> "<brief>" </dev/null
 ```
 
 - Each invocation is a fresh context: never pass a prior child's output into the next child's prompt.
+- Isolate each child's session directory with `--session-dir <session_dir>` (for example `/tmp/pi-child-<id>`) so child
+  runs never collide on default session state.
 - Pin `--model` and `--provider` to the same endpoint the orchestrator uses; on a local backend that means serial
   dispatch only.
 - Wrap every child in `timeout` with a budget from the brief; a timeout is an infrastructure event handled by

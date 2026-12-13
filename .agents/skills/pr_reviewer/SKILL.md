@@ -104,8 +104,8 @@ subagents or isolated subagent contexts):
        names.
      - **In Codex, pi, or any CLI-only agent**: Spawn 3 isolated child sessions as one-shot print-mode processes per the
        [pi child sessions recipe](../../subagents.md#pi-child-sessions-and-other-cli-only-agents)
-       (`timeout <budget_s> pi -p --model <model> --provider <provider> "<brief>" </dev/null`), serially on a local
-       runtime.
+       (`timeout <budget_s> pi -p --model <model> --provider <provider> --session-dir <session_dir> "<brief>" </dev/null`),
+       serially on a local runtime.
    - Each reviewer subagent receives the PR Title, Description, Code Diff, and system prompt from
      `.agents/prompts/pr_review_prompt.md`, along with any user-rejected recommendations or constraints retrieved from
      the ledger.
