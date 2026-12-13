@@ -1,14 +1,14 @@
 ---
 # holon-agentic-coder-ref-metadata-0651
 title: "Killed flow wrapper takes holon flow down on a closed pipe and orphans its container"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
   - holon-agentic-coder
   - flow
 created_at: 2026-12-01T03:45:52Z
-updated_at: 2026-12-01T03:45:52Z
+updated_at: 2026-12-13T15:05:07Z
 ---
 
 ## Problem
@@ -33,16 +33,29 @@ container or resumes the flow, so the slot idles until an operator notices.
 
 ## Acceptance Criteria
 
-- Killing the wrapper with `SIGTERM` mid-stage does not end `holon flow` on a closed pipe: the flow either keeps running
-  with its output in its own log file, or exits cleanly after writing a resumable checkpoint.
-- After a wrapper or flow death no stage container of that run is left running: it is stopped on shutdown or reaped by
-  the next launch or resume for the same flow.
-- A relaunch after the kill resumes from the checkpointed stage rather than starting from Stage 1.
-- Hermetic tests under `uv run pytest` cover closed-pipe output, signal-driven clean shutdown with checkpoint, and
-  orphaned-container reaping.
+- [x] Killing the wrapper with `SIGTERM` mid-stage does not end `holon flow` on a closed pipe: the flow either keeps
+      running with its output in its own log file, or exits cleanly after writing a resumable checkpoint.
+- [x] After a wrapper or flow death no stage container of that run is left running: it is stopped on shutdown or reaped
+      by the next launch or resume for the same flow.
+- [x] A relaunch after the kill resumes from the checkpointed stage rather than starting from Stage 1.
+- [x] Hermetic tests under `uv run pytest` cover closed-pipe output, signal-driven clean shutdown with checkpoint, and
+      orphaned-container reaping.
 
 ## Notes
 
 - Related: Beans `0630` (self-recovery umbrella), `0480` (wrapper ends on a pre-flight outage), `0424`.
 
 ## Resolution
+
+- Added `.agents/skills/holon_flow/scripts/flow_process.py` (`execute_flow_process`, `execution_hooks`) so `holon flow`
+  runs in a separate session with file-backed stdout/stderr (`todo/flow-<slug>.engine.log` or a temporary log file)
+  tailed by the wrapper rather than a pipe, preventing `SIGPIPE` on wrapper death, while `TimestampedLogTee` disables
+  echoing on broken parent stdout pipes.
+- Added `.agents/skills/holon_flow/scripts/flow_recovery.py` (`save_interrupted_checkpoint`,
+  `interrupted_checkpoint_for_launch`, `record_active_run_id`, `reap_orphaned_containers`) and wired it into
+  `.agents/skills/holon_flow/scripts/run_holon_flow.py` so `SIGTERM`/`SIGINT` cleanly terminates the child, saves an
+  interrupted resumable checkpoint, reaps `holon.flow.run` containers for that run (on shutdown and on next launch or
+  resume), and auto-resumes interrupted checkpoints on relaunch.
+- Added hermetic tests in `tests/test_flow_process_lifecycle.py`; verified with
+  `uv run pytest tests/test_flow_*.py tests/test_launch_readiness*.py tests/test_make_brief.py tests/test_resume_preflight.py`
+  (`374 passed`).

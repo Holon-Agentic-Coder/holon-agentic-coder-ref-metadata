@@ -1,0 +1,245 @@
+import io
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+FLOW_SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
+if str(FLOW_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(FLOW_SCRIPTS))
+
+import flow_recovery  # noqa: E402
+import run_holon_flow as rhf  # noqa: E402
+
+
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout
+
+
+def _make_worktree(tmp_path: Path, slug: str = "demo") -> Path:
+    wt = tmp_path / f"flow-{slug}"
+    wt.mkdir(parents=True)
+    _git(wt, "init", "-q", "-b", "main")
+    return wt
+
+
+def test_killed_wrapper_does_not_end_child_on_closed_pipe_and_preserves_engine_log(tmp_path: Path) -> None:
+    engine_log = tmp_path / "flow-demo.engine.log"
+    marker = tmp_path / "child-done.txt"
+    pid_file = tmp_path / "child.pid"
+    child_code = (
+        "import pathlib, time\n"
+        f"pathlib.Path({str(pid_file)!r}).write_text(str(__import__('os').getpid()))\n"
+        "print('STAGE 1 started', flush=True)\n"
+        "time.sleep(0.5)\n"
+        "print('STILL ALIVE AFTER WRAPPER DEATH', flush=True)\n"
+        f"pathlib.Path({str(marker)!r}).write_text('ok')\n"
+    )
+    wrapper_code = (
+        f"import pathlib, sys; sys.path.insert(0, {str(FLOW_SCRIPTS)!r})\n"
+        "import flow_process\n"
+        f"flow_process.execute_flow_process([sys.executable, '-c', {child_code!r}], "
+        f"engine_log=pathlib.Path({str(engine_log)!r}))\n"
+    )
+    proc = subprocess.Popen(
+        [sys.executable, "-c", wrapper_code],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    deadline = time.monotonic() + 10.0
+    while time.monotonic() < deadline and not pid_file.is_file():
+        time.sleep(0.05)
+    assert pid_file.is_file()
+    child_pid = int(pid_file.read_text())
+    try:
+        proc.kill()
+        proc.wait(timeout=5)
+        finish_by = time.monotonic() + 10.0
+        while time.monotonic() < finish_by and not marker.is_file():
+            time.sleep(0.05)
+        assert marker.is_file()
+        text = engine_log.read_text(encoding="utf-8")
+        assert "STAGE 1 started" in text
+        assert "STILL ALIVE AFTER WRAPPER DEATH" in text
+    finally:
+        if not flow_recovery.is_pid_dead(child_pid):
+            os.kill(child_pid, signal.SIGKILL)
+
+
+def test_broken_parent_stdout_pipe_disables_tee_echo_without_crashing(tmp_path: Path) -> None:
+    log_path = tmp_path / "flow.log"
+
+    class BrokenPipeStream(io.StringIO):
+        def write(self, _text: str) -> int:
+            raise BrokenPipeError("pipe closed")
+
+        def flush(self) -> None:
+            raise BrokenPipeError("pipe closed")
+
+    with log_path.open("w", encoding="utf-8") as handle:
+        tee = rhf.TimestampedLogTee(BrokenPipeStream(), handle, echo=True)
+        tee.write("first line\n")
+        tee.flush()
+        tee.write("second line\n")
+        tee.drain()
+    content = log_path.read_text(encoding="utf-8")
+    assert "first line" in content and "second line" in content
+
+
+def test_sigterm_mid_stage_saves_interrupted_checkpoint_reaps_and_relaunch_resumes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wt = _make_worktree(tmp_path, "sigdemo")
+    intent = tmp_path / "intent.json"
+    intent.write_text(json.dumps({"slug": "sigdemo", "goal": "g", "scope": ["a.py"]}), encoding="utf-8")
+    (wt / "a.py").write_text("x = 1\n", encoding="utf-8")
+
+    common_dir = wt / ".git"
+    lock_file = common_dir / "holon-flow-run-sigdemo.lock"
+    docker_calls: list[list[str]] = []
+
+    def fake_docker(args: list[str]) -> subprocess.CompletedProcess[str]:
+        docker_calls.append(args)
+        if args[:2] == ["ps", "-aq"]:
+            return subprocess.CompletedProcess(args, 0, stdout="cid-orphan-1\n", stderr="")
+        return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(flow_recovery, "_default_docker", fake_docker)
+    monkeypatch.setattr(rhf, "base_ci_refusal", lambda *a, **k: None)
+    monkeypatch.setattr(rhf, "launch_refusal", lambda *a, **k: None)
+    monkeypatch.setattr(rhf, "run_prerequisites_check", lambda _w: None)
+    monkeypatch.setattr(rhf, "build_flow_env", lambda _a: {})
+    monkeypatch.setattr(rhf, "verify_pr_and_calibration", lambda *a, **k: {"ok": True, "problems": []})
+
+    child_started = tmp_path / "started.flag"
+    child_script = (
+        "import json, os, pathlib, signal, sys, time\n"
+        "signal.signal(signal.SIGTERM, lambda s, f: sys.exit(143))\n"
+        f"pathlib.Path({str(lock_file)!r}).write_text(json.dumps("
+        "{'pid': os.getpid(), 'host': __import__('socket').gethostname(), "
+        "'started_at': '2026-12-01T00:00:00Z', 'slug': 'sigdemo', "
+        f"'worktree': {str(wt)!r}, 'run_id': 'run-sig-1'}}))\n"
+        "print('[2026-12-01T00:00:01Z] --> [Flow Engine] Entering stage: INTENT', flush=True)\n"
+        "print('[2026-12-01T00:00:02Z] <-- [Flow Engine] Exited stage: INTENT (status=success)', flush=True)\n"
+        "print('[2026-12-01T00:00:03Z] --> [Flow Engine] Entering stage: PLAN', flush=True)\n"
+        f"pathlib.Path({str(child_started)!r}).write_text('ready')\n"
+        "time.sleep(30)\n"
+    )
+
+    real_popen = subprocess.Popen
+
+    def fake_popen(cmd: list[str], **kwargs: Any) -> subprocess.Popen[Any]:
+        if cmd and cmd[0] == "holon":
+            return real_popen([sys.executable, "-c", child_script], **kwargs)
+        return real_popen(cmd, **kwargs)
+
+    monkeypatch.setattr(rhf.subprocess, "Popen", fake_popen)
+
+    def send_sigterm() -> None:
+        deadline = time.monotonic() + 10.0
+        while time.monotonic() < deadline and not child_started.is_file():
+            time.sleep(0.03)
+        os.kill(os.getpid(), signal.SIGTERM)
+
+    import threading
+
+    trigger = threading.Thread(target=send_sigterm, daemon=True)
+    trigger.start()
+    outcome: dict[str, Any] = {}
+    code = rhf.run_flow(intent, wt, "claude-agent", "claude-opus-5-5", outcome=outcome)
+    trigger.join(timeout=5)
+
+    assert code == 128 + signal.SIGTERM
+    assert outcome.get("halt_kind") == "signal"
+    chk = flow_recovery.checkpoint_file(wt, "sigdemo")
+    assert chk.is_file()
+    saved = json.loads(chk.read_text(encoding="utf-8"))
+    assert saved["status"] == "interrupted"
+    assert saved["completed_stages"] == ["intent"]
+    assert saved["current_stage"] == "plan"
+    assert ["ps", "-aq", "--filter", "label=holon.flow.run=run-sig-1"] in docker_calls
+    assert ["rm", "-f", "cid-orphan-1"] in docker_calls
+
+    seen_cmds: list[list[str]] = []
+
+    def fake_exec(cmd: list[str], **_kw: object) -> tuple[int, str]:
+        seen_cmds.append(cmd)
+        return 0, ""
+
+    monkeypatch.setattr(rhf, "execute_flow_process", fake_exec)
+    relaunch_code = rhf.run_flow(intent, wt, "claude-agent", "claude-opus-5-5")
+    assert relaunch_code == 0
+    assert len(seen_cmds) == 1
+    assert "--checkpoint" in seen_cmds[0]
+    assert seen_cmds[0][seen_cmds[0].index("--checkpoint") + 1] == str(chk)
+
+
+def test_reap_orphaned_containers_only_reaps_dead_holder_and_runs_on_next_launch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wt = _make_worktree(tmp_path, "orphan")
+    intent = tmp_path / "intent.json"
+    intent.write_text(json.dumps({"slug": "orphan", "goal": "g", "scope": ["a.py"]}), encoding="utf-8")
+    (wt / "a.py").write_text("x = 1\n", encoding="utf-8")
+    lock_file = wt / ".git" / "holon-flow-run-orphan.lock"
+    import socket
+
+    lock_file.write_text(
+        json.dumps(
+            {
+                "pid": 999999,
+                "host": socket.gethostname(),
+                "started_at": "2026-12-01T00:00:00Z",
+                "slug": "orphan",
+                "worktree": str(wt),
+                "run_id": "dead-run-42",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    other_lock = wt / ".git" / "holon-flow-run-liveother.lock"
+    other_lock.write_text(
+        json.dumps(
+            {
+                "pid": os.getpid(),
+                "host": socket.gethostname(),
+                "started_at": "2026-12-01T00:00:00Z",
+                "slug": "liveother",
+                "worktree": str(wt),
+                "run_id": "live-run-99",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    docker_calls: list[list[str]] = []
+
+    def fake_docker(args: list[str]) -> subprocess.CompletedProcess[str]:
+        docker_calls.append(args)
+        if args[:2] == ["ps", "-aq"]:
+            return subprocess.CompletedProcess(args, 0, stdout="dead-cid-1\ndead-cid-2\n", stderr="")
+        return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+
+    assert flow_recovery.reap_orphaned_containers(wt, "liveother", docker_run=fake_docker) == []
+    assert docker_calls == []
+
+    monkeypatch.setattr(flow_recovery, "_default_docker", fake_docker)
+    monkeypatch.setattr(rhf, "base_ci_refusal", lambda *a, **k: None)
+    monkeypatch.setattr(rhf, "launch_refusal", lambda *a, **k: None)
+    monkeypatch.setattr(rhf, "run_prerequisites_check", lambda _w: None)
+    monkeypatch.setattr(rhf, "build_flow_env", lambda _a: {})
+    monkeypatch.setattr(rhf, "verify_pr_and_calibration", lambda *a, **k: {"ok": True, "problems": []})
+    monkeypatch.setattr(rhf, "execute_flow_process", lambda cmd, **_kw: (0, ""))
+
+    assert rhf.run_flow(intent, wt, "claude-agent", "claude-opus-5-5") == 0
+    assert ["ps", "-aq", "--filter", "label=holon.flow.run=dead-run-42"] in docker_calls
+    assert ["stop", "--time", "5", "dead-cid-1", "dead-cid-2"] in docker_calls
+    assert ["rm", "-f", "dead-cid-1", "dead-cid-2"] in docker_calls
+    assert all("live-run-99" not in " ".join(c) for c in docker_calls)

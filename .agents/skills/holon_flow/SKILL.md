@@ -127,9 +127,14 @@ Inside the background subagent, perform pre-flight verification:
    add it if missing. For self-doc or comment-removal intents, also instruct the planner to preserve every non-obvious
    rationale as `# why:` and record counts of reasons kept as `# why:` vs deleted as shown by code in execution notes
    and the PR body. Give the intent a descriptive `slug` of up to 32 characters (lowercase, hyphen-separated); the
-   engine rejects longer root slugs, and since the short branch names of PR #206 two levels of nested child intents with
-   32-character slugs fit GitHub's 255-character ref limit (see `.agents/rules.md`, "Git ref names are limited to 255
-   characters").
+   wrapper and engine reject longer root slugs (`CF-0104`), and since the short branch names of PR #206 two levels of
+   nested child intents with 32-character slugs fit GitHub's 255-character ref limit (see `.agents/rules.md`, "Git ref
+   names are limited to 255 characters"). Never write harness bean IDs (`bean NNNN`) or harness paths (`.beans/`,
+   `todo/`, `.agents/`) anywhere in the intent (`CF-0100`). When editing a `.py` file with `< 40` lines of headroom
+   against `holon-config/hygiene/module_budgets.json` (or `< 120` lines against `900` for `tests/`), declare a `(new)`
+   sibling helper module in `scope` (`CF-0101`, `CF-0150`). Before putting any numeric ratchet threshold in an intent
+   goal, compute and record the exact post-expansion baseline on `origin/main` in `assumptions` or `constraints`
+   (`CF-0102`).
 4. **Verify Target Worktree**: Ensure `--target-worktree` is a dedicated `flow-<slug>` worktree (never the `main`
    worktree itself) that exists and is a clean git repository. Create it from `origin/main` first if it does not exist.
 5. **Intent check (bean 0508, PR #348)**: with the target worktree at current `origin/main`, run
@@ -177,14 +182,19 @@ level from `##` to `####`, so `### Acceptance Criteria` counts, and a section en
 higher level; a bean with no such section is refused with "bean has no acceptance section") and requires each to be
 covered by an intent `acceptance_criteria` item (normalised fuzzy match, code spans verbatim), mapped in
 `todo/intent-coverage-<NNNN>-<slug>.json` (the intent's slug; falls back to `todo/intent-coverage-<NNNN>.json`, so
-slices of one bean keep separate files) (`{bean_item: intent_item}`; the intent item must exist verbatim and share a
-content token with the bean item), or explicitly excluded in the same file:
-`{"excluded": {bean_item: {"reason": "delivered by PR #N" | "out of scope: <why>", "pr": N}}}`. An exclusion counts only
-with a non-empty reason in one of those two forms; a "delivered by PR #N" claim is checked merged via `gh` (skipped with
-a warning when offline) and every exclusion is listed in the launch log. Never map an already-delivered or out-of-scope
-item to an unrelated criterion; exclude it. An uncovered item exits 2 and lists it; fix the intent or the file, never
-bypass. The bean id stays on the command line and is never written into the intent. A launch without `--bean` logs a
-loud warning (it becomes mandatory); a resume from `--checkpoint` or `--from-stage` skips the check.
+slices of one bean keep separate files) (`{bean_item: intent_item}` with match scores recorded in `"scores"` and
+per-item `"ledger"` rows via `intent_coverage.py --write`; the intent item must exist verbatim and share at least two
+content tokens at or above `EXPLICIT_MATCH_THRESHOLD` on multi-token items — a one-token match is refused), or
+explicitly excluded in the same file:
+`{"excluded": {bean_item: {"reason": "delivered by PR #N" | "out of scope: <why>", "pr": N, "intent": "todo/intent-..."}}}`.
+An exclusion must name an existing sibling intent file, a verified merged PR (`delivered by PR #N`), or (legacy)
+`out of scope: <why>`; a "delivered by PR #N" claim is checked merged via `gh` (skipped with a warning when offline), a
+named sibling intent must exist in `todo/`, and every exclusion is listed in the launch log. An intent covering fewer
+than half of the bean's acceptance items is refused unless every remaining sibling intent is queued in
+`todo/slot-queue.json`. Never map an already-delivered or out-of-scope item to an unrelated criterion; exclude it. An
+uncovered item exits 2 and lists it; fix the intent or the file, never bypass. `intent_coverage.py` requires `--bean` on
+both launch and `--resume`, and `post-pr-merge` blocks closing a bean until every item in its coverage ledger has a
+merged PR. The bean id stays on the command line and is never written into the intent.
 
 The same coverage file must record the drafter's full-suite run on the intent's prototype (ledger CF-0175):
 `{"full_suite": {"base_sha": "<origin/main sha>", "exit_code": 0, "passed": <count>, "failed": 0}}`. With `--bean`, a

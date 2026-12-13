@@ -28,6 +28,8 @@ from flow_failure import CODE_HALT_MESSAGE, exit_failure_text, is_code_halt  # n
 from flow_fallback import resolve_model_arg  # noqa: E402
 from flow_fallback import resolve_next_model as fallback_next_model  # noqa: E402
 from flow_gates import budget_change_refusal, forbidden_flag_refusal  # noqa: E402
+from flow_process import execute_flow_process as _run_engine_process  # noqa: E402
+from flow_process import execution_hooks  # noqa: E402
 from flow_quota import (  # noqa: E402
     LIMIT_WAIT_EXCEEDED_EXIT_CODE,
     is_account_wide_quota,
@@ -37,6 +39,13 @@ from flow_quota import (  # noqa: E402
     parse_relative_quota_reset,
     quota_probe_refusal,
     record_quota_marker,
+)
+from flow_recovery import (  # noqa: E402
+    clear_run_record,
+    interrupted_checkpoint_for_launch,
+    reap_orphaned_containers,
+    record_active_run_id,
+    save_interrupted_checkpoint,
 )
 from flow_runs import record_flow_run  # noqa: E402
 from flow_target import target_description, target_mismatch_refusal  # noqa: E402
@@ -57,12 +66,19 @@ from launch_readiness import (  # noqa: E402
     reserved_path_refusal,
 )
 from launch_readiness_checks import launch_advisories  # noqa: E402
+from launch_readiness_hygiene import (  # noqa: E402
+    budget_headroom_refusal,
+    harness_reference_refusal,
+    slug_length_refusal,
+    unverified_ratchet_refusal,
+)
 from launch_readiness_resume import (  # noqa: E402
     intent_branch_scope_refusal,
     plan_branch_pick_refusal,
     prettier_check_refusal,
     retire_plan_branch,
 )
+from resume_preflight import resume_preflight_refusal  # noqa: E402
 from runner_image import stale_runner_image_refusal  # noqa: E402
 
 COLOR_BOLD = "\033[1m"
@@ -156,7 +172,10 @@ class TimestampedLogTee:
 
     def write(self, text: str) -> int:
         if self._echo:
-            self._stream.write(text)
+            try:
+                self._stream.write(text)
+            except (BrokenPipeError, OSError):
+                self._echo = False
         *lines, self._pending = (self._pending + text).split("\n")
         for line in lines:
             self._log.write(stamp_log_line(line) + "\n")
@@ -166,7 +185,10 @@ class TimestampedLogTee:
 
     def flush(self) -> None:
         if self._echo:
-            self._stream.flush()
+            try:
+                self._stream.flush()
+            except (BrokenPipeError, OSError):
+                self._echo = False
         self._log.flush()
 
     def drain(self) -> None:
@@ -511,6 +533,15 @@ def find_flow_pr(target_worktree: Path, slug: str) -> dict | None:
 CHECKS_TIMEOUT_SECONDS = 45 * 60
 CHECKS_POLL_SECONDS = 30
 STATE_DIR = Path(__file__).resolve().parents[4] / ".subagent"
+_DEFAULT_STATE_DIR = STATE_DIR
+STATE_DIR_ENV = "HOLON_FLOW_STATE_DIR"
+
+
+def _effective_state_dir() -> Path:
+    if STATE_DIR != _DEFAULT_STATE_DIR:
+        return STATE_DIR
+    override = os.environ.get(STATE_DIR_ENV)
+    return Path(override) if override else STATE_DIR
 
 
 def _gh_json(args: list[str], cwd: Path, sleep: Callable[[float], None] | None = None) -> Any:
@@ -652,31 +683,7 @@ def execute_flow_process(
     env: dict[str, str] | None = None,
     on_line: Callable[[str], None] | None = None,
 ) -> tuple[int, str]:
-    if dry_run:
-        print(f"  [DRY-RUN] {' '.join(cmd)}")
-        return 0, ""
-
-    print(f"\n{COLOR_BOLD}Executing command:{COLOR_RESET} {' '.join(cmd)}\n", flush=True)
-    proc = subprocess.Popen(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        bufsize=1,
-        env=env,
-    )
-
-    output_lines: list[str] = []
-    assert proc.stdout is not None
-    for line in proc.stdout:
-        print(line, end="", flush=True)
-        output_lines.append(line)
-        if on_line is not None:
-            on_line(line)
-
-    proc.wait()
-    combined_output = "".join(output_lines)
-    return proc.returncode, combined_output
+    return _run_engine_process(cmd, dry_run=dry_run, env=env, on_line=on_line, popen=subprocess.Popen)
 
 
 def resolve_flow_worktree(target_worktree: Path, slug: str, dry_run: bool = False) -> Path:
@@ -829,6 +836,7 @@ def run_flow(
     repairs_base: str | None = None,
     confirm_adopt_plan: bool = False,
     retire_plans: tuple[str, ...] = (),
+    accept_resume_failures: tuple[str, ...] = (),
 ) -> int:
     outcome = outcome if outcome is not None else {}
     steps = outcome.setdefault("step_log", StepLog())
@@ -856,11 +864,13 @@ def run_flow(
     effective_intent_path = intent_path
     modified = False
 
-    if len(slug) > 32:
-        truncated_slug = truncate_slug(slug, 32)
-        intent_data["slug"] = truncated_slug
-        slug = truncated_slug
-        modified = True
+    if (
+        checkpoint is None
+        and from_stage is None
+        and (auto_chk := interrupted_checkpoint_for_launch(target_worktree, slug))
+    ):
+        checkpoint = auto_chk
+        log_info(f"Resuming interrupted flow from checkpoint: {checkpoint}")
 
     budget_refusal = budget_change_refusal(intent_data)
     if budget_refusal:
@@ -870,6 +880,19 @@ def run_flow(
     resuming = checkpoint is not None or from_stage is not None
     if resuming:
         log_info("Resuming from a checkpoint; the bean intent-coverage check is skipped.")
+        with steps.step("preflight:resume"):
+            resume_err = resume_preflight_refusal(
+                target_worktree,
+                slug,
+                intent_data,
+                checkpoint,
+                from_stage,
+                accept_resume_failures,
+                state_dir=None if dry_run else _effective_state_dir(),
+            )
+        if resume_err:
+            log_error(resume_err)
+            return 2
     elif bean is None:
         log_warn(
             "No --bean given: the intent is NOT checked against a bean's acceptance items. Pass --bean NNNN on every "
@@ -886,6 +909,16 @@ def run_flow(
             return 2
 
     if not resuming:
+        with steps.step("preflight:hygiene"):
+            hygiene_err = (
+                slug_length_refusal(intent_data)
+                or harness_reference_refusal(intent_data)
+                or budget_headroom_refusal(intent_data, target_worktree)
+                or unverified_ratchet_refusal(intent_data)
+            )
+        if hygiene_err:
+            log_error(hygiene_err)
+            return 2
         with steps.step("preflight:assumption-schema"):
             assumption_err = assumption_schema_refusal(intent_data)
         if assumption_err:
@@ -976,6 +1009,10 @@ def run_flow(
 
     with steps.step("preflight:worktree"):
         target_worktree = resolve_flow_worktree(target_worktree, slug, dry_run=dry_run)
+    if not dry_run:
+        reaped = reap_orphaned_containers(target_worktree, slug)
+        if reaped:
+            log_info(f"Reaped {len(reaped)} orphaned container(s) for flow '{slug}': {', '.join(reaped)}")
     with steps.step("preflight:prerequisites"):
         run_prerequisites_check(target_worktree)
 
@@ -1019,16 +1056,53 @@ def run_flow(
                     log_error(prettier_err)
                     outcome.setdefault("prettier_errors", []).append(prettier_err)
 
+        def on_signal_shutdown(
+            signum: int, _output: str, agent_name: str = current_agent, model_name: str = current_model
+        ) -> None:
+            completed = [
+                str(step["step"]).removeprefix("stage:")
+                for step in steps.steps
+                if str(step.get("step", "")).startswith("stage:") and step.get("status") == "success"
+            ]
+            active = next(
+                (
+                    str(step["step"]).removeprefix("stage:")
+                    for step in reversed(steps.steps)
+                    if str(step.get("step", "")).startswith("stage:") and step.get("status") == "running"
+                ),
+                None,
+            )
+            save_interrupted_checkpoint(target_worktree, slug, intent_data, agent_name, model_name, completed, active)
+            reap_orphaned_containers(target_worktree, slug)
+            outcome["halt_kind"] = "signal"
+            outcome["signal_interrupted"] = True
+
+        def poll_run_id(child_pid: int) -> bool:
+            return bool(record_active_run_id(target_worktree, slug, child_pid))
+
+        log_path_obj = Path(outcome["log_path"]) if outcome.get("log_path") else None
+        engine_log = log_path_obj.with_suffix(".engine.log") if log_path_obj is not None else None
         run_step = f"holon-run:{current_agent}:{current_model}"
         steps.start(run_step)
-        returncode, output = execute_flow_process(
-            cmd, dry_run=dry_run, env=flow_env, on_line=engine_stage_tracker(steps, check_stage_prettier)
-        )
+        with execution_hooks(
+            engine_log=engine_log,
+            on_poll=None if dry_run else poll_run_id,
+            on_signal_shutdown=on_signal_shutdown,
+        ):
+            returncode, output = execute_flow_process(
+                cmd, dry_run=dry_run, env=flow_env, on_line=engine_stage_tracker(steps, check_stage_prettier)
+            )
         steps.end_matching("stage:", "interrupted")
         steps.end(run_step, f"exit {returncode}")
         outcome.update(slug=slug, output=output, agent=current_agent, model=current_model, worktree=target_worktree)
 
+        if outcome.get("signal_interrupted"):
+            log_error(f"Holon flow '{slug}' interrupted by signal (exit {returncode}); checkpoint saved.")
+            return returncode
+
         if returncode == 0:
+            if not dry_run:
+                clear_run_record(target_worktree, slug)
             log_success(f"Holon flow for '{slug}' completed successfully!")
             with steps.step("verify"):
                 verification = verify_pr_and_calibration(target_worktree, slug, dry_run=dry_run)
@@ -1346,7 +1420,7 @@ def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | 
 def write_flow_state(
     slug: str, exit_code: int, outcome: dict, worktree: Path | None, state_dir: Path | None = None
 ) -> Path:
-    state_dir = state_dir or STATE_DIR
+    state_dir = state_dir or _effective_state_dir()
     state_dir.mkdir(parents=True, exist_ok=True)
     path = state_dir / f"flow_{slug}_state.json"
     path.write_text(json.dumps(build_flow_state(slug, exit_code, outcome, worktree), indent=2) + "\n")
@@ -1459,6 +1533,12 @@ def main() -> None:
         help="Plan branch to back up and delete before resuming with --from-stage plan.",
     )
     parser.add_argument(
+        "--accept-resume-failure",
+        action="append",
+        default=[],
+        help="Resume preflight failure kind or path to accept and override on resume.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Simulate execution without running docker or mutating git state.",
@@ -1525,6 +1605,7 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         repairs_base=args.repairs_base,
         confirm_adopt_plan=args.confirm_adopt_plan,
         retire_plans=tuple(args.retire_plan or ()),
+        accept_resume_failures=tuple(args.accept_resume_failure or ()),
     )
     outcome["step_log"].close_open("stopped")
     outcome.setdefault("intent", str(args.intent))
@@ -1532,8 +1613,9 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         slug = parse_intent_file(args.intent)["slug"]
         flow_worktree = resolve_flow_worktree(args.target_worktree, slug)
         try:
-            state_path = write_flow_state(outcome.get("slug", slug), exit_code, outcome, flow_worktree)
-            record_flow_run(STATE_DIR, json.loads(state_path.read_text()), bool(args.checkpoint or args.from_stage))
+            state_dir = _effective_state_dir()
+            state_path = write_flow_state(outcome.get("slug", slug), exit_code, outcome, flow_worktree, state_dir)
+            record_flow_run(state_dir, json.loads(state_path.read_text()), bool(args.checkpoint or args.from_stage))
         except Exception as exc:  # noqa: BLE001  # why: the state file must not change the exit code
             log_warn(f"Could not write the flow state file or its run row: {exc}")
         _notify_outcome(args.intent, exit_code, flow_worktree)

@@ -62,6 +62,15 @@ WRAPPER_CHECKS = {
     "stale_runner_image_refusal": "the runner image is rebuilt when it is older than the installed engine",
     "base_ci_refusal": "waits for the base branch CI to settle, then refuses a red base or one still pending after "
     "the wait budget",
+    "resume_preflight_refusal": "on resume, checks plan-tip ancestry against origin/main before Stage 3 and checks "
+    "ruff and Prettier on branch-changed files outside scope and touch set",
+    "slug_length_refusal": "refuses new intents whose slug exceeds 32 characters (CF-0104)",
+    "harness_reference_refusal": "refuses new intents whose fields mention harness bean IDs or harness paths "
+    "(.beans/, todo/, .agents/)",
+    "budget_headroom_refusal": "checks scoped .py files against module_budgets.json (40L source / 120L test headroom) "
+    "when no (new) sibling module is declared",
+    "unverified_ratchet_refusal": "refuses intents naming numeric ratchet thresholds without a verified origin/main "
+    "post-expansion baseline",
 }
 
 View = Callable[[str, str], dict]

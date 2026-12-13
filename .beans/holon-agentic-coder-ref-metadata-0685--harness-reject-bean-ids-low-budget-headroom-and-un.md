@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0685
 title: "Harness: reject bean IDs, low budget headroom, and unverified ratchets in flow preflight"
-status: todo
+status: completed
 type: task
 priority: high
 created_at: 2026-12-03T13:34:09Z
-updated_at: 2026-12-07T16:05:26Z
+updated_at: 2026-12-13T15:05:08Z
 ---
 
 ## Notes
@@ -69,10 +69,23 @@ the top two repeat categories (`intent-scope`: `31` rows, `brief`: `20` rows):
 
 ## Acceptance Criteria
 
-- [ ] `run_holon_flow.py` pre-flight refuses new intents mentioning harness bean IDs (`bean \d{4}`) or harness paths
+- [x] `run_holon_flow.py` pre-flight refuses new intents mentioning harness bean IDs (`bean \d{4}`) or harness paths
       before spawning Stage 1.
-- [ ] `run_holon_flow.py` pre-flight checks `wc -l` vs `module_budgets.json` for scoped source files and flags `< 40L`
+- [x] `run_holon_flow.py` pre-flight checks `wc -l` vs `module_budgets.json` for scoped source files and flags `< 40L`
       headroom when no `(new)` sibling module is declared.
-- [ ] `uv run pytest` passes on the harness suite.
+- [x] `uv run pytest` passes on the harness suite.
 
 ## Resolution
+
+- Added `.agents/scripts/launch_readiness_hygiene.py` (`slug_length_refusal`, `harness_reference_refusal`,
+  `budget_headroom_refusal`, `unverified_ratchet_refusal`, `import_cycle_advisories`) checking `> 32`-char slugs
+  (`CF-0104`), harness bean IDs and `.beans/`/`todo/`/`.agents/` paths (`CF-0100`), `< 40L` source and `< 120L` test
+  budget headroom against `holon-config/hygiene/module_budgets.json` and the `900L` test limit when no `(new)` sibling
+  is declared (`CF-0101`, `CF-0150`), unverified numeric ratchet thresholds without `origin/main` baselines (`CF-0102`),
+  and incoming cycle edges in `BASELINE_CYCLE_EDGE_COUNTS` (`CF-0103`).
+- Wired these checks into `.agents/skills/holon_flow/scripts/run_holon_flow.py`,
+  `.agents/scripts/launch_readiness_checks.py`, `.agents/scripts/make_brief.py` (`WRAPPER_CHECKS`), and documented the
+  rules in `.agents/skills/holon_flow/SKILL.md`.
+- Added hermetic tests in `tests/test_launch_readiness_hygiene.py`; verified with
+  `uv run pytest tests/test_flow_*.py tests/test_launch_readiness*.py tests/test_make_brief.py tests/test_resume_preflight.py`
+  (`374 passed`).

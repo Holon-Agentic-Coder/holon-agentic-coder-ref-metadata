@@ -16,8 +16,16 @@ sys.path.insert(0, str(HARNESS_ROOT / ".agents" / "skills" / "holon_flow" / "scr
 import check_slot_utilisation  # noqa: E402
 import intent_coverage  # noqa: E402
 from harness_shell import git_stdout  # noqa: E402
+from launch_readiness_hygiene import (  # noqa: E402
+    budget_headroom_refusal,
+    harness_reference_refusal,
+    import_cycle_advisories,
+    slug_length_refusal,
+    unverified_ratchet_refusal,
+)
 from launch_readiness_paths import intent_files  # noqa: E402
 from launch_readiness_resume import resume_refusal_lines  # noqa: E402
+from resume_preflight import resume_preflight_refusal  # noqa: E402
 
 _DEFAULT_PROCESS_LISTER = check_slot_utilisation.list_process_lines
 
@@ -200,6 +208,7 @@ def launch_advisories(
                 )
         if stale := _stale_base_advisory(intent, repo_dir, bean_id, root):
             advisories.append(stale)
+        advisories.extend(import_cycle_advisories(intent, repo_dir))
     if lazy := _lazy_exports_advisory(scope, joined):
         advisories.append(lazy)
     return advisories
@@ -262,6 +271,18 @@ def launch_admission_refusal(
     return None if decision.admitted else decision.reason
 
 
+def hygiene_refusals(intent: Mapping[str, object] | None, repo_dir: Path | None) -> list[str]:
+    if intent is None:
+        return []
+    checks = (
+        slug_length_refusal(intent),
+        harness_reference_refusal(intent),
+        budget_headroom_refusal(intent, repo_dir),
+        unverified_ratchet_refusal(intent),
+    )
+    return [line for line in checks if line is not None]
+
+
 def extra_readiness_lines(
     args: argparse.Namespace,
     intent: Mapping[str, object] | None,
@@ -272,6 +293,15 @@ def extra_readiness_lines(
     refusals = resume_refusal_lines(
         repo_dir, intent, args.from_stage, args.confirm_adopt_plan, args.retire_plan, args.check_prettier
     )
+    if args.from_stage is None:
+        for line in hygiene_refusals(intent, repo_dir):
+            print(line)
+            refusals.append(line)
+    elif intent is not None:
+        slug = str(intent.get("slug") or "")
+        if preflight_err := resume_preflight_refusal(repo_dir, slug, intent, None, args.from_stage):
+            print(preflight_err)
+            refusals.append(preflight_err)
     if getattr(args, "check_launch_cap", False) and (cap_refusal := launch_admission_refusal(args.intent)):
         print(cap_refusal)
         refusals.append(cap_refusal)
