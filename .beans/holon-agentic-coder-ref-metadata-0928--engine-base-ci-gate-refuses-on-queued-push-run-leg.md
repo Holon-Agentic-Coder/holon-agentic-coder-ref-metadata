@@ -9,7 +9,7 @@ tags:
   - ci
   - holon-agentic-coder
 created_at: 2026-12-10T15:34:20Z
-updated_at: 2026-12-10T23:27:23Z
+updated_at: 2026-12-12T14:02:04Z
 ---
 
 ## Notes
@@ -74,6 +74,11 @@ the move with bean 0887).
 - 2026-12-10T23:27:23Z: PR #789 (merge 48138c586, main ef7281bb0) delivered the settle rules (base_ci_settle.py:
   merge_queue_green and queued_only, tests in test_base_ci_settle.py) and the shared verdict. Remaining: acceptance item
   3 (0 Stage 2 'pending after 1200 s' halts in the next audit window) is not yet observable; bean stays in-progress.
+- 2026-12-12T14:02:04Z: post-merge run for PR #789 on 2026-12-12: trunk synced and MAIN GREEN at 48138c58, required
+  checks and ty pins OK, #789 worktree/branches already pruned by an earlier run (post_merge_prune 0 intents); today's
+  mistaken resume worktree flow-hac-base-ci-gate-queue-green (epoch I-1797079855, halted execute) stays until the 4c
+  two-hour window passes at ~15:00Z, then bundle+delete; bean stays in-progress until acceptance item 3 (0 Stage 2
+  pending halts) is observable in the next audit window
 
 ## Acceptance
 
