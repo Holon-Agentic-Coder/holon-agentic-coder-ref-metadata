@@ -117,21 +117,10 @@ entire 5-stage lifecycle. Never use ad-hoc wrapper scripts (such as `holon-stage
 commands when executing tasks. When resuming an in-flight pipeline after fixing a blocker, turn timeout, or falling back
 across model tiers, use `holon flow <intent.json> --from-stage <stage>` or `--checkpoint <checkpoint.json>`.
 
-- **Automatic Model & Runner Fallback on Credit / Quota Exhaustion**: If any stage (`plan`, `execute`, `review`, or
-  `calibrate`) or AGY subagent fails because credit or session quota ran out on the higher-level model (for both
-  **Claude** and **Antigravity**), automatically fall back to the next lower model tier that still has credit and
-  **continue the flow from the current stage** (reusing the already-created `I-.../_`, `P-.../_`, or `E-.../_` branch
-  rather than starting over):
-  - **Every runner**: top $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the runner at time of use per
-    [model-tiers.md](model-tiers.md) (`lowest_model.py --tier`/`--ladder`; `--probe holon --runner <runner>` for the
-    `holon` CLI).
-  - **Antigravity (`antigravity-agent` in `holon` CLI)**: the probe cannot rank its codenamed models and exits 1; follow
-    the "Default Holon coding model" hard rule in [AGENTS.md](../AGENTS.md) for this runner.
-  - **AGY `invoke_subagent`**: `Model: "inherit"` first, then the same tier ladder with the tool's `Model` options
-    passed as `--candidates`.
-  - **No Cross-Runner Switch** (maintainer, 2026-11-23): if the runner's whole ladder is exhausted or stuck, stay on
-    that runner's ladder and ask the maintainer before switching `--agent` between `antigravity-agent` and
-    `claude-agent`. Never switch on your own; report and wait for the go-ahead.
+- **Model Ladder & Quota Fallback**: follow the canonical default runner, active-runner fallback ladder, and No
+  Cross-Runner Switch rules in [holon-flow.md](holon-flow.md#-sole-change-path-the-holon-flow) and
+  [model-tiers.md](model-tiers.md); continue from the current stage/checkpoint without restarting completed stages, and
+  ask the maintainer before switching `--agent` across runners.
 - **Ledger-Only Conflicts Do Not Require Test Runs**: When merging or rebasing `origin/main` into a Holon flow branch
   and the conflict is confined entirely to `holon-knowledge/ledger/*.jsonl`, running test suites is not required. Keep
   main's ledger file exactly as on main, in main's order, and append only the branch's own rows (ordered by `created_at`

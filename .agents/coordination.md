@@ -180,14 +180,10 @@ When executing within the **Antigravity (AGY)** environment:
   - `TypeName: "research"`: Use for read-only codebase exploration and reference lookups.
   - `define_subagent`: Use when custom tool groupings or specialized system prompts are strictly required.
 - **Model Configuration & Credit Fallback**: Default to `Model: "inherit"` to maintain model parity across parent and
-  child sessions. If credit, quota, or session allowance runs out on the higher-level model (for either **Claude** or
-  **Antigravity**), step down the tier ladder: top $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the
-  runner at time of use per [model-tiers.md](model-tiers.md) (`lowest_model.py --tier`/`--ladder`; for AGY
-  `invoke_subagent` pass its `Model` options as `--candidates`; on `antigravity-agent`, whose codenamed models the probe
-  cannot rank, follow the "Default Holon coding model" hard rule in [AGENTS.md](../AGENTS.md)); never switch `--agent`
-  across runners on your own: if an account-wide session limit exhausts the runner's ladder, stay on it and ask the
-  maintainer before switching. Continue the in-progress flow or review loop from its current stage/iteration without
-  losing completed work.
+  child sessions. On credit, quota, or session exhaustion, follow the canonical fallback ladder and No Cross-Runner
+  Switch rules in [holon-flow.md](holon-flow.md#-sole-change-path-the-holon-flow) and [model-tiers.md](model-tiers.md)
+  (for AGY `invoke_subagent`, pass its `Model` options as `--candidates`; never switch `--agent` across runners without
+  the maintainer's go-ahead), continuing from the current stage/iteration without losing completed work.
 - **Reactive Wakeup (Zero Polling)**: AGY resumes parent execution automatically upon child message arrival or task
   completion. **Never poll, sleep, or loop on task status.**
 

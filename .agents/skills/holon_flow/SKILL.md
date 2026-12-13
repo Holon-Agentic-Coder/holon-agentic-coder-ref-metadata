@@ -63,21 +63,15 @@ multi-hour containerised lifecycle, **the flow is executed inside a dedicated ba
    - **A parent or subagent that receives a quota failure naming a reset schedules the resume at once** (`schedule` with
      the reset plus one minute) in the same turn, before doing anything else; it never waits for the user to say
      "continue" (maintainer, 2026-11-24).
-   - **When no reset time is named** (true credit exhaustion), step down the fallback ladder and continue the flow from
-     the current stage or checkpoint:
+   - **When no reset time is named** (true credit exhaustion), follow the canonical fallback ladder and No Cross-Runner
+     Switch rules in [holon-flow.md](../../holon-flow.md#-sole-change-path-the-holon-flow) and
+     [model-tiers.md](../../model-tiers.md): step down the active runner's ladder and continue from the current
+     checkpoint; when that runner's ladder is exhausted, `scripts/run_holon_flow.py` stops and reports so the maintainer
+     decides whether to switch runner (never switch `--agent` on your own). A reset written without minutes
+     (`resets 10am (UTC)`) counts as a named reset, so the flow waits for it.
    - **A model that thinks longer before it streams (Fable today) needs `HOLON_TURN_STALL_SECONDS=600`** (2026-11-23):
      launch `run_holon_flow.py` with it for such a model. With the default 90 s every reviewer was cut ("review stall
      budget of 90 s exceeded").
-   - **Every runner**: top $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the runner at time of use per
-     [model-tiers.md](../../model-tiers.md) (`lowest_model.py --probe holon --runner <runner> --tier`/`--ladder`).
-   - **Antigravity (`antigravity-agent`)**: the probe cannot rank its codenamed models and exits 1; follow the "Default
-     Holon coding model" hard rule in [AGENTS.md](../../../AGENTS.md) for this runner.
-   - **Antigravity AGY Subagent Runtime**: `Model: "inherit"` first, then the same tier ladder with the tool's `Model`
-     options passed as `--candidates`.
-   - **No Cross-Runner Switch**: never switch `--agent` between `claude-agent` and `antigravity-agent` on your own. When
-     the active runner's ladder is exhausted, `scripts/run_holon_flow.py` stops and reports. The maintainer decides
-     whether to switch runner. A reset written without minutes (`resets 10am (UTC)`) counts as a named reset, so the
-     flow waits for it.
 6. **PR Creation & Calibration Report Inclusion**:
    - Once Stage 3 pushes the `E-.../_` execution branch, the PR is opened via `gh pr create` targeting `main`.
    - Stage 5 Calibration creates the `/calibrated` audit branch. The calibration report (`plans/P-*_calibration.md`)
@@ -143,14 +137,13 @@ Inside the background subagent, perform pre-flight verification:
    to the intent's scope (files only, never directories), or record in the bean why not. Proposed companions and
    warnings are advisory.
 6. **Determine Runner & Model**:
-   - Default agent: `antigravity-agent` (or `claude-agent`)
-   - Model: at launch run
-     `python3 .agents/scripts/lowest_model.py --probe holon --runner <runner> --tier top --ladder --check-available` and
-     pass its `model` as `--model`: the first model of the ladder (every top model, then every middle model, then every
-     lowest model, per [model-tiers.md](../../model-tiers.md)) that answers now. On a limit, run it again; it skips the
-     limited model and returns the next one down the ladder. When the probe exits 1 because it cannot rank
-     `antigravity-agent`'s codenamed models, follow the "Default Holon coding model" hard rule in
-     [AGENTS.md](../../../AGENTS.md) for that runner.
+   - Default agent: `antigravity-agent` per the canonical default runner rule in
+     [holon-flow.md](../../holon-flow.md#-sole-change-path-the-holon-flow) and the "Default Holon coding model" hard
+     rule in [AGENTS.md](../../../AGENTS.md); pass `--agent claude-agent` only when requested or authorised.
+   - Model: follow [holon-flow.md](../../holon-flow.md#-sole-change-path-the-holon-flow) and
+     [model-tiers.md](../../model-tiers.md)
+     (`lowest_model.py --probe holon --runner <runner> --tier top --ladder --check-available` for rankable runners; the
+     `AGENTS.md` default coding model rule when the probe exits 1 on `antigravity-agent`'s codenamed models).
 
 ---
 
@@ -242,16 +235,15 @@ If `holon flow` exits with an error:
    Summary, never earlier quota lines the engine already stepped past) contains `session limit`, `insufficient_quota`,
    `RESOURCE_EXHAUSTED`, or HTTP 429. A Stage 4 `Resolver pre-push test failed` halt is a code halt: the wrapper reports
    it as such (`halt_kind: code` in the state file) and never retries it on another model.
-   - Find the next model down the ladder that answers now:
-     `python3 .agents/scripts/lowest_model.py --probe holon --runner <runner> --tier top --ladder --check-available`
-     (see [model-tiers.md](../../model-tiers.md)); it walks every top model before the middle tier.
+   - Find the next model down the active runner's ladder per
+     [holon-flow.md](../../holon-flow.md#-sole-change-path-the-holon-flow) and [model-tiers.md](../../model-tiers.md).
    - Never switch `--agent` across runners without the maintainer's go-ahead; report the exhausted ladder instead.
    - Resume the flow using the saved checkpoint:
 
      ```bash
      holon flow <intent_path> \
        --target-worktree <target_worktree> \
-       --agent <new_agent> \
+       --agent <agent> \
        --model <new_model> \
        --checkpoint <target_worktree>/.holon/flow/checkpoint-<slug>.json
      ```

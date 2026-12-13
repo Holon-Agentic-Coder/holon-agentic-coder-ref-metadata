@@ -14,11 +14,9 @@ Subagent delegation in this ecosystem is primarily targeted towards the **Antigr
   editing, command execution), instructions, and credentials. Use `TypeName: "research"` for read-only exploratory
   research.
 - **Model Selection & Automatic Credit Fallback**: Set `Model: "inherit"` by default to inherit the parent agent's
-  active model configuration. If credit or quota runs out on the active model, step down the tier ladder: top
-  $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the runner at time of use per
-  [model-tiers.md](model-tiers.md) (`lowest_model.py --tier`/`--ladder`; pass the `invoke_subagent` `Model` options as
-  `--candidates`, and use `--probe holon --runner <runner>` for `holon` CLI invocations), and continue the flow or
-  review loop from the current stage without discarding completed work.
+  active model configuration. On credit or quota exhaustion, follow the canonical fallback ladder and No Cross-Runner
+  Switch rules in [holon-flow.md](holon-flow.md#-sole-change-path-the-holon-flow) and [model-tiers.md](model-tiers.md),
+  continuing the flow or review loop from the current stage without discarding completed work.
 - **Reactive Wakeup (Zero Polling)**: The AGY runtime automatically wakes up the parent agent upon subagent completion
   or message delivery. Never poll or loop on subagent status.
 - **Generic Coding Agent Compatibility**: Skill workflows (such as `pr-review-loop`) define generic subagent task

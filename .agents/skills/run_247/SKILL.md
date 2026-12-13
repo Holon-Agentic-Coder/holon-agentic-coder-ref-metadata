@@ -18,7 +18,9 @@ python3 .agents/skills/run_247/scripts/limit_reset.py --runner <name> "<limit me
 Prints JSON: `reset_at`, `resume_at` (reset + 1 min), `seconds_until_resume`, `kind`, `kind_source`, `label`.
 
 - Exit `0`: wait until `resume_at`, then resume the same model from the checkpoint.
-- Exit `1` (no reset named): credit exhaustion. Step down the model ladder or switch runner; do not wait.
+- Exit `1` (no reset named): credit exhaustion. Step down the active runner's model ladder per
+  [holon-flow.md](../../holon-flow.md#-sole-change-path-the-holon-flow) (never switch runner without the maintainer's
+  go-ahead); do not wait.
 - `kind` is the message's own label (`weekly limit`), else the label of the runner's single `resets.json` entry when its
   reset matches this one, else `unknown`. Never guessed. Each labelled message replaces that runner's entry
   (`--no-record` skips).
