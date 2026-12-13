@@ -159,6 +159,21 @@ def pull_request_holders(pr_files: dict[int, list[str]], entry: Entry) -> list[H
     return [Holder(f"pr:{number}", frozenset(files)) for number, files in pr_files.items() if number != entry.own_pr]
 
 
+def repo_for_worktree(worktree: str) -> str:
+    parts = Path(worktree).parts
+    return f"Holon-Agentic-Coder/{parts[1]}" if len(parts) > 1 else ""
+
+
+def pull_request_holders_repo(pr_files_by_repo: dict[str, dict[int, list[str]]], entry: Entry) -> list[Holder]:
+    # why: PR numbers repeat across repos, so a coh PR must never hold a HAC candidate on a shared relative path
+    repo = repo_for_worktree(entry.target_worktree)
+    return [
+        Holder(f"pr:{number}", frozenset(files))
+        for number, files in pr_files_by_repo.get(repo, {}).items()
+        if number != entry.own_pr
+    ]
+
+
 def checkpoint_path(root: Path, entry: Entry) -> Path | None:
     if entry.kind != "resume" or not entry.checkpoint:
         return None
