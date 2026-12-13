@@ -9,7 +9,7 @@ tags:
   - ev
   - holon-agentic-coder
 created_at: 2026-12-10T06:51:12Z
-updated_at: 2026-12-13T22:02:02Z
+updated_at: 2026-12-13T22:51:21Z
 ---
 
 ## Notes
@@ -38,6 +38,8 @@ ledger).
   metric field first (intent schema + planner + calibrator), then cut one slice.
 - 2026-12-13T22:02:02Z: Launched hac-calibration-proportional-ev on pi-agent / Qwen4-35B-A3B-oQ4e-mtp (13 files, 0
   overlap); Stage 3 passed first try, now in Stage 4 review.
+- 2026-12-13T22:51:21Z: PR #811 READY (head 77b5e379, APPROVED on 1a3a52d1, Stage 5 calibrated, 18/18 CI green,
+  MERGEABLE/CLEAN); awaiting maintainer merge.
 
 ## Acceptance
 

@@ -9,7 +9,7 @@ tags:
   - hac
   - modularity
 created_at: 2026-12-05T11:50:47Z
-updated_at: 2026-12-13T21:43:03Z
+updated_at: 2026-12-13T22:51:21Z
 ---
 
 ## Notes
@@ -149,6 +149,7 @@ Split by responsibility, one module per flow, verbatim moves plus imports, as th
   plans/I-1797169258-hac-split-pipeline-execute/P-1797169276-PIA-Q3AOM_calibration.md, 18/18 CI SUCCESS) splits
   flow/pipeline.py to 339 lines (pipeline_budget.py 32, pipeline_replan.py 93) and flow/stages/execute.py to 318 lines
   (execute_outcome.py 155). Bean stays in-progress: 6 modules >350L remain (all 5 remaining slices drafted).
+- 2026-12-13T22:51:21Z: Launched hac-split-turns slice on pi-agent / Qwen4-35B-A3B-oQ4e-mtp (Slot 3).
 
 ## Acceptance
 
