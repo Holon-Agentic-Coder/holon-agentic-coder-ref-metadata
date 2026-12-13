@@ -29,6 +29,7 @@ from slot_keeper_holds import (
     paths_overlap,
     plan_touch_set,
     pull_request_holders,
+    pull_request_holders_repo,
     quota_resume_after,
     scope_of,
     slug_of,
@@ -81,6 +82,7 @@ __all__ = [
     "check_heartbeat",
     "checkpoint_path",
     "fetch_open_pr_files",
+    "fetch_open_pr_files_by_repo",
     "first_overlap",
     "flow_argv",
     "flow_files",
@@ -128,6 +130,7 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
     reserved = live_holders(environment, live_keys)
     parked = parked_holders(environment, entries, live_keys)
     pr_files = environment.open_pr_files()
+    pr_files_by_repo = environment.open_pr_files_by_repo() if environment.open_pr_files_by_repo else None
     remaining: list[Entry] = []
     launched_count = 0
     for entry in ordered(entries):
@@ -138,7 +141,9 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
             live_keys,
             launched_count,
             [*reserved, *own_parked],
-            pull_request_holders(pr_files, entry),
+            pull_request_holders_repo(pr_files_by_repo, entry)
+            if pr_files_by_repo is not None
+            else pull_request_holders(pr_files, entry),
         )
         if reason:
             result.held.append((entry.bean, reason))
@@ -187,6 +192,25 @@ def fetch_open_pr_files() -> dict[int, list[str]]:
         for pull_request in json.loads(output.stdout or "[]"):
             files[pull_request["number"]] = [item["path"] for item in pull_request.get("files", [])]
     return files
+
+
+def fetch_open_pr_files_by_repo() -> dict[str, dict[int, list[str]]]:
+    per_repo: dict[str, dict[int, list[str]]] = {}
+    for repo in DEFAULT_REPOS:
+        output = subprocess.run(
+            ["gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", "100", "--json", "number,files"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=120,
+        )
+        if output.returncode != 0:
+            raise RuntimeError(f"gh pr list failed for {repo}: {output.stderr.strip()}")
+        per_repo[repo] = {
+            pull_request["number"]: [item["path"] for item in pull_request.get("files", [])]
+            for pull_request in json.loads(output.stdout or "[]")
+        }
+    return per_repo
 
 
 def append_log(path: Path, line: str) -> None:
@@ -300,6 +324,7 @@ def main(argv: list[str] | None = None) -> int:
         root=root,
         process_lines=list_process_lines,
         open_pr_files=fetch_open_pr_files,
+        open_pr_files_by_repo=fetch_open_pr_files_by_repo,
         launch=(lambda *_: None) if args.dry_run else launch_detached,
         now=utc_now,
         agent=args.agent,

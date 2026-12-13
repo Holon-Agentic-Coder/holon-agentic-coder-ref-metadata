@@ -95,6 +95,33 @@ def test_open_pr_files_hold_a_candidate_and_own_pr_does_not(tmp_path: Path) -> N
     assert result.launched == ["0002"]
 
 
+def test_pr_holds_are_scoped_to_the_entry_target_repo(tmp_path: Path) -> None:
+    harness = Harness(tmp_path)
+    harness.environment.open_pr_files_by_repo = lambda: {
+        "Holon-Agentic-Coder/holon-agentic-coder": {7: ["src/a.py"]},
+        "Holon-Agentic-Coder/holon-coherence": {185: [".github/workflows/test-hygiene.yml"]},
+    }
+    coh_entry = harness.entry(
+        "0001", "n1", [".github/workflows/test-hygiene.yml"], target_worktree="apps/holon-coherence/main"
+    )
+    hac_entry = harness.entry("0002", "n2", [".github/workflows/test-hygiene.yml"])
+    result, _ = slot_keeper.run_pass(harness.environment, [hac_entry, coh_entry])
+    assert result.held == [("0001", "overlap:.github/workflows/test-hygiene.yml:pr:185")]
+    assert result.launched == ["0002"]
+
+
+def test_pr_hold_with_the_same_number_in_both_repos_only_blocks_its_own_repo(tmp_path: Path) -> None:
+    harness = Harness(tmp_path)
+    harness.environment.open_pr_files_by_repo = lambda: {
+        "Holon-Agentic-Coder/holon-agentic-coder": {7: ["src/a.py"]},
+        "Holon-Agentic-Coder/holon-coherence": {7: ["src/a.py"]},
+    }
+    hac_entry = harness.entry("0001", "n1", ["src/a.py"])
+    result, _ = slot_keeper.run_pass(harness.environment, [hac_entry])
+    assert result.held == [("0001", "overlap:src/a.py:pr:7")]
+    assert result.launched == []
+
+
 def test_plan_touch_set_of_a_live_flow_blocks_a_candidate(tmp_path: Path) -> None:
     harness = Harness(tmp_path)
     live_intent = harness.intent("liveone", ["src/declared.py"])

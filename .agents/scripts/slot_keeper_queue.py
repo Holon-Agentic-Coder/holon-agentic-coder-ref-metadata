@@ -62,6 +62,7 @@ class Environment:
     agent: str = DEFAULT_AGENT
     model: str = DEFAULT_MODEL
     cap: int = DEFAULT_CAP
+    open_pr_files_by_repo: Callable[[], dict[str, dict[int, list[str]]]] | None = None
 
 
 def stamp(moment: datetime) -> str:
