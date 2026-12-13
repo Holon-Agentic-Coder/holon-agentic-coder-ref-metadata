@@ -230,18 +230,19 @@ invariants:
       - "test:tests/test_git_guard.py::test_cwd_inside_main_worktree_blocks_mutation"
   - id: "no-script-runs-in-main-worktrees"
     agents_rules: []
-    status: "partial"
-    open_beans:
-      - "0578"
+    status: "enforced"
+    open_beans: []
     runs_at:
       - "agent-hook"
     checks:
       - "script:.agents/scripts/git_guard.py"
+      - "script:.agents/scripts/git_guard_repl.py"
       - "test:tests/test_git_guard.py::test_running_a_script_in_a_main_worktree_is_refused_and_names_a_detached_worktree"
       - "test:tests/test_git_guard.py::test_a_runner_with_a_main_worktree_as_cwd_is_refused"
       - "test:tests/test_git_guard.py::test_read_only_fast_forward_and_install_commands_around_main_still_pass"
       - "test:tests/test_git_guard.py::test_the_post_merge_skill_commands_pass_from_the_harness_root"
       - "test:tests/test_git_guard.py::test_hook_refuses_a_script_run_in_a_main_worktree"
+      - "test:tests/test_git_guard.py::test_repl_hook_refuses_forbidden_forms"
   - id: "git-safety"
     agents_rules:
       - "One worktree per agent"
@@ -253,10 +254,20 @@ invariants:
       - "agent-hook"
     checks:
       - "script:.agents/scripts/git_guard.py"
+      - "script:.agents/scripts/git_guard_repl.py"
+      - "script:.agents/scripts/audit_git_safety.py"
+      - "script:.agents/skills/holon_flow/scripts/flow_env.py"
       - "script:.agents/bin/git"
       - "test:tests/test_git_guard.py::test_blocked_forms"
       - "test:tests/test_git_guard.py::test_project_settings_register_the_hook"
       - "test:tests/test_git_guard.py::test_wrapper_refuses_forbidden_forms"
+      - "test:tests/test_git_guard.py::test_repl_hook_refuses_forbidden_forms"
+      - "test:tests/test_git_guard.py::test_repl_hook_allows_safe_forms"
+      - "test:tests/test_git_guard.py::test_session_env_prepends_git_guard_bin_to_path"
+      - "test:tests/test_flow_env.py::test_flow_env_prepends_git_guard_bin_to_path"
+      - "test:tests/test_audit_git_safety.py::test_stash_change_is_flagged_and_recorded_in_ledger"
+      - "test:tests/test_audit_git_safety.py::test_flow_branch_history_rewrite_is_flagged"
+      - "test:tests/test_audit_git_safety.py::test_forced_update_in_reflog_is_flagged"
   - id: "no-attribution-trailers"
     agents_rules: []
     status: "enforced"

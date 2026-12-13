@@ -10,7 +10,7 @@ tags:
   - invariants
   - subagents
 created_at: 2026-11-26T23:09:56Z
-updated_at: 2026-11-26T23:32:34Z
+updated_at: 2026-12-13T14:40:29Z
 ---
 
 ## Instruction (maintainer, 2026-11-27 local)
@@ -54,3 +54,11 @@ The PreToolUse hook matches only the `Bash` tool. Subagents mostly run git throu
 hook does not see, so `--no-verify`, `git stash` or `HOLON_GIT_GUARD_BYPASS` there are unguarded. Extend the matcher to
 the REPL tool (or guard at the git level for every process, e.g. the PATH wrapper for all sessions) and rely on the
 per-commit CI replay from Bean 0577 as the backstop.
+
+## Notes
+
+- 2026-12-13T14:40:29Z: Delivered remaining tooling: flow_env.py build_flow_env prepends .agents/bin to runner PATH
+  (tested in tests/test_flow_env.py), and audit_git_safety.py + tests/test_audit_git_safety.py provide the coordinator
+  post-run stash/reflog audit with automatic git-safety failure-ledger recording. Kept open for the remaining external
+  maintainer task: configuring GitHub server-side rulesets forbidding force-push on flow branches (I-_, P-_, E-*) and
+  the harness branch (currently only main has rulesets).
