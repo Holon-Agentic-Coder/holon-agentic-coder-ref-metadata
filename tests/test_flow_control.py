@@ -167,3 +167,44 @@ def test_0396_cli_list_attach_stop_via_run_holon_flow_and_flow_control(
         rhf.main()
     assert list_exit.value.code == 0
     assert "gamma: status=running" in capsys.readouterr().out
+
+
+def test_0390_main_refuses_duplicate_active_runner_without_writing_flow_log(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    state_dir = tmp_path / ".subagent"
+    log_dir = tmp_path / "todo"
+    log_dir.mkdir(parents=True)
+    live_log = log_dir / "flow-demo.log"
+    live_log.write_text("existing log line\n", encoding="utf-8")
+
+    monkeypatch.setenv("HOLON_FLOW_STATE_DIR", str(state_dir))
+    monkeypatch.setattr(rhf, "LOG_DIR", log_dir)
+    monkeypatch.setattr(flow_control.flow_recovery, "is_pid_dead", lambda p: p != 7777)
+    flow_registry.claim_flow(state_dir, "demo", pid=7777, is_dead=lambda _p: False)
+
+    intent = tmp_path / "intent-0390-demo.json"
+    intent.write_text(json.dumps({"slug": "demo", "goal": "g", "scope": ["src/a.py (new)"]}), encoding="utf-8")
+    wt = tmp_path / "flow-demo"
+    wt.mkdir()
+    subprocess.run(["git", "-C", str(wt), "init", "-q"], check=True)
+
+    monkeypatch.setattr(
+        rhf.sys,
+        "argv",
+        [
+            "run_holon_flow.py",
+            str(intent),
+            "--target-worktree",
+            str(wt),
+            "--agent",
+            "antigravity-agent",
+            "--model",
+            "gemini-4-neon",
+        ],
+    )
+    with pytest.raises(SystemExit) as exc:
+        rhf.main()
+    assert exc.value.code == 2
+    assert "already running" in capsys.readouterr().err
+    assert live_log.read_text(encoding="utf-8") == "existing log line\n"

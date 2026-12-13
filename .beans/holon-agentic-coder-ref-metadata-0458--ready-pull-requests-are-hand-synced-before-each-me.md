@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0458
 title: "Ready pull requests are hand-synced before each merge and merged before that pipeline ends"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - merge
   - churn
 created_at: 2026-11-25T05:45:00Z
-updated_at: 2026-11-28T00:03:58Z
+updated_at: 2026-12-13T16:53:49Z
 ---
 
 ## Problem
@@ -82,3 +82,21 @@ Small, harness only (`.agents/pr-merging.md`, `.agents/skills/post_pr_merge/`, `
   `preflight <-> preflight_cooldown`) broke `Test - Unit` and `Test - Stress` on `main` (`27b4197e7`, Bean `0639`). When
   bursting merges of PRs that add tests, ratchets, or Stage 1 contracts, run a batch speculative merge check
   (`git merge-tree` + affected ratchet/unit tests) before merging the stack.
+
+## Resolution
+
+Delivered and superseded across target repositories and harness:
+
+- **Structural ledger conflict fix**: Bean `0371` (`completed`) introduced per-flow ledger fragments promoted on `main`,
+  eliminating cross-PR ledger merge conflicts.
+- **GitHub Merge Queue and required status checks**: Beans `0866`, `0869`, `0870`, `0883`, and `0935` enabled
+  `required_status_checks` rulesets and GitHub Merge Queue (`merge_group` triggers, head-only macOS gating) on both
+  `holon-agentic-coder` and `holon-coherence`, preventing merges before checks pass and validating combined queue heads.
+- **Per-head and batch readiness checks**: Beans `0725` and `0864` delivered `.agents/scripts/pr_readiness.py` and
+  `.agents/scripts/combined_check.py` (`--combined`, `--verify-sweep`, `.agents/ledger/batch-readiness.jsonl`), gating
+  ready reports on head SHA, consensus review, Stage 5 calibration, mergeability, CI checks, and batch combined
+  verification.
+- **Protocol and merge attribution**: `.agents/pr-merging.md` enforces the human-only `main` merge invariant
+  (superseding agent-merge comment attribution on `main`), per-head/batch readiness gates, and
+  `.agents/scripts/merge_queue_watcher.py` polling.
+- Verified with `uv run pytest tests/test_pr_readiness.py tests/test_combined_check.py`.

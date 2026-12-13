@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0545
 title: "Backfill picker launches flows that park at admission; pre-check touch sets and record each pick"
-status: in-progress
+status: completed
 type: task
 priority: medium
 tags:
@@ -10,7 +10,7 @@ tags:
   - backfill
   - holon-agentic-coder
 created_at: 2026-11-26T21:10:00Z
-updated_at: 2026-12-09T05:21:03Z
+updated_at: 2026-12-13T16:53:49Z
 ---
 
 ## Problem
@@ -91,3 +91,28 @@ the plan.
   commit 9011e896). Still open: acceptance item 1 (dry run against the 2026-11-26 admission-remote-in-flight intent
   exits non-zero naming the blocker for open PR #342; no run is recorded) and item 2 (launch log with one entry per
   pick, read by the post-merge skill; the picker is not in PR #703). Stays in-progress.
+
+## Resolution
+
+Delivered across engine and harness:
+
+- **Engine dry-run admission (`holon admission-check`)**: merged in HAC
+  [PR #703](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/703) (`9011e896`), adding
+  `cli/commands/admission_check.py` and `decide_admission(..., own=...)` in `flow/admission_decision.py` with hermetic
+  tests (`tests/flow/test_admission_scope_dry_run.py`, `tests/cli/test_admission_check_cli.py`).
+- **Harness pre-launch overlap and readiness gates**: `.agents/scripts/launch_readiness.py` (`launch_refusal`,
+  `holders`, `disk_parked_holders`), `.agents/skills/holon_flow/scripts/run_holon_flow.py` (`preflight:overlap`,
+  `preflight:launch-cap`), and `.agents/scripts/slot_keeper.py` + `.agents/scripts/slot_keeper_holds.py` (`0481`,
+  `0628`, `0775`, `0943`) pre-check intent scopes and plan touch sets against open PRs, live flows, parked checkpoints,
+  on-disk parked worktrees, and whole-tree ratchets before launching.
+- **Pick, run, and idle-slot logging**: `slot_keeper.py` logs every pick/hold pass in `todo/slot-keeper.log`
+  (`launched=... held=...`), `.agents/skills/holon_flow/scripts/flow_runs.py` logs every launch/resume attempt in
+  `.subagent/flow_runs.jsonl`, and `.agents/scripts/check_slot_utilisation.py --measure-idle` measures idle slot-hours
+  from `todo/flow-*.log`.
+- **Superseded historical phrasing**: PR #342 merged on 2026-11-26 and its 2026-11-26 `admission-remote-in-flight` draft
+  intent no longer exists (covered hermetically in HAC `test_admission_scope_dry_run.py` / `test_admission_check_cli.py`
+  and harness `test_launch_readiness.py` / `test_slot_keeper.py`); the "read by the post-merge skill" wording is
+  superseded by `slot_keeper.py` owning backfill picking and `post_merge_next.py` deriving recommendations from live
+  PRs, containers, and checkpoints (`0654`, `0906`).
+- Verified with
+  `uv run pytest tests/test_launch_readiness.py tests/test_launch_readiness_checks.py tests/test_slot_keeper.py`.
