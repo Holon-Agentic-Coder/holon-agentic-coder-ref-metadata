@@ -92,9 +92,7 @@ def collect_progress(
     intents = scan_intents(resolved_root / "todo")
     repos = discover_repos(resolved_root)
     cards = (
-        project_cards
-        if project_cards is not None
-        else fetch_project_cards(repos, project_id=project_id, no_gh=no_gh)
+        project_cards if project_cards is not None else fetch_project_cards(repos, project_id=project_id, no_gh=no_gh)
     )
     worktrees = scan_worktrees(repos)
     prs = fetch_open_prs(repos, no_gh=no_gh)

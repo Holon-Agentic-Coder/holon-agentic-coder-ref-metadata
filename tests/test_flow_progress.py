@@ -116,7 +116,9 @@ class TestProjectCardsAndNoBeansScan:
             encoding="utf-8",
         )
         (todo / "intent-187-coh-issues.json").write_text(
-            json.dumps({"slug": "coh-issues", "issue_url": "https://github.com/Holon-Agentic-Coder/holon-coherence/issues/187"}),
+            json.dumps(
+                {"slug": "coh-issues", "issue_url": "https://github.com/Holon-Agentic-Coder/holon-coherence/issues/187"}
+            ),
             encoding="utf-8",
         )
         intents = flow_progress.scan_intents(todo)

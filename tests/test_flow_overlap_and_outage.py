@@ -69,7 +69,7 @@ def test_0487_overlap_wait_logs_blockers_and_files_and_0480_skips_model_probe_un
     intent, worktree = _setup_flow(monkeypatch, tmp_path)
     runs = iter([(1, OVERLAP_PR_REFUSAL), (0, "")])
     cmds: list[list[str]] = []
-    monkeypatch.setattr(rhf, "execute_flow_process", lambda cmd, **k: (cmds.append(cmd) or next(runs)))
+    monkeypatch.setattr(rhf, "execute_flow_process", lambda cmd, **k: cmds.append(cmd) or next(runs))
     states = iter(["OPEN", "MERGED"])
     monkeypatch.setattr(rhf, "pr_state", lambda _num, _wt: next(states))
     monkeypatch.setattr(rhf.time, "sleep", lambda _s: None)

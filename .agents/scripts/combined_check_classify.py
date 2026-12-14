@@ -34,6 +34,7 @@ class SuiteOutcome:
     failed_tests: tuple[str, ...] = ()
     first_error: str = ""
 
+
 OUTPUT_TAIL_LINES = 40
 ERROR_LINE_LIMIT = 40
 ERROR_LINE_CHARS = 200
@@ -99,9 +100,7 @@ def main_ci_state(repo: str, sha: str) -> str | None:
         return None
 
 
-def cross_check_base_red(
-    result: Any, repo: str, ci_state: Callable[[str, str], str | None] = main_ci_state
-) -> Any:
+def cross_check_base_red(result: Any, repo: str, ci_state: Callable[[str, str], str | None] = main_ci_state) -> Any:
     if not result.base_red or not INFRA_FAILURE.search(result.output_tail):
         return result
     if ci_state(repo, result.base_sha) != main_ci_check.GREEN:

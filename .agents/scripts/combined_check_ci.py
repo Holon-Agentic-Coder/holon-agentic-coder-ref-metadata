@@ -83,9 +83,7 @@ def _is_integration_test(worktree: Path, rel: str) -> bool:
         return False
 
 
-def _rewrite_suite_command(
-    name: str, command: str, unit_tests: list[str], integration_tests: list[str]
-) -> str | None:
+def _rewrite_suite_command(name: str, command: str, unit_tests: list[str], integration_tests: list[str]) -> str | None:
     if name == "unit" and "pytest" in command:
         quoted = " ".join(shlex.quote(path) for path in unit_tests)
         return f'uv sync --locked && uv run pytest -n auto -q -m "not integration_test and not stress" {quoted}'
@@ -316,4 +314,3 @@ def bisect_or_env_result(
         failed_tests=outcome.failed_tests,
         first_error=outcome.first_error,
     )
-

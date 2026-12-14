@@ -264,9 +264,7 @@ def test_0552_paginated_files_api_passes_when_calibration_past_300_files(
     assert result["ok"] and result["calibration"] == ["plans/I-1-demo/P-2_calibration.md"]
 
 
-def test_0552_http_406_falls_back_to_local_git_diff_and_passes(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_0552_http_406_falls_back_to_local_git_diff_and_passes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     repo = tmp_path / "flow-demo"
     repo.mkdir()
     real_run = subprocess.run

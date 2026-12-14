@@ -103,9 +103,7 @@ def _handle_open_matches(
     preserved: set[str],
 ) -> bool:
     all_merged = bool(superseding) and all(item.is_merged for item in superseding)
-    all_numbered = all(
-        isinstance(p.get("number"), int) and not isinstance(p.get("number"), bool) for p in open_matches
-    )
+    all_numbered = all(isinstance(p.get("number"), int) and not isinstance(p.get("number"), bool) for p in open_matches)
     if intent.superseded_attempt and context.args.close_superseded and all_merged and all_numbered:
         return _close_superseded_open_prs(context, outcome, owner_number, intent, superseding, open_matches, preserved)
     return _refuse_open_pr(context, outcome, owner_number, intent, superseding, open_matches)

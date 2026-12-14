@@ -181,9 +181,7 @@ def _pr_verdict_timestamp(commit: dict[str, Any], required_contexts: set[str]) -
     return max(completed_by_name.values()) if completed_by_name else None
 
 
-def _compute_patch_to_verdict_latencies(
-    prs: list[dict[str, Any]], required_contexts: set[str]
-) -> list[float]:
+def _compute_patch_to_verdict_latencies(prs: list[dict[str, Any]], required_contexts: set[str]) -> list[float]:
     latencies: list[float] = []
     for pr in prs:
         commit_nodes = ((pr.get("commits") or {}).get("nodes")) or []

@@ -48,9 +48,7 @@ def retry_preflight_check(
     pause = time.sleep if sleep is None else sleep
     schedule = PREFLIGHT_NETWORK_RETRY_DELAYS if delays is None else delays
     for attempt, delay in enumerate(schedule, start=1):
-        warn(
-            f"Transient connectivity error during {label}; retry {attempt}/{len(schedule)} in {delay:g} s: {result}"
-        )
+        warn(f"Transient connectivity error during {label}; retry {attempt}/{len(schedule)} in {delay:g} s: {result}")
         pause(delay)
         result = check()
         if not is_transient_preflight_network_error(result):

@@ -247,9 +247,7 @@ def collect_primaries(context: PruneContext, outcome: PruneOutcome) -> list[Prim
     return primaries
 
 
-def linked_superseded_numbers(
-    context: PruneContext, primary: PrimaryPull, base_intents: Sequence[Intent]
-) -> list[int]:
+def linked_superseded_numbers(context: PruneContext, primary: PrimaryPull, base_intents: Sequence[Intent]) -> list[int]:
     merged_wts = [place for intent in base_intents if not intent.superseded_attempt for place in intent.worktrees]
     nums = extract_superseded_numbers(str(primary.pull.get("body") or ""))
     nums += checkpoint_superseded_numbers(merged_wts)

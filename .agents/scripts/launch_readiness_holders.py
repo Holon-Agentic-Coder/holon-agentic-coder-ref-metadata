@@ -210,9 +210,7 @@ def holders_and_chain_head(
     skipped_heads = [pr.get("headRefName", "") for pr in prs if pr.get("number") in skipped]
     held.update(_flow_worktree_holdings(local, prs, excluded, skipped_heads, superseded_prs))
     chain_head = format_chain_head(
-        oldest_unblocked_chain_head(
-            local, prs, exclude_slugs=excluded, superseded_prs=skipped, is_finished_fn=finished
-        )
+        oldest_unblocked_chain_head(local, prs, exclude_slugs=excluded, superseded_prs=skipped, is_finished_fn=finished)
     )
     return held, chain_head
 

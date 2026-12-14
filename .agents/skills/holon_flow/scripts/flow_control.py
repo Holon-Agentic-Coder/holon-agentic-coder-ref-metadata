@@ -208,9 +208,7 @@ def _find_flow_entry(
     return None
 
 
-def _resolve_log_path(
-    state_dir: Path, slug: str, root: Path | None, entry: Mapping[str, Any] | None
-) -> Path | None:
+def _resolve_log_path(state_dir: Path, slug: str, root: Path | None, entry: Mapping[str, Any] | None) -> Path | None:
     if entry and entry.get("log_path"):
         return Path(str(entry["log_path"]))
     base = root or state_dir.parent

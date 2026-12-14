@@ -7,7 +7,6 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import harness_bootstrap
 import flow_gates
 import flow_registry
 import slot_keeper_lifecycle
@@ -81,8 +80,6 @@ from slot_keeper_queue import (
     write_queue,
 )
 from slot_keeper_wake import mark_wake_resumed, stale_wake_resume_entries
-
-HARNESS_ROOT = harness_bootstrap.ROOT
 
 __all__ = [
     "CLOSED_BEAN_STATUSES",

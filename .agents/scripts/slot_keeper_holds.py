@@ -171,8 +171,15 @@ def disk_parked_holders(
 ) -> tuple[list[Holder], str | None]:
     excluded = excluded_slugs_with_live(environment.root, entry_slug(environment.root, entry), live_keys, slug_of)
     found, chain_head = disk_parked_for_repo(
-        environment.root, target_repo_name(entry.target_worktree), excluded, pr_heads, merged_heads,
-        target_repo(entry, environment.root), flow_holdings, finished, _is_superseded_flow,
+        environment.root,
+        target_repo_name(entry.target_worktree),
+        excluded,
+        pr_heads,
+        merged_heads,
+        target_repo(entry, environment.root),
+        flow_holdings,
+        finished,
+        _is_superseded_flow,
     )
     return [Holder(f"disk-parked:{slug} ({src})", frozenset(files)) for slug, src, files in found], chain_head
 
@@ -288,9 +295,7 @@ def fulfilled_reason(root: Path, entry: Entry, merged_heads: MergedPrHeads) -> s
     for repo, heads in merged_heads.items():
         if repo_matches(repo, target) and any(branch_matches_slug(head, slug) for head in heads):
             return "fulfilled:merged-pr"
-    if origin_main_has_slug(root, entry, slug):
-        return "fulfilled:merged-pr"
-    return None
+    return "fulfilled:merged-pr" if origin_main_has_slug(root, entry, slug) else None
 
 
 def checkpoint_path(root: Path, entry: Entry) -> Path | None:
@@ -331,11 +336,9 @@ def hold_reason(
         return f"parked_quota:until:{stamp(resume_after)}"
     if len(live_keys) + launched_count >= environment.cap:
         return "cap"
-    blocker = open_blocker(environment.root, entry)
-    if blocker:
+    if blocker := open_blocker(environment.root, entry):
         return f"blocked_by:{blocker}"
-    failure = intent_failure(environment.root, entry)
-    if failure:
+    if failure := intent_failure(environment.root, entry):
         return failure
     overlap = first_overlap(flow_files(environment.root, Path(entry.intent_path)), [*reserved, *pr_holders])
     return f"overlap:{overlap[0]}:{overlap[1]}" if overlap else None
