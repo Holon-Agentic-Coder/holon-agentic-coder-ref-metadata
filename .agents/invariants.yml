@@ -117,9 +117,8 @@ invariants:
   - id: "self-explaining-code"
     agents_rules:
       - "Self-explaining code (invariant)"
-    status: "partial"
-    open_beans:
-      - "0153"
+    status: "enforced"
+    open_beans: []
     runs_at:
       - "pre-commit"
       - "ci"
@@ -129,7 +128,11 @@ invariants:
       - "script:apps/holon-agentic-coder/main/scripts/pre_commit_check.py"
       - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_check_self_explaining.py::test_lint_task_runs_the_check"
       - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_check_self_explaining.py::test_pre_commit_runs_the_check_only_in_staged_mode"
+      - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_self_explaining_whole_tree.py::test_all_mode_scans_tracked_python_shell_makefile_dockerfile_yaml_and_toml"
       - "test:apps/holon-agentic-coder/main/apps/sandbox-executor/tests/test_prompt_templates.py::test_templates_state_the_self_explaining_code_invariant"
+      - "script:apps/holon-coherence/main/scripts/self_explaining_policy.py"
+      - "script:apps/holon-coherence/main/scripts/check_self_explaining.py"
+      - "test:apps/holon-coherence/main/tests/test_check_self_explaining.py::test_repo_root_cli_exit_code_is_zero"
       - "script:.agents/scripts/check_self_explaining.py"
       - "script:.agents/scripts/staged_validation.py"
       - "hook:.agents/hooks/pre-commit"

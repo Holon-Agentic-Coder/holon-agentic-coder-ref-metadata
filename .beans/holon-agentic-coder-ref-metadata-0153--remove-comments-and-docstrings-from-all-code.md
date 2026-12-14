@@ -3,7 +3,7 @@
 title:
   "Remove comments and docstrings from all code (Python, shell, JavaScript, build and CI files); make code
   self-documenting"
-status: in-progress
+status: completed
 type: task
 priority: normal
 tags:
@@ -13,7 +13,7 @@ tags:
   - holon-agentic-coder
   - holon-coherence
 created_at: 2026-10-25T07:42:56Z
-updated_at: 2026-12-05T10:06:24Z
+updated_at: 2026-12-14T08:15:06Z
 ---
 
 ## Problem
@@ -707,3 +707,32 @@ Slice `self-doc-src-i` (10 sandbox-executor flow modules plus `tests/test_self_d
   [HAC PR #595](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/595) (`e1339dc9e8`) merged 2026-12-05
   (all READY): docstrings and non-why comments removed from the CI gate/bookkeeping scripts (141 + 20), repository
   hygiene scripts (62 + 8) and calibration report modules (71 + 12). Bean stays `in-progress` for the remaining slices.
+
+## Resolution
+
+Completed across both `holon-agentic-coder` and `holon-coherence` (GitHub issue
+[Holon-Agentic-Coder/holon-agentic-coder#813](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/813))
+and enforced repository-wide:
+
+- **`holon-agentic-coder` ([PR #1390](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/1390), merged into
+  `main` as `6f0cdd40` at `2026-12-14T08:12:03Z`)**:
+  - Removed all remaining docstrings and non-`# why:` prose comments across all 252 remaining flagged files (3 `src/`
+    files, 15 non-Python build/shell/Docker/workflow/TOML files, and 234 test files — 1,573 findings -> 0), added
+    whole-tree `--all` mode to `scripts/check_self_explaining.py` with tests in
+    `apps/sandbox-executor/tests/test_self_explaining_whole_tree.py`, and enabled ruff `ERA` in `pyproject.toml`.
+  - **Verification**: Certified `READY` via `pr_readiness.py --record` (head `dbe5085b`, unanimous 3/3 `APPROVED`
+    `0/0/0` on `0a83cdd8`, 18/18 CI checks `SUCCESS`, Stage 5 calibration report
+    `plans/I-1797225324-hac-self-explaining-final/P-1797225361-PIA-Q3AOM_calibration.md`, Predicted EV `38.70` / Actual
+    EV `42.39`, ΔEV `+3.69`).
+- **`holon-coherence` ([PR #325](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/325), merged into `main` as
+  `87da1edd` at `2026-12-14T08:12:21Z`)**:
+  - Consolidated Coherence's self-explaining policy into `scripts/self_explaining_policy.py` and
+    `scripts/check_self_explaining.py` (both under 200 lines, zero `# noqa`), delegated `tests/test_repo_self_doc.py` to
+    the canonical policy, added TOML + CLI tests in `tests/test_check_self_explaining.py`, fixed the last
+    `pyproject.toml` comment wrap and 2 `ERA001` lines, enabled ruff `ERA`, and wired
+    `python3 scripts/check_self_explaining.py` into `uv run task lint` and `.github/workflows/test-hygiene.yml`.
+  - **Verification**: Certified `READY` via `pr_readiness.py --record` (head `478d2293`, consensus `APPROVED` on
+    `a8bd450d`, 12/12 CI checks `SUCCESS`, Stage 5 calibration report
+    `plans/I-1797229829-coh-self-explaining-final-v3/P-1797229856-PIA-Q3AOM_calibration.md`).
+- **Invariant Registry**: Promoted `self-explaining-code` in `.agents/invariants.yml` to `status: "enforced"` with
+  `open_beans: []`.
