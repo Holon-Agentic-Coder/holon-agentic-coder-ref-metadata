@@ -10,8 +10,8 @@ description: >-
 # Ecosystem Audit Skill (`ecosystem-audit`)
 
 > [!NOTE] **Model tier:** The measurement script (`scripts/ecosystem_audit.py`) is mechanical and runs on any tier;
-> qualitative scoring, regression synthesis, and remediation bean logging run on the session model or one tier below
-> ([model-tiers.md](../../model-tiers.md)). Do not hard-code a model name here.
+> qualitative scoring, regression synthesis, and remediation GitHub Issue logging run on the session model or one tier
+> below ([model-tiers.md](../../model-tiers.md)). Do not hard-code a model name here.
 
 Provides a **dynamic, read-only, 12-aspect audit** for any repository using Holon (including Holon itself). Measures
 static AST architecture/code metrics, supply-chain and guardrail integrity, knowledge/ledger health, and agent-loop
@@ -41,7 +41,7 @@ economics inside **throwaway detached worktrees**, supporting baseline latching 
      `tokens: null`) MUST be reported explicitly as `NOT_MEASURED` with a brief reason.
 5. **Strictly Read-Only on Target Repositories**:
    - Never modify target repository code, branches, or ledgers; outputs go only to stdout, `--out`, `--out-dir`,
-     `--write-baseline`, or caller-managed reports and `.beans/`.
+     `--write-baseline`, or caller-managed reports and GitHub Issues.
 6. **Timestamped Reports for Time-Series Plotting**:
    - Write each audit report to a new immutable UTC-timestamped filename
      `ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md` (and matching `.json` snapshot) using `--out-dir` rather than
@@ -210,7 +210,7 @@ and on stderr: log new real open-defect tasks (reproduced on `main`, never synth
 defect bean for a repository with a held-out benchmark adds its failing case to the held-out tasks before its fix flow
 is launched, so the supply of open tasks follows the defects found.
 
-### 3. Qualitative Review & Bean Synthesis (When Called from Audits)
+### 3. Qualitative Review & GitHub Issue Filing (When Called from Audits)
 
 When invoked directly or via [`self-improvement-audit.md`](../../self-improvement-audit.md):
 
@@ -218,5 +218,10 @@ When invoked directly or via [`self-improvement-audit.md`](../../self-improvemen
    `hot_files`, `guardrail_touch_commits`, and `not_measured` details).
 2. Perform qualitative review for Aspects 6, 8, 9, 10, 11, and 12 (Protocol/plugin extensibility, crash resilience, diff
    minimality, KB utility, oscillation/Goodhart risks, churn).
-3. Record each actionable gap as one bean (or extend an existing open bean) and report distances to the `9.5+` target
-   honestly, keeping every unmeasured signal marked `NOT_MEASURED`.
+3. File each actionable finding as a GitHub Issue (`gh issue create --repo <owner>/<repo>`) with `## Scope`,
+   `## Acceptance` (`- [ ]` checkboxes), `Priority`, and `Predicted EV` (or comment on an existing open issue after
+   deduplicating against open issues), and add it to GitHub Project #2 (`Holon Ecosystem`, `PVT_kwDOD5xIM84Bvutc`,
+   `gh project item-add 2 --owner Holon-Agentic-Coder --url <issue_url>`) with `Status = Ready` (actionable now) or
+   `Backlog` (deferred/parent). Do not call `new_bean.py` or create `.beans/` files for new findings; record completed
+   audit log entries in `docs/self-improvement-audits.md` (with `.beans/self-improvement-audits.md` only as legacy
+   pointer until `#337` completes) and keep every unmeasured signal marked `NOT_MEASURED`.

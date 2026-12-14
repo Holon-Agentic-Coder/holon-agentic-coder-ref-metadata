@@ -5,8 +5,8 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from bean_progress_merge_ready import _calibration_added, _compare_files, is_merge_ready, summarize_checks
-from bean_progress_models import PullRequestInfo, RepoTarget
+from flow_progress_merge_ready import _calibration_added, _compare_files, is_merge_ready, summarize_checks
+from flow_progress_models import PullRequestInfo, RepoTarget
 
 OPEN_PR_FIELDS = (
     "number,title,url,headRefName,mergeable,isDraft,reviews,comments,statusCheckRollup,"

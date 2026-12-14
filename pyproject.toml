@@ -23,7 +23,7 @@ dev = [
 python-version = "3.12"
 extra-paths = [
     ".agents/scripts",
-    ".agents/skills/bean_progress/scripts",
+    ".agents/skills/flow_progress/scripts",
     ".agents/skills/clean_workspace/scripts",
     ".agents/skills/ecosystem_audit/scripts",
     ".agents/skills/holon_flow/scripts",

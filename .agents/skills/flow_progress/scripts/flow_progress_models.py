@@ -6,56 +6,50 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-EXCLUDED_STATUSES = frozenset({"completed", "scrapped"})
+ACTIVE_CARD_STATUSES = frozenset({"in progress", "in review"})
 
+CLOSED_CARD_STATUSES = frozenset({"done", "completed", "scrapped"})
 
-BEAN_FILE_RE = re.compile(r"^holon-agentic-coder-ref-metadata-(\d{4})--(.+)\.md$")
+DEFAULT_PROJECT_ID = "PVT_kwDOD5xIM84Bvutc"
 
+REPO_NAME_BY_GITHUB = {
+    "holon-agentic-coder/holon-agentic-coder": "HAC",
+    "holon-agentic-coder/holon-coherence": "Coherence",
+    "holon-agentic-coder/dev-env": "dev-env",
+    "holon-agentic-coder/holon-agentic-coder-ref-metadata": "harness",
+}
 
-INTENT_FILE_RE = re.compile(r"^intent-((?:\d{4}-)+)(.+)\.json$")
+INTENT_FILE_RE = re.compile(r"^intent-((?:\d+-)+)(.+)\.json$")
 
+WORKTREE_ISSUE_RE = re.compile(r"(?:^|-)(?:issue|gh|bean|intent)-(\d+)(?:-|$)")
 
-WORKTREE_BEAN_RE = re.compile(r"(?:^|-)(?:bean|intent)-(\d{4})(?:-|$)")
-
+GOAL_ISSUE_RE = re.compile(r"\bissue\s*#(\d+)\b", re.IGNORECASE)
 
 BRANCH_SLUG_RE = re.compile(r"^I-\d+-([^/]+)/")
 
-
 BRANCH_TS_RE = re.compile(r"^I-(\d+)-")
-
 
 CHILD_RE = re.compile(r"/P-[^/]*?--(\d+)-([^/]+)")
 
-
 MERGED_STAGE = "Merged — post-merge pending"
-
 
 CLOSED_STAGE = "PR closed — dead worktree"
 
-
 VERSION_SUFFIX_RE = re.compile(r"-v\d+$")
-
 
 STAGE_ORDER = ["intent", "plan", "execute", "review", "calibrate", "completed"]
 
-
 LEDGER_REL = Path("holon-knowledge") / "ledger" / "intents.jsonl"
-
 
 APPROVAL_MARKER = "Ensemble Consensus Review — APPROVED"
 
-
 BOOKKEEPING_PREFIXES = ("plans/", "executions/", "holon-knowledge/")
-
 
 PR_FILES_LIMIT = 100
 
-
 CALIBRATION_RE = re.compile(r"(?:^|/)plans/.+_calibration\.md$")
 
-
 GITHUB_REMOTE_RE = re.compile(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$")
-
 
 STAGE_LABELS = {
     "intent": "Stage 1 (Intent)",
@@ -67,24 +61,40 @@ STAGE_LABELS = {
 
 
 @dataclass
-class BeanRecord:
-    bean_num: str
-    slug: str
+class ProjectCard:
+    issue_num: str
+    repo_name: str
     title: str
     status: str
-    priority: str
-    bean_type: str
-    tags: list[str]
-    blocked_by: list[str]
-    path: Path
+    priority: str = ""
+    host: str = ""
+    lease_until: str = ""
+    flow_branch: str = ""
+    url: str = ""
+    issue_state: str = "OPEN"
+    item_id: str = ""
+    is_archived: bool = False
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return (self.repo_name, self.issue_num)
+
+    @property
+    def is_active(self) -> bool:
+        return not self.is_archived and self.status in ACTIVE_CARD_STATUSES
+
+    @property
+    def is_closed(self) -> bool:
+        return self.is_archived or self.status in CLOSED_CARD_STATUSES
 
 
 @dataclass
 class IntentMapping:
     path: Path
     slug: str
-    bean_nums: list[str]
+    issue_nums: list[str]
     file_slug: str = ""
+    repo_name: str = ""
 
 
 @dataclass
@@ -115,7 +125,8 @@ class WorktreeFlow:
     dirty_count: int = 0
     has_calibration_file: bool = False
     checkpoint_path: Path | None = None
-    embedded_bean_nums: list[str] = field(default_factory=list)
+    embedded_issue_nums: list[str] = field(default_factory=list)
+    intent_title: str = ""
     stage_started: datetime | None = None
     flow_started: datetime | None = None
     checkpoint_time: datetime | None = None
@@ -158,7 +169,7 @@ class LiveFlowTree:
     session_owner: str
     worktree_path: str | None
     slug: str | None
-    bean_nums: list[str]
+    issue_nums: list[str]
     agent: str | None
     model: str | None
     docker_role: str | None
@@ -171,7 +182,7 @@ class LiveFlowTree:
 class Blocker:
     kind: str
     pr: int | None
-    bean: str | None
+    issue: str | None
     slug: str | None
     files: list[str]
     gone: bool
@@ -181,7 +192,7 @@ class Blocker:
         return {
             "kind": self.kind,
             "pr": self.pr,
-            "bean": self.bean,
+            "issue": self.issue,
             "slug": self.slug,
             "files": self.files,
             "gone": self.gone,
@@ -190,7 +201,7 @@ class Blocker:
 
 @dataclass
 class InFlightRow:
-    bean_nums: list[str]
+    issue_nums: list[str]
     target: str
     title: str
     stage: str
@@ -224,7 +235,8 @@ class InFlightRow:
 
     def as_dict(self) -> dict[str, Any]:
         return {
-            "bean_nums": self.bean_nums,
+            "issue_nums": self.issue_nums,
+            "issues": [f"#{n}" for n in self.issue_nums],
             "target": self.target,
             "title": self.title,
             "agent": self.agent,

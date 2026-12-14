@@ -7,7 +7,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from bean_progress_models import ProcessInfo
+from flow_progress_models import ProcessInfo
 
 
 def scan_processes(*, no_ps: bool = False) -> list[ProcessInfo]:

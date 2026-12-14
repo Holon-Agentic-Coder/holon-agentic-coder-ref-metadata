@@ -2,32 +2,49 @@ from __future__ import annotations
 
 import re
 
-from bean_progress_models import CHILD_RE, PullRequestInfo, WorktreeFlow
-from bean_progress_timing import _truncate, slug_aliases
+from flow_progress_models import CHILD_RE, PullRequestInfo, WorktreeFlow
+from flow_progress_timing import _truncate, slug_aliases
+
+
+def _match_pr_by_slug(slug: str, scoped: list[PullRequestInfo]) -> PullRequestInfo | None:
+    for alias in slug_aliases(slug):
+        slug_re = re.compile(rf"^I-\d+-{re.escape(alias)}/")
+        for pr in scoped:
+            if slug_re.match(pr.head_ref_name):
+                return pr
+    return None
+
+
+def _match_pr_by_issue(issue_nums: list[str], scoped: list[PullRequestInfo]) -> PullRequestInfo | None:
+    for inum in issue_nums:
+        esc = re.escape(inum)
+        num_re = re.compile(rf"(?<!\d){esc}(?!\d)")
+        title_re = re.compile(rf"(?:#|issue\s+#?|bean\s+){esc}(?!\d)", re.IGNORECASE)
+        for pr in scoped:
+            if num_re.search(pr.head_ref_name) or title_re.search(pr.title):
+                return pr
+    return None
 
 
 def _match_pr_for_unit(
     wt: WorktreeFlow | None,
     slug: str | None,
-    bean_nums: list[str],
+    issue_nums: list[str],
     prs: list[PullRequestInfo],
+    *,
+    repo_name: str | None = None,
 ) -> PullRequestInfo | None:
-    if wt and wt.execution_branch:
-        for pr in prs:
-            if pr.head_ref_name == wt.execution_branch:
-                return pr
-    if slug:
-        for alias in slug_aliases(slug):
-            slug_re = re.compile(rf"^I-\d+-{re.escape(alias)}/")
-            for pr in prs:
-                if slug_re.match(pr.head_ref_name):
-                    return pr
-    for bnum in bean_nums:
-        num_re = re.compile(rf"(?<!\d){bnum}(?!\d)")
-        for pr in prs:
-            if num_re.search(pr.head_ref_name) or f"Bean {bnum}" in pr.title or f"#{bnum}" in pr.title:
-                return pr
-    return None
+    target_repo = repo_name or (wt.repo_name if wt else None)
+    scoped = [p for p in prs if p.repo_name == target_repo] if target_repo else prs
+    if (
+        wt
+        and wt.execution_branch
+        and (found := next((p for p in scoped if p.head_ref_name == wt.execution_branch), None))
+    ):
+        return found
+    if slug and (found := _match_pr_by_slug(slug, scoped)) is not None:
+        return found
+    return _match_pr_by_issue(issue_nums, scoped)
 
 
 def _active_child_position(wt: WorktreeFlow) -> tuple[int, str, int | None] | None:

@@ -3,8 +3,8 @@ name: holon-flow
 description:
   Automates executing the full 5-stage Holon flow (intent -> plan -> execute -> review -> calibrate) inside an
   autonomous background subagent with automatic model fallback, checkpoint resumption, PR verification, and calibration
-  inclusion. Activate this skill whenever the user asks to run holon flow, execute a bean through the flow, run a flow
-  in the background, or invoke `/holon-flow`.
+  inclusion. Activate this skill whenever the user asks to run holon flow, execute a GitHub issue (or legacy bean)
+  through the flow, run a flow in the background, or invoke `/holon-flow`.
 ---
 
 # Autonomous Holon Flow Driver Skill (`holon-flow`)
@@ -21,14 +21,15 @@ multi-hour containerised lifecycle, **the flow is executed inside a dedicated ba
 
 ## 📐 Architecture & Principles
 
-1. **Background Subagent Execution (Bean 0212 & Flow Delegation)**: Running `holon flow` across all 5 stages takes
-   between 15 minutes and several hours depending on plan complexity and review iterations. The main interactive agent
-   **MUST NOT execute the flow inline**. Instead, it delegates to a background `Holon Flow Subagent` (`invoke_subagent`
-   with `TypeName: "self"`, `Role: "bean <id> - holon flow <slug>"` (named per
+1. **Background Subagent Execution (Issue Flow Delegation)**: Running `holon flow` across all 5 stages takes between 15
+   minutes and several hours depending on plan complexity and review iterations. The main interactive agent **MUST NOT
+   execute the flow inline**. Instead, it delegates to a background `Holon Flow Subagent` (`invoke_subagent` with
+   `TypeName: "self"`, `Role: "<repo>#<N> - holon flow <slug>"` (named per
    [subagents.md, "Subagent names"](../../subagents.md#subagent-names)), `Model` = the lowest tier per
    `.agents/model-tiers.md`) and immediately returns control to the user. Up to **8 concurrent `holon-flow` background
    subagents** may run at once on hosted runtimes (each in its own `flow-<slug>` worktree; local runtimes stay at 1),
-   with automatic backfill of the next highest-priority ready bean once a PR merges per `post-pr-merge`.
+   with automatic backfill by picking up the next highest-priority card from the top of `Ready` on GitHub Project #2
+   (`Holon Ecosystem`, `PVT_kwDOD5xIM84Bvutc`) once a PR merges per `post-pr-merge`.
 2. **Sole Change Path Invariant**: Every target codebase change (`holon-agentic-coder` or `holon-coherence`) MUST
    traverse the 5 containerised stages:
    - **Stage 1 (Intent)**: `I-{ts}-{slug}/_` branch created and logged to `holon-knowledge/ledger/intents.jsonl`.
@@ -94,21 +95,22 @@ multi-hour containerised lifecycle, **the flow is executed inside a dedicated ba
 
 Before executing any flow commands, evaluate the **Re-Entrancy Guard**:
 
-- **Re-Entrancy Guard**: If the currently executing agent is _already_ the spawned `bean <id> - holon flow <slug>`
+- **Re-Entrancy Guard**: If the currently executing agent is _already_ the spawned `<repo>#<N> - holon flow <slug>`
   subagent, **DO NOT spawn another nested subagent**. Proceed directly to
   [Step 1: Validate Prerequisites & Parameters](#step-1-validate-prerequisites--parameters).
 - **Main Interactive Agent Delegation**: When the user (or parent session) requests running a flow (e.g.
   `/holon-flow <intent.json>`):
-  1. Parse the intent file path, target worktree, and optional `--agent` and `--model`.
+  1. Parse the GitHub issue (`--issue <repo>#<N>` or legacy `--bean <NNNN>`), intent file path, target worktree, and
+     optional `--agent` and `--model`.
   2. Immediately spawn a single background **Holon Flow Subagent** via `invoke_subagent` and return control to the user
      in the same turn:
 
      ```json
      {
        "TypeName": "self",
-       "Role": "bean <id> - holon flow <slug>",
+       "Role": "<repo>#<N> - holon flow <slug>",
        "Model": "<lowest-tier model, probed per .agents/model-tiers.md>",
-       "Prompt": "You are the background Holon Flow Subagent for intent `<intent_path>` (target_worktree: `<target_worktree>`, agent: `<agent>`, model: `<model>`). Execute `.agents/skills/holon_flow/SKILL.md`. Because you are already the spawned Holon Flow Subagent, pass the Step 0 re-entrancy guard and proceed directly to Step 1. Drive the entire 5-stage Holon flow lifecycle (Intent -> Plan -> Execute -> Review Loop -> Calibration). Ensure PR creation, handle model fallback ladders on quota errors, verify that the calibration report is committed and pushed into the PR diff, check mergeability against target branch, and record state in `.subagent/flow_<slug>_state.json`. Do NOT send intermediate messages; call `send_message` to the parent agent ONLY ONCE upon terminal completion (PR approved, calibrated, and awaiting human merge) or an unresolvable blocker."
+       "Prompt": "You are the background Holon Flow Subagent for issue `<repo>#<N>` and intent `<intent_path>` (target_worktree: `<target_worktree>`, agent: `<agent>`, model: `<model>`). Execute `.agents/skills/holon_flow/SKILL.md`. Because you are already the spawned Holon Flow Subagent, pass the Step 0 re-entrancy guard and proceed directly to Step 1. Drive the entire 5-stage Holon flow lifecycle (Intent -> Plan -> Execute -> Review Loop -> Calibration). Ensure PR creation, handle model fallback ladders on quota errors, verify that the calibration report is committed and pushed into the PR diff, check mergeability against target branch, and record state in `.subagent/flow_<slug>_state.json`. Do NOT send intermediate messages; call `send_message` to the parent agent ONLY ONCE upon terminal completion (PR approved, calibrated, and awaiting human merge) or an unresolvable blocker."
      }
      ```
 
@@ -167,9 +169,18 @@ holon flow <intent_path> \
   --model <model>
 ```
 
-Or using the automated companion orchestrator:
+Or using the automated companion orchestrator (GitHub Issue + Project #2 workflow, with `--bean <NNNN>` retained as
+legacy fallback until `.beans/` is retired in `#337`):
 
 ```bash
+# Target GitHub Issues + Project #2 workflow (`Ready -> In progress -> In review`):
+uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> \
+  --issue <owner/repo>#<N> \
+  --target-worktree <target_worktree> \
+  --agent <agent> \
+  --model <model>
+
+# Legacy bean fallback (while .beans/ cutover in #337 is in progress):
 uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> \
   --bean <NNNN> \
   --target-worktree <target_worktree> \
@@ -177,27 +188,39 @@ uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> 
   --model <model>
 ```
 
+### GitHub Issue & Project #2 Lifecycle (`Ready -> In progress -> In review`)
+
+1. **Pick up work from the top of `Ready`**: Select the highest-priority disjoint card from Project #2
+   (`Holon Ecosystem`, `PVT_kwDOD5xIM84Bvutc`) in status `Ready` (`Priority=P0` first, then `P1`/`P2`, highest
+   `Predicted EV`) with no active `Host`/`Lease Until` claim and no scope overlap against open PRs or `In progress` /
+   `In review` cards (compiled via `.agents/scripts/gh_card_intent.py`).
+2. **Claim and move to `In progress`**: Set Project #2 `Status = In progress`, `Host = <hostname>`, and `Lease Until`
+   before launching the flow; read the acceptance checklist (`## Acceptance` / `- [ ]` checkboxes) directly from the
+   GitHub issue body (`gh issue view <N> --repo <owner/repo> --json title,body,state`).
+3. **Move to `In review` when PR opens**: Once Stage 3/4 opens the PR, transition Project #2 `Status = In review` (or
+   `Blocked` with a comment on halt), leaving `Done` for `post-pr-merge` after the human maintainer merges the PR.
+
 Build the driver's launch or resume brief with `uv run python .agents/scripts/make_brief.py launch|resume` (see
-[coordination.md](../../coordination.md)); it lists the checks below so a brief never repeats them as preconditions.
-Always pass `--bean <NNNN>` on a fresh launch. `scripts/intent_coverage.py` extracts the bean's Acceptance, Check,
-Common acceptance, Gaps to close, Next step and Done when items (headings match case-insensitively by prefix at any
-level from `##` to `####`, so `### Acceptance Criteria` counts, and a section ends at the next heading of the same or
-higher level; a bean with no such section is refused with "bean has no acceptance section") and requires each to be
-covered by an intent `acceptance_criteria` item (normalised fuzzy match, code spans verbatim), mapped in
-`todo/intent-coverage-<NNNN>-<slug>.json` (the intent's slug; falls back to `todo/intent-coverage-<NNNN>.json`, so
-slices of one bean keep separate files) (`{bean_item: intent_item}` with match scores recorded in `"scores"` and
-per-item `"ledger"` rows via `intent_coverage.py --write`; the intent item must exist verbatim and share at least two
-content tokens at or above `EXPLICIT_MATCH_THRESHOLD` on multi-token items — a one-token match is refused), or
-explicitly excluded in the same file:
-`{"excluded": {bean_item: {"reason": "delivered by PR #N" | "out of scope: <why>", "pr": N, "intent": "todo/intent-..."}}}`.
+[coordination.md](../../coordination.md)); it lists the checks below so a brief never repeats them as preconditions. On
+a fresh launch, verify coverage of every acceptance checkbox from the linked GitHub issue (or pass `--bean <NNNN>` on
+the legacy fallback). `scripts/intent_coverage.py` extracts Acceptance, Check, Common acceptance, Gaps to close, Next
+step and Done when items (headings match case-insensitively by prefix at any level from `##` to `####`, so
+`### Acceptance Criteria` counts, and a section ends at the next heading of the same or higher level) and requires each
+to be covered by an intent `acceptance_criteria` item (normalised fuzzy match, code spans verbatim), mapped in
+`todo/intent-coverage-<id>-<slug>.json` (or legacy `todo/intent-coverage-<NNNN>-<slug>.json`, so slices of one issue
+keep separate files) (`{issue_item: intent_item}` with match scores recorded in `"scores"` and per-item `"ledger"` rows
+via `intent_coverage.py --write`; the intent item must exist verbatim and share at least two content tokens at or above
+`EXPLICIT_MATCH_THRESHOLD` on multi-token items — a one-token match is refused), or explicitly excluded in the same
+file:
+`{"excluded": {issue_item: {"reason": "delivered by PR #N" | "out of scope: <why>", "pr": N, "intent": "todo/intent-..."}}}`.
 An exclusion must name an existing sibling intent file, a verified merged PR (`delivered by PR #N`), or (legacy)
 `out of scope: <why>`; a "delivered by PR #N" claim is checked merged via `gh` (skipped with a warning when offline), a
 named sibling intent must exist in `todo/`, and every exclusion is listed in the launch log. An intent covering fewer
-than half of the bean's acceptance items is refused unless every remaining sibling intent is queued in
+than half of the issue's acceptance items is refused unless every remaining sibling intent is queued in
 `todo/slot-queue.json`. Never map an already-delivered or out-of-scope item to an unrelated criterion; exclude it. An
-uncovered item exits 2 and lists it; fix the intent or the file, never bypass. `intent_coverage.py` requires `--bean` on
-both launch and `--resume`, and `post-pr-merge` blocks closing a bean until every item in its coverage ledger has a
-merged PR. The bean id stays on the command line and is never written into the intent.
+uncovered item exits 2 and lists it; fix the intent or the file, never bypass. On legacy bean launches,
+`intent_coverage.py` requires `--bean` on both launch and `--resume`, and `post-pr-merge` blocks closing the issue or
+bean until every acceptance item has a merged PR. Never write harness `.beans/` paths into any target-repo intent.
 
 The same coverage file must record the drafter's full-suite run on the intent's prototype (ledger CF-0175):
 `{"full_suite": {"base_sha": "<origin/main sha>", "exit_code": 0, "passed": <count>, "failed": 0}}`. With `--bean`, a

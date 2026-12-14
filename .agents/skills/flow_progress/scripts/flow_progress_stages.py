@@ -5,9 +5,9 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
-from bean_progress_models import BRANCH_SLUG_RE, STAGE_LABELS, Blocker, LiveFlowTree, PullRequestInfo, WorktreeFlow
-from bean_progress_timing import slug_aliases
-from bean_progress_worktrees import _dict_field
+from flow_progress_models import BRANCH_SLUG_RE, STAGE_LABELS, Blocker, LiveFlowTree, PullRequestInfo, WorktreeFlow
+from flow_progress_timing import slug_aliases
+from flow_progress_worktrees import _dict_field
 
 STAGE_CELL_LIMIT = 40
 
@@ -30,7 +30,7 @@ def _int_or_none(value: Any) -> int | None:
 
 def _pull_request_blocker(
     number: int,
-    bean: str | None,
+    issue: str | None,
     slug: str | None,
     files: list[str],
     repo_name: str,
@@ -39,7 +39,7 @@ def _pull_request_blocker(
 ) -> Blocker:
     still_open = any(p.number == number for p in open_prs)
     state = None if still_open or pr_state is None else pr_state(repo_name, number)
-    return Blocker("pull_request", number, bean, slug, files, state in {"MERGED", "CLOSED"}, f"#{number}")
+    return Blocker("pull_request", number, issue, slug, files, state in {"MERGED", "CLOSED"}, f"#{number}")
 
 
 def _open_flow_pr(slug: str | None, open_prs: list[PullRequestInfo]) -> PullRequestInfo | None:
@@ -53,40 +53,42 @@ def _open_flow_pr(slug: str | None, open_prs: list[PullRequestInfo]) -> PullRequ
     return None
 
 
-def _local_flow_blocker_name(flow_pr: PullRequestInfo | None, bean: str | None, slug: str | None, worktree: str) -> str:
+def _local_flow_blocker_name(
+    flow_pr: PullRequestInfo | None, issue: str | None, slug: str | None, worktree: str
+) -> str:
     if flow_pr is not None:
-        return f"#{flow_pr.number} (bean {bean})" if bean else f"#{flow_pr.number}"
-    if bean:
-        return f"bean {bean}, no PR yet"
+        return f"#{flow_pr.number} (issue #{issue})" if issue else f"#{flow_pr.number}"
+    if issue:
+        return f"issue #{issue}, no PR yet"
     return f"flow {slug or Path(worktree).name or 'unknown'}, no PR yet"
 
 
 def _local_flow_blocker(
-    worktree: str, bean: str | None, slug: str | None, files: list[str], open_prs: list[PullRequestInfo]
+    worktree: str, issue: str | None, slug: str | None, files: list[str], open_prs: list[PullRequestInfo]
 ) -> Blocker:
     flow_pr = _open_flow_pr(slug, open_prs)
     gone = flow_pr is None and bool(worktree) and not Path(worktree).exists()
-    name = _local_flow_blocker_name(flow_pr, bean, slug, worktree)
+    name = _local_flow_blocker_name(flow_pr, issue, slug, worktree)
     number = flow_pr.number if flow_pr else None
-    return Blocker("local_flow", number, bean, slug, files, gone, name)
+    return Blocker("local_flow", number, issue, slug, files, gone, name)
 
 
 def _admission_blocker(
     entry: dict[str, Any],
     repo_name: str,
     open_prs: list[PullRequestInfo],
-    bean_for_slug: Callable[[str], list[str]] | None,
+    issue_for_slug: Callable[[str], list[str]] | None,
     pr_state: Callable[[str, int], str | None] | None,
 ) -> Blocker:
     number = _int_or_none(entry.get("number"))
     kind = str(entry.get("kind") or ("pull_request" if number is not None else "local_flow"))
     slug = _blocker_slug(entry)
-    beans = bean_for_slug(slug) if (bean_for_slug and slug) else []
-    bean = "+".join(sorted(set(beans))) or None
+    issues = issue_for_slug(slug) if (issue_for_slug and slug) else []
+    issue = "+".join(sorted(set(issues))) or None
     files = [str(f) for f in entry.get("files") or []]
     if kind == "pull_request" and number is not None:
-        return _pull_request_blocker(number, bean, slug, files, repo_name, open_prs, pr_state)
-    return _local_flow_blocker(str(entry.get("worktree") or ""), bean, slug, files, open_prs)
+        return _pull_request_blocker(number, issue, slug, files, repo_name, open_prs, pr_state)
+    return _local_flow_blocker(str(entry.get("worktree") or ""), issue, slug, files, open_prs)
 
 
 def _blocker_key(blocker: Blocker, entry: dict[str, Any]) -> tuple[str, Any]:
@@ -100,7 +102,7 @@ def resolve_blockers(
     repo_name: str,
     *,
     prs: Iterable[PullRequestInfo] = (),
-    bean_for_slug: Callable[[str], list[str]] | None = None,
+    issue_for_slug: Callable[[str], list[str]] | None = None,
     pr_state: Callable[[str, int], str | None] | None = None,
 ) -> list[Blocker]:
     raw = admission.get("blocked_by")
@@ -111,7 +113,7 @@ def resolve_blockers(
     for entry in raw:
         if not isinstance(entry, dict):
             continue
-        blocker = _admission_blocker(entry, repo_name, open_prs, bean_for_slug, pr_state)
+        blocker = _admission_blocker(entry, repo_name, open_prs, issue_for_slug, pr_state)
         key = _blocker_key(blocker, entry)
         if key not in found:
             found[key] = blocker

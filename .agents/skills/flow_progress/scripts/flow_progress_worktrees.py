@@ -3,12 +3,21 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from bean_progress_models import GITHUB_REMOTE_RE, LEDGER_REL, WORKTREE_BEAN_RE, RepoTarget, WorktreeFlow
-from bean_progress_timing import (
+from flow_progress_models import (
+    GITHUB_REMOTE_RE,
+    GOAL_ISSUE_RE,
+    LEDGER_REL,
+    WORKTREE_ISSUE_RE,
+    RepoTarget,
+    WorktreeFlow,
+)
+from flow_progress_project import normalize_issue_num
+from flow_progress_timing import (
     branch_started,
     derive_stage_started,
     earliest_of,
@@ -186,17 +195,31 @@ def _checkpoint_times(
     return stage_started, parse_iso(data.get("timestamp")) or mtime
 
 
-def _embedded_bean_nums(dir_name: str, ckpt_path: Path | None) -> list[str]:
-    nums = WORKTREE_BEAN_RE.findall(dir_name)
+def _add_normalized(found: set[str], values: Iterable[object]) -> None:
+    for val in values:
+        if (norm := normalize_issue_num(val)) is not None:
+            found.add(norm)
+
+
+def _embedded_issue_nums(dir_name: str, ckpt_path: Path | None, data: dict[str, Any]) -> list[str]:
+    found: set[str] = set()
+    _add_normalized(found, WORKTREE_ISSUE_RE.findall(dir_name))
     if ckpt_path is not None:
-        nums.extend(re.findall(r"(?:^|-)(\d{4})(?:-|$)", ckpt_path.stem))
-    return sorted(set(nums))
+        _add_normalized(found, re.findall(r"(?:^|-)(\d+)(?:-|$)", ckpt_path.stem))
+    intent_data = _dict_field(_dict_field(data, "context"), "intent_data")
+    _add_normalized(found, (data.get("issue_number"), intent_data.get("issue_number")))
+    for field_name in ("goal", "rationale"):
+        text = intent_data.get(field_name)
+        if isinstance(text, str):
+            _add_normalized(found, GOAL_ISSUE_RE.findall(text))
+    return sorted(found)
 
 
 def _build_worktree_flow(repo: RepoTarget, entry: Path, checkpoints: list[Path]) -> WorktreeFlow:
     ckpt_path: Path | None = checkpoints[0] if checkpoints else None
     data = _read_checkpoint(ckpt_path)
     ctx = _dict_field(data, "context")
+    intent_data = _dict_field(ctx, "intent_data")
     slug = _checkpoint_slug(data, ctx, entry.name)
     stage_results = _dict_field(ctx, "stage_results")
     completed_raw = data.get("completed_stages")
@@ -230,7 +253,8 @@ def _build_worktree_flow(repo: RepoTarget, entry: Path, checkpoints: list[Path])
         dirty_count=_git_dirty_count(entry),
         has_calibration_file=has_calibration,
         checkpoint_path=ckpt_path,
-        embedded_bean_nums=_embedded_bean_nums(entry.name, ckpt_path),
+        embedded_issue_nums=_embedded_issue_nums(entry.name, ckpt_path, data),
+        intent_title=str(intent_data.get("title") or "").strip(),
         stage_started=stage_started,
         flow_started=flow_started,
         checkpoint_time=checkpoint_time,

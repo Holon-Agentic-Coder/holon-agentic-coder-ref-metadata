@@ -7,28 +7,31 @@ import subprocess
 import sys
 from pathlib import Path
 
-from bean_progress_beans import parse_frontmatter, scan_beans, scan_intents
-from bean_progress_cells import _derive_live_runner, _derive_notes
-from bean_progress_github import fetch_closed_prs, fetch_open_prs, make_pr_state_lookup
-from bean_progress_live import match_live_flows
-from bean_progress_merge_ready import _calibration_added, is_merge_ready, summarize_checks
-from bean_progress_models import (
+from flow_progress_cells import _derive_live_runner, _derive_notes
+from flow_progress_github import fetch_closed_prs, fetch_open_prs, make_pr_state_lookup
+from flow_progress_intents import scan_intents
+from flow_progress_live import match_live_flows
+from flow_progress_merge_ready import _calibration_added, is_merge_ready, summarize_checks
+from flow_progress_models import (
     CLOSED_STAGE,
+    DEFAULT_PROJECT_ID,
     MERGED_STAGE,
     InFlightRow,
     IntentMapping,
     LiveFlowTree,
     ProcessInfo,
+    ProjectCard,
     PullRequestInfo,
     RepoTarget,
     WorktreeFlow,
 )
-from bean_progress_pr_match import _match_pr_for_unit
-from bean_progress_processes import scan_processes
-from bean_progress_render import _merge_dot, render_markdown_table
-from bean_progress_rows import build_in_flight_rows
-from bean_progress_stages import _derive_stage
-from bean_progress_timing import (
+from flow_progress_pr_match import _match_pr_for_unit
+from flow_progress_processes import scan_processes
+from flow_progress_project import fetch_project_cards, normalize_issue_num, parse_project_item
+from flow_progress_render import _merge_dot, render_markdown_table
+from flow_progress_rows import build_in_flight_rows
+from flow_progress_stages import _derive_stage
+from flow_progress_timing import (
     branch_started,
     derive_stage_started,
     earliest_of,
@@ -36,15 +39,17 @@ from bean_progress_timing import (
     ledger_first_created,
     parse_iso,
 )
-from bean_progress_worktrees import discover_repos, scan_worktrees
+from flow_progress_worktrees import discover_repos, scan_worktrees
 
 __all__ = [
     "CLOSED_STAGE",
+    "DEFAULT_PROJECT_ID",
     "InFlightRow",
     "IntentMapping",
     "LiveFlowTree",
     "MERGED_STAGE",
     "ProcessInfo",
+    "ProjectCard",
     "PullRequestInfo",
     "RepoTarget",
     "WorktreeFlow",
@@ -58,15 +63,17 @@ __all__ = [
     "build_in_flight_rows",
     "derive_stage_started",
     "earliest_of",
+    "fetch_project_cards",
     "format_duration",
     "is_merge_ready",
     "ledger_first_created",
     "main",
     "match_live_flows",
-    "parse_frontmatter",
+    "normalize_issue_num",
     "parse_iso",
+    "parse_project_item",
     "render_markdown_table",
-    "scan_beans",
+    "scan_intents",
     "scan_worktrees",
     "subprocess",
     "summarize_checks",
@@ -75,23 +82,26 @@ __all__ = [
 
 def collect_progress(
     repo_root: Path,
-    beans_dir: Path | None = None,
     *,
+    project_id: str = DEFAULT_PROJECT_ID,
+    project_cards: list[ProjectCard] | None = None,
     no_gh: bool = False,
     no_ps: bool = False,
 ) -> list[InFlightRow]:
     resolved_root = repo_root.resolve()
-    resolved_beans = (beans_dir or (resolved_root / ".beans")).resolve()
-
-    beans = scan_beans(resolved_beans)
     intents = scan_intents(resolved_root / "todo")
     repos = discover_repos(resolved_root)
+    cards = (
+        project_cards
+        if project_cards is not None
+        else fetch_project_cards(repos, project_id=project_id, no_gh=no_gh)
+    )
     worktrees = scan_worktrees(repos)
     prs = fetch_open_prs(repos, no_gh=no_gh)
     processes = scan_processes(no_ps=no_ps)
     live_by_key = match_live_flows(processes, worktrees, intents)
     return build_in_flight_rows(
-        beans,
+        cards,
         intents,
         worktrees,
         prs,
@@ -102,16 +112,16 @@ def collect_progress(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Show live progress of all in-flight Holon beans.")
+    parser = argparse.ArgumentParser(description="Show live progress of all in-flight Holon flows.")
     parser.add_argument(
         "--repo-root",
         default=str(Path(__file__).resolve().parents[4]),
         help="Path to the harness repository root.",
     )
     parser.add_argument(
-        "--beans-dir",
-        default=None,
-        help="Explicit directory containing bean markdown files (default: <repo-root>/.beans).",
+        "--project-id",
+        default=DEFAULT_PROJECT_ID,
+        help="GitHub Project V2 node ID for active flow cards.",
     )
     parser.add_argument(
         "--json",
@@ -121,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-gh",
         action="store_true",
-        help="Skip querying GitHub PRs via gh CLI.",
+        help="Skip querying GitHub Project #2 and PRs via gh CLI.",
     )
     parser.add_argument(
         "--no-ps",
@@ -136,8 +146,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     repo_root = Path(args.repo_root)
-    beans_dir = Path(args.beans_dir) if args.beans_dir else None
-    rows = collect_progress(repo_root, beans_dir, no_gh=args.no_gh, no_ps=args.no_ps)
+    rows = collect_progress(
+        repo_root,
+        project_id=args.project_id,
+        no_gh=args.no_gh,
+        no_ps=args.no_ps,
+    )
 
     if args.json:
         print(json.dumps([r.as_dict() for r in rows], indent=2))

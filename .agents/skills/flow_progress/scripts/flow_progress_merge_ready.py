@@ -5,7 +5,7 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from bean_progress_models import APPROVAL_MARKER, BOOKKEEPING_PREFIXES, CALIBRATION_RE, PR_FILES_LIMIT
+from flow_progress_models import APPROVAL_MARKER, BOOKKEEPING_PREFIXES, CALIBRATION_RE, PR_FILES_LIMIT
 
 PASSING_CONCLUSIONS = frozenset({"SUCCESS", "NEUTRAL", "SKIPPED"})
 

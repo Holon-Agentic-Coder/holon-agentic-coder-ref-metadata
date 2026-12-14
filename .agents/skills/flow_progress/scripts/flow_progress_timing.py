@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from bean_progress_models import BRANCH_SLUG_RE, BRANCH_TS_RE
+from flow_progress_models import BRANCH_SLUG_RE, BRANCH_TS_RE
 
 
 def parse_iso(text: Any) -> datetime | None:

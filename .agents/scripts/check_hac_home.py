@@ -18,7 +18,7 @@ LEGACY_AUDIT_REPORT_MAX = "ecosystem-audit-report-2026-12-13T13-37-52Z.md"
 PLACEHOLDER_VALUES = frozenset({"", "?", "tbd", "todo", "n/a"})
 HAC_HOME_RE = re.compile(r"\bHAC\s+home\s*:\s*([^\n]+)", re.IGNORECASE)
 HARNESS_CUE_RE = re.compile(
-    r"\b(?:harness|slot_keeper|launch_readiness|run_holon_flow|bean_progress|prioritise_beans|"
+    r"\b(?:harness|slot_keeper|launch_readiness|run_holon_flow|flow_progress|bean_progress|prioritise_beans|"
     r"ecosystem_audit|post_merge_prune|main_ci_check|pr_readiness|merge_queue_watcher)\b",
     re.IGNORECASE,
 )

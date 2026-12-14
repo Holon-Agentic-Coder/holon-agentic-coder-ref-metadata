@@ -6,8 +6,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from bean_progress_models import INTENT_FILE_RE, IntentMapping, LiveFlowTree, ProcessInfo, WorktreeFlow
-from bean_progress_processes import (
+from flow_progress_models import INTENT_FILE_RE, IntentMapping, LiveFlowTree, ProcessInfo, WorktreeFlow
+from flow_progress_processes import (
     _command_tokens,
     _extract_flag_value,
     _find_root_pid,
@@ -15,19 +15,20 @@ from bean_progress_processes import (
     _parse_docker_flow_info,
     detect_session_owner,
 )
-from bean_progress_timing import slug_aliases
+from flow_progress_project import normalize_issue_num
+from flow_progress_timing import slug_aliases
 
 AGENT_TOKENS = frozenset({"claude-agent", "antigravity-agent", "codex-agent"})
 
 
-WAITER_SLUG_RE = re.compile(r"(?:flow-|intent-(?:\d{4}-)+)([a-z0-9-]+)")
+WAITER_SLUG_RE = re.compile(r"(?:flow-|intent-(?:\d+-)+)([a-z0-9-]+)")
 
 
 @dataclass
 class _LiveFlowFacts:
     wt_path: str | None = None
     slug: str | None = None
-    bean_nums: list[str] = field(default_factory=list)
+    issue_nums: list[str] = field(default_factory=list)
     agent: str | None = None
     model: str | None = None
     docker_role: str | None = None
@@ -39,11 +40,13 @@ class _LiveFlowFacts:
 def _absorb_intent_token(facts: _LiveFlowFacts, base: str, intent_by_name: dict[str, IntentMapping]) -> None:
     if base in intent_by_name:
         facts.slug = intent_by_name[base].slug
-        facts.bean_nums.extend(intent_by_name[base].bean_nums)
+        facts.issue_nums.extend(intent_by_name[base].issue_nums)
         return
     im = INTENT_FILE_RE.match(base)
     if im:
-        facts.bean_nums.extend(re.findall(r"\d{4}", im.group(1)))
+        for raw in re.findall(r"\d+", im.group(1)):
+            if (norm := normalize_issue_num(raw)) is not None:
+                facts.issue_nums.append(norm)
         facts.slug = facts.slug or im.group(2)
 
 
@@ -54,6 +57,9 @@ def _absorb_flow_member(facts: _LiveFlowFacts, proc: ProcessInfo, intent_by_name
         facts.wt_path = os.path.realpath(raw_wt)
     facts.agent = _extract_flag_value(tokens, "--agent") or facts.agent
     facts.model = _extract_flag_value(tokens, "--model") or facts.model
+    raw_issue = _extract_flag_value(tokens, "--issue")
+    if raw_issue and (norm := normalize_issue_num(raw_issue.rsplit("#", 1)[-1])) is not None:
+        facts.issue_nums.append(norm)
     for tok in tokens:
         _absorb_intent_token(facts, Path(tok).name, intent_by_name)
 
@@ -155,7 +161,7 @@ def match_live_flows(
             session_owner=detect_session_owner(root_pid, by_pid),
             worktree_path=facts.wt_path,
             slug=facts.slug,
-            bean_nums=sorted(set(facts.bean_nums)),
+            issue_nums=sorted(set(facts.issue_nums)),
             agent=facts.agent,
             model=facts.model,
             docker_role=facts.docker_role,

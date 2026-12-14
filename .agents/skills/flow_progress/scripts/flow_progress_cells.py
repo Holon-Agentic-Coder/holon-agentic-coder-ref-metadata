@@ -4,9 +4,16 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from bean_progress_models import STAGE_ORDER, BeanRecord, LiveFlowTree, PullRequestInfo, WorktreeFlow
-from bean_progress_timing import _truncate, format_duration, format_etime
-from bean_progress_worktrees import _dict_field
+from flow_progress_models import (
+    ACTIVE_CARD_STATUSES,
+    STAGE_ORDER,
+    LiveFlowTree,
+    ProjectCard,
+    PullRequestInfo,
+    WorktreeFlow,
+)
+from flow_progress_timing import _truncate, format_duration, format_etime
+from flow_progress_worktrees import _dict_field
 
 
 def _clean_halt_error(error: str) -> str:
@@ -134,15 +141,15 @@ def _worktree_notes(wt: WorktreeFlow, live: LiveFlowTree | None) -> list[str]:
     return notes
 
 
-def _bean_fallback_note(group_beans: list[BeanRecord]) -> str:
-    blocked = [b.removeprefix("holon-agentic-coder-ref-metadata-") for g in group_beans for b in g.blocked_by]
-    if blocked:
-        return f"blocked by {', '.join(blocked)}"
-    return f"status: {group_beans[0].status}"
+def _card_fallback_note(card: ProjectCard) -> str:
+    parts = [f"host: {card.host}"] if card.host else []
+    if card.status:
+        parts.append(f"status: {card.status}")
+    return "; ".join(parts) or "—"
 
 
 def _attention_notes(
-    group_beans: list[BeanRecord],
+    group_cards: list[ProjectCard],
     wt: WorktreeFlow | None,
     pr: PullRequestInfo | None,
     live: LiveFlowTree | None,
@@ -150,24 +157,24 @@ def _attention_notes(
     notes: list[str] = []
     if live and live.duplicate_trees > 1:
         notes.append(f"⚠️ {live.duplicate_trees} processes on worktree")
-    todo_statuses = [b.status for b in group_beans if b.status != "in-progress"]
-    if todo_statuses and (wt is not None or pr is not None or live is not None):
-        notes.append(f"bean status: {todo_statuses[0]}")
+    non_active = [c.status for c in group_cards if c.status and c.status not in ACTIVE_CARD_STATUSES]
+    if non_active and (wt is not None or pr is not None or live is not None):
+        notes.append(f"card status: {non_active[0]}")
     return notes
 
 
 def _derive_notes(
-    group_beans: list[BeanRecord],
+    group_cards: list[ProjectCard],
     wt: WorktreeFlow | None,
     pr: PullRequestInfo | None,
     live: LiveFlowTree | None,
 ) -> str:
-    notes = _attention_notes(group_beans, wt, pr, live)
+    notes = _attention_notes(group_cards, wt, pr, live)
     if wt:
         notes.extend(_worktree_notes(wt, live))
 
-    if not notes and group_beans:
-        notes.append(_bean_fallback_note(group_beans))
+    if not notes and group_cards:
+        notes.append(_card_fallback_note(group_cards[0]))
 
     if pr and pr.reviews_count == 0 and wt is None:
         notes.append("PR open; no local flow worktree")
