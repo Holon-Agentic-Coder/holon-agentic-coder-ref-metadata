@@ -91,6 +91,9 @@ These apply to every task. Each links to the file that holds the full rule.
   `run_holon_flow.py` across all sessions and runtimes; waiting wrappers do not count against the cap, and
   timing-measurement flows take an exclusive host slot). See [coordination.md](.agents/coordination.md) and
   [pr-merging.md](.agents/pr-merging.md).
+- **Unmet-acceptance cards first**: any card labelled `unmet-acceptance` MUST be placed at the very top of its Project
+  #2 column and picked up first ahead of all other queued, resumed, or new cards (subject only to hard file-overlap or
+  solo-ratchet constraints; maintainer, 2026-12-15; decision `#1406`). See [coordination.md](.agents/coordination.md).
 - **Finish more than you start**: always prioritise resuming and finishing existing in-flight, parked, or halted beans
   and PRs ahead of starting new beans. Never start a new bean while any existing in-flight, parked, or halted flow can
   be resumed, unblocked, or re-scoped into an open slot. When a Holon flow breaks mid-lifecycle, manually kick off its

@@ -345,4 +345,4 @@ def hold_reason(
 
 
 def ordered(entries: list[Entry]) -> list[Entry]:
-    return sorted(entries, key=lambda entry: entry.kind != "resume")
+    return sorted(entries, key=lambda entry: ("unmet-acceptance" not in entry.labels, entry.kind != "resume"))

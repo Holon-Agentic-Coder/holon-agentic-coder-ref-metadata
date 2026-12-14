@@ -181,6 +181,7 @@ class Entry:
     blocked_by: tuple[str, ...] = ()
     target_worktree: str = DEFAULT_TARGET_WORKTREE
     own_pr: int | None = None
+    labels: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -241,6 +242,7 @@ def parse_queue(text: str) -> list[Entry]:
             blocked_by=tuple(str(bean) for bean in row.get("blocked_by", [])),
             target_worktree=row.get("target_worktree", DEFAULT_TARGET_WORKTREE),
             own_pr=row.get("own_pr"),
+            labels=tuple(str(label) for label in row.get("labels", [])),
         )
         for row in rows
     ]
@@ -254,7 +256,11 @@ def read_queue(path: Path) -> list[Entry]:
 
 def write_queue(path: Path, entries: Iterable[Entry]) -> None:
     rows = [
-        {key: value for key, value in vars(entry).items() if value not in (None, ())}
+        {
+            key: list(value) if key == "labels" else value
+            for key, value in vars(entry).items()
+            if value not in (None, ())
+        }
         | {"blocked_by": list(entry.blocked_by)}
         for entry in entries
     ]
