@@ -21,28 +21,38 @@ economics inside **throwaway detached worktrees**, supporting baseline latching 
 
 ## Core Invariants & Rules
 
-1. **Dynamic Target Scope**:
+1. **The Score Is Primary; Measurement Accuracy Is Key; Everything Else Is Ancillary**:
+   - The **12-aspect `/10` scorecard** (`## Deterministic 12-Aspect Scorecard` — per-aspect scores, 12-aspect mean, and
+     deltas vs the prior report) is the primary output of every audit. Every audit report and response MUST lead with
+     it.
+   - **Accuracy of measurement is key**: invest rigor in ensuring the signals feeding each score are faithful,
+     reproducible, non-stale, and free of silent omissions or synthetic proxies. Whenever a measurement is unavailable
+     or broken, report `NOT_MEASURED` explicitly rather than guessing or masking the score.
+   - **Everything else is ancillary**: raw counts such as lines of code (LOC), file counts, auxiliary inventory tables,
+     and detailed signal dumps exist only as supporting evidence to diagnose and verify the score — never as a
+     substitute for the score itself.
+2. **Dynamic Target Scope**:
    - Never assume or hard-code specific repository names. Pass `--repo <path>` (repeatable) for any target repository,
      or let `--root` auto-discover every repository under `apps/*` (bare worktree layouts and standard clones alike).
    - The harness repository is an extra target in every self-improvement audit: pass `--repo <harness root> --ref HEAD`
      (its `.agents/scripts/`, `.agents/skills/*/scripts/` and `tests/` are scored on the same 12 aspects, as a third
      report column).
-2. **Throwaway Detached Worktree Isolation**:
+3. **Throwaway Detached Worktree Isolation**:
    - Never check out, edit, build, or measure inside any `main` worktree. Resolve the repository's common git directory
      and commit SHA cleanly, check out a temporary detached worktree in `/tmp` via `temporary_worktree`, run all
      measurements there, and remove + prune it in `finally`.
-3. **Advisory `9.5+` Target — Latch First (No Hard Gate Yet)**:
+4. **Advisory `9.5+` Target — Latch First (No Hard Gate Yet)**:
    - Every aspect targets **`9.5+ / 10`**, reported as advisory distance-to-target and qualitative remediation gaps.
    - **Do NOT fail builds or return non-zero simply because a score or metric is below `9.5`.** Latch current reality
      with `--write-baseline <snapshot.json>` first, track deltas with `--baseline <snapshot.json>`, and only enforce
      non-regression (`--fail-on-regression`) explicitly once latched.
-4. **Zero Fabricated Metrics (`NOT_MEASURED`)**:
+5. **Zero Fabricated Metrics (`NOT_MEASURED`)**:
    - Every unavailable or uninstrumented metric (such as held-out Pass@1 evals or `tokens_median` when ledgers contain
      `tokens: null`) MUST be reported explicitly as `NOT_MEASURED` with a brief reason.
-5. **Strictly Read-Only on Target Repositories**:
+6. **Strictly Read-Only on Target Repositories**:
    - Never modify target repository code, branches, or ledgers; outputs go only to stdout, `--out`, `--out-dir`,
      `--write-baseline`, or caller-managed reports and GitHub Issues.
-6. **Timestamped Reports for Time-Series Plotting**:
+7. **Timestamped Reports for Time-Series Plotting**:
    - Write each audit report to a new immutable UTC-timestamped filename
      `ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md` (and matching `.json` snapshot) using `--out-dir` rather than
      overwriting prior reports, so scores and metrics can be plotted over time. One run writes both files under one
@@ -89,14 +99,18 @@ uv run python .agents/skills/ecosystem_audit/scripts/ecosystem_audit.py \
   --json
 ```
 
-Write the timestamped Markdown report and its JSON snapshot in one run (one shared timestamp, the report's
-`generated_at`):
+Write the timestamped Markdown report (including the `## Deterministic 12-Aspect Scorecard` table with `/10` per-aspect
+scores, overall 12-aspect means, and deltas against the latest earlier report in `--out-dir`) and its JSON snapshot in
+one run (one shared timestamp, the report's `generated_at`):
 
 ```bash
 uv run python .agents/skills/ecosystem_audit/scripts/ecosystem_audit.py \
   --out-dir docs \
   --snapshot-dir todo
 ```
+
+To re-render a saved JSON snapshot with deterministic threshold findings (or append a `0-LLM` audit log entry), use
+`scripts/ecosystem_audit_render.py --snapshot <snapshot.json> --write-report`.
 
 ### 2. Latch First, Then Track Deltas
 
@@ -214,7 +228,10 @@ is launched, so the supply of open tasks follows the defects found.
 
 When invoked directly or via [`self-improvement-audit.md`](../../self-improvement-audit.md):
 
-1. Inspect the script's JSON/Markdown output (`--json` reveals `top_complexity`, `largest_files`, `import_cycles`,
+1. Lead every audit report and summary with the `## Deterministic 12-Aspect Scorecard` (`/10` per-aspect scores,
+   12-aspect means, and deltas vs the prior report) rendered directly by `ecosystem_audit.py` — the score and the
+   accuracy of its underlying measurements are primary, while raw counts (LOC, file counts, signal tables) are ancillary
+   supporting context. Use `--json` only as supporting diagnostics (`top_complexity`, `largest_files`, `import_cycles`,
    `hot_files`, `guardrail_touch_commits`, and `not_measured` details).
 2. Perform qualitative review for Aspects 6, 8, 9, 10, 11, and 12 (Protocol/plugin extensibility, crash resilience, diff
    minimality, KB utility, oscillation/Goodhart risks, churn).

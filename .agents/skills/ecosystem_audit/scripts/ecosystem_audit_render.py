@@ -3,32 +3,42 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import harness_bootstrap
 import bean_layout
 import check_beans
 import stamp
-from ecosystem_audit_aspects import ASPECT_TITLES, build_aspect_summary
+from ecosystem_audit_aspects import build_aspect_summary
 from ecosystem_audit_report import render_markdown, timestamped_report_filename
+from ecosystem_audit_scorecard import (
+    REPORT_NAME_RE,
+    SCORE_CELL_RE,
+    delta_label,
+    latest_previous_report,
+    parse_previous_scores,
+    render_scorecard_section,
+)
 from ecosystem_audit_thresholds import (
     CATEGORY_KEYWORDS,
     ThresholdFinding,
     extract_threshold_findings,
     repo_aliases,
     repo_label,
-    score_repo_aspects,
 )
 
 ROOT = harness_bootstrap.ROOT
-REPORT_NAME_RE = re.compile(r"^ecosystem-audit-report-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)\.md$")
-SCORE_CELL_RE = re.compile(r"^\s*\*{0,2}(\d+(?:\.\d+)?)\*{0,2}")
+__all__ = [
+    "REPORT_NAME_RE",
+    "SCORE_CELL_RE",
+    "latest_previous_report",
+    "parse_previous_scores",
+    "render_scorecard_section",
+]
 
 
 @dataclass(frozen=True)
@@ -36,79 +46,6 @@ class OpenBean:
     bean_id: str
     title: str
     tags: tuple[str, ...]
-
-
-def latest_previous_report(docs_dir: Path, current_generated_at: str) -> Path | None:
-    if not docs_dir.is_dir():
-        return None
-    stamp_key = current_generated_at.replace(":", "-")
-    found = [
-        (m.group(1), p)
-        for p in sorted(docs_dir.glob("ecosystem-audit-report-*.md"))
-        if (m := REPORT_NAME_RE.match(p.name)) and m.group(1) < stamp_key
-    ]
-    return max(found, key=lambda item: item[0])[1] if found else None
-
-
-def _match_header_repo(header: str) -> str | None:
-    low = header.strip().lower()
-    base = low.split(" (", 1)[0].strip()
-    return base or None
-
-
-def _lookup_prev(mapping: Mapping[str, Any], repo_name: str) -> Any:
-    for alias in repo_aliases(repo_name):
-        if alias in mapping:
-            return mapping[alias]
-    return None
-
-
-def _record_row(
-    cells: list[str],
-    cols: Mapping[int, str],
-    scores: dict[str, dict[int, float]],
-    means: dict[str, float],
-) -> None:
-    is_mean = "mean" in cells[1].lower()
-    if not cells[0].isdigit() and not is_mean:
-        return
-    for idx, repo in cols.items():
-        if idx < len(cells) and (m := SCORE_CELL_RE.match(cells[idx])):
-            value = float(m.group(1))
-            if is_mean:
-                means[repo] = value
-            else:
-                scores.setdefault(repo, {})[int(cells[0])] = value
-
-
-def parse_previous_scores(markdown: str) -> tuple[dict[str, dict[int, float]], dict[str, float]]:
-    scores: dict[str, dict[int, float]] = {}
-    means: dict[str, float] = {}
-    cols: dict[int, str] = {}
-    for line in markdown.splitlines():
-        if not line.startswith("|"):
-            cols = {} if cols and not line.strip() else cols
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) >= 4 and cells[0] == "#" and cells[1].lower().startswith("aspect"):
-            cols = {i: r for i, c in enumerate(cells[2:], start=2) if (r := _match_header_repo(c))}
-        elif cols and len(cells) >= 3:
-            _record_row(cells, cols, scores, means)
-    return scores, means
-
-
-def _delta_label(current: float, previous: float | None, precision: int = 1) -> str:
-    if previous is None:
-        return f"{current:.{precision}f} (new)"
-    diff = round(current - previous, precision)
-    if abs(diff) < 10 ** (-precision):
-        return f"{current:.{precision}f} (=)"
-    sign = "+" if diff > 0 else ""
-    return f"{current:.{precision}f} ({sign}{diff:.{precision}f})"
-
-
-def _short_repo(name: str) -> str:
-    return repo_label(name)
 
 
 def load_open_beans(beans_dir: Path) -> list[OpenBean]:
@@ -176,42 +113,6 @@ def deduplicate_and_file_beans(
     return deduped, filed
 
 
-def render_scorecard_section(
-    report: Mapping[str, Any],
-    prev_report: Path | None,
-    prev_scores: Mapping[str, Mapping[int, float]],
-    prev_means: Mapping[str, float],
-) -> tuple[list[str], dict[str, tuple[float, float | None]]]:
-    repos = report.get("repos") or []
-    if not repos:
-        return [], {}
-    prev_label = f"vs {prev_report.name}" if prev_report else "no prior report"
-    header = "| # | Aspect | " + " | ".join(f"{_short_repo(r['name'])} ({prev_label})" for r in repos) + " |"
-    sep = "| --- | --- | " + " | ".join("---" for _ in repos) + " |"
-    lines = ["", "## Deterministic 12-Aspect Scorecard", "", header, sep]
-    computed = {str(r["name"]): score_repo_aspects(r) for r in repos}
-    for idx, title in enumerate(ASPECT_TITLES, start=1):
-        cells = [
-            _delta_label(
-                computed[str(r["name"])][idx - 1],
-                (_lookup_prev(prev_scores, str(r["name"])) or {}).get(idx),
-                1,
-            )
-            for r in repos
-        ]
-        lines.append(f"| {idx} | {title.split('. ', 1)[-1]} | " + " | ".join(cells) + " |")
-    means = {
-        str(r["name"]): (
-            round(sum(computed[str(r["name"])]) / len(ASPECT_TITLES), 2),
-            _lookup_prev(prev_means, str(r["name"])),
-        )
-        for r in repos
-    }
-    mean_cells = [f"**{_delta_label(c, p, 2)}**" for c, p in means.values()]
-    lines.append("| | **Mean (12 aspects)** | " + " | ".join(mean_cells) + " |")
-    return lines, means
-
-
 def render_findings_section(
     deduped: Sequence[tuple[ThresholdFinding, str]],
     filed: Sequence[tuple[ThresholdFinding, Path]],
@@ -259,7 +160,7 @@ def _record_audit(
     deduped_count: int,
     audit_appender: Callable[[Path, Path, str, Sequence[str]], str] | None,
 ) -> None:
-    summary = "; ".join(f"{_short_repo(k)} {_delta_label(c, pr, 2)}" for k, (c, pr) in means.items())
+    summary = "; ".join(f"{repo_label(k)} {delta_label(c, pr, 2)}" for k, (c, pr) in means.items())
     bullets = [
         f"- **Trigger:** {args.trigger} (`0-LLM` deterministic renderer).",
         f"- **Architecture report:** [docs/{report_name}](../docs/{report_name}) ({summary}).",
@@ -291,9 +192,16 @@ def main(
         if args.file_beans
         else ([], [])
     )
-    scorecard, means = render_scorecard_section(report, prev, prev_scores, prev_means)
+    _, means = render_scorecard_section(report, prev, prev_scores, prev_means)
     full_md = (
-        "\n".join([render_markdown(dict(report)).rstrip("\n"), *scorecard, *render_findings_section(deduped, filed)])
+        "\n".join(
+            [
+                render_markdown(dict(report), prev_report=prev, prev_scores=prev_scores, prev_means=prev_means).rstrip(
+                    "\n"
+                ),
+                *render_findings_section(deduped, filed),
+            ]
+        )
         + "\n"
     )
     report_name = timestamped_report_filename(str(report["generated_at"]))

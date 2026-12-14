@@ -804,3 +804,39 @@ def test_skip_review_commit_mentions_respects_window(tmp_path: Path) -> None:
     sha_with = _git(repo, "rev-parse", "HEAD")
     res_inside = measure_agent_loop.measure_agent_loop(repo, repo / ".git", sha_with, window=3)
     assert res_inside["git_history"]["skip_review_commit_mentions"] == 1
+
+
+def test_ecosystem_audit_main_emits_deterministic_scorecard_and_deltas(tmp_path: Path) -> None:
+    repo = tmp_path / "dynamic_service"
+    _init_repo(repo, {"src/app.py": "def greet() -> str:\n    return 'hi'\n"})
+    out_dir = tmp_path / "reports"
+    out_dir.mkdir()
+    prior_name = "ecosystem-audit-report-2026-01-01T00-00-00Z.md"
+    (out_dir / prior_name).write_text(
+        "\n".join(
+            [
+                "# Ecosystem Audit Report (2026-01-01T00:00:00Z)",
+                "",
+                "## Deterministic 12-Aspect Scorecard",
+                "",
+                "| # | Aspect | dynamic_service (no prior report) |",
+                "| --- | --- | --- |",
+                "| 1 | Clean Architecture & Layer Boundaries | 9.0 (new) |",
+                "| | **Mean (12 aspects)** | **8.00 (new)** |",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    assert ecosystem_audit.main(["--repo", str(repo), "--ref", "HEAD", "--out-dir", str(out_dir)]) == 0
+    new_reports = [p for p in out_dir.glob("ecosystem-audit-report-*.md") if p.name != prior_name]
+    assert len(new_reports) == 1
+    markdown = new_reports[0].read_text(encoding="utf-8")
+    scorecard_pos = markdown.index("## Deterministic 12-Aspect Scorecard")
+    snapshot_pos = markdown.index("## Snapshot Metrics")
+    assert scorecard_pos < snapshot_pos
+    assert f"vs {prior_name}" in markdown
+    assert "| 1 | Clean Architecture & Layer Boundaries | 9.9 (+0.9) |" in markdown
+    assert "| | **Mean (12 aspects)** |" in markdown
+    assert markdown.count("## Deterministic 12-Aspect Scorecard") == 1
