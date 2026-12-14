@@ -4,11 +4,32 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-REPO_ALIASES: dict[str, tuple[str, ...]] = {
-    "holon-agentic-coder": ("holon-agentic-coder", "hac"),
-    "holon-coherence": ("holon-coherence", "coh"),
-    "holon-agentic-coder-ref-metadata": ("holon-agentic-coder-ref-metadata", "harness"),
-}
+
+def repo_aliases(name: str) -> tuple[str, ...]:
+    low = name.strip().lower()
+    parts = [part for part in low.split("-") if part]
+    aliases: list[str] = [low]
+    if low == "harness" or "metadata" in parts:
+        aliases.append("harness")
+    elif len(parts) >= 3:
+        aliases.append("".join(part[0] for part in parts))
+    elif len(parts) == 2 and len(parts[1]) >= 3:
+        aliases.append(parts[1][:3])
+    return tuple(dict.fromkeys(aliases))
+
+
+def repo_label(name: str) -> str:
+    low = name.strip().lower()
+    parts = [part for part in low.split("-") if part]
+    if low == "harness" or "metadata" in parts:
+        return "Harness"
+    if len(parts) >= 3:
+        return "".join(part[0] for part in parts).upper()
+    if len(parts) == 2 and len(parts[1]) >= 3:
+        return parts[1][:3].upper()
+    return name
+
+
 CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
     "over_350": ("350", "over 350", "files_over_350", ">350"),
     "stale_overrides": ("stale", "module_budgets"),

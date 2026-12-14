@@ -19,9 +19,10 @@ from ecosystem_audit_aspects import ASPECT_TITLES, build_aspect_summary
 from ecosystem_audit_report import render_markdown, timestamped_report_filename
 from ecosystem_audit_thresholds import (
     CATEGORY_KEYWORDS,
-    REPO_ALIASES,
     ThresholdFinding,
     extract_threshold_findings,
+    repo_aliases,
+    repo_label,
     score_repo_aspects,
 )
 
@@ -51,10 +52,15 @@ def latest_previous_report(docs_dir: Path, current_generated_at: str) -> Path | 
 
 def _match_header_repo(header: str) -> str | None:
     low = header.strip().lower()
-    for name, aliases in REPO_ALIASES.items():
-        if any(low == a or low.startswith((f"{a} ", f"{a}(")) for a in aliases):
-            return name
-    return low.split(" (", 1)[0].strip() or None
+    base = low.split(" (", 1)[0].strip()
+    return base or None
+
+
+def _lookup_prev(mapping: Mapping[str, Any], repo_name: str) -> Any:
+    for alias in repo_aliases(repo_name):
+        if alias in mapping:
+            return mapping[alias]
+    return None
 
 
 def _record_row(
@@ -102,9 +108,7 @@ def _delta_label(current: float, previous: float | None, precision: int = 1) -> 
 
 
 def _short_repo(name: str) -> str:
-    return {"holon-agentic-coder": "HAC", "holon-coherence": "COH", "holon-agentic-coder-ref-metadata": "Harness"}.get(
-        name, name
-    )
+    return repo_label(name)
 
 
 def load_open_beans(beans_dir: Path) -> list[OpenBean]:
@@ -123,8 +127,7 @@ def load_open_beans(beans_dir: Path) -> list[OpenBean]:
 
 def find_matching_open_bean(finding: ThresholdFinding, open_beans: Sequence[OpenBean]) -> OpenBean | None:
     target = " ".join(finding.title.lower().split())
-    repo_key = "holon-agentic-coder-ref-metadata" if finding.repo == "harness" else finding.repo
-    aliases = REPO_ALIASES.get(repo_key, (finding.repo.lower(),))
+    aliases = repo_aliases(finding.repo)
     keywords = CATEGORY_KEYWORDS[finding.category]
     for bean in open_beans:
         if " ".join(bean.title.lower().split()) == target:
@@ -189,12 +192,19 @@ def render_scorecard_section(
     computed = {str(r["name"]): score_repo_aspects(r) for r in repos}
     for idx, title in enumerate(ASPECT_TITLES, start=1):
         cells = [
-            _delta_label(computed[str(r["name"])][idx - 1], prev_scores.get(str(r["name"]), {}).get(idx), 1)
+            _delta_label(
+                computed[str(r["name"])][idx - 1],
+                (_lookup_prev(prev_scores, str(r["name"])) or {}).get(idx),
+                1,
+            )
             for r in repos
         ]
         lines.append(f"| {idx} | {title.split('. ', 1)[-1]} | " + " | ".join(cells) + " |")
     means = {
-        str(r["name"]): (round(sum(computed[str(r["name"])]) / len(ASPECT_TITLES), 2), prev_means.get(str(r["name"])))
+        str(r["name"]): (
+            round(sum(computed[str(r["name"])]) / len(ASPECT_TITLES), 2),
+            _lookup_prev(prev_means, str(r["name"])),
+        )
         for r in repos
     }
     mean_cells = [f"**{_delta_label(c, p, 2)}**" for c, p in means.values()]
