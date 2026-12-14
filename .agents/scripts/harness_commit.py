@@ -64,7 +64,13 @@ def prettier_format(repo: Path, paths: Sequence[str]) -> None:
     markdown = [path for path in paths if path.endswith(".md") and (repo / path).exists()]
     if not markdown:
         return
-    done = subprocess.run(["npx", "prettier", "--write", *markdown], cwd=repo, capture_output=True, text=True)
+    done = subprocess.run(
+        ["npx", "--yes", "prettier", "--write", *markdown],
+        cwd=repo,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+    )
     if done.returncode != 0:
         raise HarnessCommitError(f"prettier failed: {(done.stderr or done.stdout).strip()}")
 
