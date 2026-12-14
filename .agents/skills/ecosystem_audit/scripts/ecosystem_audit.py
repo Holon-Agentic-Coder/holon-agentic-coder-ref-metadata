@@ -9,6 +9,7 @@ from typing import Any
 
 from ecosystem_audit_aspects import TARGET_SCORE, build_aspect_summary
 from ecosystem_audit_report import compare_snapshots, render_markdown, timestamped_report_filename
+from ecosystem_audit_scorecard import latest_previous_report, parse_previous_scores
 from flow_log_signals import window_start
 from held_out_benchmark import (
     OPEN_TASK_FLOORS_RELATIVE_PATH,
@@ -170,12 +171,22 @@ def _write_timestamped_outputs(
         sys.stdout.write(f"{out_path}\n")
 
 
+def _render_report_markdown(args: argparse.Namespace, report: dict[str, Any]) -> str:
+    prev_report = (
+        latest_previous_report(args.out_dir, str(report["generated_at"])) if args.out_dir is not None else None
+    )
+    prev_scores, prev_means = (
+        parse_previous_scores(prev_report.read_text(encoding="utf-8")) if prev_report is not None else ({}, {})
+    )
+    return render_markdown(report, prev_report=prev_report, prev_scores=prev_scores, prev_means=prev_means)
+
+
 def _emit_report(args: argparse.Namespace, report: dict[str, Any]) -> None:
     if args.write_baseline is not None:
         _write_text(args.write_baseline, json.dumps(report, indent=2) + "\n")
 
     snapshot_text = json.dumps(report, indent=2) + "\n"
-    output_text = snapshot_text if args.as_json else render_markdown(report)
+    output_text = snapshot_text if args.as_json else _render_report_markdown(args, report)
     if args.out_dir is not None:
         _write_timestamped_outputs(args, report, snapshot_text, output_text)
     elif args.out is not None:

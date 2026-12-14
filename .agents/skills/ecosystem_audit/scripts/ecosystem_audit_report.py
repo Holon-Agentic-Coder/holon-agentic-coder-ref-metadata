@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 from ecosystem_audit_aspects import format_num, target_ratchet_cell, tool_call_failure_cell
+from ecosystem_audit_scorecard import render_scorecard_section
 from held_out_benchmark import held_out_summary
 from held_out_history import render_history
 from verification_history import format_flake_rate, format_latency_seconds, render_verification_history
@@ -137,7 +140,53 @@ def _render_slow_improvement_flags(repos: list[dict[str, Any]]) -> list[str]:
     return ["", "## Slow Improvement Flags (>2 Attempts Without Large Increments)", "", *entries]
 
 
-def render_markdown(report: dict[str, Any]) -> str:
+def _render_baseline_comparison(comparison: Mapping[str, Any] | None) -> list[str]:
+    if comparison is None:
+        return []
+    lines = [
+        "",
+        "## Baseline Latch Comparison",
+        "",
+        f"- **Improved**: {len(comparison['improvements'])} | **Unchanged**: {comparison['unchanged_count']} | "
+        f"**Regressed**: {len(comparison['regressions'])} | "
+        f"**Skipped (`NOT_MEASURED`)**: {comparison['skipped_not_measured']}",
+    ]
+    for item in comparison["regressions"]:
+        lines.append(
+            f"- Regression `{item['repo']}` `{item['metric']}`: "
+            f"{item['baseline']} -> {item['current']} (delta {item['delta']})"
+        )
+    return lines
+
+
+def _render_repo_aspects(repo: Mapping[str, Any]) -> list[str]:
+    lines = [
+        "",
+        f"## 12-Aspect Signals: `{repo['name']}`",
+        "",
+        "| Aspect | Measured Signals | Target |",
+        "| --- | --- | --- |",
+    ]
+    for row in repo["aspects"]:
+        lines.append(f"| {row['aspect']} | {row['signals']} | {row['target']} |")
+    lines.extend(["", "### Explicit `NOT_MEASURED` Gaps", ""])
+    gaps = dict(repo["agent_loop"]["not_measured"])
+    ratchet = repo["codebase"].get("target_shallow_wrapper_ratchet", {})
+    if ratchet.get("status") == "NOT_MEASURED":
+        gaps["target_shallow_wrapper_ratchet"] = f"NOT_MEASURED: {ratchet['reason']}"
+    for key, reason in sorted(gaps.items()):
+        lines.append(f"- `{key}`: {reason}")
+    return lines
+
+
+def render_markdown(
+    report: dict[str, Any],
+    *,
+    prev_report: Path | None = None,
+    prev_scores: Mapping[str, Mapping[int, float]] | None = None,
+    prev_means: Mapping[str, float] | None = None,
+    include_scorecard: bool = True,
+) -> str:
     repos = report.get("repos", [])
     lines: list[str] = [
         f"# Ecosystem Audit Report ({report['generated_at']})",
@@ -149,6 +198,11 @@ def render_markdown(report: dict[str, Any]) -> str:
     if not repos:
         lines.append("No target repositories discovered or supplied.")
         return "\n".join(lines)
+
+    if include_scorecard:
+        scorecard_lines, _ = render_scorecard_section(report, prev_report, prev_scores or {}, prev_means or {})
+        if scorecard_lines:
+            lines.extend([*scorecard_lines, ""])
 
     header = "| Metric | " + " | ".join(r["name"] for r in repos) + " |"
     sep = "| --- | " + " | ".join("---:" for _ in repos) + " |"
@@ -233,50 +287,13 @@ def render_markdown(report: dict[str, Any]) -> str:
     for label, fn in metric_rows:
         lines.append(f"| {label} | " + " | ".join(fn(r) for r in repos) + " |")
 
-    comparison = report.get("baseline_comparison")
-    if comparison is not None:
-        imp_count = len(comparison["improvements"])
-        reg_count = len(comparison["regressions"])
-        unch_count = comparison["unchanged_count"]
-        skip_count = comparison["skipped_not_measured"]
-        lines.extend(
-            [
-                "",
-                "## Baseline Latch Comparison",
-                "",
-                f"- **Improved**: {imp_count} | **Unchanged**: {unch_count} | "
-                f"**Regressed**: {reg_count} | **Skipped (`NOT_MEASURED`)**: {skip_count}",
-            ]
-        )
-        for item in comparison["regressions"]:
-            lines.append(
-                f"- Regression `{item['repo']}` `{item['metric']}`: "
-                f"{item['baseline']} -> {item['current']} (delta {item['delta']})"
-            )
-
+    lines.extend(_render_baseline_comparison(report.get("baseline_comparison")))
     lines.extend(render_history(report.get("held_out_history", [])))
     lines.extend(render_verification_history(report.get("verification_history", [])))
     lines.extend(_render_slow_improvement_flags(repos))
 
     for repo in repos:
-        lines.extend(
-            [
-                "",
-                f"## 12-Aspect Signals: `{repo['name']}`",
-                "",
-                "| Aspect | Measured Signals | Target |",
-                "| --- | --- | --- |",
-            ]
-        )
-        for row in repo["aspects"]:
-            lines.append(f"| {row['aspect']} | {row['signals']} | {row['target']} |")
-        lines.extend(["", "### Explicit `NOT_MEASURED` Gaps", ""])
-        gaps = dict(repo["agent_loop"]["not_measured"])
-        ratchet = repo["codebase"].get("target_shallow_wrapper_ratchet", {})
-        if ratchet.get("status") == "NOT_MEASURED":
-            gaps["target_shallow_wrapper_ratchet"] = f"NOT_MEASURED: {ratchet['reason']}"
-        for key, reason in sorted(gaps.items()):
-            lines.append(f"- `{key}`: {reason}")
+        lines.extend(_render_repo_aspects(repo))
 
     return "\n".join(lines) + "\n"
 

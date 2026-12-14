@@ -89,14 +89,18 @@ uv run python .agents/skills/ecosystem_audit/scripts/ecosystem_audit.py \
   --json
 ```
 
-Write the timestamped Markdown report and its JSON snapshot in one run (one shared timestamp, the report's
-`generated_at`):
+Write the timestamped Markdown report (including the `## Deterministic 12-Aspect Scorecard` table with `/10` per-aspect
+scores, overall 12-aspect means, and deltas against the latest earlier report in `--out-dir`) and its JSON snapshot in
+one run (one shared timestamp, the report's `generated_at`):
 
 ```bash
 uv run python .agents/skills/ecosystem_audit/scripts/ecosystem_audit.py \
   --out-dir docs \
   --snapshot-dir todo
 ```
+
+To re-render a saved JSON snapshot with deterministic threshold findings (or append a `0-LLM` audit log entry), use
+`scripts/ecosystem_audit_render.py --snapshot <snapshot.json> --write-report`.
 
 ### 2. Latch First, Then Track Deltas
 
@@ -214,8 +218,10 @@ is launched, so the supply of open tasks follows the defects found.
 
 When invoked directly or via [`self-improvement-audit.md`](../../self-improvement-audit.md):
 
-1. Inspect the script's JSON/Markdown output (`--json` reveals `top_complexity`, `largest_files`, `import_cycles`,
-   `hot_files`, `guardrail_touch_commits`, and `not_measured` details).
+1. Lead every audit summary with the `## Deterministic 12-Aspect Scorecard` (`/10` per-aspect scores, 12-aspect means,
+   and deltas vs the prior report) rendered directly by `ecosystem_audit.py`, then inspect the script's JSON/Markdown
+   output (`--json` reveals `top_complexity`, `largest_files`, `import_cycles`, `hot_files`, `guardrail_touch_commits`,
+   and `not_measured` details).
 2. Perform qualitative review for Aspects 6, 8, 9, 10, 11, and 12 (Protocol/plugin extensibility, crash resilience, diff
    minimality, KB utility, oscillation/Goodhart risks, churn).
 3. File each actionable finding as a GitHub Issue (`gh issue create --repo <owner>/<repo>`) with `## Scope`,
