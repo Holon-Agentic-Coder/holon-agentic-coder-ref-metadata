@@ -828,3 +828,22 @@ def test_slot_keeper_wake_reads_legacy_run_record_heartbeat_fallback(
     monkeypatch.setattr(slot_keeper_wake.flow_recovery, "is_pid_dead", lambda pid: pid >= 999998)
     first, _ = slot_keeper.run_pass(harness.environment, [])
     assert first.launched == ["0862"]
+
+
+def test_unmet_acceptance_entries_are_picked_up_before_resumes_and_new(tmp_path: Path) -> None:
+    harness = Harness(tmp_path)
+    harness.environment.cap = 1
+    new_intent = harness.intent("1500-new", ["src/new.py"])
+    resume_intent = harness.intent("1501-resume", ["src/resume.py"])
+    unmet_intent = harness.intent("1502-unmet", ["src/unmet.py"])
+    entries = [
+        slot_keeper.Entry(bean="1500", intent_path=new_intent, kind="new"),
+        slot_keeper.Entry(bean="1501", intent_path=resume_intent, kind="resume"),
+        slot_keeper.Entry(bean="1502", intent_path=unmet_intent, kind="new", labels=("unmet-acceptance",)),
+    ]
+    queue_file = tmp_path / "queue.json"
+    slot_keeper.write_queue(queue_file, entries)
+    loaded = slot_keeper.read_queue(queue_file)
+    assert [entry.bean for entry in slot_keeper.ordered(loaded)] == ["1502", "1501", "1500"]
+    result, _ = slot_keeper.run_pass(harness.environment, loaded)
+    assert result.launched == ["1502"]

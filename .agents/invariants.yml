@@ -875,3 +875,15 @@ invariants:
       - "test:tests/test_check_ty_pins.py::test_an_unreadable_pyproject_fails_closed"
       - "test:tests/test_check_ty_pins.py::test_a_target_is_read_from_freshly_fetched_origin_main_in_its_common_dir"
       - "test:tests/test_check_ty_pins.py::test_the_post_merge_skill_runs_the_check"
+  - id: "unmet-acceptance-top-priority"
+    agents_rules:
+      - "Unmet-acceptance cards first"
+    status: "enforced"
+    open_beans: []
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/slot_keeper_holds.py"
+      - "script:.agents/scripts/slot_keeper_queue.py"
+      - "test:tests/test_slot_keeper.py::test_unmet_acceptance_entries_are_picked_up_before_resumes_and_new"

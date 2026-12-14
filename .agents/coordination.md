@@ -89,6 +89,11 @@ interactive session remains responsive:
     parked flow — only when no resumable or recoverable existing bean can take the slot. Backfill launches select
     strictly from prioritised ecosystem-audit self-improvement beans (`P0`–`P2`), never from `OUT_OF_AUDIT_SCOPE` (`P3`
     deferred; maintainer, 2026-12-07).
+  - **Unmet-acceptance cards top of column and picked up first (maintainer, 2026-12-15; decision `#1406`)**: any GitHub
+    Project #2 card labelled `unmet-acceptance` MUST be placed at the very top of its column and picked up first ahead
+    of all other queued, resumed, or new work (subject only to file-overlap and solo-ratchet constraints).
+    `slot_keeper_holds.ordered` sorts `unmet-acceptance` entries ahead of both `resume` and `new` entries. HAC home:
+    `sandbox_executor/orchestration/slot_keeper.py` (`#1159`).
   - **Finish more than you start (maintainer, 2026-11-27)**: always prioritise resuming and finishing existing
     in-flight, parked, or halted beans and PRs ahead of starting new beans. Never start a new bean while any existing
     in-flight, parked, or halted flow can be resumed, unblocked, or re-scoped into an open slot. When a Holon flow
