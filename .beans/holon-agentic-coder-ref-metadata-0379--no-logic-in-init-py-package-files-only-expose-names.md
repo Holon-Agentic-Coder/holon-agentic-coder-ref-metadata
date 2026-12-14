@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0379
 title: "No logic in __init__.py: package files only expose public names"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - hygiene
   - holon-agentic-coder
 created_at: 2026-11-23T09:30:00Z
-updated_at: 2026-12-07T01:20:11Z
+updated_at: 2026-12-13T21:43:03Z
 ---
 
 ## Rule (maintainer, 2026-11-23)
@@ -69,12 +69,16 @@ re-export, or are empty.
   runner_spec_for to runners/registry.py and removed runners/**init**.py from TRANSITIONAL_EXCEPTIONS; flow/**init**.py
   remains for final slice. pr_readiness.py 626 --record: READY (head 46b41df0, consensus APPROVED on a12a1130, 18/18 CI
   SUCCESS, calibrate=success).
+- 2026-12-13T20:12:36Z: Launched hac-flow-init-no-logic on pi-agent / Qwen4-35B-A3B-oQ4e-mtp (3 files, 0 overlap).
+- 2026-12-13T21:19:47Z: HAC PR #808 (hac-flow-init-no-logic, head 807c24a2) READY: 3/3 APPROVED iter 1, calibrated
+  (Predicted EV 38.14 / Actual 27.17), 18/18 CI green, MERGEABLE/CLEAN, certified in 6-PR HAC batch #802 #803 #804 #806
+  #807 #808 on origin/main 08bafd21.
 
 ## Acceptance Criteria
 
 - [x] `sandbox_executor/cli/commands/__init__.py` and `sandbox_executor/entrypoint/executor/__init__.py` contain zero
       function/class/constant definitions (all logic moved into submodules and cleanly re-exported).
-- [ ] `sandbox_executor/flow/__init__.py` and `sandbox_executor/runners/__init__.py` hold no business logic beyond their
+- [x] `sandbox_executor/flow/__init__.py` and `sandbox_executor/runners/__init__.py` hold no business logic beyond their
       package re-export / dispatch surfaces (tracked for final cleanup).
 - [x] An AST hygiene test (`tests/test_no_init_logic.py`) enforces that no `__init__.py` under `sandbox_executor/` adds
       new logic/definitions, and `uv run pytest` + `uv run task lint` pass with self-explaining code.
@@ -105,3 +109,14 @@ re-export, or are empty.
   `plans/I-1796602987-hac-no-init-logic-runners/P-1796603022-ANA-G4N_calibration.md`,
   `gates: consensus=ok, calibration=ok, pipeline=ok`; `uv run task test`: `13477 passed, 8 skipped, 0 failed`).
   Remaining for final slice: `flow/__init__.py`.
+- **Slice 3 ([PR #808](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/808), merged into `main` as
+  `b20be12b12ad9057a7b0dab5ebde46c38095210d`, `hac-flow-init-no-logic`):** Completed all 5 stages (`pi-agent` /
+  `Qwen4-35B-A3B-oQ4e-mtp`), moving `_OWNER`, `FLOW_ALL`, `__getattr__`, and `__dir__` out of
+  `apps/sandbox-executor/src/sandbox_executor/flow/__init__.py` into
+  `apps/sandbox-executor/src/sandbox_executor/flow/lazy_exports.py`, reducing `flow/__init__.py` to pure imports plus
+  `__all__ = FLOW_ALL` with zero definitions or `# noqa` suppressions, and adding
+  `apps/sandbox-executor/tests/flow/test_flow_init_no_logic.py`. Verified via
+  `intent_coverage.py --bean 0379 --check-closure --pr 808 --slug hac-flow-init-no-logic` (exit `0`) and
+  `pr_readiness.py 808 --repo Holon-Agentic-Coder/holon-agentic-coder --record` (`READY`, head
+  `807c24a2b5b332638106d7acab60fa9626894733`, consensus `APPROVED` on `7a0e6d47`, `18/18` CI `SUCCESS`, Stage 5
+  calibration `calibrate=success` at `plans/I-1797192184-hac-flow-init-no-logic/P-1797192282-PIA-Q3AOM_calibration.md`).

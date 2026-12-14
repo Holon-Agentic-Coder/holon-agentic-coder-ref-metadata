@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0579
 title: "Timestamp helper: bean touch and ledger append read the clock, agents type no time"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - timestamps
   - tooling
 created_at: 2026-11-26T23:51:36Z
-updated_at: 2026-11-27T04:36:00Z
+updated_at: 2026-12-13T14:52:12Z
 ---
 
 ## Evidence
@@ -37,12 +37,15 @@ updated_at: 2026-11-27T04:36:00Z
 Removes the cause of invented times and the refused commits they trigger; shorter briefs. Cost: one small script and its
 tests.
 
-## Resolution (partial)
+## Resolution
 
-- Done: `.agents/scripts/stamp.py` with `now`, `touch <bean-id>`, `created <bean-id>` and
-  `ledger-append <category> --failure --my-part --cost --rule [--ref ...]` (next CF id = highest + 1, unknown category
-  refused, empty fields refused); tests in `tests/test_stamp.py`; hard rule in `AGENTS.md`, `.agents/rules.md` and the
-  `.agents/subagents.md` preamble point at it; `clock-read-utc-timestamps` registry entry lists the helper and three
-  tests.
-- Remaining: new-bean creation with next sequential id (a sibling `new_bean.py` is in progress), `audit-entry`
-  subcommand, and naming the helper in the pre-commit failure messages.
+- `.agents/scripts/stamp.py` provides `now`, `touch <bean-id>`, `created <bean-id>`, `status <bean-id> <status>`,
+  `note <bean-id> <text>`, `ledger-append <category> ...`, and `audit-entry <title> [--bullet ...]`, reading the clock
+  for every timestamp and keeping `.beans/self-improvement-audits.md` newest-first.
+- `.agents/scripts/new_bean.py` allocates the next sequential bean id under `harness_lock` with clock-read
+  `created_at`/`updated_at` fields.
+- `.agents/scripts/timestamps.py`, `.agents/scripts/check_beans.py`, and `.agents/scripts/check_failure_ledger.py`
+  include `uv run python .agents/scripts/stamp.py` in timestamp validation failure messages (surfaced by pre-commit and
+  CI).
+- Verified with `tests/test_stamp.py`, `tests/test_check_beans.py`, and `tests/test_failure_ledger.py`, and updated
+  `clock-read-utc-timestamps` in `.agents/invariants.yml`.

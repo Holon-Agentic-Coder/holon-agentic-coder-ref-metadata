@@ -1,18 +1,13 @@
 import json
+import os
 import subprocess
-import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, Never
 
+import flow_env
 import pytest
-
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import flow_env  # noqa: E402
-import run_holon_flow  # noqa: E402
+import run_holon_flow
 
 FAKE = "sk-ant-oat-fake-token-for-tests"
 
@@ -168,6 +163,18 @@ def test_claude_runs_get_code_mode_unless_the_caller_set_a_value(secrets: Path) 
 def test_other_runners_do_not_get_code_mode(tmp_path: Path) -> None:
     env = flow_env.build_flow_env("antigravity-agent", environ={}, secrets_dir=tmp_path)
     assert "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE" not in env
+
+
+def test_flow_env_prepends_git_guard_bin_to_path(secrets: Path) -> None:
+    bin_dir = str(flow_env.GIT_GUARD_BIN)
+    env = flow_env.build_flow_env(
+        "claude-agent", environ={"PATH": f"/usr/bin{os.pathsep}{bin_dir}"}, secrets_dir=secrets
+    )
+    parts = env["PATH"].split(os.pathsep)
+    assert parts[0] == bin_dir
+    assert parts.count(bin_dir) == 1
+    agy_env = flow_env.build_flow_env("antigravity-agent", environ={"PATH": "/usr/bin"}, secrets_dir=secrets)
+    assert agy_env["PATH"].split(os.pathsep)[0] == bin_dir
 
 
 REFUSAL = (

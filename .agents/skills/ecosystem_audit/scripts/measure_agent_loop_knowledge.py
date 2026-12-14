@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,7 @@ from measure_agent_loop_ledger import (
     collect_execution_rows,
     collect_execution_summaries,
     count_chronological_violations,
+    count_raw_chronological_violations,
     mean_or_none,
     measure_tool_call_telemetry,
     median_or_none,
@@ -32,11 +34,12 @@ def _knowledge_not_measured() -> dict[str, Any]:
 class _CanonicalLedgerScan:
     counts: dict[str, int] = field(default_factory=dict)
     chronological_violations: int = 0
+    chronological_violations_historical: int = 0
     malformed_lines: int = 0
     execution_rows: list[dict[str, Any]] = field(default_factory=list)
 
 
-def _scan_canonical_stores(ledger_dir: Path) -> _CanonicalLedgerScan:
+def _scan_canonical_stores(ledger_dir: Path, *, window_since: datetime | None = None) -> _CanonicalLedgerScan:
     scan = _CanonicalLedgerScan()
     for store_name in sorted(EXPECTED_LEDGER_STORES):
         store_path = ledger_dir / store_name
@@ -46,7 +49,8 @@ def _scan_canonical_stores(ledger_dir: Path) -> _CanonicalLedgerScan:
         rows, bad = read_jsonl(store_path)
         scan.malformed_lines += bad
         scan.counts[store_name] = len(rows)
-        scan.chronological_violations += count_chronological_violations(rows)
+        scan.chronological_violations += count_chronological_violations(rows, since=window_since)
+        scan.chronological_violations_historical += count_raw_chronological_violations(rows)
         if store_name == "executions.jsonl":
             scan.execution_rows = rows
     return scan
@@ -112,7 +116,7 @@ def _collect_calibration_samples(calibrations: list[dict[str, Any]]) -> _Calibra
     return samples
 
 
-def inspect_holon_knowledge(worktree: Path) -> dict[str, Any]:
+def inspect_holon_knowledge(worktree: Path, *, window_since: datetime | None = None) -> dict[str, Any]:
     kb_root = worktree / "holon-knowledge"
     if not kb_root.is_dir():
         return _knowledge_not_measured()
@@ -122,7 +126,7 @@ def inspect_holon_knowledge(worktree: Path) -> dict[str, Any]:
     extra_stores = [name for name in store_files if name not in EXPECTED_LEDGER_STORES]
     missing_stores = sorted(EXPECTED_LEDGER_STORES - set(store_files))
 
-    canonical = _scan_canonical_stores(ledger_dir)
+    canonical = _scan_canonical_stores(ledger_dir, window_since=window_since)
     pending_file_count, pending_rows, pending_malformed = _scan_pending_fragments(ledger_dir)
 
     all_exec_rows = collect_execution_rows(ledger_dir, canonical.execution_rows)
@@ -141,6 +145,7 @@ def inspect_holon_knowledge(worktree: Path) -> dict[str, Any]:
         "extra_ledger_stores": extra_stores,
         "canonical_row_counts": canonical.counts,
         "chronological_violations": canonical.chronological_violations,
+        "chronological_violations_historical": canonical.chronological_violations_historical,
         "malformed_ledger_lines": canonical.malformed_lines + pending_malformed,
         "pending_fragment_files": pending_file_count,
         "pending_fragment_rows": pending_rows,

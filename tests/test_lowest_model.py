@@ -1,16 +1,10 @@
 import json
 import subprocess
 import sys
-from pathlib import Path
 from typing import Never
 
+import lowest_model
 import pytest
-
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import lowest_model  # noqa: E402
 
 
 def test_picks_smallest_family_then_lowest_effort() -> None:

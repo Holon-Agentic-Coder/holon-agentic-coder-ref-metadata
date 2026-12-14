@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0902
 title: "pr_readiness.py reports READY for a PR that has already merged"
-status: todo
+status: completed
 type: task
 priority: high
 created_at: 2026-12-10T04:37:24Z
-updated_at: 2026-12-10T07:11:59Z
+updated_at: 2026-12-13T13:55:48Z
 ---
 
 ## Notes
@@ -24,8 +24,19 @@ consensus=ok, calibration=ok, pipeline=ok)" at 04:24Z, so the coordinator re-lis
 
 ## Acceptance
 
-- [ ] pr_readiness.py reads the PR state first and prints "MERGED: PR #n ... post-merge due" (non-zero exit, distinct
+- [x] pr_readiness.py reads the PR state first and prints "MERGED: PR #n ... post-merge due" (non-zero exit, distinct
       code) for a merged PR and "CLOSED" for a closed one, never READY.
-- [ ] A test covers a merged and a closed PR.
+- [x] A test covers a merged and a closed PR.
 
 ## Resolution
+
+- Completed on `2026-12-13T13:55:48Z`:
+  - `.agents/scripts/pr_readiness_evaluate.py`: `evaluate_pr` gates on `state == "OPEN"`, `not isDraft`,
+    `mergeable == "MERGEABLE"`, and `mergeStateStatus == "CLEAN"`, returning a retry-later verdict when `state`,
+    `mergeable`, or `mergeStateStatus` is `UNKNOWN` and `post-merge due` for `MERGED`/`CLOSED`.
+  - `.agents/scripts/pr_readiness_report.py` and `.agents/scripts/pr_readiness.py`: `format_markdown` prints
+    `MERGED: PR #n ... — post-merge due` / `CLOSED: PR #n ... — post-merge due` and `main` returns distinct non-zero
+    exit codes (`2` for `MERGED`, `3` for `CLOSED`, `0` with `--record`).
+  - `tests/test_pr_readiness.py`: verified `MERGED` (exit `2`), `CLOSED` (exit `3`), `--record` (exit `0`), draft,
+    `UNKNOWN` retry-later, and `CONFLICTING`/`DIRTY` cases
+    (`uv run pytest tests/test_pr_readiness.py tests/test_batch_ledger.py`: 32 passed).

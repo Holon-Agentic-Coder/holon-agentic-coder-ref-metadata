@@ -1,17 +1,11 @@
 import json
 import subprocess
-import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol, cast
 
+import main_ci_check
 import pytest
-
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import main_ci_check  # noqa: E402
 
 REPO = "Holon-Agentic-Coder/holon-coherence"
 BASE, SHA_111, SHA_115, SHA_116 = "b" * 40, "1" * 40, "5" * 40, "6" * 40

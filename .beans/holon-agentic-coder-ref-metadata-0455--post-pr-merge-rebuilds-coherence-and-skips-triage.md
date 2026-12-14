@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0455
 title: "post-pr-merge rebuilds holon-coherence on hac merges, collides on burst merges, and skips triage"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -11,7 +11,7 @@ tags:
   - prioritise-beans
   - reliability
 created_at: 2026-11-25T05:41:00Z
-updated_at: 2026-11-25T06:05:00Z
+updated_at: 2026-12-13T16:03:03Z
 ---
 
 # `post-pr-merge` rebuilds `holon-coherence` on `hac` merges, collides on burst merges, and skips triage
@@ -78,3 +78,19 @@ Small harness-only change in `.agents/skills/post_pr_merge/SKILL.md` and
   `.beans/bean-triage-prioritisation.md` has still not been updated since commit `0f0525f` (`2026-11-25T02:30:25Z`,
   `3.5+ h` stale across `12` merges `#293–#304`), and `flow-no-unneeded-full-review` (`0407`) remains an active worktree
   without completing triage/backfill parity.
+
+## Resolution
+
+Delivered in the harness across `0653`, `0906`, and final cleanup:
+
+- `.agents/skills/install_holon/scripts/install_holon.py` + `.agents/scripts/image_build_guard.py` (`0653`, `0842a2e`):
+  single-flight locking (`holon-install.lock`) and input-filtered image rebuilds reuse unchanged builds across
+  concurrent bursts; removed `default=True` on `--all` inside the mutually exclusive CLI group.
+- `.agents/scripts/merge_queue_watcher.py` (`0906`, `11ac0b7`): polls both target repositories and runs post-merge
+  updates per merged batch.
+- `.agents/skills/post_pr_merge/SKILL.md`: Step 2 explicitly passes `--holon-only --no-sync` for `holon-agentic-coder`
+  merges, and Step 6 commits exclusively via `uv run python .agents/scripts/harness_commit.py` by explicit file path.
+- `.agents/skills/prioritise_beans/scripts/prioritise_beans.py`: serializes triage matrix writes under
+  `triage-matrix.lock` (`harness_lock`) with atomic temp-file replacement.
+- Verified with
+  `uv run pytest tests/test_install_holon.py tests/test_prioritise_beans.py tests/test_merge_queue_watcher.py`.

@@ -62,8 +62,9 @@ below was learned the hard way across PRs #99–#115 and holon-coherence #28–#
 - **Concurrent-PR ledger conflicts are mechanical**: resolve as `origin/main`'s rows unchanged + this PR's own rows
   appended (main's order untouched, only this PR's rows appended by `created_at` among themselves; no test run needed
   for ledger-only conflicts), via a normal merge commit — never a rebase of the flow branch.
-- **Quota/credit exhaustion is not a stop**: follow AGENTS.md's fallback ladder (model tier down on the same runner; ask
-  the maintainer before switching runner) and resume from the checkpoint/saved state.
+- **Quota/credit exhaustion is not a stop**: follow the canonical fallback ladder and No Cross-Runner Switch rules in
+  [holon-flow.md](../../holon-flow.md#-sole-change-path-the-holon-flow) (model tier down on the same runner; ask the
+  maintainer before switching runner) and resume from the checkpoint/saved state.
 - **Tier your subagents**: mechanical passes (CI gating, ledger verification, report collation, finish-only salvage) run
   at a lower model tier; keep the top tier for blind reviewers and resolvers, stepping down only when the ladder demands
   it.

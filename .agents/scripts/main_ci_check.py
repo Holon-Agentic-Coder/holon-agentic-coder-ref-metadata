@@ -6,8 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from main_ci_check_beans import (  # noqa: E402
+from main_ci_check_beans import (
     append_evidence,
     bean_notes,
     breaking_sha,
@@ -21,7 +20,7 @@ from main_ci_check_beans import (  # noqa: E402
     open_beans,
     warn_unrecorded_batch,
 )
-from main_ci_check_model import (  # noqa: E402
+from main_ci_check_model import (
     API_FALLBACK_ERRORS,
     BREAKING_MARKER,
     CHECK_RUN_PAGE_SIZE,
@@ -44,7 +43,7 @@ from main_ci_check_model import (  # noqa: E402
     MainCiVerdict,
     MergedPr,
 )
-from main_ci_check_runs import classify, commit_ci, gh_api, merged_prs, parent_sha, settled_ci, verify, verify_sweep  # noqa: E402
+from main_ci_check_runs import classify, commit_ci, gh_api, merged_prs, parent_sha, settled_ci, verify, verify_sweep
 
 __all__ = [
     "API_FALLBACK_ERRORS",

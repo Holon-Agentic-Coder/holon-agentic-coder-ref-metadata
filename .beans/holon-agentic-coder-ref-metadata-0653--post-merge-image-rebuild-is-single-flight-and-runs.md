@@ -1,13 +1,13 @@
 ---
 # holon-agentic-coder-ref-metadata-0653
 title: "Post-merge image rebuild is single-flight and runs only when the merge changed an image input"
-status: todo
+status: completed
 type: task
 priority: normal
 tags:
   - harness
 created_at: 2026-12-01T04:01:11Z
-updated_at: 2026-12-01T04:01:11Z
+updated_at: 2026-12-13T14:27:02Z
 ---
 
 ## Notes
@@ -39,8 +39,25 @@ updated_at: 2026-12-01T04:01:11Z
 
 ## Acceptance Criteria
 
-- [ ] Two concurrent `install_holon.py` runs produce one image build; the second reports that it reused it.
-- [ ] A merge that touches no image input skips the image build and says so.
-- [ ] Tests cover the lock and the path filter under `uv run pytest`.
+- [x] Two concurrent `install_holon.py` runs produce one image build; the second reports that it reused it.
+- [x] A merge that touches no image input skips the image build and says so.
+- [x] Tests cover the lock and the path filter under `uv run pytest`.
 
 ## Resolution
+
+Implemented single-flight image rebuild reuse and input-path filtering across both `install_holon.py` and
+`install_coherence.py`:
+
+- Added `.agents/scripts/image_build_guard.py` (`decide_image_build`, `record_built_images`, `changed_image_inputs`,
+  `matches_image_input`) to inspect `org.holon.source-commit` labels on `holon/*` images and `.Id`-verified build state
+  (`~/.holon/state/install-image-builds.json`) for `holon-coherence:latest`.
+- Updated `.agents/skills/install_holon/scripts/install_holon.py` and
+  `.agents/skills/install_coherence/scripts/install_coherence.py` to evaluate `decide_image_build` under `install_lock`
+  after syncing: concurrent callers skip the build when the local images already match `origin/main` (logging reuse),
+  and merges touching no image input skip the build (logging skipped images and reason), with `--force` (and
+  `--no-cache`) overriding unconditionally.
+- Updated `.agents/skills/install_holon/SKILL.md`, `.agents/skills/install_coherence/SKILL.md`, and
+  `.agents/skills/post_pr_merge/SKILL.md` to document single-flight batch execution, input filtering, and `--force`.
+- Added unit tests in `tests/test_install_holon.py` covering concurrent reuse under `install_lock`, image-input path
+  filtering for both `holon-agentic-coder` and `holon-coherence`, missing/mismatched image detection, and `--force` /
+  `--no-cache` overrides.

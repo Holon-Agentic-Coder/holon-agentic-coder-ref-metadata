@@ -11,7 +11,7 @@ tags:
   - harness
   - checkpoint
 created_at: 2026-11-26T03:50:00Z
-updated_at: 2026-11-26T03:50:00Z
+updated_at: 2026-12-13T16:26:36Z
 ---
 
 # Local-flow overlap polling relaunches `holon flow` every minute, logs false clear, and bloats checkpoint logs
@@ -76,3 +76,9 @@ Small in harness (`.agents/skills/holon_flow/scripts/run_holon_flow.py` + `tests
 
 - Related: Bean `0468` (wrapper previously exited on overlap), Bean `0385` (buffered log hid final `36+ min` of
   `flow-macos-unit-only-when-relevant.log`), Bean `0412` (log overlap wait as one wait, not refused runs).
+- 2026-12-13T16:26:36Z: Audited against HEAD 73f6d8f: in normal slot_keeper operation, the 2026-11-26
+  park-instead-of-wait ruling (--no-wait-on-overlap, bean 0481) eliminates the 60 s local-flow relaunch loop; in
+  run_holon_flow.py, local-flow overlap polling now logs 'Re-checking local-flow Stage 3 admission...' instead of false
+  'Overlap cleared' (verified in tests/test_flow_overlap_and_outage.py). Remaining in holon-agentic-coder:
+  apps/sandbox-executor/src/sandbox_executor/flow/context.py still appends unbounded context['logs'] into
+  checkpoint-*.json without capping or deduplication (coordinated with bean 0536).

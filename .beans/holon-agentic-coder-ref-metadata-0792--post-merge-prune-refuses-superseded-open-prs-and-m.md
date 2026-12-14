@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0792
 title: "post_merge_prune refuses superseded open PRs and misses renamed v2 slugs"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - merge
   - prune
 created_at: 2026-12-07T01:54:20Z
-updated_at: 2026-12-08T11:33:35Z
+updated_at: 2026-12-13T13:58:29Z
 ---
 
 ## Notes
@@ -68,3 +68,23 @@ Found by the 2026-12-07T01:48:29Z fifth-merge self-improvement audit
   `--close-superseded` cleanup; `uv run pytest` passes.
 
 ## Resolution
+
+Delivered in harness commit on branch `post-merge-batch-800`:
+
+- **Superseded PR Discovery (Renamed `-v2` Slugs & Metadata)**: Added `.agents/scripts/post_merge_prune_superseded.py`
+  and `.agents/scripts/post_merge_prune_plans.py` alongside `.agents/scripts/post_merge_prune.py` and
+  `.agents/scripts/post_merge_prune_intents.py` to accept repeatable `--supersedes <PR>` flags and automatically
+  discover superseded PRs from merged PR bodies (`Supersedes #N`, `--supersedes N`, `<!-- holon-pr-supersedes:#N -->`),
+  worktree checkpoints (`superseded_pull_requests`), and open PR `<!-- holon-pr-superseded-by:#M -->` markers in
+  addition to `base_slug` matching.
+- **`--close-superseded` Path & Refusal Isolation**: Added `--close-superseded` (and wired it into
+  `.agents/skills/post_pr_merge/SKILL.md` Step 4a) to close confirmed superseded open PRs via
+  `gh pr close <N> --comment "Superseded by merged PR #<M>"` (never `gh pr merge`, and only when the superseding PR is
+  confirmed `MERGED` and no local run-lock/process/parked-checkpoint refusal applies) before bundling to
+  `todo/stale-worktree-backups/` and pruning branches/worktrees. Unclosed superseded-attempt open PRs still return exit
+  code 1 without blocking pruning of the merged PR's own branches, its `todo/`/`.subagent/` cleanup, or
+  `clean_transients(..., sweep=True)`.
+- **Verification**: Added hermetic unit tests in `tests/test_post_merge_prune.py` covering renamed-slug discovery,
+  `holon-pr-superseded-by` marker discovery, `--close-superseded`, isolated open-PR refusal, safety guards, dry-run, and
+  `SKILL.md` wiring. Verified with `uv run pytest`, `ruff`, `mypy`, `ty`, `check_self_explaining.py`, and
+  `check_code_shape.py`.

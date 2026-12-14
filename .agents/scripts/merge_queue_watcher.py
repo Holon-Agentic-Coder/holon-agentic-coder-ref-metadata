@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+import sys
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import harness_bootstrap
+import archive_old_project_done
+import harness_root_guard
+import harness_shell
+import merge_queue_post_merge
+import merge_queue_watcher_gh as gh_helper
+import post_merge_prune
+import stamp
+from merge_queue_post_merge import CmdRunner
+from merge_queue_watcher_gh import GhRunner, run_gh_args
+from merge_queue_watcher_post import MergedPull, RepoApplyResult
+
+ROOT = harness_bootstrap.ROOT
+DEFAULT_REPOS: tuple[str, ...] = (
+    "Holon-Agentic-Coder/holon-agentic-coder",
+    "Holon-Agentic-Coder/holon-coherence",
+)
+DEFAULT_INTERVAL_SECONDS = 240
+STATUS_MAX_AGE_SECONDS = 600
+DEFAULT_STATE_REL = Path(".subagent") / "merge_queue_watcher_state.json"
+QUEUE_HISTORY_LIMIT = 3
+
+
+@dataclass(frozen=True)
+class RepoPollResult:
+    repo: str
+    merges: list[MergedPull]
+    queue_length: int
+    queue_history: list[int]
+    queue_rising: bool
+    baselined: bool = False
+
+
+@dataclass(frozen=True)
+class PollReport:
+    polled_at: str
+    batches: list[RepoPollResult]
+    errors: list[str]
+
+
+def default_state_path(root: Path = ROOT) -> Path:
+    return root / DEFAULT_STATE_REL
+
+
+def load_state(state_path: Path) -> dict[str, Any]:
+    if not state_path.exists():
+        return {"last_polled_at": None, "repos": {}}
+    try:
+        data = json.loads(state_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"unreadable watcher state {state_path}: {error}") from error
+    if not isinstance(data, dict):
+        raise RuntimeError(f"invalid watcher state {state_path}: expected JSON object")
+    data.setdefault("repos", {})
+    return data
+
+
+def save_state(state_path: Path, state: dict[str, Any]) -> None:
+    refusal = harness_root_guard.real_workspace_refusal("merge_queue_watcher", "--state", state_path)
+    if refusal:
+        raise RuntimeError(refusal)
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = state_path.with_name(f".{state_path.name}.tmp")
+    tmp.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    tmp.replace(state_path)
+
+
+def _updated_queue_history(repo_state: dict[str, Any], queue_length: int) -> tuple[list[int], bool]:
+    raw_history = repo_state.get("queue_history")
+    history = [int(x) for x in raw_history if isinstance(x, int)] if isinstance(raw_history, list) else []
+    history = (history + [queue_length])[-QUEUE_HISTORY_LIMIT:]
+    rising = len(history) == QUEUE_HISTORY_LIMIT and history[0] < history[1] < history[2]
+    return history, rising
+
+
+def _advance_cursor(repo_state: dict[str, Any], merges: Sequence[MergedPull]) -> None:
+    if not merges:
+        return
+    newest_at = merges[-1].merged_at
+    newest_prs = [pr.number for pr in merges if pr.merged_at == newest_at]
+    if repo_state.get("last_seen_merged_at") == newest_at:
+        prior = repo_state.get("last_seen_prs") or []
+        newest_prs = sorted({*(int(x) for x in prior if isinstance(x, int)), *newest_prs})
+    repo_state["last_seen_merged_at"] = newest_at
+    repo_state["last_seen_prs"] = newest_prs
+
+
+def poll_repo(
+    repo: str,
+    repo_state: dict[str, Any],
+    polled_at: str,
+    *,
+    since: str | None = None,
+    gh_call: GhRunner = run_gh_args,
+) -> RepoPollResult:
+    last_seen = repo_state.get("last_seen_merged_at") or since
+    if not last_seen:
+        pulls, queue_length = gh_helper.collect_pages(
+            gh_call, repo, f"repo:{repo} is:pr is:merged base:main sort:updated-desc", paginate=False
+        )
+        history, rising = _updated_queue_history(repo_state, queue_length)
+        repo_state["queue_history"] = history
+        if pulls:
+            newest = max(pulls, key=lambda pr: (pr.merged_at, pr.number))
+            repo_state["last_seen_merged_at"] = newest.merged_at
+            repo_state["last_seen_prs"] = [pr.number for pr in pulls if pr.merged_at == newest.merged_at]
+        else:
+            repo_state["last_seen_merged_at"] = polled_at
+            repo_state["last_seen_prs"] = []
+        return RepoPollResult(repo, [], queue_length, history, rising, baselined=True)
+
+    search_query = f"repo:{repo} is:pr is:merged base:main merged:>={last_seen}"
+    pulls, queue_length = gh_helper.collect_pages(gh_call, repo, search_query, paginate=True)
+    history, rising = _updated_queue_history(repo_state, queue_length)
+    repo_state["queue_history"] = history
+    seen_prs = repo_state.get("last_seen_prs") or []
+    merges = gh_helper.filter_new_merges(pulls, str(last_seen), [int(x) for x in seen_prs if isinstance(x, int)])
+    return RepoPollResult(repo, merges, queue_length, history, rising, baselined=False)
+
+
+def poll_once(
+    *,
+    repos: Sequence[str] = DEFAULT_REPOS,
+    state_path: Path,
+    since: str | None = None,
+    gh_call: GhRunner = run_gh_args,
+    now_fn: Callable[[], datetime] = harness_shell.utc_now,
+    apply_fn: Callable[[str, Sequence[MergedPull]], RepoApplyResult] | None = None,
+) -> tuple[PollReport, list[RepoApplyResult]]:
+    polled_at = now_fn().strftime(harness_shell.STAMP_FORMAT)
+    state = load_state(state_path)
+    repos_state = state.setdefault("repos", {})
+    batches: list[RepoPollResult] = []
+    apply_results: list[RepoApplyResult] = []
+    errors: list[str] = []
+    for repo in repos:
+        repo_state = repos_state.setdefault(repo, {})
+        try:
+            result = poll_repo(repo, repo_state, polled_at, since=since, gh_call=gh_call)
+        except (RuntimeError, ValueError) as error:
+            errors.append(f"{repo}: {error}")
+            continue
+        batches.append(result)
+        if apply_fn is not None and result.merges:
+            applied = apply_fn(repo, result.merges)
+            apply_results.append(applied)
+            if applied.prune_exit_code != 0:
+                errors.append(f"{repo}: post-merge prune exited {applied.prune_exit_code}")
+                continue
+        _advance_cursor(repo_state, result.merges)
+    if not errors:
+        state["last_polled_at"] = polled_at
+    save_state(state_path, state)
+    return PollReport(polled_at=polled_at, batches=batches, errors=errors), apply_results
+
+
+def _parse_iso_utc(raw: object) -> datetime | None:
+    if not isinstance(raw, str) or not raw:
+        return None
+    normalized = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError:
+        return None
+    return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
+
+
+def check_status(
+    state_path: Path,
+    *,
+    max_age_seconds: int = STATUS_MAX_AGE_SECONDS,
+    now_fn: Callable[[], datetime] = harness_shell.utc_now,
+) -> tuple[int, str]:
+    if not state_path.exists():
+        return 1, f"MERGE WATCHER DOWN: state file missing ({state_path})"
+    try:
+        state = load_state(state_path)
+    except RuntimeError as error:
+        return 1, f"MERGE WATCHER DOWN: {error}"
+    raw_polled = state.get("last_polled_at")
+    polled_dt = _parse_iso_utc(raw_polled)
+    if polled_dt is None:
+        return 1, "MERGE WATCHER DOWN: no poll timestamp recorded"
+    age = (now_fn() - polled_dt).total_seconds()
+    if age > max_age_seconds:
+        return 1, f"MERGE WATCHER DOWN: last polled {raw_polled} ({int(age)}s ago, limit {max_age_seconds}s)"
+    return 0, f"MERGE WATCHER OK: last polled {raw_polled} ({int(age)}s ago, limit {max_age_seconds}s)"
+
+
+def _format_batch_lines(batch: RepoPollResult, applied: RepoApplyResult | None) -> list[str]:
+    rising = f" (RISING across 3 polls: {' -> '.join(map(str, batch.queue_history))})" if batch.queue_rising else ""
+    lines = [f"REPO {batch.repo}: queue={batch.queue_length}{rising}"]
+    if batch.baselined:
+        lines.append("  baseline recorded; no merges emitted")
+    elif batch.merges:
+        lines.append(f"  BATCH {len(batch.merges)} merged PR(s):")
+        for pr in batch.merges:
+            lines.append(f"    PR #{pr.number} commit={pr.merge_commit} head={pr.head_ref} merged_at={pr.merged_at}")
+    else:
+        lines.append("  no new merges")
+    if applied:
+        if applied.main_ci_state:
+            lines.append(f"    ci={applied.main_ci_state}")
+        for upd in applied.bean_updates:
+            lines.append(f"    bean {upd.bean_id}: {upd.action} ({upd.path.name})")
+        if applied.pruned:
+            lines.append(f"    prune exit_code={applied.prune_exit_code}")
+        for alert in applied.alerts:
+            lines.append(f"    ALERT: {alert}")
+    return lines
+
+
+def format_report(report: PollReport, apply_results: Sequence[RepoApplyResult] = ()) -> str:
+    applied_by_repo = {item.repo: item for item in apply_results}
+    lines = [f"POLL {report.polled_at}"]
+    for batch in report.batches:
+        lines.extend(_format_batch_lines(batch, applied_by_repo.get(batch.repo)))
+    for err in report.errors:
+        lines.append(f"ERROR: {err}")
+    return "\n".join(lines)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Poll target repositories for merged PRs and merge-queue length.")
+    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--state", type=Path, default=None)
+    parser.add_argument("--repo", action="append", dest="repos", default=None)
+    parser.add_argument("--interval", type=int, default=DEFAULT_INTERVAL_SECONDS)
+    parser.add_argument("--since", default=None)
+    parser.add_argument("--once", action="store_true")
+    parser.add_argument("--max-cycles", type=int, default=0)
+    parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--status", action="store_true")
+    parser.add_argument("--max-age", type=int, default=STATUS_MAX_AGE_SECONDS)
+    parser.add_argument("--archive-done-days", type=int, default=0)
+    parser.add_argument(
+        "--archive-done-interval",
+        type=int,
+        default=archive_old_project_done.DEFAULT_ARCHIVE_INTERVAL_SECONDS,
+    )
+    parser.add_argument("--json", action="store_true")
+    return parser
+
+
+def _make_apply_fn(
+    args: argparse.Namespace,
+    root: Path,
+    github: post_merge_prune.PullSource | None,
+    processes: list[str] | None,
+    stamp_fn: Callable[[], str],
+    cmd_runner: CmdRunner | None = None,
+) -> Callable[[str, Sequence[MergedPull]], RepoApplyResult] | None:
+    if not args.apply:
+        return None
+    return lambda repo, prs: merge_queue_post_merge.apply_post_merge_batch(
+        root,
+        repo,
+        prs,
+        dry_run=args.dry_run,
+        github=github,
+        processes=processes,
+        stamp_fn=stamp_fn,
+        cmd_runner=cmd_runner,
+    )
+
+
+def _maybe_archive_done(args: argparse.Namespace, root: Path, now_fn: Callable[[], datetime]) -> None:
+    if not args.apply or args.dry_run or args.archive_done_days <= 0:
+        return
+    archive_note = archive_old_project_done.maybe_archive_stale_done(
+        root,
+        days=args.archive_done_days,
+        interval_seconds=args.archive_done_interval,
+        now_fn=now_fn,
+    )
+    if archive_note and not args.json:
+        print(archive_note, flush=True)
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    gh_call: GhRunner = run_gh_args,
+    now_fn: Callable[[], datetime] = harness_shell.utc_now,
+    sleep_fn: Callable[[float], None] = time.sleep,
+    github: post_merge_prune.PullSource | None = None,
+    processes: list[str] | None = None,
+    stamp_fn: Callable[[], str] = stamp.current_stamp,
+    cmd_runner: CmdRunner | None = None,
+) -> int:
+    args = build_parser().parse_args(argv)
+    root = args.root.resolve()
+    state_path = args.state or default_state_path(root)
+    if args.status:
+        code, message = check_status(state_path, max_age_seconds=args.max_age, now_fn=now_fn)
+        print(message, file=sys.stdout if code == 0 else sys.stderr)
+        return code
+    repos = tuple(args.repos) if args.repos else DEFAULT_REPOS
+    apply_fn = _make_apply_fn(args, root, github, processes, stamp_fn, cmd_runner)
+    max_cycles = 1 if args.once else args.max_cycles
+    cycles = 0
+    last_code = 0
+    with contextlib.suppress(KeyboardInterrupt):
+        while True:
+            report, applied = poll_once(
+                repos=repos, state_path=state_path, since=args.since, gh_call=gh_call, now_fn=now_fn, apply_fn=apply_fn
+            )
+            last_code = 2 if report.errors else 0
+            if args.json:
+                print(json.dumps({"report": asdict(report), "applied": [asdict(a) for a in applied]}, default=str))
+            else:
+                print(format_report(report, applied), flush=True)
+            _maybe_archive_done(args, root, now_fn)
+            cycles += 1
+            if max_cycles and cycles >= max_cycles:
+                break
+            sleep_fn(args.interval)
+    return last_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

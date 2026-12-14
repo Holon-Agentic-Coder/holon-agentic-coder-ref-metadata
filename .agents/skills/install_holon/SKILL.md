@@ -129,20 +129,31 @@ A consolidated Python orchestrator is available at [install_holon.py](scripts/in
 
 ```bash
 # Run full build and installation for both repositories
-python3 .agents/skills/install_holon/scripts/install_holon.py
+uv run python .agents/skills/install_holon/scripts/install_holon.py
 
 # Dry-run to preview actions
-python3 .agents/skills/install_holon/scripts/install_holon.py --dry-run
+uv run python .agents/skills/install_holon/scripts/install_holon.py --dry-run
 
 # Skip Docker builds (reinstall CLIs only)
-python3 .agents/skills/install_holon/scripts/install_holon.py --skip-images
+uv run python .agents/skills/install_holon/scripts/install_holon.py --skip-images
 
 # Skip CLI install (rebuild Docker images only)
-python3 .agents/skills/install_holon/scripts/install_holon.py --skip-tools
+uv run python .agents/skills/install_holon/scripts/install_holon.py --skip-tools
 
 # Target only holon-agentic-coder
-python3 .agents/skills/install_holon/scripts/install_holon.py --holon-only
+uv run python .agents/skills/install_holon/scripts/install_holon.py --holon-only
 
 # Target only holon-coherence
-python3 .agents/skills/install_holon/scripts/install_holon.py --coherence-only
+uv run python .agents/skills/install_holon/scripts/install_holon.py --coherence-only
+
+# Force image rebuild even if images already match origin/main or no image input changed
+uv run python .agents/skills/install_holon/scripts/install_holon.py --force
 ```
+
+Image rebuilds are single-flight across concurrent callers (`holon-install.lock` and `runner-image-rebuild.lock`): a
+second caller waits and reuses the freshly built images when they already match `origin/main`. Rebuilds are also skipped
+(and the skipped images and reason are logged) when the diff from the built commit to `origin/main` touches no image
+input (`apps/sandbox-executor/src/`, `apps/sandbox-executor/entrypoint/`, `Dockerfile`, `docker-bake.hcl`,
+`build_all_images.sh`, `pyproject.toml`, `uv.lock` for `holon-agentic-coder`; `src/`, `Dockerfile`, `docker-bake.hcl`,
+`build_image.sh`, `pyproject.toml`, `uv.lock`, `.dockerignore` for `holon-coherence`). Pass `--force` (or `--no-cache`)
+to rebuild unconditionally.

@@ -3,7 +3,7 @@
 title:
   "Queue order: critical and high harness beans (0590, 0596, 0600, 0579, 0581) are untouched while about 25 self-doc
   slices ran"
-status: todo
+status: completed
 type: task
 priority: high
 tags:
@@ -12,7 +12,7 @@ tags:
   - prioritisation
   - holon-flow
 created_at: 2026-11-27T04:33:33Z
-updated_at: 2026-11-27T04:33:33Z
+updated_at: 2026-12-13T17:12:56Z
 ---
 
 ## Evidence
@@ -47,3 +47,15 @@ sooner; slices still finish, 2 slots slower. Cost: a rule in coordination.md and
 
 - Source: self-improvement audit 2026-11-27. Related: 0590, 0592, 0596, 0600, 0579, 0581, 0153. Extends the maintainer's
   "slots always working" rule: slots are filled by value, not by arrival order.
+- 2026-12-13T17:12:56Z: Completed: added untouched critical/high harness beans age summary to triage matrix, documented
+  0604 rule in coordination.md and self-improvement-audit.md, and added unit test.
+
+## Resolution
+
+- Added `untouched_harness_beans_summary` to `.agents/skills/prioritise_beans/scripts/prioritise_beans_document.py`
+  (with tag/timestamp extraction in `prioritise_beans.py`) so the triage matrix emits
+  `- **Untouched critical/high harness beans**: ...` sorted oldest-first.
+- Documented the `0604` priority/cap rule in `.agents/coordination.md` and the audit report check in
+  `.agents/self-improvement-audit.md`.
+- Verified by
+  `tests/test_prioritise_beans.py::TestGenerateTriageDocument::test_untouched_critical_and_high_harness_beans_age_summary`.

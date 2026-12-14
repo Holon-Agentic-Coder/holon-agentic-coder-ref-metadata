@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0592
 title: "Slot keeper: a script with event triggers and a recorded reason for every unlaunched queue item"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - scheduling
   - slots
 created_at: 2026-11-27T00:57:23Z
-updated_at: 2026-11-27T05:19:35Z
+updated_at: 2026-12-13T16:53:48Z
 ---
 
 ## Evidence
@@ -70,3 +70,23 @@ Slots are refilled within 60 s of freeing, and every pass states what it did and
 flow state-file change, `--check-heartbeat` raises the 120 s notice. Remaining: install the launchd job and switch the
 coordinator to the queue file (maintainer step); PR-merge and park triggers beyond the state-file change; the Stage 5
 cap exemption is undecided; keeper restart relies on launchd `KeepAlive`.
+
+## Resolution
+
+Delivered and running in production (`todo/slot-keeper.log`):
+
+- `.agents/scripts/slot_keeper.py`, `.agents/scripts/slot_keeper_holds.py`, `.agents/scripts/slot_keeper_queue.py`,
+  `.agents/scripts/slot_keeper_wake.py`, and `.agents/slot-keeper.md`:
+  - Refills flow slots up to `DEFAULT_CAP` (`8`) from `todo/slot-queue.json` without model turns, evaluating `resume`
+    entries before `new` entries and dropping fulfilled entries (`completed`/`scrapped` beans, merged PR heads, or
+    `origin/main` intent/plan presence).
+  - Logs one line per pass (`launched=` for that pass only; `held=` naming each unlaunched item's reason:
+    `already-live`, `parked_quota:until:...`, `cap`, `blocked_by:<bean>`, `check:<failure>`, `overlap:<file>:<holder>`,
+    plus `dropped=`).
+  - Runs on `--loop-seconds` (60 s timer) plus a 5 s poll of `.subagent/flow_*_state.json` (triggering on calibration,
+    park, exit, and prune); `--check-heartbeat` logs to `todo/slot-keeper-alerts.log` and exits `3` after 120 s of
+    silence.
+- Extended by completed beans `0943` (repo-scoped open-PR overlap and `own_pr` auto-detection), `0628` (on-disk parked
+  `## Touch Set` scan), `0862` (stale dead flow resume after host wake), `0523` (auto-resume parked flows when blockers
+  clear), and `0925` (tier-resolved default model).
+- Verified with `uv run pytest tests/test_slot_keeper.py` (34 passed).

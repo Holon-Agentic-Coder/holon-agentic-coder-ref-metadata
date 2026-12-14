@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0591
 title: "Bean coverage across split flows: one ledger, bounded exclusions, no bypass"
-status: todo
+status: completed
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - holon-flow
   - invariants
 created_at: 2026-11-27T00:57:23Z
-updated_at: 2026-11-27T01:07:06Z
+updated_at: 2026-12-13T15:08:00Z
 ---
 
 ## Evidence
@@ -50,15 +50,33 @@ closed with an item that no intent and no merged PR carries.
 
 ## Acceptance
 
-- [ ] Exclusion with a reason that names no existing sibling intent or merged PR is refused; fixtures: the 0532 and 0570
+- [x] Exclusion with a reason that names no existing sibling intent or merged PR is refused; fixtures: the 0532 and 0570
       files as they are today.
-- [ ] An intent covering fewer than half of the bean's items is refused unless every sibling is queued.
-- [ ] A one-token match is refused; the mapping file records the match score.
-- [ ] `--bean` is required on launch and resume; a launch without it exits non-zero.
-- [ ] The ledger blocks bean closure while any item has no merged PR; test uses the 0558 four-intent split.
-- [ ] Code has no docstrings and no comments except `# why:`; run with `uv run pytest`.
+- [x] An intent covering fewer than half of the bean's items is refused unless every sibling is queued.
+- [x] A one-token match is refused; the mapping file records the match score.
+- [x] `--bean` is required on launch and resume; a launch without it exits non-zero.
+- [x] The ledger blocks bean closure while any item has no merged PR; test uses the 0558 four-intent split.
+- [x] Code has no docstrings and no comments except `# why:`; run with `uv run pytest`.
 
 ## Notes
 
 - Related: 0589 (check), 0590 (generator, supersedes the coverage component), 0545 and 0583 (keeper). Do not start
   before deciding whether 0590 absorbs this ledger; if so, link and scrap.
+
+## Resolution
+
+- Split `.agents/skills/holon_flow/scripts/intent_coverage.py` (319 lines) with `intent_coverage_text.py` (277 lines)
+  and `intent_coverage_ledger.py` (338 lines) while keeping backward compatibility with existing
+  `todo/intent-coverage-*.json` files (top-level string mappings, `excluded`, `full_suite`, and legacy `out of scope:`
+  exclusions when `strict_exclusions=False`).
+- Refuses free-text exclusions (tested on 0532 and 0570 fixtures), verifies named sibling intents exist in `todo/`,
+  supports `strict_exclusions=True`, and refuses intents covering fewer than half of a bean's acceptance items unless
+  every remaining sibling intent is queued in `todo/slot-queue.json`.
+- Replaced the one-token explicit-mapping rule with `explicit_match_score` (minimum 2 shared content tokens on
+  multi-token items and `EXPLICIT_MATCH_THRESHOLD = 0.15`), and records `"scores"` and `"ledger"` rows in
+  `todo/intent-coverage-<bean>[-<slug>].json` via `record_coverage` / `intent_coverage.py --write`.
+- Enforces `--bean` on both launch and `--resume` in `intent_coverage.coverage_refusal` and `intent_coverage.main` CLI
+  (exit 2 when missing; `run_holon_flow.py` left untouched per task scope).
+- Wired `bean_closure_refusal` and `record_pr_merge` into `.agents/scripts/merge_queue_watcher_post.py` and
+  `.agents/skills/post_pr_merge/SKILL.md` so split-flow beans stay open until every item has a merged PR (verified with
+  the 0558 four-intent split in `tests/test_intent_coverage.py`).

@@ -12,13 +12,15 @@ description:
 > model name here.
 
 ```bash
-python3 .agents/skills/run_247/scripts/limit_reset.py --runner <name> "<limit message>"
+uv run python .agents/skills/run_247/scripts/limit_reset.py --runner <name> "<limit message>"
 ```
 
 Prints JSON: `reset_at`, `resume_at` (reset + 1 min), `seconds_until_resume`, `kind`, `kind_source`, `label`.
 
 - Exit `0`: wait until `resume_at`, then resume the same model from the checkpoint.
-- Exit `1` (no reset named): credit exhaustion. Step down the model ladder or switch runner; do not wait.
+- Exit `1` (no reset named): credit exhaustion. Step down the active runner's model ladder per
+  [holon-flow.md](../../holon-flow.md#-sole-change-path-the-holon-flow) (never switch runner without the maintainer's
+  go-ahead); do not wait.
 - `kind` is the message's own label (`weekly limit`), else the label of the runner's single `resets.json` entry when its
   reset matches this one, else `unknown`. Never guessed. Each labelled message replaces that runner's entry
   (`--no-record` skips).
@@ -36,7 +38,7 @@ secrets file, never printed). **Credit reset with no reset time named**: the wat
 `claude -p` call every `--probe-interval` seconds (default 600) and relaunches the stopped flow as soon as the probe
 answers. Review loops are conversation-driven, so they are logged only, never resumed.
 
-- Try it: `python3 .agents/skills/run_247/scripts/watch_limits.py --once --dry-run`; `--self-test` checks it.
+- Try it: `uv run python .agents/skills/run_247/scripts/watch_limits.py --once --dry-run`; `--self-test` checks it.
 - Starts itself: `.claude/settings.json` has a `SessionStart` hook that launches `watch_limits.py --relaunch` detached
   (async, output to `~/.holon/limit-watch/watch.log`). The watcher takes an exclusive lock on
   `~/.holon/limit-watch/watch.lock`, so a second session's launch exits at once and only one watcher ever runs. A

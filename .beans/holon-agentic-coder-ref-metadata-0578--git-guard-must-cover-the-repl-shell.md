@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0578
 title: "Git guard and hooks must cover the REPL shell, not only the Bash tool"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - hooks
   - git
 created_at: 2026-11-26T23:51:36Z
-updated_at: 2026-11-26T23:51:36Z
+updated_at: 2026-12-13T14:40:38Z
 ---
 
 ## Evidence
@@ -33,3 +33,11 @@ updated_at: 2026-11-26T23:51:36Z
 
 Closes the only route the guard does not see; removes reliance on briefs (CF-0014, CF-0015). Cost: one hook entry, one
 parser branch, tests.
+
+## Notes
+
+- 2026-12-13T14:40:29Z: Delivered: .claude/settings.json PreToolUse matcher extended to Bash|REPL and SessionStart runs
+  git_guard.py --session-env to prepend .agents/bin to PATH via CLAUDE_ENV_FILE; git_guard_repl.py + git_guard.py parse
+  REPL shell calls (tagged template literals and dollar-function string calls) against all git-safety and main-worktree
+  rules; unit tests in tests/test_git_guard.py and invariant registry entries updated (no-script-runs-in-main-worktrees
+  -> enforced).

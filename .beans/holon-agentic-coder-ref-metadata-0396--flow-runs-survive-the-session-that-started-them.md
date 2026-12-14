@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0396
 title: "A flow run survives the agent session that started it"
-status: todo
+status: completed
 type: feature
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - harness
   - reliability
 created_at: 2026-11-24T08:30:00Z
-updated_at: 2026-12-09T11:04:40Z
+updated_at: 2026-12-13T16:43:44Z
 ---
 
 ## Problem
@@ -49,3 +49,16 @@ three flows (pre-flight UNKNOWN in the overlap poll of `ledger-fragments-and-pro
 `workspace-survival-job-parallel`, Docker down in the `calibration-merge-adapted-file` resync). None was relaunched
 until 22:47 to 23:11Z: about 16.5 h idle each, 67 % of all measured flow time in the sample. See Bean 0480 for the
 wrapper-side wait-and-retry; this bean's supervisor is what would relaunch after it gives up.
+
+## Resolution
+
+- Combined with beans `0605` (`--detach`, `foreground_run_refusal`, `FlowHeartbeat`), `0651` (`execute_flow_process` new
+  session with file-backed log preventing `SIGPIPE`, `reap_orphaned_containers`), and `slot_keeper_wake.py`
+  (session-independent LaunchAgent auto-resume), added `.agents/skills/holon_flow/scripts/flow_control.py` and wired
+  `active_runner_refusal`, `--list`, `--attach <slug>`, and `--stop <slug>` into `run_holon_flow.py` (and registered
+  `active_runner_refusal` in `.agents/scripts/make_brief.py`).
+- `active_runner_refusal` rejects duplicate launches before preflight or flow-log writes when `.subagent/flows/` or the
+  engine lock `holon-flow-run-<slug>.lock` (including live `holon.flow.run` containers) already has a live runner.
+- Any session can list supervised flows, attach/tail their logs, and stop one cleanly via `SIGTERM`.
+- Added unit tests in `tests/test_flow_control.py`. Optional engine-side `holon flow --detach` remains an HAC follow-up
+  if desired; all harness-side criteria are delivered.

@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0844
 title: "Flow wrapper probes the runner quota and honours an account-wide quota marker before Stage 1"
-status: todo
+status: completed
 type: task
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - flow
   - quotas
 created_at: 2026-12-08T22:14:40Z
-updated_at: 2026-12-09T03:48:57Z
+updated_at: 2026-12-13T14:50:04Z
 ---
 
 ## Notes
@@ -59,11 +59,19 @@ In `.agents/skills/holon_flow/scripts/run_holon_flow.py` (pre-flight) and `.agen
 
 ## Acceptance
 
-- A launch on a runner whose probe reports a quota error is refused before any worktree is made, with the reset time in
-  the message; a test covers it with a fake probe.
-- A quota park writes the marker; a second launch on that runner before the reset is refused without a probe; a launch
-  after the reset probes again. Tests cover the three cases.
-- A `limit-wait` whose reset is beyond the bound exits with its own code and does not sleep; a test covers it.
-- `.agents/skills/holon_flow/SKILL.md` describes the step, and `uv run pytest` passes in the harness.
+- [x] A launch on a runner whose probe reports a quota error is refused before any worktree is made, with the reset time
+      in the message; a test covers it with a fake probe.
+- [x] A quota park writes the marker; a second launch on that runner before the reset is refused without a probe; a
+      launch after the reset probes again. Tests cover the three cases.
+- [x] A `limit-wait` whose reset is beyond the bound exits with its own code and does not sleep; a test covers it.
+- [x] `.agents/skills/holon_flow/SKILL.md` describes the step, and `uv run pytest` passes in the harness.
 
 ## Resolution
+
+- Added `.agents/skills/holon_flow/scripts/flow_quota.py` and `flow_quota_parse.py` (`<= 350` lines each) for
+  `preflight:quota`, active `~/.holon/quota-markers/` markers (account-wide runner markers and model-level spend-limit
+  markers), `holon doctor --json` probing, non-quota exclusions (`pi-agent` with `HOLON_LOCAL_LLM`, `--dry-run`,
+  `--from-stage calibrate`), and the 60-minute `limit-wait` bound (`LIMIT_WAIT_EXCEEDED_EXIT_CODE = 3`).
+- Wired `quota_probe_refusal`, `record_quota_marker`, and `limit_wait_exceeded_message` into
+  `.agents/skills/holon_flow/scripts/run_holon_flow.py`, added `quota_probe_refusal` to `.agents/scripts/make_brief.py`,
+  documented the behaviour in `.agents/skills/holon_flow/SKILL.md`, and added unit tests in `tests/test_flow_quota.py`.

@@ -45,8 +45,9 @@ scratchpad files across the Holon Agentic Coder ecosystem.
    - **Direct Commit Ancestry**: The branch commits are fully reachable from `origin/main` (`git log origin/main..HEAD`
      is empty). Note that GitHub squash-merges create a new commit SHA on `main`, breaking ancestry checks;
      squash-merged branches must be verified using `gh pr list --state merged --json headRefName`.
-   - **Closed / Abandoned PR**: The branch is associated with a `CLOSED` PR with no active work, or corresponds to a
-     `completed` or `scrapped` bean in `.beans/` with all necessary code integrated.
+   - **Closed / Abandoned PR or Closed GitHub Issue**: The branch is associated with a `CLOSED` PR with no active work,
+     or its linked GitHub Issue (`gh issue view <N> --repo <owner>/<repo> --json state`) is `CLOSED` with all necessary
+     code integrated (no open PR or live/parked flow remaining).
    - **Remote Ref Gone**: Tracking ref deleted upstream on `origin` (`[gone]` in `git branch -vv`).
    - **Post-merge trigger (Bean 0182)**: when this skill runs as a recorded post-merge step, the merge confirmation is a
      `pr_merged` event in `.subagent/events.jsonl` or exit 0 of
@@ -105,14 +106,15 @@ scratchpad files across the Holon Agentic Coder ecosystem.
    for transient notes, flow intents, and agent drafts.
    - **STRICT INVARIANT — PRESERVED FILES**:
      - `todo/.gitkeep`: Must **NEVER** be deleted.
-     - `todo/bean-triage-*.md`: The living triage scorecard and priority backlog (e.g.,
-       `todo/bean-triage-prioritisation-2026-10-03.md`) is a persistent document and must **NEVER** be deleted.
-     - User-authored design specs, notes, or persistent scratchpads explicitly marked as retained.
-     - Any intent, log or scratch file of a live or parked flow: named by an active/parked checkpoint, matching the slug
-       of a held `holon-flow-run-<slug>.lock` or a `ps` runner, sharing the bean id of a live flow's intent (for example
-       `todo/intent-coverage-<bean>.json`), or modified within `--todo-recent-hours` (default 24).
+     - User-authored design specs, notes, or persistent scratchpads explicitly marked as retained (including audit
+       snapshots and baselines).
+     - Any intent, log or scratch file of an open GitHub Issue or a live/parked flow: named by an active/parked
+       checkpoint, matching the slug of a held `holon-flow-run-<slug>.lock` or a `ps` runner, sharing the issue ID of an
+       open GitHub Issue or live flow's intent (for example `todo/intent-coverage-<id>.json`), or modified within
+       `--todo-recent-hours` (default 24).
    - **PRUNABLE TRANSIENT FILES**:
-     - Temporary flow intent files (e.g., `todo/intent-*.json`) whose execution and PR lifecycle has fully merged.
+     - Temporary flow intent files (e.g., `todo/intent-<id>-*.json`) whose linked GitHub Issue is `CLOSED` and whose
+       execution PR is `MERGED` (or `CLOSED` with no active/parked flow).
      - Temporary debug dumps, one-off test scripts, or ephemeral terminal captures.
 
 ---
@@ -255,20 +257,23 @@ Phase 3 removes only worktrees whose branch is merged. Unmerged leftovers are cl
   `.holon/flow/checkpoint-*.json` (`admission.status == "blocked"` / `admission.state == "blocked"`) waiting to resume,
   and a base that `origin/main` has moved past.
 - **Stale worktree**: any other flow worktree (superseded earlier attempt, interrupted execution branch of a paused
-  bean, detached leftover) with no open pull request, no live `holon-flow-run-<slug>.lock` `flock` and no live process
+  issue, detached leftover) with no open pull request, no live `holon-flow-run-<slug>.lock` `flock` and no live process
   (`holon flow`, `run_holon_flow.py`, role container or usage-limit waiter naming its slug), no parked
   `admission.status == "blocked"` checkpoint waiting to resume, a base that `origin/main` has moved past, and nothing
-  touching it for at least two hours (newest of its last commit and its `.holon/flow/checkpoint-*.json` mtime).
+  touching it for at least two hours (newest of its last commit and its `.holon/flow/checkpoint-*.json` mtime), or whose
+  linked GitHub Issue is `CLOSED` with all PRs merged/closed.
 
 For each one:
 
-1. **Back up first.** If it has commits on no remote branch, or uncommitted changes, bundle its `I-*-<slug>/` branches
-   to `todo/stale-worktree-backups/<slug>-<date>.bundle` (`git bundle create`, then `git bundle verify`) and copy
-   uncommitted files beside it. Delete nothing until the bundle verifies.
+1. **Back up first.** If it has commits on no remote branch, or uncommitted changes, save them before deleting:
+   `git -C apps/<repo> bundle create <harness>/todo/stale-worktree-backups/<slug>-<date>.bundle <its I-*-<slug>/ branches>`,
+   and copy uncommitted files beside it. Delete nothing until the bundle verifies.
 2. Remove the worktree (`--force` after the backup), delete its `I-*-<slug>/` and `flow-<slug>` branches locally and on
    origin.
-3. Set its bean back to `status: todo` (unless completed) with a one-line dated note naming the backup; the bean
-   restarts from current `main` with a fresh `-vN` intent. Keep its `todo/intent-*.json`.
+3. If the linked GitHub Issue is still `OPEN`, return its Project #2 card (`PVT_kwDOD5xIM84Bvutc`) to `Status = Ready`
+   (clearing `Host` and `Lease Until`) and post a one-line dated comment naming the backup so the issue restarts from
+   current `main` with a fresh `-vN` intent. Keep its `todo/intent-*.json` while the issue remains `OPEN`; prune it once
+   `CLOSED`.
 
 Never delete a worktree with an open PR or a live process, never a branch that is the head or base of an open PR (check
 `gh pr list --state open --json headRefName,baseRefName`), and never the `main` worktree. Report what was deleted, what
@@ -398,10 +403,10 @@ live or parked flows and recently modified files:
 ```bash
 # Relocate the artifacts of closed/merged PRs into .subagent/<repo>_pr<N>_archive/
 # and prune archived intermediate bundles older than 30 days:
-python3 .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-only --archive --retention-days 30
+uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-only --archive --retention-days 30
 
 # Or delete them immediately:
-python3 .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-only
+uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-only
 ```
 
 > [!CAUTION] **Strict Preservation Rule**: Never run blanket deletion commands (such as `rm -rf .subagent/*` or
@@ -413,10 +418,11 @@ python3 .agents/skills/clean_workspace/scripts/clean_workspace.py --subagent-onl
 ### Phase 8: Clean Transient Scratch Files in `todo/`
 
 Clean completed one-off scratch files while strictly preserving tracking documents and any `todo/` intent, log or
-scratch file of an active/parked checkpoint, held run lock or live runner (by slug, bean id, checkpoint reference or
-command line), plus anything modified within `--todo-recent-hours` (default 24). A full or `--git-only` run also prunes
-stale `<repo>/.git/holon-flow-run-*.lock` files, but only when a non-blocking exclusive `flock` succeeds and no `ps`
-runner names the slug. Prefer the automated guard:
+scratch file of an `OPEN` GitHub Issue or active/parked checkpoint, held run lock or live runner (by slug, issue id,
+checkpoint reference or command line), plus anything modified within `--todo-recent-hours` (default 24). Only prune
+`todo/intent-<id>-*.json` once the linked GitHub Issue is `CLOSED` (or its PR is `MERGED` and no further slices remain).
+A full or `--git-only` run also prunes stale `<repo>/.git/holon-flow-run-*.lock` files, but only when a non-blocking
+exclusive `flock` succeeds and no `ps` runner names the slug. Prefer the automated guard:
 
 ```bash
 uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --todo-only
@@ -437,9 +443,10 @@ if [ -d "todo" ]; then
 fi
 ```
 
-> [!CAUTION] **Strict Preservation Rule**: `todo/bean-triage-*.md` and `todo/.gitkeep` must **NEVER** be deleted by any
-> cleanup command. If `rm -rf todo/*` is ever considered, **STOP**. Always target specific transient file patterns
-> (`intent-*.json`, `*.tmp`, `*.log`).
+> [!CAUTION] **Strict Preservation Rule**: `todo/.gitkeep` and active `todo/intent-*.json` files for `OPEN` GitHub
+> Issues must **NEVER** be deleted by any cleanup command. If `rm -rf todo/*` is ever considered, **STOP**. Always
+> target specific transient file patterns (`intent-*.json`, `*.tmp`, `*.log`) only after confirming the linked GitHub
+> Issue is `CLOSED` / merged.
 
 ---
 

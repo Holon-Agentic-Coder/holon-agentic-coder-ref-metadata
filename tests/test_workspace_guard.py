@@ -4,16 +4,13 @@ import subprocess
 import sys
 from pathlib import Path
 
+import harness_root_guard
+import post_merge_prune
 import pytest
 from workspace_guard import RealWorkspaceGuard, RealWorkspaceMutation
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_DIR = ROOT / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import harness_root_guard  # noqa: E402
-import post_merge_prune  # noqa: E402
 
 PROBE = "workspace-guard-probe-never-created"
 CLEAN_WORKSPACE = ROOT / ".agents" / "skills" / "clean_workspace" / "scripts" / "clean_workspace.py"

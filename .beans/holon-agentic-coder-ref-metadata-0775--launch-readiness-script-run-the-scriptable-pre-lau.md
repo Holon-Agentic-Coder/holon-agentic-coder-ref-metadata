@@ -3,14 +3,14 @@
 title:
   "Launch-readiness script: run the scriptable pre-launch and pre-resume checks from CF-0133..CF-0141 instead of prose
   rules"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
   - harness
   - coordination
 created_at: 2026-12-05T14:58:19Z
-updated_at: 2026-12-09T23:12:56Z
+updated_at: 2026-12-13T14:19:26Z
 ---
 
 ## Notes
@@ -115,3 +115,29 @@ of a brief. Each of the 8 rows cost between one driver run (~5 min) and one 29.9
 - The overlapping beans in the table are linked or closed into this one; the CF rows' rules point to the script.
 
 ## Resolution
+
+Completed all remaining CF-0133..CF-0141 checks and advisories across `.agents/scripts/launch_readiness.py`,
+`.agents/scripts/launch_readiness_holders.py`, `.agents/scripts/launch_readiness_checks.py`,
+`.agents/scripts/launch_readiness_resume.py`, `.agents/scripts/make_brief.py`, and
+`.agents/skills/holon_flow/scripts/run_holon_flow.py`:
+
+- CF-0133/CF-0140: `launch_readiness_holders.py` reads parked checkpoint scopes and plan touch sets
+  (`.holon/flow/checkpoint-*.json`), skips superseded flows (`status == "superseded"`, `superseded`, `superseded_by`,
+  `superseded_pull_requests`), and `run_holon_flow.py` runs `launch_refusal` on pre-review resumes (`from_stage` in
+  `intent`/`plan`/`execute` and pre-execute checkpoints).
+- CF-0137: `launch_readiness_checks.py` (`maintainer_only_acceptance_refusal`) refuses `--bean` launches when unchecked
+  acceptance items positively name maintainer-only paths (`module_budgets.json`, `reserved_paths.json`) with no recorded
+  maintainer instruction (`module_budget_change`).
+- CF-0134/CF-0135: `launch_readiness_resume.py` (`plan_branch_pick_refusal`, `retire_plan_branch`,
+  `intent_branch_scope_refusal`) prints the newest complete plan branch on `--from-stage plan`, requires
+  `--confirm-adopt-plan` or `--retire-plan <branch>`, and refuses with `"re-cut from intent"` when the intent JSON scope
+  diverges from the I-branch `intents.jsonl` row.
+- CF-0139: `launch_readiness_resume.py` (`prettier_check_refusal`) reads the target's pinned Prettier version from
+  `.github/workflows/test-hygiene.yml` and checks the flow's `plans/` and `executions/` markdown files;
+  `run_holon_flow.py` invokes it after Stage 2 (`plan`) and Stage 3 (`execute`) and
+  `launch_readiness.py --check-prettier` exposes it directly.
+- CF-0136/CF-0138/CF-0141 & stale-base: `launch_readiness_checks.py` (`launch_advisories`) prints advisories for
+  `__init__.py` hygiene tests, HAC `flow/` `lazy_exports.json` regeneration, `_FEATURE_WORKTREE_CWD_TESTS` in
+  `conftest.py`, and stale `full_suite.base_sha` vs `origin/main`.
+- Related beans (`0628`, `0545`, `0648`, `0655`, `0490`, `0685`) remain linked for their separate HAC-engine and
+  `slot_keeper.py` work; replay tests for every CF row live in `tests/test_launch_readiness_checks.py`.

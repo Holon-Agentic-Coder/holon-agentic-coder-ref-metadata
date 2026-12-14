@@ -5,131 +5,34 @@ import json
 import re
 import subprocess
 import sys
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import timestamps  # noqa: E402
-from timestamps import BeanEntry, LineTimes  # noqa: E402
+import bean_layout
+import timestamps
+from bean_layout import LAYOUT_STATUSES as LAYOUT_STATUSES
+from bean_layout import SECTION_ORDER as SECTION_ORDER
+from bean_layout import is_acceptance as is_acceptance
+from bean_layout import parse_frontmatter as parse_frontmatter
+from bean_layout import sections as sections
+from timestamps import BeanEntry, LineTimes
 
 REPO = Path(__file__).resolve().parents[2]
 BEANS = REPO / ".beans"
 PREFIX = "holon-agentic-coder-ref-metadata"
 NAME = re.compile(rf"^{PREFIX}-(\d{{4}})--[a-z0-9][a-z0-9-]*\.md$")
 STATUSES = {"draft", "todo", "in-progress", "completed", "scrapped"}
+ACTIVE_STATUSES = {"draft", "todo", "in-progress"}
 REQUIRED = ("title", "status", "created_at", "updated_at")
 STAMPS = ("created_at", "updated_at")
-LAYOUT_STATUSES = {"todo", "in-progress"}
 # why: beans written before the layout check (ids below 0761) keep their older section names and order
 LAYOUT_FROM = 761
-SECTION_ORDER = ("Notes", "Acceptance", "Resolution")
-HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
-FENCE = re.compile(r"^\s*(```|~~~)")
-ACCEPTANCE_ITEM = re.compile(r"^(?:[-*]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(\S.*)$")
-NOTE_LIKE_ITEM = re.compile(r"^\**(?:\d{4}-\d{2}-\d{2}|(?:re)?launch(?:ed)?\b|resumed\b|progress\b|status\b)", re.I)
-
-
-def parse_frontmatter(text: str) -> dict[str, Any] | None:
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
-        return None
-    fields, positions, heading_id, key = dict[str, Any](), dict[str, int](), None, None
-    for n, line in enumerate(lines[1:], 2):
-        if line.strip() == "---":
-            return {"fields": fields, "positions": positions, "heading_id": heading_id}
-        if line.startswith("# "):
-            heading_id = line[2:].strip()
-        elif line.startswith("  - ") and key:
-            fields[key].append(line[4:].strip().strip('"'))
-        elif ":" in line and not line.startswith(" "):
-            key, _, value = line.partition(":")
-            value = value.strip().strip('"')
-            fields[key] = [] if value == "" else value
-            positions[key] = n
-    return None
-
-
-def body_lines(text: str) -> list[tuple[int, str]]:
-    lines = text.splitlines()
-    closing = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), len(lines) - 1)
-    return list(enumerate(lines[closing + 1 :], closing + 2))
-
-
-def sections(text: str) -> list[dict[str, Any]]:
-    found, fenced = [], False
-    current: dict[str, Any] | None = None
-    for n, line in body_lines(text):
-        if FENCE.match(line):
-            fenced = not fenced
-        heading = None if fenced else HEADING.match(line)
-        if heading:
-            current = {"line": n, "level": len(heading.group(1)), "title": heading.group(2), "body": []}
-            found.append(current)
-        elif current is not None:
-            current["body"].append((n, line))
-    return found
-
-
-def is_acceptance(title: str) -> bool:
-    return title.lower().startswith("acceptance")
-
-
-def acceptance_items(section: dict[str, Any]) -> list[str]:
-    return [item.group(1) for _, line in section["body"] if (item := ACCEPTANCE_ITEM.match(line))]
-
-
-def acceptance_body_problems(section: dict[str, Any]) -> list[str]:
-    after_item = False
-    for n, line in section["body"]:
-        if not line.strip():
-            continue
-        item = ACCEPTANCE_ITEM.match(line)
-        if item and NOTE_LIKE_ITEM.match(item.group(1)):
-            return [f"line {n}: a dated or launch/progress note sits under Acceptance; add it with stamp.py note"]
-        if item:
-            after_item = True
-        elif not (after_item and line.startswith((" ", "\t"))):
-            return [f"line {n}: Acceptance holds a line that is not a list item; notes go under ## Notes"]
-    return []
-
-
-def nesting_problems(found: list[dict[str, Any]]) -> list[str]:
-    problems, inside = [], False
-    for section in found:
-        acceptance = is_acceptance(section["title"])
-        if acceptance and section["level"] != 2:
-            problems.append(f"line {section['line']}: '{section['title']}' must be a top-level '## Acceptance' heading")
-        if section["level"] <= 2:
-            inside = acceptance and section["level"] == 2
-        elif inside:
-            problems.append(f"line {section['line']}: heading '{section['title']}' sits inside the acceptance section")
-    return problems
-
-
-def required_section_problems(found: list[dict[str, Any]]) -> list[str]:
-    top = [section["title"] for section in found if section["level"] == 2]
-    missing = [name for name in SECTION_ORDER if name not in top]
-    if missing:
-        return [f"missing top-level section(s): {', '.join('## ' + name for name in missing)}"]
-    positions = [top.index(name) for name in SECTION_ORDER]
-    if positions != sorted(positions):
-        return ["top-level sections must run ## Notes, ## Acceptance, ## Resolution in that order"]
-    acceptance = next(section for section in found if section["level"] == 2 and section["title"] == "Acceptance")
-    return [] if acceptance_items(acceptance) else ["## Acceptance lists no items"]
 
 
 def layout_problems(number: int, status: str | None, text: str) -> list[str]:
-    if status not in LAYOUT_STATUSES:
-        return []
-    found = sections(text)
-    problems = nesting_problems(found)
-    for section in (s for s in found if s["level"] == 2 and is_acceptance(s["title"])):
-        problems += acceptance_body_problems(section)
-    if number >= LAYOUT_FROM:
-        problems += required_section_problems(found)
-    return problems
+    return bean_layout.layout_problems(number, status, text, LAYOUT_FROM)
 
 
 def bean_files(beans_dir: Path) -> list[Path]:
@@ -174,6 +77,8 @@ def check_bean(path: Path, text: str, now: datetime, line_times: LineTimes | Non
     for key in REQUIRED:
         if key not in fields:
             problems.append(f"{name}: missing {key}")
+    if "title" in fields and (not isinstance(fields["title"], str) or not fields["title"].strip()):
+        problems.append(f"{name}: empty title")
     if fields.get("status") not in STATUSES:
         problems.append(f"{name}: invalid status {fields.get('status')!r}")
     problems += _stamp_field_problems(name, parsed, now, line_times, exempt)
@@ -183,16 +88,20 @@ def check_bean(path: Path, text: str, now: datetime, line_times: LineTimes | Non
 
 def _stamp_field_problems(name: str, parsed: dict, now: datetime, line_times, exempt: bool = False) -> list[str]:
     fields = parsed["fields"]
+    quoted = parsed.get("quoted", set())
     problems: list[str] = []
     values: dict[str, datetime | None] = {}
     for key in STAMPS:
         if key not in fields:
             continue
+        if key in quoted:
+            problems.append(f"{name}: {key} must be an unquoted RFC3339 UTC timestamp ({timestamps.STAMP_HELPER})")
+            continue
         found, values[key] = stamp_problems(key, fields[key], parsed["positions"][key], now, line_times, exempt)
         problems += [f"{name}: {p}" for p in found]
     created, updated = values.get("created_at"), values.get("updated_at")
     if created and updated and updated < created:
-        problems.append(f"{name}: updated_at precedes created_at")
+        problems.append(f"{name}: updated_at precedes created_at ({timestamps.STAMP_HELPER})")
     return problems
 
 
@@ -211,6 +120,40 @@ def reserved_clashes(ids, reserved, changed) -> list[str]:
     return problems
 
 
+def normalized_title(fields: dict[str, Any]) -> str | None:
+    raw = fields.get("title")
+    return " ".join(raw.split()) if isinstance(raw, str) and raw.strip() else None
+
+
+def duplicate_title_problems(
+    entries: Sequence[tuple[Path, str]],
+    changed: Collection[str] | None = None,
+) -> list[str]:
+    active_titles: dict[str, list[str]] = {}
+    parsed_by_name: dict[str, str | None] = {}
+    for path, text in entries:
+        parsed = parse_frontmatter(text)
+        title = normalized_title(parsed["fields"]) if parsed else None
+        parsed_by_name[path.name] = title
+        if parsed and parsed["fields"].get("status") in ACTIVE_STATUSES and title:
+            active_titles.setdefault(title, []).append(path.name)
+    if changed is None:
+        return [
+            f"duplicate active bean title {title!r}: {sorted(names)}"
+            for title, names in active_titles.items()
+            if len(names) > 1
+        ]
+    problems = []
+    for path, _ in entries:
+        if path.name not in changed:
+            continue
+        title = parsed_by_name.get(path.name)
+        others = [name for name in active_titles.get(title, []) if name != path.name] if title else []
+        if others:
+            problems.append(f"{path.name}: duplicate title matching active bean(s) {sorted(others)}: {title!r}")
+    return problems
+
+
 def check_collection(entries: list[BeanEntry], now: datetime, changed=None, reserved=()) -> list[str]:
     problems = []
     for path, text, line_times in entries:
@@ -225,6 +168,7 @@ def check_collection(entries: list[BeanEntry], now: datetime, changed=None, rese
     problems += reserved_clashes(ids, reserved, changed)
     allocated = set(ids) | {number for name in reserved if (number := bean_id(name)) is not None}
     problems += _missing_id_problems(ids, allocated)
+    problems += duplicate_title_problems([(path, text) for path, text, _ in entries], changed)
     known = {f"{PREFIX}-{n:04d}" for n in allocated}
     for path, text, _ in entries:
         if changed is None or path.name in changed:

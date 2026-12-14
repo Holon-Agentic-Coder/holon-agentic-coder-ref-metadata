@@ -1,15 +1,12 @@
 import json
-import sys
+import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Never
 
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import pr_readiness  # noqa: E402
-import pytest  # noqa: E402
+import pr_readiness
+import pr_readiness_report
+import pytest
 
 Candidate = pr_readiness.combined_check.Candidate
 
@@ -292,3 +289,374 @@ def test_a_red_base_with_green_main_ci_and_a_teardown_error_is_reported_local_on
     assert code == 1
     assert "local-only failure" in out
     assert "origin/main itself is red" not in out
+
+
+def test_merged_and_closed_prs_are_reported_post_merge_due_and_never_ready(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    seen: list[tuple[str, int]] = []
+
+    def fetch_state(repo: str, number: int) -> dict[str, Any]:
+        seen.append((repo, number))
+        data = _sample_pr(head_sha=f"{number:040x}")
+        data["number"] = number
+        data["state"] = "MERGED" if number == 740 else "CLOSED"
+        return data
+
+    code_merged = pr_readiness.main(["740"], fetcher=fetch_state)
+    out_merged = capsys.readouterr().out
+    assert code_merged == 2
+    assert out_merged.splitlines()[0].startswith("MERGED: PR #740")
+    assert "post-merge due" in out_merged.splitlines()[0]
+    assert "READY:" not in out_merged
+
+    assert pr_readiness.main(["740", "--record"], fetcher=fetch_state) == 0
+    capsys.readouterr()
+
+    code_closed_md = pr_readiness.main(["741"], fetcher=fetch_state)
+    out_closed_md = capsys.readouterr().out
+    assert code_closed_md == 3
+    assert out_closed_md.splitlines()[0].startswith("CLOSED: PR #741")
+    assert "READY:" not in out_closed_md
+
+    code_closed = pr_readiness.main(["741", "--json"], fetcher=fetch_state)
+    payload = json.loads(capsys.readouterr().out)
+    assert code_closed == 3
+    assert payload["ready"] is False
+    assert payload["state"] == "CLOSED"
+    assert any("post-merge due" in reason for reason in payload["reasons"])
+    assert seen == [
+        ("Holon-Agentic-Coder/holon-agentic-coder", 740),
+        ("Holon-Agentic-Coder/holon-agentic-coder", 740),
+        ("Holon-Agentic-Coder/holon-agentic-coder", 741),
+        ("Holon-Agentic-Coder/holon-agentic-coder", 741),
+    ]
+
+    ledger = tmp_path / "batch-readiness.jsonl"
+    base_sha = "feedface" + "0" * 32
+    pr_readiness.batch_ledger.append(
+        pr_readiness.batch_ledger.batch_row(
+            "Holon-Agentic-Coder/holon-agentic-coder",
+            [(740, f"{740:040x}")],
+            base_sha,
+            True,
+            "BATCH READY: #740",
+        ),
+        ledger,
+    )
+    capsys.readouterr()
+    sweep_code = pr_readiness.main(
+        ["740", "--verify-sweep", "--target-dir", str(tmp_path)],
+        fetcher=fetch_state,
+        ledger=ledger,
+        base_sha_fn=lambda _: base_sha,
+    )
+    sweep_out = capsys.readouterr().out
+    assert sweep_code == 1
+    assert "SWEEP BLOCKED" in sweep_out
+    assert "post-merge due" in sweep_out
+
+
+def test_verify_sweep_blocks_omitted_ready_open_pr_unless_allow_partial_sweep(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    ledger = tmp_path / "batch-readiness.jsonl"
+    repo = "Holon-Agentic-Coder/holon-coherence"
+    base_sha = "94e7b768" + "0" * 32
+    heads = {143: "1" * 40, 145: "2" * 40, 146: "3" * 40, 147: "4" * 40, 148: "5" * 40}
+
+    def pr_payload(number: int, *, ready: bool = True, draft: bool = False) -> dict[str, Any]:
+        data = _sample_pr(head_sha=heads[number], reviews=None if ready else [])
+        data["number"] = number
+        data["isDraft"] = draft
+        return data
+
+    pr_readiness.batch_ledger.append(
+        pr_readiness.batch_ledger.batch_row(
+            repo, [(143, heads[143]), (146, heads[146])], base_sha, True, "BATCH READY: #143 #146"
+        ),
+        ledger,
+    )
+    capsys.readouterr()
+
+    open_prs = [
+        pr_payload(143, ready=True),
+        pr_payload(145, ready=True),
+        pr_payload(146, ready=True),
+        pr_payload(147, ready=False),
+        pr_payload(148, ready=True, draft=True),
+    ]
+    blocked_code = pr_readiness.main(
+        ["143", "146", "--repo", repo, "--verify-sweep", "--target-dir", str(tmp_path)],
+        fetcher=lambda _r, n: pr_payload(n),
+        ledger=ledger,
+        base_sha_fn=lambda _: base_sha,
+        list_open_prs=lambda _r: open_prs,
+    )
+    blocked_out = capsys.readouterr().out
+    assert blocked_code == 1
+    assert "SWEEP BLOCKED" in blocked_out
+    assert "Omitted ready open PR(s): #145" in blocked_out
+
+    allowed_code = pr_readiness.main(
+        ["143", "146", "--repo", repo, "--verify-sweep", "--allow-partial-sweep", "--target-dir", str(tmp_path)],
+        fetcher=lambda _r, n: pr_payload(n),
+        ledger=ledger,
+        base_sha_fn=lambda _: base_sha,
+        list_open_prs=lambda _r: open_prs,
+    )
+    allowed_out = capsys.readouterr().out
+    assert allowed_code == 0
+    assert "SWEEP VERIFIED: #143 #146" in allowed_out
+    assert "WARN: omitted ready open PR(s) #145 (--allow-partial-sweep)" in allowed_out
+
+
+def test_all_ready_certifies_and_verifies_all_ready_open_prs(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    ledger = tmp_path / "batch-readiness.jsonl"
+    repo = "Holon-Agentic-Coder/holon-coherence"
+    base_sha = "feedface12345678"
+
+    def pr_payload(number: int, *, ready: bool = True, draft: bool = False) -> dict[str, Any]:
+        data = _sample_pr(head_sha=f"{number:040x}", reviews=None if ready else [])
+        data["number"] = number
+        data["isDraft"] = draft
+        return data
+
+    open_prs = [
+        pr_payload(143, ready=True),
+        pr_payload(145, ready=True),
+        pr_payload(147, ready=False),
+        pr_payload(148, ready=True, draft=True),
+    ]
+    batch_code = pr_readiness.main(
+        ["--repo", repo, "--all-ready", "--target-dir", str(tmp_path)],
+        combine=lambda *_: pr_readiness.combined_check.CombinedResult(
+            True, base_sha, (143, 145), "combined suites green"
+        ),
+        ledger=ledger,
+        list_open_prs=lambda _r: open_prs,
+    )
+    batch_out = capsys.readouterr().out
+    assert batch_code == 0
+    assert "BATCH READY: #143 #145" in batch_out
+
+    verify_code = pr_readiness.main(
+        ["--repo", repo, "--all-ready", "--verify-sweep", "--target-dir", str(tmp_path)],
+        ledger=ledger,
+        base_sha_fn=lambda _: base_sha,
+        list_open_prs=lambda _r: open_prs,
+    )
+    verify_out = capsys.readouterr().out
+    assert verify_code == 0
+    assert "SWEEP VERIFIED: #143 #145" in verify_out
+
+
+@pytest.mark.parametrize(
+    ("overrides", "expected_fragment"),
+    [
+        ({"isDraft": True}, "PR is draft"),
+        ({"mergeable": "UNKNOWN", "mergeStateStatus": "UNKNOWN"}, "retry later"),
+        ({"mergeable": "CONFLICTING", "mergeStateStatus": "DIRTY"}, "not cleanly mergeable"),
+        ({"state": "UNKNOWN"}, "retry later"),
+    ],
+)
+def test_ready_requires_open_non_draft_mergeable_clean(
+    overrides: dict[str, Any], expected_fragment: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = {**_sample_pr(), **overrides}
+    code = pr_readiness.main(["455"], fetcher=lambda _r, _n: data)
+    out = capsys.readouterr().out
+    first_line = out.splitlines()[0]
+    assert code == 1
+    assert not first_line.startswith("READY:")
+    assert expected_fragment in first_line
+
+
+def test_0864_batch_superseded_before_run_records_superseded_and_skips_tests(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    ledger = tmp_path / "batch-readiness.jsonl"
+
+    def fetch_merged(repo: str, number: int) -> dict[str, Any]:
+        data = _two_prs(repo, number)
+        if number == 456:
+            data["state"] = "MERGED"
+            data["mergedAt"] = "2026-12-09T05:08:58Z"
+        return data
+
+    def forbid_combine(*_a: object, **_k: object) -> Never:
+        raise AssertionError("combine must not run when a PR is already merged")
+
+    code = pr_readiness.main(
+        ["455", "456", "--target-dir", str(tmp_path)],
+        fetcher=fetch_merged,
+        combine=forbid_combine,
+        ledger=ledger,
+    )
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "batch superseded: #456 merged at 2026-12-09T05:08:58Z" in out
+    rows = pr_readiness.batch_ledger.rows(ledger)
+    assert len(rows) == 1
+    assert rows[0]["verdict"] == "superseded"
+    assert "started_at" in rows[0] and "ended_at" in rows[0]
+
+
+def test_0864_batch_merged_while_running_records_superseded_not_red(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    ledger = tmp_path / "batch-readiness.jsonl"
+    calls = {"456": 0}
+
+    def fetch_merging(repo: str, number: int) -> dict[str, Any]:
+        data = _two_prs(repo, number)
+        if number == 456:
+            calls["456"] += 1
+            if calls["456"] >= 3:
+                data["state"] = "MERGED"
+                data["mergedAt"] = "2026-12-09T05:09:10Z"
+        return data
+
+    def deleted_branch_combine(*_a: object, **_k: object) -> Never:
+        raise pr_readiness.combined_check.CombinedCheckError("git fetch failed: couldn't find remote ref")
+
+    code = pr_readiness.main(
+        ["455", "456", "--target-dir", str(tmp_path)],
+        fetcher=fetch_merging,
+        combine=deleted_branch_combine,
+        ledger=ledger,
+    )
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "batch superseded: #456 merged at 2026-12-09T05:09:10Z" in out
+    rows = pr_readiness.batch_ledger.rows(ledger)
+    assert len(rows) == 1
+    assert rows[0]["verdict"] == "superseded"
+    assert rows[0]["verdict"] != "not-ready"
+
+
+def test_0864_environment_failure_and_red_details_recorded_in_ledger_with_times(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    ledger = tmp_path / "batch-readiness.jsonl"
+    env_result = pr_readiness.combined_check.CombinedResult(
+        green=False,
+        base_sha="feedface12345678",
+        merged=(455, 456),
+        reason="environment failure: TLS certificate verification (UNABLE_TO_VERIFY_LEAF_SIGNATURE)",
+        failed_tests=("tests/test_prettier.py::test_format",),
+        first_error="E   RuntimeError: UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+        environment_cause="TLS certificate verification (UNABLE_TO_VERIFY_LEAF_SIGNATURE)",
+    )
+    code_env = pr_readiness.main(
+        ["455", "456", "--target-dir", str(tmp_path)],
+        fetcher=_two_prs,
+        combine=lambda *_a, **_k: env_result,
+        ledger=ledger,
+    )
+    out_env = capsys.readouterr().out
+    assert code_env == 1
+    assert "batch environment:" in out_env
+
+    red_result = pr_readiness.combined_check.CombinedResult(
+        green=False,
+        base_sha="feedface12345678",
+        merged=(455, 456),
+        reason="adding PR #456 turns the combined suites red",
+        breaking_pr=456,
+        failed_tests=("tests/test_a.py::test_x",),
+        first_error="E   AssertionError: boom",
+    )
+    code_red = pr_readiness.main(
+        ["455", "456", "--target-dir", str(tmp_path)],
+        fetcher=_two_prs,
+        combine=lambda *_a, **_k: red_result,
+        ledger=ledger,
+    )
+    assert code_red == 1
+    rows = pr_readiness.batch_ledger.rows(ledger)
+    assert [row["verdict"] for row in rows] == ["environment", "not-ready"]
+    assert rows[0]["environment"] == "TLS certificate verification (UNABLE_TO_VERIFY_LEAF_SIGNATURE)"
+    assert rows[0]["started_at"] and rows[0]["ended_at"]
+    assert rows[1]["failed_tests"] == ["tests/test_a.py::test_x"]
+    assert rows[1]["first_error"] == "E   AssertionError: boom"
+    assert "tests/test_a.py::test_x" in rows[1]["summary"]
+
+
+def test_0552_paginated_files_api_hydrates_truncated_pr_over_300_files(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    truncated = [{"path": f"knowledge/fail_{i:03d}.jsonl"} for i in range(100)]
+    payload = _sample_pr(files=truncated)
+    payload["number"] = 344
+    payload["changedFiles"] = 350
+
+    page1 = [{"filename": f"knowledge/fail_{i:03d}.jsonl"} for i in range(200)]
+    page2 = [{"filename": f"knowledge/fail_{i:03d}.jsonl"} for i in range(200, 349)] + [
+        {"filename": "plans/I-1795696249-demo/P-1795696276-CLA-CO5.5_calibration.md"}
+    ]
+
+    def fake_check_output(cmd: list[str], **_kwargs: object) -> str:
+        if cmd[:3] == ["gh", "pr", "view"]:
+            return json.dumps(payload)
+        if cmd[:2] == ["gh", "api"] and "--paginate" in cmd:
+            return json.dumps([page1, page2])
+        raise AssertionError(f"unexpected command: {cmd}")
+
+    monkeypatch.setattr(pr_readiness_report.subprocess, "check_output", fake_check_output)
+    code = pr_readiness.main(["344"])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert out.splitlines()[0].startswith("READY: PR #344")
+    assert "plans/I-1795696249-demo/P-1795696276-CLA-CO5.5_calibration.md" in out
+
+
+def test_0552_git_diff_fallback_recovers_from_http_406_too_large_and_fails_closed_without_repo(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "-C", str(repo), "init", "-q", "-b", "main"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
+    (repo / "README.md").write_text("base\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "README.md"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "base"], check=True)
+    subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "pr-344"], check=True)
+    cal = repo / "plans" / "I-1795696249-demo" / "P-1795696276-CLA-CO5.5_calibration.md"
+    cal.parent.mkdir(parents=True, exist_ok=True)
+    cal.write_text("# calibration\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", str(cal.relative_to(repo))], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "calibrate"], check=True)
+    head_sha = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+
+    truncated = [{"path": f"knowledge/fail_{i:03d}.jsonl"} for i in range(100)]
+    payload = _sample_pr(files=truncated, head_sha=head_sha)
+    payload["number"] = 344
+    payload["changedFiles"] = 3019
+
+    def fake_check_output(cmd: list[str], **_kwargs: object) -> str:
+        if cmd[:3] == ["gh", "pr", "view"]:
+            return json.dumps(payload)
+        if cmd[:2] == ["gh", "api"]:
+            raise subprocess.CalledProcessError(1, cmd, stderr="HTTP 406: diff too_large")
+        raise AssertionError(f"unexpected command: {cmd}")
+
+    monkeypatch.setattr(pr_readiness_report.subprocess, "check_output", fake_check_output)
+    monkeypatch.setattr(
+        pr_readiness_report.combined_check,
+        "default_target_dir",
+        lambda _repo: tmp_path / "missing-checkout",
+    )
+
+    fail_code = pr_readiness.main(["344"])
+    fail_out = capsys.readouterr().out
+    assert fail_code == 1
+    assert "PR file list truncated (>100 files); calibration report unverified" in fail_out
+
+    pass_code = pr_readiness.main(["344", "--target-dir", str(repo)])
+    pass_out = capsys.readouterr().out
+    assert pass_code == 0
+    assert pass_out.splitlines()[0].startswith("READY: PR #344")

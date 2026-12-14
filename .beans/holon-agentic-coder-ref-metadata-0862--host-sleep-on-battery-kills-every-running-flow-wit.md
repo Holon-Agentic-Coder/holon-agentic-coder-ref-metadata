@@ -2,7 +2,7 @@
 # holon-agentic-coder-ref-metadata-0862
 title:
   "Host sleep on battery kills every running flow with no record; the wrapper detects sleep and flows resume on wake"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - flow
   - reliability
 created_at: 2026-12-09T11:03:47Z
-updated_at: 2026-12-09T12:02:18Z
+updated_at: 2026-12-13T16:07:52Z
 ---
 
 ## Notes
@@ -68,3 +68,16 @@ Related: 0818 (power assertion, completed), 0396 (flow survives its session), 05
 - Hermetic tests under `uv run pytest` cover the battery warning, the gap detection and the dead-run record.
 
 ## Resolution
+
+- Added `battery_power_warning` in `.agents/skills/holon_flow/scripts/host_sleep.py` and wired it into
+  `run_holon_flow.py` pre-flight so `pmset -g batt` on battery logs
+  `host on battery: lid close will sleep the host and stop this flow` and quotes `battery_warning` in the flow state
+  file, with no warning on AC or non-macOS.
+- Added `FlowHeartbeat` in `host_sleep.py` writing 1-minute UTC heartbeats (`heartbeat_at`, `current_stage`,
+  `current_step`) to `.subagent/flow_<slug>_state.json` and `run-<slug>.json`, detecting wall-clock gaps `> 300 s` and
+  logging `host slept <from> -> <to>` from `pmset -g log` `Sleep`/`Wake` lines.
+- Added `dead_run_message` and `mark_dead_run_interrupted` so resuming after a dead wrapper logs
+  `previous run died at <stage>/<step> after <last heartbeat>` before taking over.
+- Added `.agents/scripts/slot_keeper_wake.py` wired into `slot_keeper.py` (`run_pass`) to resume stale dead flows from
+  their checkpoint once when their lock holder is dead.
+- Added hermetic tests in `tests/test_flow_host_power.py` and `tests/test_slot_keeper.py`.

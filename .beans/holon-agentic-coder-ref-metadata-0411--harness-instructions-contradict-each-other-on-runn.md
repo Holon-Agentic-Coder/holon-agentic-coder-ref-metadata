@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0411
 title: "Harness instructions contradict each other on runner switching, model ladders and file size"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - instructions
   - agents
 created_at: 2026-11-24T11:00:00Z
-updated_at: 2026-12-09T12:02:29Z
+updated_at: 2026-12-13T14:34:32Z
 ---
 
 ## Why
@@ -79,3 +79,29 @@ Small harness-only edit.
 
 - Item 3 follow-up (2026-11-26): Bean 0483 measures runner and model wall time on comparable flows to choose the
   default.
+
+## Resolution
+
+Consolidated runner switching, default runner/model ladder, and file-size rules into single canonical sections with
+links across all harness docs and skills:
+
+- **Canonical runner, model ladder & No Cross-Runner Switch**: added `Default Runner, Model Ladder & Quota Fallback` in
+  `.agents/holon-flow.md` (`antigravity-agent` default matching `AGENTS.md` and `run_holon_flow.py`; active-runner
+  ladder fallback; ask maintainer before switching `--agent`).
+- **Contradictions & duplicates fixed**:
+  - `.agents/skills/run_247/SKILL.md`: removed `or switch runner` on exit 1; now points to `.agents/holon-flow.md`
+    (never switch runner without maintainer approval).
+  - `.agents/skills/holon_flow/SKILL.md`: removed `(or claude-agent)` from `Default agent`, replaced
+    `--agent <new_agent>` with `--agent <agent>`, and linked duplicated ladder/switch sections to
+    `.agents/holon-flow.md`.
+  - `.agents/instructions.md`, `.agents/workflows.md`, `.agents/coordination.md`, `.agents/subagents.md`,
+    `.agents/model-tiers.md`, `.agents/skills/pr_review_loop/SKILL.md`, and
+    `.agents/skills/pr_review_loop/FLOW_PR_DRIVER.md`: replaced duplicated ladder/switch prose with links to
+    `.agents/holon-flow.md` and `.agents/model-tiers.md`.
+- **Canonical file-size limits**: updated `.agents/engineering-rules.md` Rule 15 to state all three tiers cleanly
+  (200-line decomposition guideline and `holon-coherence` default, enforced `module_budgets.json` and harness
+  `check_code_shape.py` 350/900-line limits, and no growth over 1,000 lines in target reviews); turned
+  `.agents/rules.md` Rule 7 into a link to Rules 15 & 16.
+- **Regression test & verification**: added `tests/test_harness_doc_consistency.py`; verified with Prettier,
+  `node .agents/scripts/validate-links.js`, `check_code_shape.py`, `check_self_explaining.py`, `ruff`, `mypy`, `ty`, and
+  `uv run pytest`.

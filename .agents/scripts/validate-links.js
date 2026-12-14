@@ -15,7 +15,6 @@ const filesToCheck = [
   path.join(rootDir, '.agents/submodules.md'),
   path.join(rootDir, '.agents/coordination.md'),
   path.join(rootDir, '.agents/skills/answer/SKILL.md'),
-  path.join(rootDir, '.agents/skills/clean_branches/SKILL.md'),
   path.join(rootDir, '.agents/skills/clean_workspace/SKILL.md'),
   path.join(rootDir, '.agents/skills/pr_review_loop/SKILL.md'),
   path.join(rootDir, '.agents/skills/pr_review_resolver/SKILL.md'),
@@ -23,8 +22,7 @@ const filesToCheck = [
   path.join(rootDir, '.agents/skills/install_holon/SKILL.md'),
   path.join(rootDir, '.agents/skills/install_coherence/SKILL.md'),
   path.join(rootDir, '.agents/skills/post_pr_merge/SKILL.md'),
-  path.join(rootDir, '.agents/skills/prioritise_beans/SKILL.md'),
-  path.join(rootDir, '.agents/skills/bean_progress/SKILL.md'),
+  path.join(rootDir, '.agents/skills/flow_progress/SKILL.md'),
   path.join(rootDir, '.agents/skills/holon_flow/SKILL.md'),
   path.join(rootDir, '.agents/watcher/README.md'),
 ];

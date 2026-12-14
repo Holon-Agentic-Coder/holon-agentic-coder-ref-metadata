@@ -12,7 +12,7 @@ tags:
   - holon-agentic-coder
   - holon-coherence
 created_at: 2026-12-09T21:58:10Z
-updated_at: 2026-12-10T23:20:34Z
+updated_at: 2026-12-13T13:41:56Z
 ---
 
 ## Notes
@@ -155,6 +155,10 @@ Found by the 2026-12-09T21:53:21Z fifth-merge self-improvement audit
   queue_min 69.6 and Stage 4 macOS wait 2.67 h, a window that ends before #785 merged; needs the next audit window below
   2 slot-hours and 15 min. (4) capacity-cancel rerun once, or the maintainer's recorded decision to keep the macOS legs
   required: awaits the maintainer.
+- 2026-12-13T13:41:56Z: Audit 2026-12-13T13:37:52Z: after 0935 (#794 / #182 macos-group-head-only) landed at
+  2026-12-11T00:09Z, HAC merge-queue wait dropped from 69.6 min (and pre-0935 #790 81.6m / #791 124.2m with 1 ejection /
+  #792 92.1m) to 9.8 min median across #793-#795 and #798-#800 (9.3-13.0 min, 0 ejections); Coherence #182-#183 took 7.4
+  min median.
 
 ## Acceptance
 

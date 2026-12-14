@@ -9,7 +9,7 @@ tags:
   - ci
   - ledger
 created_at: 2026-11-27T15:53:29Z
-updated_at: 2026-12-10T15:35:00Z
+updated_at: 2026-12-13T13:41:56Z
 ---
 
 ## Notes
@@ -92,6 +92,8 @@ only latched-metric regression on HAC; coherence 132 -> 138 files / 1,424 rows.
 - 2026-12-10T15:35:00Z: Audit 2026-12-10T15:28:42Z: pending fragments still grow after #781 (ledger promotion PR) merged
   at 13:08Z: HAC 1,293 to 1,311 files (13,408 rows), Coherence 321 to 336 files (2,943 rows). This is the only
   regression against the latched baseline (423 files).
+- 2026-12-13T13:41:56Z: Audit 2026-12-13T13:37:52Z: HAC pending fragments rose from 1,329 to 1,359 files (13,796 rows);
+  Coherence from 345 to 351 files (3,036 rows). Still the sole baseline-latch regression (423 -> 1,359).
 
 ## Acceptance Criteria
 

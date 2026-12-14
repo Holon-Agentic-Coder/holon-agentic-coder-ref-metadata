@@ -1,13 +1,13 @@
 ---
 # holon-agentic-coder-ref-metadata-0654
 title: "Flow state files and post-merge next recommendations are derived from live PR and checkpoint state"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
   - harness
 created_at: 2026-12-01T04:01:11Z
-updated_at: 2026-12-01T04:01:11Z
+updated_at: 2026-12-13T15:23:43Z
 ---
 
 ## Notes
@@ -46,8 +46,23 @@ updated_at: 2026-12-01T04:01:11Z
 
 ## Acceptance Criteria
 
-- [ ] After a resume, the state file shows `running` with the live PR number within one minute of launch.
-- [ ] `post-pr-merge` never recommends a bean whose PR is merged; a test feeds it a merged PR and a stale bean note.
-- [ ] A state file with `pr_number: null` while an open PR exists for the slug fails the check.
+- [x] After a resume, the state file shows `running` with the live PR number within one minute of launch.
+- [x] `post-pr-merge` never recommends a bean whose PR is merged; a test feeds it a merged PR and a stale bean note.
+- [x] A state file with `pr_number: null` while an open PR exists for the slug fails the check.
 
 ## Resolution
+
+Completed via harness changes:
+
+- Added `.agents/skills/holon_flow/scripts/flow_state.py` (`find_live_branch_pr`, `build_running_state`,
+  `write_running_state`) and wired `.agents/skills/holon_flow/scripts/run_holon_flow.py` to write
+  `.subagent/flow_<slug>_state.json` with `status: "running"`, `pid`, `log_path`, `start_time`, and live `pr_number`
+  (from `gh pr list` on the flow branch) at launch/resume and on stage transitions, preserving `live_pr` on non-zero
+  exit.
+- Added `.agents/skills/post_pr_merge/scripts/post_merge_next.py` and updated `.agents/skills/post_pr_merge/SKILL.md`
+  Step 6 to derive next/resume recommendations from live `gh pr list --state merged` and `--state open`, worktree
+  checkpoints, and running containers, excluding beans with merged PRs despite stale bean notes and recording explicit
+  `evidence:` lines.
+- Added `.agents/scripts/check_flow_states.py` to fail when any `.subagent/flow_*_state.json` has `pr_number: null`
+  while an open PR exists for its slug.
+- Added unit tests in `tests/test_flow_state_and_post_merge_next.py`.

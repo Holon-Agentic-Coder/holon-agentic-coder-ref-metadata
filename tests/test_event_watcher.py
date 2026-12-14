@@ -1,15 +1,10 @@
 import json
 import subprocess
-import sys
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import event_watcher  # noqa: E402
+import event_watcher
 
 REPO = "Holon-Agentic-Coder/holon-coherence"
 PULLS = f"repos/{REPO}/pulls?state=open&per_page=100"

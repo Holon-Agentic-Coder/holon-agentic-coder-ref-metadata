@@ -79,6 +79,8 @@ A skill that declares **Model tier: lowest** runs as follows:
    it returns a short report.
 2. If the subagent cannot finish (an escalation the skill names, or repeated failure), re-run it one tier up: **lowest**
    $\rightarrow$ **middle** $\rightarrow$ **top**, each resolved with `--tier middle` or `--tier top` at that time. A
-   flow launches on `--tier top` and steps down the same ladder on a limit, as in [holon-flow.md](holon-flow.md).
+   flow launches and steps down per [holon-flow.md](holon-flow.md#-sole-change-path-the-holon-flow)
+   (`--tier top --ladder` for rankable runners; the "Default Holon coding model" rule in [AGENTS.md](../AGENTS.md) for
+   `antigravity-agent`).
 
 Skills that carry no tier (the PR reviewers and the review loop, `answer`) run on the session's model.

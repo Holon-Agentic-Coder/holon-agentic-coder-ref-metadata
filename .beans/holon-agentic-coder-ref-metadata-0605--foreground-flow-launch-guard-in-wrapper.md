@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0605
 title: "Wrapper refuses a foreground flow run; the CF-0036 rule was broken again two hours later (CF-0038)"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - wrapper
   - coordinator-failure
 created_at: 2026-11-27T04:33:33Z
-updated_at: 2026-12-10T04:12:24Z
+updated_at: 2026-12-13T16:07:52Z
 ---
 
 ## Evidence
@@ -56,3 +56,16 @@ can fail again. Cost: a wrapper change (touch set: the wrapper and its test only
   0181, 0186, 0188, 0189, 0191), so only a self-detaching wrapper with a heartbeat will fix it. Large increment:
   detachment and heartbeat in one turn. HAC home: launcher/ supervises the flow as a detached process, and holon flow
   returns a run id at once.
+
+## Resolution
+
+- Added `foreground_run_refusal` in `.agents/skills/holon_flow/scripts/flow_gates.py` (registered in
+  `.agents/scripts/make_brief.py` `WRAPPER_CHECKS`) refusing foreground TTY invocations of `run_holon_flow.py` unless
+  `--foreground`, `--detach`, or `--dry-run` is passed, while preserving non-TTY, background, detached
+  (`HOLON_FLOW_DETACHED=1`), and in-process test invocations.
+- Added `--foreground` and `--detach` flags to `run_holon_flow.py` and `detach_flow_process` in
+  `.agents/skills/holon_flow/scripts/flow_process.py`, spawning a new-session background child
+  (`start_new_session=True`), printing the child PID and flow log path, and returning immediately while the child
+  survives parent exit; combined with `FlowHeartbeat` and `dead_run_message` / `reap_orphaned_containers` in
+  `host_sleep.py` / `flow_recovery.py`.
+- Added hermetic tests in `tests/test_flow_gates.py` and `tests/test_flow_process_lifecycle.py`.

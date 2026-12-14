@@ -183,13 +183,23 @@ improvements, comprehensive timing around all the steps are to be done").
   proposed change, the expected gain and the cost. Each bean is created with `.agents/scripts/new_bean.py` and lists its
   acceptance items as bullets under the skeleton's top-level `## Acceptance` heading, never as a `### Acceptance` nested
   under `## Notes`, so `holon flow --bean` reads the same level on every bean. Before writing a bean it searches
-  `.beans/` and adds to an existing open bean instead of duplicating it.
+  `.beans/` and adds to an existing open bean instead of duplicating it. Commit each new bean on creation via
+  `harness_commit.py`, naming only its own new files and never unrelated working-tree edits.
 - **A short report** to the main agent: the suggestions ranked by value, the updated architecture & code-quality
-  scorecard, the beans created or extended, and what was examined but found in order.
+  scorecard, the beans created or extended, which untouched critical/high harness beans moved since the last audit (bean
+  0604), and what was examined but found in order.
 - **An entry in the audit log**, `.beans/self-improvement-audits.md`: the date and time (UTC), the trigger (session
   start or fifth merge), the last merged pull request of each target repository at that moment, a link and summary of
   the new timestamped `docs/ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md` architecture & code-quality report, and the
   beans created. The next count of five starts from that entry.
+  - **Write once, last (bean 0641):** assemble the entire entry (findings, per-step timing summary/table, architecture
+    summary, beans created/extended) in a git-ignored scratch file (`todo/`) first, and insert it into
+    `.beans/self-improvement-audits.md` in **one single edit at the end**, after the architecture report and all beans
+    are written. If the subagent cannot finish (e.g. quota exhaustion or timeout), it writes **nothing** to
+    `.beans/self-improvement-audits.md`; the coordinator re-runs the audit or, if a partial entry already exists, writes
+    a supersede entry naming the replaced entry (`supersedes the YYYY-MM-DDTHH:MM:SSZ entry` / `Supersede note:`) or
+    adds a `Superseded by <timestamp>` marker. `.agents/scripts/check_audit_log.py` rejects any entry containing
+    `"not completed"` without an explicit supersede marker or supersede entry at pre-commit and in CI.
 
 The main agent passes the ranked suggestions to the maintainer and regenerates the triage matrix. It does not start work
 on a suggestion without the usual priority order or the maintainer's word.

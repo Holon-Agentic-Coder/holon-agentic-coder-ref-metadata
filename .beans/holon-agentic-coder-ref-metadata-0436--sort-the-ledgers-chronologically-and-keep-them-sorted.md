@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0436
 title: "Sort the three ledgers into chronological order once, and keep them sorted"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - conflicts
   - holon-agentic-coder
 created_at: 2026-11-24T23:15:00Z
-updated_at: 2026-12-13T11:23:57Z
+updated_at: 2026-12-13T13:39:17Z
 ---
 
 ## Why

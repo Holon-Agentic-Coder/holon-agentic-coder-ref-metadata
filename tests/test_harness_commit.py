@@ -3,19 +3,17 @@ import re
 import subprocess
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
+import harness_commit
+import harness_lock
+import new_bean
 import pytest
+import staged_validation
 
 SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import harness_commit  # noqa: E402
-import harness_lock  # noqa: E402
-import new_bean  # noqa: E402
-import staged_validation  # noqa: E402
 
 LEDGER = ".agents/ledger/coordinator-failures.jsonl"
 PAST = "2026-11-26T10:00:00Z"
@@ -28,7 +26,7 @@ def _git(repo: Path, *arguments: str) -> str:
 
 def _bean_text(number, created=PAST, status="todo") -> str:
     return (
-        f'---\n# holon-agentic-coder-ref-metadata-{number:04d}\ntitle: "Sample"\nstatus: {status}\n'
+        f'---\n# holon-agentic-coder-ref-metadata-{number:04d}\ntitle: "Sample {number:04d}"\nstatus: {status}\n'
         f"created_at: {created}\nupdated_at: {created}\n---\n"
     )
 
@@ -301,3 +299,31 @@ def test_a_registry_naming_a_missing_bean_is_refused_when_only_the_registry_is_s
     (repo / staged_validation.REGISTRY_PATH).write_text(_registry_text("missing", ["0042"]))
     _git(repo, "add", staged_validation.REGISTRY_PATH)
     assert staged_validation.staged_problems(repo) == ["sample: bean 0042 does not exist"]
+
+
+def test_mismatched_staged_file_is_refused_and_preserved(repo) -> None:
+    mine = repo / "mine.txt"
+    mine.write_text("v1\n")
+    _git(repo, "add", "mine.txt")
+    mine.write_text("v2\n")
+    with pytest.raises(harness_commit.HarnessCommitError, match="index not empty"):
+        _commit(repo, "update mine", ["mine.txt"])
+    assert _git(repo, "show", ":mine.txt") == "v1"
+    assert mine.read_text() == "v2\n"
+    assert _git(repo, "rev-list", "--count", "HEAD") == "1"
+
+
+def test_concurrent_commits_serialise_under_the_lock(repo) -> None:
+    (repo / "first.txt").write_text("one\n")
+    (repo / "second.txt").write_text("two\n")
+    barrier = threading.Barrier(2)
+
+    def run_commit(name: str) -> str:
+        barrier.wait(timeout=5)
+        return harness_commit.commit_and_push(repo, f"add {name}", [name], push=False, formatter=_no_format)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(run_commit, ("first.txt", "second.txt")))
+    assert len(results) == 2
+    assert _git(repo, "rev-list", "--count", "HEAD") == "3"
+    assert _git(repo, "diff", "--cached", "--name-only") == ""

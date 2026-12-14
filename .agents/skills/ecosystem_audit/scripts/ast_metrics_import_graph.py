@@ -38,9 +38,15 @@ def _import_from_names(node: ast.ImportFrom, pkg_parts: list[str]) -> set[str]:
     return _module_with_members(base, node.names)
 
 
+def _package_parts(relpath: str, mod_name: str) -> list[str]:
+    if Path(relpath).stem == "__init__":
+        return [] if mod_name == "__init__" else mod_name.split(".")
+    return mod_name.split(".")[:-1]
+
+
 def collect_imports(tree: ast.AST, relpath: str) -> set[str]:
     mod_name = module_name_for_path(relpath)
-    pkg_parts = mod_name.split(".")[:-1]
+    pkg_parts = _package_parts(relpath, mod_name)
     imports: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -54,16 +60,14 @@ def build_internal_import_graph(module_imports: dict[str, set[str]]) -> dict[str
     known = set(module_imports)
     graph: dict[str, set[str]] = {mod: set() for mod in known}
     for mod, imports in module_imports.items():
-        for imp in imports:
-            if imp in known and imp != mod:
-                graph[mod].add(imp)
-                continue
-            parts = imp.split(".")
+        for target in _direct_callees(mod, imports, known):
+            graph[mod].add(target)
+            parts = target.split(".")
             for i in range(len(parts) - 1, 0, -1):
-                prefix = ".".join(parts[:i])
-                if prefix in known and prefix != mod:
-                    graph[mod].add(prefix)
-                    break
+                ancestor = ".".join(parts[:i])
+                # why: importing a submodule from outside its package executes that package's __init__.py first
+                if ancestor in known and ancestor != mod and not mod.startswith(f"{ancestor}."):
+                    graph[mod].add(ancestor)
     return graph
 
 

@@ -2,17 +2,12 @@ import contextlib
 import fcntl
 import json
 import os
-import sys
 import time
 from collections.abc import Callable, Generator
 from pathlib import Path
 
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "clean_workspace" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import clean_workspace  # noqa: E402
-from call_stub import stub_attribute  # noqa: E402
+import clean_workspace
+from call_stub import stub_attribute
 
 THREE_DAYS = 3 * 24 * 3600
 

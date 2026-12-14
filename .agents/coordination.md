@@ -74,7 +74,13 @@ interactive session remains responsive:
   and honouring dependencies, solo-sweep rules, and disjoint touch sets. Once a target-repo PR merges, backfill open
   slots up to 8 by launching the next highest-priority ready bean via `holon-flow`.
   - **Slots must always be doing work (maintainer, 2026-11-26)**: only flows that are executing, reviewing or
-    calibrating count toward the 4; check this on every progress report and after every merge.
+    calibrating count toward the 8-slot cap (`DEFAULT_CAP`); check this on every progress report and after every merge.
+    Multiple sessions share the workspace-wide exclusive-create claim registry under `.subagent/flows/` (each claim
+    records session, PID, runtime, bean, slug, worktree, log path, and phase, is removed on exit, and is taken over when
+    its PID is dead). Waiting wrappers (`phase: waiting`) do not count toward the cap, and timing-measurement flows
+    (`--exclusive-host-slot` or timing acceptance) take an exclusive host slot with no other live engine. Use
+    `run_holon_flow.py --list`, `--attach <slug>`, and `--stop <slug>` to inspect, tail, or cleanly stop any supervised
+    flow across sessions.
   - **Park blocked flows**: a flow refused at Stage 3 admission on a touch-set overlap, or otherwise waiting on another
     flow's PR, does not hold a slot. Stop only that flow's own wrapper/poll loop, keep its worktree, branches and
     checkpoint, note on its bean
@@ -88,6 +94,9 @@ interactive session remains responsive:
     in-flight, parked, or halted flow can be resumed, unblocked, or re-scoped into an open slot. When a Holon flow
     breaks mid-lifecycle, manually kick off its resume (or re-cut/re-scope when blocked by a touch-set omission or stale
     branch) until all 5 stages complete, until Bean `0630` makes the flow engine self-recover automatically.
+  - **Untouched critical/high harness beans (bean 0604)**: monitor the `Untouched critical/high harness beans` age line
+    in `.beans/bean-triage-prioritisation.md`; launch any untouched critical harness bean older than 2 hours ahead of
+    `0153` slices, and cap `0153` slices at 2 of 8 slots while a critical or high flow or harness bean is ready.
   - **Resume from checkpoint**: once the blocker merges or releases the files, resume the parked flow with
     `--checkpoint` (never a fresh launch, which re-runs intent and plan and leaves duplicate `I-*` branches). Resuming
     takes the next free slot ahead of new beans.
@@ -180,14 +189,10 @@ When executing within the **Antigravity (AGY)** environment:
   - `TypeName: "research"`: Use for read-only codebase exploration and reference lookups.
   - `define_subagent`: Use when custom tool groupings or specialized system prompts are strictly required.
 - **Model Configuration & Credit Fallback**: Default to `Model: "inherit"` to maintain model parity across parent and
-  child sessions. If credit, quota, or session allowance runs out on the higher-level model (for either **Claude** or
-  **Antigravity**), step down the tier ladder: top $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the
-  runner at time of use per [model-tiers.md](model-tiers.md) (`lowest_model.py --tier`/`--ladder`; for AGY
-  `invoke_subagent` pass its `Model` options as `--candidates`; on `antigravity-agent`, whose codenamed models the probe
-  cannot rank, follow the "Default Holon coding model" hard rule in [AGENTS.md](../AGENTS.md)); never switch `--agent`
-  across runners on your own: if an account-wide session limit exhausts the runner's ladder, stay on it and ask the
-  maintainer before switching. Continue the in-progress flow or review loop from its current stage/iteration without
-  losing completed work.
+  child sessions. On credit, quota, or session exhaustion, follow the canonical fallback ladder and No Cross-Runner
+  Switch rules in [holon-flow.md](holon-flow.md#-sole-change-path-the-holon-flow) and [model-tiers.md](model-tiers.md)
+  (for AGY `invoke_subagent`, pass its `Model` options as `--candidates`; never switch `--agent` across runners without
+  the maintainer's go-ahead), continuing from the current stage/iteration without losing completed work.
 - **Reactive Wakeup (Zero Polling)**: AGY resumes parent execution automatically upon child message arrival or task
   completion. **Never poll, sleep, or loop on task status.**
 

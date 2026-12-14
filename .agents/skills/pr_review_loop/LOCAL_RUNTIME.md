@@ -29,12 +29,13 @@ Record the classification in the loop's state file so a successor inherits it in
   each child is a one-shot print-mode process in a fresh context:
 
   ```bash
-  timeout <budget_s> pi -p --model <model> --provider <provider> "<brief>" </dev/null
+  timeout <budget_s> pi -p --model <model> --provider <provider> --session-dir <session_dir> "<brief>" </dev/null
   ```
 
   with `<budget_s>` from the brief's time budget, `--model`/`--provider` pinned to the orchestrator's own local
-  endpoint, and completion detected by process exit plus the on-disk report file named in the brief (no file = `DEAD`,
-  §5). Never improvise a different spawn shape mid-loop; the recipe is the same for every iteration.
+  endpoint, `--session-dir <session_dir>` isolating each child's session state, and completion detected by process exit
+  plus the on-disk report file named in the brief (no file = `DEAD`, §5). Never improvise a different spawn shape
+  mid-loop; the recipe is the same for every iteration.
 
 - **Serial is not singular.** Three distinct fresh child contexts, three distinct prompts, three independent blind
   votes, three report files, three trailer blocks. Never collapse the ensemble to one reviewer because dispatch is slow,

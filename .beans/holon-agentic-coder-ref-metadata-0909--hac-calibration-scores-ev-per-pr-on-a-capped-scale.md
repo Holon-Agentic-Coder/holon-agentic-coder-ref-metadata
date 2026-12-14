@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0909
 title: "HAC calibration scores EV per PR on a capped scale, so splitting one improvement inflates EV per slot-hour"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - ev
   - holon-agentic-coder
 created_at: 2026-12-10T06:51:12Z
-updated_at: 2026-12-10T08:31:17Z
+updated_at: 2026-12-13T23:25:12Z
 ---
 
 ## Notes
@@ -36,6 +36,12 @@ ledger).
   predicted_impact on delivery. Its home files (calibration/actual.py, calibration_ev.py, calibration/report.py, planner
   EV) are free, but flow/stages/calibrate.py and stage5.py are held by running/queued flows. Next drafter: design the
   metric field first (intent schema + planner + calibrator), then cut one slice.
+- 2026-12-13T22:02:02Z: Launched hac-calibration-proportional-ev on pi-agent / Qwen4-35B-A3B-oQ4e-mtp (13 files, 0
+  overlap); Stage 3 passed first try, now in Stage 4 review.
+- 2026-12-13T22:51:21Z: PR #811 READY (head 77b5e379, APPROVED on 1a3a52d1, Stage 5 calibrated, 18/18 CI green,
+  MERGEABLE/CLEAN); awaiting maintainer merge.
+- 2026-12-13T22:59:02Z: Flow hac-calibration-proportional-ev completed (PR #811, ready).
+- 2026-12-13T23:20:04Z: PR #811 merged (788483c); MAIN RED; bean kept open.
 
 ## Acceptance
 
@@ -48,3 +54,9 @@ ledger).
 - Code is self-explaining: no docstrings and no comments except `# why:`.
 
 ## Resolution
+
+Delivered in `holon-agentic-coder` PR #811 (`788483c0`, `I-1797196854-hac-calibration-proportional-ev`): added
+proportional EV metric scoring across `proportional_metric.py`, `intent_payload_rules.py`, planner EV sync, Stage 5
+calibration actuals/report (`metric`, before/after, EV per unit), and split-invariance tests in
+`tests/test_proportional_ev.py`. Follow-on `main` CI on `#812` (`9c9ff985`) confirmed `MAIN GREEN` across all 7
+workflows (the single `Workspace survival` 60s timeout on `788483c0` was an unrelated stress flake tracked in `0958`).

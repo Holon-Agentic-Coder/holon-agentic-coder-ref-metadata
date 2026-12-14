@@ -1,19 +1,16 @@
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
 
+import git_guard
 import pytest
 
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import git_guard  # noqa: E402
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
+SCRIPT_DIR = REPO_ROOT / ".agents" / "scripts"
 WRAPPER = REPO_ROOT / ".agents" / "bin" / "git"
 HARNESS = "/work/harness"
 MAIN_CODER = "/work/harness/apps/holon-agentic-coder/main"
@@ -319,8 +316,16 @@ def test_hook_bypass_is_environment_only() -> None:
 def test_project_settings_register_the_hook() -> None:
     settings = json.loads((REPO_ROOT / ".claude" / "settings.json").read_text())
     entries = settings["hooks"]["PreToolUse"]
-    commands = [hook["command"] for entry in entries if entry["matcher"] == "Bash" for hook in entry["hooks"]]
-    assert any("git_guard.py" in command and command.endswith("--hook") for command in commands)
+    bash_commands = [
+        hook["command"] for entry in entries if re.fullmatch(entry["matcher"], "Bash") for hook in entry["hooks"]
+    ]
+    repl_commands = [
+        hook["command"] for entry in entries if re.fullmatch(entry["matcher"], "REPL") for hook in entry["hooks"]
+    ]
+    assert any("git_guard.py" in command and command.endswith("--hook") for command in bash_commands)
+    assert any("git_guard.py" in command and command.endswith("--hook") for command in repl_commands)
+    session_commands = [hook["command"] for entry in settings["hooks"]["SessionStart"] for hook in entry["hooks"]]
+    assert any("git_guard.py" in command and "--session-env" in command for command in session_commands)
 
 
 @pytest.fixture
@@ -360,3 +365,107 @@ def test_wrapper_passes_allowed_forms_to_real_git(wrapper_repository) -> None:
 def test_wrapper_refuses_mutation_in_main_worktree(wrapper_repository) -> None:
     result = run_wrapper(["-C", "/work/harness/apps/holon-agentic-coder/main", "commit", "-m", "x"], wrapper_repository)
     assert result.returncode == 1
+
+
+def run_repl_hook(
+    code: str, cwd: str | Path, environment: dict[str, str] | None = None, field: str = "code"
+) -> subprocess.CompletedProcess[str]:
+    payload = {"tool_name": "REPL", "tool_input": {field: code}, "cwd": str(cwd)}
+    return subprocess.run(
+        [sys.executable, str(SCRIPT_DIR / "git_guard.py"), "--hook"],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        env={**os.environ, **(environment or {})},
+        check=False,
+    )
+
+
+REPL_BLOCKED = [
+    "await $`git stash`;",
+    "await $`git commit --no-verify -m 'msg'`.text();",
+    "await $`git commit -n -m 'msg'`;",
+    "await $`git add -A`;",
+    "await $`git add .`;",
+    "await $`git push --force origin branch`;",
+    "await $`git push -f origin branch`;",
+    f"await $`git -C {FLOW} rebase origin/main`;",
+    'await $("git stash");',
+    "await $('git add .');",
+    "await $(`git commit --no-verify -m x`);",
+    "await $`cd apps/holon-agentic-coder/main && uv run pytest`;",
+    "await $`echo ${await $`git stash`}`;",
+    'await $`git -C ${"apps/holon-agentic-coder/main"} commit -m x`;',
+]
+
+REPL_ALLOWED = [
+    "await $`git status`;",
+    "await $`git commit -m 'never git stash or --no-verify'`;",
+    'const msg = "git stash"; await $`git commit -m ${msg}`;',
+    "// await $`git stash`;\nawait $`git diff --stat`;",
+    f"await $`git -C {FLOW} merge origin/main`;",
+    'await $("git status");',
+]
+
+
+@pytest.mark.parametrize("code", REPL_BLOCKED)
+def test_repl_hook_refuses_forbidden_forms(code: str) -> None:
+    result = run_repl_hook(code, HARNESS)
+    assert result.returncode == 2
+    assert "git-guard blocked" in result.stderr
+
+
+@pytest.mark.parametrize("code", REPL_ALLOWED)
+def test_repl_hook_allows_safe_forms(code: str) -> None:
+    assert run_repl_hook(code, HARNESS).returncode == 0
+
+
+def test_repl_hook_blocks_flow_branch_rebase_by_branch_name(repository) -> None:
+    path = repository("I-1795-slug/P-1795-X/_")
+    result = run_repl_hook("await $`git rebase origin/main`;", path)
+    assert result.returncode == 2
+    assert "rebasing a flow branch" in result.stderr
+
+
+def test_session_env_prepends_git_guard_bin_to_path(tmp_path: Path, wrapper_repository: Path) -> None:
+    env_file = tmp_path / "claude.env"
+    env = {key: value for key, value in os.environ.items() if key != "HOLON_GIT_GUARD_BYPASS"}
+    env["CLAUDE_ENV_FILE"] = str(env_file)
+    for _ in range(2):
+        done = subprocess.run(
+            [sys.executable, str(SCRIPT_DIR / "git_guard.py"), "--session-env"],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+        assert done.returncode == 0
+    lines = env_file.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1
+    assert str(WRAPPER.parent) in lines[0]
+    shell_check = subprocess.run(
+        ["sh", "-c", f'. "{env_file}" && git stash'],
+        cwd=wrapper_repository,
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    assert shell_check.returncode == 1
+    assert "git-guard blocked" in shell_check.stderr
+
+
+def test_direct_git_commit_on_harness_repo_is_refused_unless_via_harness_commit(tmp_path: Path) -> None:
+    repo = tmp_path / "harness"
+    (repo / ".agents" / "scripts").mkdir(parents=True)
+    (repo / ".agents" / "scripts" / "harness_commit.py").write_text("#!/usr/bin/env python3\n")
+    (repo / ".beans").mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "docs/harness-test", str(repo)], check=True)
+    flow_wt = repo / "apps" / "holon-agentic-coder" / "flow-demo"
+    flow_wt.mkdir(parents=True)
+
+    assert "harness_commit.py" in (git_guard.check_command("git commit -m direct", str(repo)) or "")
+    assert run_hook("git commit -m direct", str(repo)).returncode == 2
+    assert run_hook("git commit -m ok", str(repo), {"HOLON_HARNESS_COMMIT": "1"}).returncode == 0
+    assert run_wrapper(["commit", "-m", "direct"], str(repo)).returncode == 1
+    assert git_guard.check_command("git commit -m flow", str(flow_wt)) is None

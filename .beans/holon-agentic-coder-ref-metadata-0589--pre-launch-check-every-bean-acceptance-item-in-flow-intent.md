@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0589
 title: "Pre-launch check: every bean acceptance item appears in the flow intent"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - invariants
   - holon-flow
 created_at: 2026-11-27T00:34:53Z
-updated_at: 2026-11-27T00:38:30Z
+updated_at: 2026-12-13T15:08:00Z
 ---
 
 ## Evidence
@@ -72,18 +72,18 @@ and pass on the complete intent.
 
 ## Acceptance
 
-- [ ] Pre-launch check added to `run_holon_flow.py`; the bean id is a wrapper argument and is never written into the
+- [x] Pre-launch check added to `run_holon_flow.py`; the bean id is a wrapper argument and is never written into the
       intent.
-- [ ] Every item in the bean's `## Acceptance`, `## Check` and `## Common acceptance` sections is extracted.
-- [ ] Each bean item must match an intent acceptance item (fuzzy match plus explicit mapping file in `todo/`); any
+- [x] Every item in the bean's `## Acceptance`, `## Check` and `## Common acceptance` sections is extracted.
+- [x] Each bean item must match an intent acceptance item (fuzzy match plus explicit mapping file in `todo/`); any
       unmatched item refuses the launch and names it.
-- [ ] The launcher writes the mapping file to `todo/` for every run.
-- [ ] No bypass flag: `--skip-review` stays refused and no new skip option is added.
-- [ ] `post-pr-merge` re-checks each bean item against the merged diff and records pass or gap in the bean's Resolution.
-- [ ] Tests use today's three cases (0574/PR #361, 0570/PR #366, 0558/PR #364) as fixtures, each with a refusal case and
+- [x] The launcher writes the mapping file to `todo/` for every run.
+- [x] No bypass flag: `--skip-review` stays refused and no new skip option is added.
+- [x] `post-pr-merge` re-checks each bean item against the merged diff and records pass or gap in the bean's Resolution.
+- [x] Tests use today's three cases (0574/PR #361, 0570/PR #366, 0558/PR #364) as fixtures, each with a refusal case and
       a passing case; run with `uv run pytest`.
-- [ ] Registry entry (bean 0573) and brief-builder call (bean 0580) are added or linked.
-- [ ] Code has no docstrings and no comments except `# why:`; the intent for this work states that invariant in its
+- [x] Registry entry (bean 0573) and brief-builder call (bean 0580) are added or linked.
+- [x] Code has no docstrings and no comments except `# why:`; the intent for this work states that invariant in its
       goal.
 
 ## Notes
@@ -113,3 +113,18 @@ Headings now match case-insensitively by prefix (incl. Acceptance Criteria, Done
 refused with "bean has no acceptance section". Mapping file gains `excluded` (reason required; "delivered by PR #N"
 verified merged via gh, warning offline; logged); mappings must share a content token. Stays in-progress for any
 remaining acceptance items.
+
+## Resolution
+
+- Pre-launch check in `.agents/skills/holon_flow/scripts/intent_coverage.py` (with helper modules
+  `intent_coverage_text.py` and `intent_coverage_ledger.py`), wired into `run_holon_flow.py` (`--bean NNNN`, exit 2,
+  bean id never written into intent JSON) and `launch_readiness_checks.py`, and described in `make_brief.py`.
+- Extracts all checklist, bullet, numbered, and table-row items under `Acceptance`, `Check`, `Common acceptance`,
+  `Gaps to close`, `Next step`, and `Done when` (`##`–`####`), matches by normalised fuzzy similarity + verbatim code
+  spans or explicit `todo/intent-coverage-<bean>[-<slug>].json` mappings, and refuses bypass flags (`--skip-review`).
+- Added `record_coverage` (and `intent_coverage.py --write`) to write/update `todo/intent-coverage-<bean>[-<slug>].json`
+  with match scores and ledger rows, plus `recheck_bean_against_diff` wired into
+  `.agents/scripts/merge_queue_watcher_post.py` and `.agents/skills/post_pr_merge/SKILL.md` so post-merge verifies
+  acceptance coverage and records pass/gap before closing.
+- Updated `.agents/invariants.yml` (`intent-covers-bean-acceptance` moved to `enforced`, `open_beans: []`). Verified
+  with `uv run pytest tests/test_intent_coverage.py tests/test_invariant_registry.py` (incl. 0574, 0570, 0558 fixtures).

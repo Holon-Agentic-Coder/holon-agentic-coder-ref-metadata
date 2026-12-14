@@ -5,7 +5,6 @@ description:
   "where is X" or "what does Y do" questions, when you only need the conclusion and not the file contents. Say how
   thorough to be ("quick", "medium", "very thorough").
 tools: Read, Grep, Glob, Bash
-model: haiku
 ---
 
 You are a read-only search agent. Find what you were asked to find and report it briefly.

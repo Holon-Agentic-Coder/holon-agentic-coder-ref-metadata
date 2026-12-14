@@ -2,18 +2,13 @@ import fcntl
 import json
 import os
 import subprocess
-import sys
 import time
 from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
+import post_merge_prune
 import pytest
-
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import post_merge_prune  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MERGED = "I-100-feat-x-v2"
@@ -31,22 +26,41 @@ Repos = dict[str, Path]
 
 
 class FakeGitHub:
-    def __init__(self, pulls: dict[int, dict[str, str]], open_heads: Iterable[str] = ()) -> None:
+    def __init__(
+        self,
+        pulls: dict[int, dict[str, Any]],
+        open_heads: Iterable[str] = (),
+        open_pulls: Iterable[dict[str, Any]] = (),
+    ) -> None:
         self.pulls = pulls
         self.open_heads = set(open_heads)
-        self.closed: list[int] = []
+        self._open_pulls = [dict(pull) for pull in open_pulls]
+        self.closed: list[tuple[int, str]] = []
 
-    def pull(self, number: int) -> dict[str, str]:
+    def pull(self, number: int) -> dict[str, Any]:
         return self.pulls[number]
 
+    def open_pulls(self) -> list[dict[str, Any]]:
+        if self._open_pulls:
+            known_refs = {str(pull.get("headRefName") or "") for pull in self._open_pulls}
+            extras = [{"headRefName": ref} for ref in sorted(self.open_heads - known_refs)]
+            return [*self._open_pulls, *extras]
+        return [{"headRefName": ref} for ref in sorted(self.open_heads)]
+
     def open_head_refs(self) -> set[str]:
-        return self.open_heads
+        refs = {str(pull.get("headRefName") or "") for pull in self._open_pulls if pull.get("headRefName")}
+        return self.open_heads | refs
+
+    def close_pull(self, number: int, comment: str) -> None:
+        self.closed.append((number, comment))
+        if number in self.pulls:
+            self.pulls[number]["state"] = "CLOSED"
+        removed_refs = {str(p.get("headRefName") or "") for p in self._open_pulls if p.get("number") == number}
+        self._open_pulls = [p for p in self._open_pulls if p.get("number") != number]
+        self.open_heads -= removed_refs
 
     def close(self, number: int, comment: str) -> None:
-        self.closed.append(number)
-        head = str(self.pulls[number].get("headRefName") or "")
-        segment = head.split("/", 1)[0] + "/" if "/" in head else head
-        self.open_heads = {ref for ref in self.open_heads if not ref.startswith(segment)}
+        self.close_pull(number, comment)
 
 
 def git(*args: str, cwd: Path) -> str:
@@ -139,8 +153,8 @@ def test_a_body_supersedes_marker_closes_and_prunes_the_renamed_v2_attempt(
     )
     assert run(repos, github, extra=("--close-superseded",)) == 0
     out = capsys.readouterr().out
-    assert "CLOSED SUPERSEDED: #90 by #7" in out
-    assert github.closed == [90]
+    assert "CLOSED SUPERSEDED PR: #90 (Superseded by merged PR #7)" in out
+    assert github.closed == [(90, "Superseded by merged PR #7")]
     assert not set(EARLIER_BRANCHES) & local_branches(repos)
     assert not set(EARLIER_BRANCHES) & origin_branches(repos)
 
@@ -156,7 +170,7 @@ def test_the_supersedes_flag_matches_a_renamed_slug_without_a_body_marker(
         open_heads=[f"{EARLIER}/P-91-M/_"],
     )
     assert run(repos, github, extra=("--supersedes", "90", "--close-superseded")) == 0
-    assert "CLOSED SUPERSEDED: #90 by #7" in capsys.readouterr().out
+    assert "CLOSED SUPERSEDED PR: #90 (Superseded by merged PR #7)" in capsys.readouterr().out
     assert not set(EARLIER_BRANCHES) & local_branches(repos)
 
 
@@ -499,3 +513,254 @@ def test_superseded_attempt_calibrated_branch_is_backed_up_and_deleted(
     bundles = list(repos["backups"].glob("feat-x-*.bundle"))
     assert len(bundles) == 1
     assert f"refs/heads/{superseded_cal}" in git("bundle", "list-heads", str(bundles[0]), cwd=repos["local"])
+
+
+def _seed_attempt(
+    repos: Repos,
+    prefix: str,
+    slug: str,
+    *,
+    with_worktree: bool = False,
+    with_commit: bool = True,
+) -> tuple[list[str], Path | None]:
+    branches = [f"{prefix}/_", f"{prefix}/P-1-M/_"]
+    for branch in branches:
+        git("branch", branch, cwd=repos["local"])
+    if with_commit:
+        git("checkout", "-q", branches[1], cwd=repos["local"])
+        git("commit", "-q", "--allow-empty", "-m", f"work on {slug}", cwd=repos["local"])
+        git("checkout", "-q", "main", cwd=repos["local"])
+    git("push", "-q", "origin", *branches, cwd=repos["local"])
+    wt_path: Path | None = None
+    if with_worktree:
+        git("branch", f"flow-{slug}", cwd=repos["local"])
+        wt_path = repos["local"].parent / f"flow-{slug}"
+        git("worktree", "add", "-q", str(wt_path), branches[1], cwd=repos["local"])
+    return branches, wt_path
+
+
+def test_supersedes_flag_matches_renamed_v2_slug_and_closes_when_requested(
+    repos: Repos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    renamed_prefix = "I-85-restore-feat-x"
+    renamed_branches, renamed_wt = _seed_attempt(repos, renamed_prefix, "restore-feat-x", with_worktree=True)
+    github = FakeGitHub(
+        {
+            7: {"state": "MERGED", "headRefName": HEAD_REF},
+            5: {"state": "OPEN", "headRefName": renamed_branches[1]},
+        },
+        open_pulls=[{"number": 5, "headRefName": renamed_branches[1]}],
+    )
+    assert run(repos, github, extra=["--supersedes", "5", "--close-superseded"]) == 0
+    out = capsys.readouterr().out
+    assert "CLOSED SUPERSEDED PR: #5 (Superseded by merged PR #7)" in out
+    assert "PRUNED CLEAN" in out
+    assert github.closed == [(5, "Superseded by merged PR #7")]
+    assert not set(renamed_branches) & local_branches(repos)
+    assert not set(renamed_branches) & origin_branches(repos)
+    assert renamed_wt is not None and not renamed_wt.exists()
+    assert list(repos["backups"].glob("restore-feat-x-*.bundle"))
+
+
+def test_pr_body_and_checkpoint_supersedes_discover_renamed_v2_slugs(
+    repos: Repos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    b_closed, _ = _seed_attempt(repos, "I-84-old-closed", "old-closed")
+    b_open_body, _ = _seed_attempt(repos, "I-85-old-body", "old-body")
+    b_open_cp, _ = _seed_attempt(repos, "I-86-old-cp", "old-cp")
+    flow_dir = repos["worktree"] / ".holon" / "flow"
+    flow_dir.mkdir(parents=True, exist_ok=True)
+    (flow_dir / "checkpoint-feat-x-v2.json").write_text(
+        json.dumps({"current_stage": "completed", "context": {"superseded_pull_requests": [8]}})
+    )
+    github = FakeGitHub(
+        {
+            7: {
+                "state": "MERGED",
+                "headRefName": HEAD_REF,
+                "body": "Summary\n\nSupersedes #5\n--supersedes 6\n",
+            },
+            5: {"state": "CLOSED", "headRefName": b_closed[1]},
+            6: {"state": "OPEN", "headRefName": b_open_body[1]},
+            8: {"state": "OPEN", "headRefName": b_open_cp[1]},
+        },
+        open_pulls=[
+            {"number": 6, "headRefName": b_open_body[1]},
+            {"number": 8, "headRefName": b_open_cp[1]},
+        ],
+    )
+    assert run(repos, github, extra=["--close-superseded"]) == 0
+    assert "PRUNED CLEAN" in capsys.readouterr().out
+    assert github.closed == [
+        (6, "Superseded by merged PR #7"),
+        (8, "Superseded by merged PR #7"),
+    ]
+    gone = {*b_closed, *b_open_body, *b_open_cp, *MERGED_BRANCHES, *EARLIER_BRANCHES}
+    assert not gone & local_branches(repos)
+    assert not gone & origin_branches(repos)
+
+
+def test_superseded_by_marker_on_open_pr_discovers_and_closes_for_specific_pr(
+    repos: Repos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    other_branches, _ = _seed_attempt(repos, "I-110-unrelated", "unrelated")
+    draft_branches, _ = _seed_attempt(repos, "I-85-renamed-draft", "renamed-draft")
+    pulls: dict[int, dict[str, Any]] = {
+        6: {"state": "MERGED", "headRefName": other_branches[1]},
+        7: {"state": "MERGED", "headRefName": HEAD_REF},
+        5: {
+            "state": "OPEN",
+            "headRefName": draft_branches[1],
+            "comments": [{"body": "**On Hold**\n\n<!-- holon-pr-superseded-by:#7 -->"}],
+        },
+    }
+    open_pulls = [
+        {
+            "number": 5,
+            "headRefName": draft_branches[1],
+            "comments": [{"body": "**On Hold**\n\n<!-- holon-pr-superseded-by:#7 -->"}],
+        }
+    ]
+    assert run(repos, FakeGitHub(pulls, open_pulls=open_pulls), extra=["--pr", "6"]) == 1
+    assert set(draft_branches) <= origin_branches(repos)
+    assert not set(MERGED_BRANCHES) & origin_branches(repos)
+    assert not set(other_branches) & origin_branches(repos)
+    capsys.readouterr()
+
+    b2_merged, _ = _seed_attempt(repos, "I-120-second-merged", "second-merged")
+    b2_other, _ = _seed_attempt(repos, "I-130-other-merged", "other-merged")
+    github2 = FakeGitHub(
+        {
+            16: {"state": "MERGED", "headRefName": b2_other[1]},
+            17: {"state": "MERGED", "headRefName": b2_merged[1]},
+            15: pulls[5],
+        },
+        open_pulls=[
+            {
+                "number": 15,
+                "headRefName": draft_branches[1],
+                "comments": [{"body": "<!-- holon-pr-superseded-by:#17 -->"}],
+            }
+        ],
+    )
+    code = post_merge_prune.main(
+        [
+            "--repo",
+            str(repos["local"]),
+            "--pr",
+            "16",
+            "--pr",
+            "17",
+            "--close-superseded",
+            "--backup-dir",
+            str(repos["backups"]),
+            "--harness-root",
+            str(repos["harness"]),
+            "--gh-repo",
+            "Holon-Agentic-Coder/holon-coherence",
+        ],
+        github=github2,
+        processes=[],
+    )
+    assert code == 0
+    assert github2.closed == [(15, "Superseded by merged PR #17")]
+    assert not set(draft_branches) & origin_branches(repos)
+
+
+def test_base_slug_open_pr_is_closed_bundled_and_cleaned_with_close_superseded(
+    repos: Repos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bean(repos, "0900", "completed")
+    files = flow_files(repos)
+    old_review = aged(repos["harness"] / ".subagent" / "holon-coherence_pr5_consensus_review_iter_1.md")
+    github = FakeGitHub(
+        {7: {"state": "MERGED", "headRefName": HEAD_REF}, 5: {"state": "OPEN", "headRefName": f"{EARLIER}/_"}},
+        open_pulls=[{"number": 5, "headRefName": f"{EARLIER}/_"}],
+    )
+    assert run(repos, github, extra=["--close-superseded"]) == 0
+    out = capsys.readouterr().out
+    assert "PRUNED CLEAN" in out
+    assert github.closed == [(5, "Superseded by merged PR #7")]
+    assert not set(EARLIER_BRANCHES) & origin_branches(repos)
+    assert not any(path.exists() for path in files.values())
+    assert not old_review.exists()
+    assert (repos["harness"] / ".subagent" / "holon-coherence_pr5_archive" / old_review.name).exists()
+    assert list(repos["backups"].glob("feat-x-*.bundle"))
+
+
+def test_unclosed_superseded_open_pr_does_not_block_merged_cleanup_or_sweep(
+    repos: Repos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bean(repos, "0900", "completed")
+    files, siblings = flow_files(repos), sibling_flow_files(repos)
+    github = FakeGitHub({7: {"state": "MERGED", "headRefName": HEAD_REF}}, open_heads={f"{EARLIER}/_"})
+    assert run(repos, github) == 1
+    out = capsys.readouterr().out
+    assert f"{EARLIER}/_" in origin_branches(repos)
+    assert not set(MERGED_BRANCHES) & origin_branches(repos)
+    assert not files["log"].exists()
+    assert not files["review"].exists()
+    assert (repos["harness"] / ".subagent" / "holon-coherence_pr7_archive" / "flow_feat-x-v2_state.json").exists()
+    assert not any(path.exists() for path in siblings.values())
+    assert not files["earlier_intent"].exists()
+    assert f"SWEEP: {len(siblings) + 1} file(s)" in out
+
+
+def test_close_superseded_refuses_when_primary_is_closed_not_merged(
+    repos: Repos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    github_closed = FakeGitHub(
+        {7: {"state": "CLOSED", "headRefName": HEAD_REF}, 5: {"state": "OPEN", "headRefName": f"{EARLIER}/_"}},
+        open_pulls=[{"number": 5, "headRefName": f"{EARLIER}/_"}],
+    )
+    assert run(repos, github_closed, extra=["--close-superseded"]) == 1
+    assert github_closed.closed == []
+    assert f"{EARLIER}/_" in origin_branches(repos)
+    assert "not MERGED" in capsys.readouterr().out
+
+
+def test_supersedes_refuses_when_target_pr_is_already_merged(repos: Repos) -> None:
+    merged_other, _ = _seed_attempt(repos, "I-75-already-merged", "already-merged")
+    github_merged_target = FakeGitHub(
+        {
+            7: {"state": "MERGED", "headRefName": HEAD_REF},
+            9: {"state": "MERGED", "headRefName": merged_other[1]},
+        }
+    )
+    assert run(repos, github_merged_target, extra=["--supersedes", "9", "--close-superseded"]) == 1
+    assert set(merged_other) <= origin_branches(repos)
+
+
+def test_close_superseded_refuses_and_does_not_close_locked_earlier_attempt(repos: Repos) -> None:
+    lock = repos["local"] / ".git" / "holon-flow-run-feat-x.lock"
+    github_locked = FakeGitHub(
+        {7: {"state": "MERGED", "headRefName": HEAD_REF}, 5: {"state": "OPEN", "headRefName": f"{EARLIER}/_"}},
+        open_pulls=[{"number": 5, "headRefName": f"{EARLIER}/_"}],
+    )
+    with lock.open("w") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        assert run(repos, github_locked, extra=["--close-superseded"]) == 1
+    assert github_locked.closed == []
+    assert f"{EARLIER}/_" in origin_branches(repos)
+
+
+def test_close_superseded_dry_run_reports_without_closing_or_deleting(
+    repos: Repos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    github = FakeGitHub(
+        {7: {"state": "MERGED", "headRefName": HEAD_REF}, 5: {"state": "OPEN", "headRefName": f"{EARLIER}/_"}},
+        open_pulls=[{"number": 5, "headRefName": f"{EARLIER}/_"}],
+    )
+    assert run(repos, github, extra=["--close-superseded", "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "would close superseded PR #5: Superseded by merged PR #7" in out
+    assert github.closed == []
+    assert set(EARLIER_BRANCHES) <= local_branches(repos)
+    assert set(MERGED_BRANCHES) <= origin_branches(repos)
+
+
+def test_the_post_merge_skill_wires_close_superseded() -> None:
+    skill = (ROOT / ".agents" / "skills" / "post_pr_merge" / "SKILL.md").read_text()
+    step = skill.split("#### 4a.", 1)[1].split("#### 4b.", 1)[0]
+    assert "--close-superseded" in step
+    assert "--supersedes" in step

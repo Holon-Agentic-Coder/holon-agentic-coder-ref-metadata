@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0791
 title: "pr_readiness verify-sweep checks omitted open PRs, prunes combined-check worktrees, and aligns backfill cap doc"
-status: todo
+status: completed
 type: task
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - merge
   - hygiene
 created_at: 2026-12-07T00:18:54Z
-updated_at: 2026-12-10T04:12:24Z
+updated_at: 2026-12-13T13:45:59Z
 ---
 
 ## Notes
@@ -108,3 +108,14 @@ Found by the 2026-12-07T00:14:33Z fifth-merge self-improvement audit
   never as ready (CF-0190), with a test.
 
 ## Resolution
+
+- Completed on `2026-12-13T13:45:59Z`:
+  - `.agents/scripts/pr_readiness.py`, `.agents/scripts/pr_readiness_evaluate.py`, and
+    `.agents/scripts/pr_readiness_report.py`: added `--allow-partial-sweep` and `--all-ready` flags, queried open PRs on
+    the target repository in `--verify-sweep` so omitted ready open PRs block unless `--allow-partial-sweep` is given,
+    and marked `MERGED`/`CLOSED` PRs as `post-merge due` (`ready=False`) rather than `READY`.
+  - `.agents/scripts/combined_check.py`: added `prune_stale_worktrees()` to clean up orphaned/expired `combined-check-*`
+    worktree registrations on startup and `_worktree_signal_cleanup()` for `SIGINT`/`SIGTERM` cleanup.
+  - `.agents/pr-merging.md`: updated lines 97–98 from `4` to `8` concurrent flows to match line 95 and `AGENTS.md`.
+  - Tests: added unit tests in `tests/test_pr_readiness.py` and `tests/test_combined_check.py`; `uv run pytest` passed
+    (`1185 passed`).

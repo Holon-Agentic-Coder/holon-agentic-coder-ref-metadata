@@ -1,16 +1,10 @@
 import json
 import subprocess
-import sys
 from pathlib import Path
 
+import gh_retry
 import pytest
-
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import gh_retry  # noqa: E402
-import run_holon_flow as rhf  # noqa: E402
+import run_holon_flow as rhf
 
 PR = {"number": 7, "headRefName": "flow/demo", "title": "demo", "url": "https://x/pull/7", "state": "OPEN"}
 UNAVAILABLE = "HTTP 503: Service Unavailable (https://api.github.com/graphql)"
@@ -22,7 +16,7 @@ class FlakyGh:
         self.calls: dict[str, int] = {}
 
     def __call__(self, cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        sub = cmd[2]
+        sub = "diff" if cmd[1] == "api" else cmd[2]
         self.calls[sub] = self.calls.get(sub, 0) + 1
         if sub == self.flaky and self.calls[sub] <= self.failures:
             if self.stderr == "timeout":
@@ -30,7 +24,7 @@ class FlakyGh:
             return subprocess.CompletedProcess(cmd, 1, stdout="", stderr=self.stderr)
         out = {
             "list": json.dumps([PR]),
-            "diff": "a.py\nI-1_calibration.md\n",
+            "diff": json.dumps([[{"filename": "a.py"}, {"filename": "I-1_calibration.md"}]]),
             "view": json.dumps({"mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN"}),
             "checks": "[]",
         }[sub]

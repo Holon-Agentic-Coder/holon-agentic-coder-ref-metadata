@@ -3,7 +3,7 @@
 title:
   "A flow parked at Stage 3 is resumed by hand when its blocker merges; record the blocker and resume on its state
   change"
-status: todo
+status: completed
 type: feature
 priority: normal
 tags:
@@ -12,7 +12,7 @@ tags:
   - parked
   - holon-agentic-coder
 created_at: 2026-11-26T13:40:00Z
-updated_at: 2026-12-08T11:46:18Z
+updated_at: 2026-12-13T16:26:36Z
 ---
 
 ## Evidence
@@ -45,3 +45,21 @@ the repeated manual probes. Related: 0512, 0519, 0520, 0481, 0394.
 - 2026-12-08T11:46:18Z: Fifth-merge audit (2026-12-08T11-41-21Z): CF-0156. When registry TLS access returned, 0747 and
   0816 were resumed and 0814 (#681), parked on the same cause, was not until the maintainer asked. A recorded blocker
   per parked flow (this bean) would make "everything parked on X" one query; add that query to the proposed change.
+
+## Resolution
+
+Delivered in the harness:
+
+- **Blocker persistence**: `run_holon_flow.py` (`build_flow_state` / `write_flow_state`) records `status: "parked"`,
+  `blocking_prs`, `blocking_flows`, `worktree`, `intent_path`, `pid`, `parked_at`, and `next_action` in
+  `.subagent/flow_<slug>_state.json`, alongside `admission.blocked_by` in `.holon/flow/checkpoint-<slug>.json`.
+- **Automatic resume on blocker merge/close**: `.agents/scripts/slot_keeper_wake.py` + `.agents/scripts/slot_keeper.py`
+  watch parked state files and checkpoints, hold while recorded `blocking_prs` or `blocking_flows` are still open/live,
+  and relaunch with `--checkpoint` (prioritised ahead of new beans and honouring the concurrency cap and touch-set
+  overlap holds) once blockers clear; subsequent refusals update the state file and wait on the new blocker.
+- **Parked-on query (CF-0156)**: `.agents/scripts/launch_readiness_parked.py` (`parked_flows_on_blocker` and
+  `--parked-on <X>`) queries `.subagent/flow_*_state.json` and `.holon/flow/checkpoint-*.json` by PR number, flow slug,
+  or blocker cause substring.
+- **Progress visibility**: `.agents/skills/bean_progress/scripts/bean_progress_stages.py` renders parked flows and their
+  blockers (`Stage 3 (Blocked: ...)`).
+- **Verification**: `uv run pytest tests/test_slot_keeper.py tests/test_flow_state_park.py tests/test_bean_progress.py`.

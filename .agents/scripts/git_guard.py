@@ -6,6 +6,7 @@ import os
 import re
 import shlex
 import sys
+from pathlib import Path
 
 from git_guard_git import (
     FAST_FORWARD_SUBCOMMANDS,
@@ -45,6 +46,7 @@ from git_guard_main_worktree import (
     uv_option_names_main,
     uv_runs_in_main,
 )
+from git_guard_repl import check_repl_code, extract_repl_commands
 
 __all__ = [
     "ASSIGNMENT",
@@ -72,7 +74,9 @@ __all__ = [
     "WRAPPER_COMMANDS",
     "check_command",
     "check_git_tokens",
+    "check_repl_code",
     "command_after_options",
+    "extract_repl_commands",
     "inside_main_worktree",
     "is_flow_worktree",
     "main",
@@ -83,6 +87,7 @@ __all__ = [
     "python_runs_in_main",
     "resolve_directory",
     "run_hook",
+    "run_session_env",
     "run_wrapper",
     "runs_in_main",
     "split_segments",
@@ -94,6 +99,7 @@ __all__ = [
 
 
 BYPASS_ENVIRONMENT_VARIABLE = "HOLON_GIT_GUARD_BYPASS"
+BIN_DIR = Path(__file__).resolve().parent.parent / "bin"
 HEREDOC_MARKER = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 COMMAND_SUBSTITUTION = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
 
@@ -194,6 +200,22 @@ def _nested_refusal(program: str, tokens: list[str], directory: str) -> str | No
     return None
 
 
+def _hook_refusal(payload: object) -> str | None:
+    if not isinstance(payload, dict):
+        return None
+    tool_name = payload.get("tool_name")
+    tool_input = payload.get("tool_input")
+    if not isinstance(tool_input, dict):
+        return None
+    cwd = str(payload.get("cwd") or os.getcwd())
+    if tool_name == "Bash":
+        return check_command(str(tool_input.get("command") or ""), cwd)
+    if tool_name == "REPL":
+        code = str(tool_input.get("code") or tool_input.get("script") or tool_input.get("command") or "")
+        return check_repl_code(code, cwd, check_command)
+    return None
+
+
 def run_hook() -> int:
     if os.environ.get(BYPASS_ENVIRONMENT_VARIABLE):
         return 0
@@ -201,13 +223,26 @@ def run_hook() -> int:
         payload = json.load(sys.stdin)
     except ValueError:
         return 0
-    if payload.get("tool_name") != "Bash":
-        return 0
-    command = (payload.get("tool_input") or {}).get("command") or ""
-    reason = check_command(command, payload.get("cwd") or os.getcwd())
+    reason = _hook_refusal(payload)
     if reason:
         print(f"git-guard blocked this command: {reason}", file=sys.stderr)
         return 2
+    return 0
+
+
+def run_session_env() -> int:
+    env_file = os.environ.get("CLAUDE_ENV_FILE", "").strip()
+    if not env_file:
+        return 0
+    line = f'export PATH={shlex.quote(str(BIN_DIR))}:"$PATH"'
+    path = Path(env_file)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    if line in text.splitlines():
+        return 0
+    prefix = "\n" if text and not text.endswith("\n") else ""
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(f"{prefix}{line}\n")
     return 0
 
 
@@ -226,7 +261,9 @@ def main(argv: list[str]) -> int:
         return run_hook()
     if argv[:1] == ["--argv"]:
         return run_wrapper(argv[1:])
-    print("usage: git_guard.py --hook | --argv <git arguments>", file=sys.stderr)
+    if argv[:1] == ["--session-env"]:
+        return run_session_env()
+    print("usage: git_guard.py --hook | --argv <git arguments> | --session-env", file=sys.stderr)
     return 64
 
 

@@ -24,13 +24,10 @@ code in this repository.
 6. **No Logic in `__init__.py` (maintainer, 2026-11-23; Bean 0379)**: A package `__init__.py` only exposes public
    functions and variables: imports of the public names and `__all__`. Never define functions, classes or constants
    there, and never run work at import time; put the code in a named module of the package and re-export it.
-7. **Modular File Sizing & 200-Line Sizing Guideline**:
-   - As a general guideline (a recommended best practice, not a rigid hard rule), source files exceeding **200 lines**
-     should be decomposed into modular packages and focused, single-responsibility modules (e.g. splitting monolithic
-     modules into dedicated subpackages such as `flow/`, `cli/commands/`, `proxy/`, `executor/`, `calibration/`).
-   - Monolithic files create cross-agent merge conflicts, serialization bottlenecks, and bloated review passes. Keep
-     functions focused and split collaborators, handlers, dispatchers, options, and models into dedicated files where
-     sensible.
+7. **Modular File Sizing & Enforced Line Limits**: follow the canonical sizing rules in
+   [engineering-rules.md](engineering-rules.md) (Rules 15 and 16): 200-line decomposition guideline (`holon-coherence`
+   default), enforced target module budgets (`holon-config/hygiene/module_budgets.json`) and harness size gates
+   (`<= 350` source / `<= 900` test in `.agents/scripts/check_code_shape.py`), and no growth over 1,000 lines.
 8. **Clock-read UTC timestamps only (bean 0561)**: every timestamp an agent writes (bean `created_at`/`updated_at`,
    ledger rows, audit entries, checkpoints) comes from `date -u +%Y-%m-%dT%H:%M:%SZ` (or `datetime.now(timezone.utc)`)
    at write time; never typed, estimated, rounded, copied from another record or written as local time labelled `Z`.
@@ -86,7 +83,9 @@ code in this repository.
    - **Never write a one-off Python, JavaScript/Node, or other script to read, filter, pretty-print, compare or validate
      JSON, YAML, CSV or plain text.** Use the installed tool instead: `jq -r '.status' f.json`,
      `jq -s 'add' a.json b.json`, `jq -e . f.json` to validate, `jq -r 'keys[]' f.json`; `yq` for YAML; `grep`/`awk` for
-     line extraction; `diff`/`cmp` for comparison; `gh api --jq` for API responses.
+     line extraction; `diff`/`cmp` for comparison; `gh api --jq` for API responses. Keep `stderr` separate from `stdout`
+     (or pass `2>/dev/null` in shell reads, never `2>&1` or `stderr=subprocess.STDOUT`) on `gh pr view` / `gh api` reads
+     because `gh` writes its `event listen` hint block to `stderr` for open PRs (bean `0658`).
    - The tell is reaching for `import json`, `json.load`, `require('fs')`, or a `python - <<'PY'` heredoc **to look at
      data**. That is inspection, not implementation: stop and use `jq`.
    - Reserve writing a program for logic that must be committed, tested and maintained. Inspection and verification are

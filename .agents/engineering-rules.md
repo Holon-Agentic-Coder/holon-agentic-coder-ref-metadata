@@ -52,12 +52,19 @@ sizing. Moved verbatim from `AGENTS.md`.
       into the PR execution branch, resolve the conflicts (ledgers: main's rows unchanged in main's order, then the
       branch's own rows appended), commit, and push to origin**. Never post an approved review, never calibrate, and
       never report a PR as ready to merge while it is in a conflicting state against the target branch.
-15. **Modular File Sizing & 200-Line Sizing Guideline**: Source files exceeding **200 lines** should generally be
-    decomposed into modular packages and focused single-responsibility modules (e.g. `flow/`, `cli/commands/`, `proxy/`,
-    `executor/`, `calibration/`). This is a recommended guideline and best practice rather than a rigid hard rule,
-    intended to minimise cross-agent merge conflicts, serialization bottlenecks, and bloated review passes. Keep
-    functions focused and prefer splitting collaborators, handlers, dispatchers, options, and models into dedicated
-    files where sensible.
+15. **Modular File Sizing & Enforced Line Limits** (canonical rule):
+    - **200-line decomposition guideline**: source files exceeding **200 lines** should generally be decomposed into
+      modular packages and focused single-responsibility modules (e.g. `flow/`, `cli/commands/`, `proxy/`, `executor/`,
+      `calibration/`) to minimise cross-agent merge conflicts, serialisation bottlenecks, and bloated review passes. In
+      `holon-coherence`, `200` is also the enforced `default_max_lines` in `holon-config/hygiene/module_budgets.json`.
+    - **Enforced module budgets (targets) & harness file-size gates**:
+      - Target repositories enforce `holon-config/hygiene/module_budgets.json` (`default_max_lines`: `350` in
+        `holon-agentic-coder`, `200` in `holon-coherence`, plus per-file overrides governed by Rule 16).
+      - The harness enforces `.agents/scripts/check_code_shape.py` at pre-commit and in CI: `<= 350` lines for source
+        files under `.agents/` and `<= 900` lines for test files under `tests/`.
+    - **No growth over 1,000 lines (target review)**: target PR reviews flag any growth of a source file over **1,000
+      lines** as an Important finding (`🟡 IMPORTANT`). Keep functions focused and split collaborators, handlers,
+      dispatchers, options, and models into dedicated files rather than growing large modules.
 
 ---
 

@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0888
 title: "Audit flags an improvement that has taken more than 2 attempts without large increments"
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-10T00:29:52Z
-updated_at: 2026-12-10T04:12:25Z
+updated_at: 2026-12-13T14:30:24Z
 ---
 
 ## Notes
@@ -20,8 +20,16 @@ wording is checked by tests/test_self_improvement_sizing.py; the audit flag belo
 
 ## Acceptance
 
-- [ ] The self-improvement audit flags any improvement (a tracked metric or bean) that has taken more than 2 attempts
+- [x] The self-improvement audit flags any improvement (a tracked metric or bean) that has taken more than 2 attempts
       without large increments, and a test covers it.
-- [ ] The invariants entry self-improvement-is-ambitious becomes enforced.
+- [x] The invariants entry self-improvement-is-ambitious becomes enforced.
 
 ## Resolution
+
+- Added `.agents/skills/ecosystem_audit/scripts/slow_improvements.py` and wired it into `measure_agent_loop.py`,
+  `ecosystem_audit.py`, `ecosystem_audit_aspects.py`, and `ecosystem_audit_report.py`.
+- Flags any active bean with `> 2` flow attempts and no large merged increment, and any tracked metric with `> 2`
+  improvement attempts across audit snapshots without large (`>= 50%` gap reduction) increments, in JSON
+  (`agent_loop.slow_improvement_flags`), Aspect 11 signals, Snapshot Metrics, and `## Slow Improvement Flags`.
+- Updated `.agents/invariants.yml` (`self-improvement-is-ambitious` -> `enforced`) with unit test coverage in
+  `tests/test_ecosystem_audit_slow_improvements.py`.

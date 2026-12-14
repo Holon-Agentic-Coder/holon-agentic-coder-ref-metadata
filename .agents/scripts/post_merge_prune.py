@@ -4,16 +4,13 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / ".agents" / "skills" / "clean_workspace" / "scripts"))
-
-import clean_workspace  # noqa: E402
-import harness_root_guard  # noqa: E402
-from harness_shell import git  # noqa: E402
-from post_merge_prune_intents import (  # noqa: E402
+import harness_bootstrap
+import clean_workspace
+import harness_root_guard
+from harness_shell import git
+from post_merge_prune_intents import (
     ATTEMPT_SUFFIX,
     FINISHED_PR_STATES,
     GITHUB_REMOTE,
@@ -37,6 +34,10 @@ from post_merge_prune_intents import (  # noqa: E402
     unmerged_calibrated_branches,
     worktrees,
 )
+from post_merge_prune_plans import handle_all
+from post_merge_prune_superseded import PruneContext, PruneOutcome, fetch_open_pulls
+
+ROOT = harness_bootstrap.ROOT
 
 __all__ = [
     "ATTEMPT_SUFFIX",
@@ -78,8 +79,10 @@ def delete_origin_branches(repo: Path | str, branches: list[str]) -> None:
 
 
 def prune_intent(repo: Path | str, intent: Intent, backup_dir: Path, preserved: Iterable[str] = ()) -> None:
-    if intent.superseded_attempt:
-        print(f"backed up {intent.prefix} to {backup(repo, intent, backup_dir)}")
+    if intent.superseded_attempt and (intent.local or intent.remote or intent.worktrees):
+        bundle = backup(repo, intent, backup_dir)
+        if bundle is not None:
+            print(f"backed up {intent.prefix} to {bundle}")
     for place in intent.worktrees:
         git(repo, "worktree", "remove", "--force", str(place), check=False)
     preserved_set = set(preserved)
@@ -127,6 +130,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="post_merge_prune.py")
     parser.add_argument("--repo", required=True, type=Path)
     parser.add_argument("--pr", dest="prs", type=int, action="append", required=True)
+    parser.add_argument("--supersedes", dest="supersedes", type=int, action="append", default=[])
+    parser.add_argument("--close-superseded", action="store_true")
     parser.add_argument("--gh-repo")
     parser.add_argument("--backup-dir", type=Path, default=DEFAULT_BACKUP_DIR)
     parser.add_argument("--dry-run", action="store_true")
@@ -134,8 +139,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--todo-recent-hours", type=float, default=clean_workspace.DEFAULT_TODO_RECENT_HOURS)
     parser.add_argument("--force-delete-calibrated", action="store_true")
     parser.add_argument("--no-sweep", action="store_true")
-    parser.add_argument("--supersedes", type=int, action="append", default=None)
-    parser.add_argument("--close-superseded", action="store_true")
     return parser
 
 
@@ -185,25 +188,6 @@ def clean_transients(
     return not any("could not remove" in line for line in report)
 
 
-@dataclass
-class _PruneContext:
-    args: argparse.Namespace
-    repo: Path
-    github: PullSource
-    open_heads: set[str]
-    processes: list[str]
-    repo_key: str
-
-
-@dataclass
-class _PruneOutcome:
-    failed: bool = False
-    targets: list[Intent] = field(default_factory=list)
-    preserved_by_prefix: dict[str, set[str]] = field(default_factory=dict)
-    pr_states: dict[tuple[str, str], str] = field(default_factory=dict)
-    cleared_slugs: set[str] = field(default_factory=set)
-
-
 def _workspace_refused(args: argparse.Namespace) -> bool:
     refusals = [
         harness_root_guard.real_workspace_refusal("post_merge_prune", label, path)
@@ -215,81 +199,7 @@ def _workspace_refused(args: argparse.Namespace) -> bool:
     return False
 
 
-def _print_dry_run(intent: Intent, preserved: set[str]) -> None:
-    kind = "earlier attempt" if intent.superseded_attempt else "merged intent"
-    for branch in sorted(preserved):
-        print(f"PRESERVED CALIBRATED: {branch} (calibration report not on origin/main)")
-    local_del = [b for b in intent.local if b not in preserved]
-    origin_del = [b for b in intent.remote if b not in preserved]
-    print(f"would delete {kind} {intent.prefix}: local={local_del} origin={origin_del}")
-    print(f"would remove worktrees {[str(place) for place in intent.worktrees]}")
-
-
-def _handle_intent(
-    context: _PruneContext, outcome: _PruneOutcome, number: int, intent: Intent, reason: str | None
-) -> None:
-    args, repo = context.args, context.repo
-    outcome.targets.append(intent)
-    preserved = set() if args.force_delete_calibrated else unmerged_calibrated_branches(repo, intent)
-    if preserved:
-        outcome.preserved_by_prefix[intent.prefix] = preserved
-    if reason:
-        print(f"REFUSED: {intent.prefix} (PR #{number}): {reason}")
-        outcome.failed = True
-    elif args.dry_run:
-        _print_dry_run(intent, preserved)
-    else:
-        prune_intent(repo, intent, args.backup_dir, preserved=preserved)
-
-
-def _pull_field(context: _PruneContext, number: int, field: str) -> str:
-    try:
-        return str(context.github.pull(number).get(field) or "")
-    except Exception:  # noqa: BLE001  # why: a superseded PR may be absent from the API entirely
-        return ""
-
-
-def _close_superseded(context: _PruneContext, number: int, superseded: list[int]) -> None:
-    for sup in superseded:
-        if _pull_field(context, sup, "state") != "OPEN":
-            continue
-        if context.args.dry_run:
-            print(f"would close superseded PR #{sup} (merged PR #{number})")
-            continue
-        context.github.close(sup, f"Superseded by merged PR #{number}")
-        print(f"CLOSED SUPERSEDED: #{sup} by #{number}")
-
-
-def _supersede_prefixes(context: _PruneContext, superseded: list[int]) -> list[str]:
-    prefixes: list[str] = []
-    for sup in superseded:
-        segment = intent_segment(_pull_field(context, sup, "headRefName"))
-        if segment:
-            prefixes.append(segment)
-    return prefixes
-
-
-def _handle_pr(context: _PruneContext, outcome: _PruneOutcome, number: int) -> None:
-    prefix, problem = merged_prefix(context.github, number)
-    if problem or prefix is None:
-        print(f"REFUSED: {problem}")
-        outcome.failed = True
-        return
-    body = _pull_field(context, number, "body")
-    superseded = sorted({*(context.args.supersedes or ()), *(int(match) for match in SUPERSEDES_MARK.findall(body))})
-    if superseded and context.args.close_superseded and _pull_field(context, number, "state") == "MERGED":
-        _close_superseded(context, number, superseded)
-        context.open_heads = context.github.open_head_refs()
-    intents = gather_intents(context.repo, prefix, _supersede_prefixes(context, superseded))
-    reasons = [refusal(context.repo, intent, context.open_heads, context.processes) for intent in intents]
-    if not any(reasons):
-        outcome.pr_states[(context.repo_key, str(number))] = context.github.pull(number)["state"]
-        outcome.cleared_slugs.update(intent.slug for intent in intents)
-    for intent, reason in zip(intents, reasons, strict=True):
-        _handle_intent(context, outcome, number, intent, reason)
-
-
-def _finish(context: _PruneContext, outcome: _PruneOutcome, transients_clean: bool) -> int:
+def _finish(context: PruneContext, outcome: PruneOutcome, transients_clean: bool) -> int:
     if context.args.dry_run:
         print(f"DRY RUN: {len(outcome.targets)} intent(s) matched; nothing deleted")
         return 1 if outcome.failed or not transients_clean else 0
@@ -320,13 +230,12 @@ def main(
     github = github or GhCli(args.gh_repo or gh_repo_of(repo))
     processes = clean_workspace._list_process_commands() if processes is None else processes
     git(repo, "fetch", "origin", "--prune", check=False)
-    open_heads = github.open_head_refs()
+    open_pulls = fetch_open_pulls(github)
     repo_key = (args.gh_repo or getattr(github, "gh_repo", None) or Path(repo).resolve().name).rsplit("/", 1)[-1]
-    context = _PruneContext(args, repo, github, open_heads, processes, repo_key)
-    outcome = _PruneOutcome()
-    for number in args.prs:
-        _handle_pr(context, outcome, number)
-    skip_reason = sweep_skip_reason(args, outcome.failed)
+    context = PruneContext(args, repo, github, open_pulls, processes, repo_key, prune_intent)
+    outcome = PruneOutcome()
+    handle_all(context, outcome)
+    skip_reason = sweep_skip_reason(args, outcome.sweep_blocked)
     transients_clean = clean_transients(args, outcome.pr_states, outcome.cleared_slugs, processes, skip_reason)
     return _finish(context, outcome, transients_clean)
 

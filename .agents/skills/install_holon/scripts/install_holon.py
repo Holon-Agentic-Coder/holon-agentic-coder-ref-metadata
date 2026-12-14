@@ -8,15 +8,14 @@ import secrets
 import shutil
 import subprocess
 import sys
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-
-import harness_lock  # noqa: E402
-import sync_main  # noqa: E402
-from harness_shell import run_echoed  # noqa: E402
+import harness_lock
+import image_build_guard
+import sync_main
+from harness_shell import run_echoed
 
 INSTALL_LOCK_NAME = "holon-install.lock"
 INSTALL_LOCK_SECONDS = 3600
@@ -144,52 +143,40 @@ def runner_image_lock(builds_holon_images: bool, dry_run: bool = False) -> Gener
         yield
 
 
-def build_holon_agentic_coder_images(repo_path: Path, no_cache: bool = False, dry_run: bool = False) -> None:
-    log_info("Building Docker images for holon-agentic-coder via Buildx Bake...")
-    build_script = repo_path / "apps" / "sandbox-executor" / "build_all_images.sh"
+def _run_build_script(repo_path: Path, rel_script: Path, label: str, no_cache: bool, dry_run: bool) -> None:
+    log_info(f"Building {label} Docker image(s) via Buildx Bake...")
+    build_script = repo_path / rel_script
     if not build_script.exists():
         log_error(f"Build script not found: {build_script}")
         sys.exit(1)
-
-    cmd = [str(build_script)]
-    if no_cache:
-        cmd.append("--no-cache")
+    cmd = [str(build_script), *(["--no-cache"] if no_cache else [])]
     run_echoed(cmd, cwd=repo_path, dry_run=dry_run, on_failure=log_error)
-    log_success("All holon-agentic-coder Docker images built and loaded.")
+    log_success(f"{label} Docker image(s) built and loaded.")
+
+
+def build_holon_agentic_coder_images(repo_path: Path, no_cache: bool = False, dry_run: bool = False) -> None:
+    _run_build_script(
+        repo_path, Path("apps/sandbox-executor/build_all_images.sh"), "holon-agentic-coder", no_cache, dry_run
+    )
 
 
 def build_holon_coherence_images(repo_path: Path, no_cache: bool = False, dry_run: bool = False) -> None:
-    log_info("Building Docker image for holon-coherence via Buildx Bake...")
-    build_script = repo_path / "build_image.sh"
-    if not build_script.exists():
-        log_error(f"Build script not found: {build_script}")
-        sys.exit(1)
+    _run_build_script(repo_path, Path("build_image.sh"), "holon-coherence", no_cache, dry_run)
 
-    cmd = [str(build_script)]
-    if no_cache:
-        cmd.append("--no-cache")
-    run_echoed(cmd, cwd=repo_path, dry_run=dry_run, on_failure=log_error)
-    log_success("holon-coherence Docker image built and loaded.")
+
+def _install_uv_tool(package_path: Path, name: str, editable: bool, dry_run: bool) -> None:
+    log_info(f"Installing {name} CLI from {package_path}...")
+    cmd = ["uv", "tool", "install", "--force", "--reinstall", *(["--editable"] if editable else []), str(package_path)]
+    run_echoed(cmd, dry_run=dry_run, on_failure=log_error)
+    log_success(f"{name} CLI installed successfully.")
 
 
 def install_holon_cli(package_path: Path, editable: bool = True, dry_run: bool = False) -> None:
-    log_info(f"Installing holon CLI from {package_path}...")
-    cmd = ["uv", "tool", "install", "--force", "--reinstall"]
-    if editable:
-        cmd.append("--editable")
-    cmd.append(str(package_path))
-    run_echoed(cmd, dry_run=dry_run, on_failure=log_error)
-    log_success("holon CLI installed successfully.")
+    _install_uv_tool(package_path, "holon", editable, dry_run)
 
 
 def install_holon_coherence_cli(package_path: Path, editable: bool = True, dry_run: bool = False) -> None:
-    log_info(f"Installing holon-coherence CLI from {package_path}...")
-    cmd = ["uv", "tool", "install", "--force", "--reinstall"]
-    if editable:
-        cmd.append("--editable")
-    cmd.append(str(package_path))
-    run_echoed(cmd, dry_run=dry_run, on_failure=log_error)
-    log_success("holon-coherence CLI installed successfully.")
+    _install_uv_tool(package_path, "holon-coherence", editable, dry_run)
 
 
 def verify_installation(dry_run: bool = False) -> None:
@@ -246,13 +233,45 @@ def _sync_sources(targets: _InstallTargets, dry_run: bool) -> None:
         sync_git_worktree(targets.coherence_repo, dry_run=dry_run)
 
 
-def _build_images(targets: _InstallTargets, no_cache: bool, dry_run: bool) -> None:
+def _build_repo_images(
+    repo_path: Path,
+    spec: image_build_guard.ImageSpec,
+    builder: Callable[[Path, bool, bool], None],
+    *,
+    no_cache: bool,
+    dry_run: bool,
+    force: bool,
+) -> None:
+    decision = image_build_guard.decide_image_build(repo_path, spec, force=force, no_cache=no_cache)
+    if not decision.should_build:
+        log_info(f"Skipping {spec.component} image build ({', '.join(spec.images)}): {decision.reason}.")
+        return
+    log_info(f"Building {spec.component} images: {decision.reason}.")
+    with build_worktree(repo_path, dry_run=dry_run) as build_path:
+        builder(build_path, no_cache, dry_run)
+    if not dry_run:
+        image_build_guard.record_built_images(spec, decision.target_commit)
+
+
+def _build_images(targets: _InstallTargets, no_cache: bool, dry_run: bool, force: bool = False) -> None:
     if targets.holon_repo_selected():
-        with build_worktree(targets.holon_repo, dry_run=dry_run) as build_path:
-            build_holon_agentic_coder_images(build_path, no_cache=no_cache, dry_run=dry_run)
+        _build_repo_images(
+            targets.holon_repo,
+            image_build_guard.HOLON_SPEC,
+            build_holon_agentic_coder_images,
+            no_cache=no_cache,
+            dry_run=dry_run,
+            force=force,
+        )
     if targets.coherence_repo_selected():
-        with build_worktree(targets.coherence_repo, dry_run=dry_run) as build_path:
-            build_holon_coherence_images(build_path, no_cache=no_cache, dry_run=dry_run)
+        _build_repo_images(
+            targets.coherence_repo,
+            image_build_guard.COHERENCE_SPEC,
+            build_holon_coherence_images,
+            no_cache=no_cache,
+            dry_run=dry_run,
+            force=force,
+        )
 
 
 def _install_tools(targets: _InstallTargets, editable: bool, dry_run: bool) -> None:
@@ -266,28 +285,34 @@ def _run_install_steps(args: argparse.Namespace, targets: _InstallTargets, edita
     if not args.no_sync:
         _sync_sources(targets, args.dry_run)
     if not args.skip_images:
-        _build_images(targets, args.no_cache, args.dry_run)
+        _build_images(targets, args.no_cache, args.dry_run, force=getattr(args, "force", False))
     if not args.skip_tools:
         _install_tools(targets, editable, args.dry_run)
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Build Docker images and install latest holon and holon-coherence CLIs via uv tool install."
     )
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--all", action="store_true", default=True, help="Build and install both components (default)")
+    group.add_argument("--all", action="store_true", help="Build and install both components (default)")
     group.add_argument("--holon-only", action="store_true", help="Build and install holon-agentic-coder only")
     group.add_argument("--coherence-only", action="store_true", help="Build and install holon-coherence only")
 
     parser.add_argument("--skip-images", action="store_true", help="Skip Docker image builds")
     parser.add_argument("--skip-tools", action="store_true", help="Skip uv tool install steps")
     parser.add_argument("--no-cache", action="store_true", help="Build Docker images without cache")
+    parser.add_argument(
+        "--force", action="store_true", help="Force Docker image rebuilds even when inputs are unchanged"
+    )
     parser.add_argument("--no-sync", action="store_true", help="Skip git fetch/pull")
     parser.add_argument("--non-editable", action="store_true", help="Install standard wheels instead of editable mode")
     parser.add_argument("--dry-run", action="store_true", help="Print actions without modifying state")
+    return parser
 
-    args = parser.parse_args()
+
+def main() -> None:
+    args = build_parser().parse_args()
 
     script_dir = Path(__file__).resolve().parent
     workspace_root = script_dir.parents[3]

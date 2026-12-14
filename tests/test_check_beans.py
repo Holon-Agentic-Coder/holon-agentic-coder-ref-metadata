@@ -1,25 +1,11 @@
-import importlib.util
 from datetime import UTC, datetime
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
-_scripts = Path(__file__).resolve().parents[1] / ".agents" / "scripts"
+import check_beans
+import timestamps as stamps
 
-
-def _load(name: str) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(name, _scripts / f"{name}.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-import sys  # noqa: E402
-
-sys.path.insert(0, str(_scripts))
-beans: Any = _load("check_beans")
-stamps = _load("timestamps")
+beans: Any = check_beans
 
 EVIDENCE_NOW = datetime(2026, 11, 26, 23, 7, 49, tzinfo=UTC)
 COMMIT_0550 = datetime(2026, 11, 26, 22, 54, 22, tzinfo=UTC)
@@ -35,10 +21,12 @@ def _bean(
     created: str = "2026-11-26T22:50:00Z",
     updated: str = "2026-11-26T22:50:00Z",
     extra: str = "",
+    title: str | None = None,
 ) -> tuple[Path, str]:
     name = f"holon-agentic-coder-ref-metadata-{number}--sample-bean.md"
+    resolved_title = title if title is not None else f"sample {number}"
     text = (
-        f"---\n# holon-agentic-coder-ref-metadata-{number}\ntitle: sample\nstatus: {status}\ntype: task\n"
+        f"---\n# holon-agentic-coder-ref-metadata-{number}\ntitle: {resolved_title}\nstatus: {status}\ntype: task\n"
         f"created_at: {created}\nupdated_at: {updated}\n{extra}---\n\nbody\n"
     )
     return Path(name), text
@@ -114,14 +102,48 @@ def test_new_beans_need_strict_utc_but_legacy_offsets_are_tolerated() -> None:
 def test_bean_status_name_id_and_required_fields() -> None:
     path, text = _bean(status="done")
     assert any("invalid status" in p for p in beans.check_bean(path, text, EVIDENCE_NOW, None))
-    path, text = _bean()
+    path, text = _bean(title="sample")
     assert any(
         "does not match" in p for p in beans.check_bean(path, text.replace("-0550\n", "-1lh8\n", 1), EVIDENCE_NOW, None)
     )
     assert any(
         "missing title" in p for p in beans.check_bean(path, text.replace("title: sample\n", ""), EVIDENCE_NOW, None)
     )
+    assert any(
+        "empty title" in p
+        for p in beans.check_bean(path, text.replace("title: sample", 'title: ""'), EVIDENCE_NOW, None)
+    )
+    assert any(
+        "unquoted" in p
+        for p in beans.check_bean(
+            path,
+            text.replace("created_at: 2026-11-26T22:50:00Z", 'created_at: "2026-11-26T22:50:00Z"'),
+            EVIDENCE_NOW,
+            None,
+        )
+    )
     assert beans.check_bean(Path("random.md"), text, EVIDENCE_NOW, None)
+
+
+def test_collection_flags_duplicate_active_title_and_allows_wrapped_titles() -> None:
+    one = _bean(number="0001", created="2026-10-01T00:00:00Z", updated="2026-10-01T00:00:00Z", title='"Same Title"')
+    wrapped = (
+        one[0].with_name("holon-agentic-coder-ref-metadata-0002--wrapped.md"),
+        one[1].replace("-0001", "-0002").replace('title: "Same Title"', 'title:\n  "Same Title"'),
+    )
+    closed = _bean(
+        number="0003",
+        status="completed",
+        created="2026-10-01T00:00:00Z",
+        updated="2026-10-01T00:00:00Z",
+        title='"Same Title"',
+    )
+    beans.KNOWN_GAPS, saved = set(), beans.KNOWN_GAPS
+    try:
+        problems = beans.check_collection(_entries(one, wrapped, closed), EVIDENCE_NOW)
+    finally:
+        beans.KNOWN_GAPS = saved
+    assert len(problems) == 1 and "duplicate active bean title 'Same Title'" in problems[0]
 
 
 def _entries(*parts: tuple[Path, str]) -> list[tuple[Path, str, None]]:

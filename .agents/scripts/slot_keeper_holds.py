@@ -3,10 +3,13 @@ from __future__ import annotations
 import fnmatch
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
+from harness_shell import git
+from launch_readiness_holders import _is_superseded_flow, finished, flow_holdings
+from launch_readiness_parked import disk_parked_for_repo, excluded_slugs_with_live
 from slot_keeper_queue import (
     CLOSED_BEAN_STATUSES,
     FLOW_SCRIPT_PATH,
@@ -15,8 +18,15 @@ from slot_keeper_queue import (
     Entry,
     Environment,
     Holder,
+    MergedPrHeads,
+    OpenPrFiles,
+    OpenPrHeads,
+    default_model,
     stamp,
 )
+
+GITHUB_ORIGIN_RE = re.compile(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$")
+FLOW_REF_RE = re.compile(r"^I-\d+-([^/]+?)(?:/|$)")
 
 
 def scope_of(intent_path: Path) -> list[str]:
@@ -114,7 +124,8 @@ def bean_status(root: Path, bean: str) -> str | None:
     return None
 
 
-def flow_argv(environment: Environment, entry: Entry) -> list[str]:
+def flow_argv(environment: Environment, entry: Entry, own_pr: int | None = None, model: str | None = None) -> list[str]:
+    resolved_model = model or environment.model or default_model(environment.agent)
     argv = [
         "uv",
         "run",
@@ -126,12 +137,12 @@ def flow_argv(environment: Environment, entry: Entry) -> list[str]:
         "--agent",
         environment.agent,
         "--model",
-        environment.model,
+        resolved_model,
         "--no-wait-on-overlap",
     ]
-    if entry.kind == "resume":
-        return [*argv, "--checkpoint", str(entry.checkpoint)]
-    return [*argv, "--bean", entry.bean]
+    argv = [*argv, "--checkpoint", str(entry.checkpoint)] if entry.kind == "resume" else [*argv, "--bean", entry.bean]
+    resolved_own = entry.own_pr if entry.own_pr is not None else own_pr
+    return [*argv, "--supersedes", str(resolved_own)] if resolved_own is not None else argv
 
 
 def flow_log_path(environment: Environment, entry: Entry) -> Path:
@@ -155,23 +166,136 @@ def live_holders(environment: Environment, keys: set[str]) -> list[Holder]:
     ]
 
 
-def pull_request_holders(pr_files: dict[int, list[str]], entry: Entry) -> list[Holder]:
-    return [Holder(f"pr:{number}", frozenset(files)) for number, files in pr_files.items() if number != entry.own_pr]
+def disk_parked_holders(
+    environment: Environment, entry: Entry, live_keys: set[str], pr_heads: OpenPrHeads, merged_heads: MergedPrHeads
+) -> tuple[list[Holder], str | None]:
+    excluded = excluded_slugs_with_live(environment.root, entry_slug(environment.root, entry), live_keys, slug_of)
+    found, chain_head = disk_parked_for_repo(
+        environment.root,
+        target_repo_name(entry.target_worktree),
+        excluded,
+        pr_heads,
+        merged_heads,
+        target_repo(entry, environment.root),
+        flow_holdings,
+        finished,
+        _is_superseded_flow,
+    )
+    return [Holder(f"disk-parked:{slug} ({src})", frozenset(files)) for slug, src, files in found], chain_head
 
 
-def repo_for_worktree(worktree: str) -> str:
-    parts = Path(worktree).parts
-    return f"Holon-Agentic-Coder/{parts[1]}" if len(parts) > 1 else ""
+def target_repo_name(target_worktree: str) -> str | None:
+    parts = Path(target_worktree).parts
+    if "apps" in parts:
+        idx = parts.index("apps")
+        if idx + 1 < len(parts):
+            return parts[idx + 1]
+    return None
 
 
-def pull_request_holders_repo(pr_files_by_repo: dict[str, dict[int, list[str]]], entry: Entry) -> list[Holder]:
-    # why: PR numbers repeat across repos, so a coh PR must never hold a HAC candidate on a shared relative path
-    repo = repo_for_worktree(entry.target_worktree)
-    return [
-        Holder(f"pr:{number}", frozenset(files))
-        for number, files in pr_files_by_repo.get(repo, {}).items()
-        if number != entry.own_pr
-    ]
+def target_repo(entry: Entry, root: Path | None = None) -> str | None:
+    if (name := target_repo_name(entry.target_worktree)) is not None:
+        return name
+    if root is None:
+        return None
+    worktree = Path(entry.target_worktree)
+    resolved = worktree if worktree.is_absolute() else root / worktree
+    if not resolved.is_dir():
+        return None
+    remote = git(resolved, "remote", "get-url", "origin")
+    match = GITHUB_ORIGIN_RE.search(remote.stdout.strip()) if remote.returncode == 0 else None
+    return match.group(1) if match else None
+
+
+def repo_matches(repo_key: str, target: str | None) -> bool:
+    if target is None:
+        return True
+    return repo_key == target or repo_key.rsplit("/", 1)[-1] == target.rsplit("/", 1)[-1]
+
+
+def _repo_pr_holders(prs: Mapping[int, Sequence[str]], excluded: set[int]) -> list[Holder]:
+    return [Holder(f"pr:{number}", frozenset(files)) for number, files in prs.items() if number not in excluded]
+
+
+def pull_request_holders(
+    pr_files: OpenPrFiles,
+    entry: Entry,
+    own_prs: Iterable[int] = (),
+    root: Path | None = None,
+) -> list[Holder]:
+    target = target_repo(entry, root)
+    excluded = set(own_prs) | ({entry.own_pr} if entry.own_pr is not None else set())
+    holders: list[Holder] = []
+    legacy: dict[int, Sequence[str]] = {}
+    for key, value in pr_files.items():
+        if isinstance(key, int) and not isinstance(value, Mapping):
+            legacy[key] = value
+        elif isinstance(key, tuple) and len(key) == 2 and not isinstance(value, Mapping):
+            if repo_matches(key[0], target) and key[1] not in excluded:
+                holders.append(Holder(f"pr:{key[1]}", frozenset(value)))
+        elif isinstance(key, str) and isinstance(value, Mapping) and repo_matches(key, target):
+            holders.extend(_repo_pr_holders(value, excluded))
+    if legacy:
+        holders.extend(_repo_pr_holders(legacy, excluded))
+    return holders
+
+
+def entry_slug(root: Path, entry: Entry) -> str:
+    intent = Path(entry.intent_path)
+    resolved = intent if intent.is_absolute() else root / intent
+    if resolved.is_file():
+        try:
+            return str(json.loads(resolved.read_text()).get("slug", resolved.stem))
+        except (OSError, ValueError):
+            return intent.stem.removeprefix("intent-")
+    return intent.stem.removeprefix("intent-")
+
+
+def branch_matches_slug(ref: str, slug: str) -> bool:
+    if not slug:
+        return False
+    match = FLOW_REF_RE.match(ref)
+    if match:
+        return match.group(1) == slug
+    return re.search(rf"(^|[-/]){re.escape(slug)}($|/)", ref) is not None
+
+
+def matching_own_prs(entry: Entry, slug: str, pr_heads: OpenPrHeads, root: Path) -> tuple[int, ...]:
+    target = target_repo(entry, root)
+    own: set[int] = {entry.own_pr} if entry.own_pr is not None else set()
+    for key, value in pr_heads.items():
+        if isinstance(key, tuple) and len(key) == 2 and isinstance(value, str):
+            if repo_matches(key[0], target) and branch_matches_slug(value, slug):
+                own.add(key[1])
+        elif isinstance(key, str) and isinstance(value, Mapping) and repo_matches(key, target):
+            own.update(number for number, head in value.items() if branch_matches_slug(head, slug))
+    return tuple(sorted(own))
+
+
+def origin_main_has_slug(root: Path, entry: Entry, slug: str) -> bool:
+    worktree = Path(entry.target_worktree)
+    resolved = worktree if worktree.is_absolute() else root / worktree
+    if not resolved.is_dir() or not slug:
+        return False
+    if git(resolved, "rev-parse", "--verify", "-q", "origin/main").returncode != 0:
+        return False
+    listed = git(resolved, "ls-tree", "--name-only", "origin/main", "intents/", "plans/")
+    if listed.returncode != 0:
+        return False
+    pattern = re.compile(rf"^(?:intents|plans)/I-\d+-{re.escape(slug)}(?:\.jsonl)?$")
+    return any(pattern.match(line.strip()) for line in listed.stdout.splitlines())
+
+
+def fulfilled_reason(root: Path, entry: Entry, merged_heads: MergedPrHeads) -> str | None:
+    status = bean_status(root, entry.bean)
+    if status in CLOSED_BEAN_STATUSES:
+        return f"fulfilled:bean-{status}"
+    slug = entry_slug(root, entry)
+    target = target_repo(entry, root)
+    for repo, heads in merged_heads.items():
+        if repo_matches(repo, target) and any(branch_matches_slug(head, slug) for head in heads):
+            return "fulfilled:merged-pr"
+    return "fulfilled:merged-pr" if origin_main_has_slug(root, entry, slug) else None
 
 
 def checkpoint_path(root: Path, entry: Entry) -> Path | None:
@@ -212,11 +336,9 @@ def hold_reason(
         return f"parked_quota:until:{stamp(resume_after)}"
     if len(live_keys) + launched_count >= environment.cap:
         return "cap"
-    blocker = open_blocker(environment.root, entry)
-    if blocker:
+    if blocker := open_blocker(environment.root, entry):
         return f"blocked_by:{blocker}"
-    failure = intent_failure(environment.root, entry)
-    if failure:
+    if failure := intent_failure(environment.root, entry):
         return failure
     overlap = first_overlap(flow_files(environment.root, Path(entry.intent_path)), [*reserved, *pr_holders])
     return f"overlap:{overlap[0]}:{overlap[1]}" if overlap else None

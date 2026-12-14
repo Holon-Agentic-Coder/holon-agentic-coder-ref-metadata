@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0658
 title: "gh prints an event-listen hint block on stdout, contaminating scripted reads"
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-01T10:35:33Z
-updated_at: 2026-12-01T12:47:36Z
+updated_at: 2026-12-13T17:13:09Z
 ---
 
 ## Notes
@@ -33,5 +33,14 @@ environment, and add a check that `gh pr view <n> --json state --jq .state` prin
   `event listen` hint (`GH_ACCESSIBLE_COLORS`, `GH_ACCESSIBLE_PROMPTER`, `GH_HOST`, `GH_PATH` only). Callers must keep
   `stderr` separate from `stdout` (or pass `2>/dev/null` when capturing PR bodies/JSON in shell), and harness checks
   should verify no script/skill captures combined `stderr` from `gh pr view`.
+- 2026-12-13T17:13:09Z: Completed: audited .agents/ scripts and skills for gh stderr merging, documented stderr
+  separation in rules.md, and added tests/test_gh_stderr_separation.py.
 
 ## Resolution
+
+- Audited all `.agents/` Python scripts and skill Markdown/shell files: zero `gh` callers merge `stderr` into `stdout`
+  (`stderr=subprocess.STDOUT` or `2>&1`).
+- Documented the `stderr` separation rule (`gh` emits the `event listen` hint block on `stderr` for open PRs) in
+  `.agents/rules.md`.
+- Added regression tests in `tests/test_gh_stderr_separation.py` enforcing that no `.agents/` script or skill merges
+  `stderr` into `stdout` on `gh` reads.

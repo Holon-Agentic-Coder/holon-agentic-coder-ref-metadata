@@ -58,3 +58,29 @@ class TestPrReviewLoopConvergenceAndDelegation:
         assert "Tier 2 (`PR Review Loop Orchestrator` Subagent -> Per-Pass Reviewer & Resolver Subagents)" in text
         assert 'Role: "#<N> - review loop orchestrator"' in text
         assert "Re-Entrancy Guard" in text
+
+    def test_runtime_agnostic_dispatch_recipes_cover_all_runtimes_without_regressing_agy(self) -> None:
+        subagents = " ".join((REPO_ROOT / ".agents" / "subagents.md").read_text(encoding="utf-8").split())
+        assert "## Dispatch Recipes (per runtime)" in subagents
+        for runtime in ("Antigravity (AGY)", "Claude Code", "Codex", "pi and any CLI-only agent"):
+            assert runtime in subagents
+        assert "pi -p --model <model> --provider <provider> --session-dir <session_dir>" in subagents
+        assert "timeout <budget_s>" in subagents
+        assert "serial dispatch only" in subagents
+        assert "Completion signal = process exit **plus** the on-disk report file" in subagents
+
+        loop_skill = " ".join(PR_REVIEW_LOOP_SKILL.read_text(encoding="utf-8").split())
+        assert "subagents.md Dispatch Recipes" in loop_skill
+        assert "pi -p --model <model> --provider <provider> --session-dir <session_dir>" in loop_skill
+
+        reviewer_skill = " ".join(PR_REVIEWER_SKILL.read_text(encoding="utf-8").split())
+        assert "subagents.md Dispatch Recipes" in reviewer_skill
+        assert "pi -p --model <model> --provider <provider> --session-dir <session_dir>" in reviewer_skill
+
+        local_runtime = " ".join(
+            (REPO_ROOT / ".agents" / "skills" / "pr_review_loop" / "LOCAL_RUNTIME.md")
+            .read_text(encoding="utf-8")
+            .split()
+        )
+        expected_pi = "timeout <budget_s> pi -p --model <model> --provider <provider> --session-dir <session_dir>"
+        assert expected_pi in local_runtime

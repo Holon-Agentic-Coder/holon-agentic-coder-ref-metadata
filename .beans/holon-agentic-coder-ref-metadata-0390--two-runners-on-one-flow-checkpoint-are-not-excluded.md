@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0390
 title: "Two runners can drive the same flow checkpoint at once; nothing locks a flow or a bean against a second launch"
-status: in-progress
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - holon-agentic-coder
   - concurrency
 created_at: 2026-11-23T15:20:54Z
-updated_at: 2026-12-09T14:42:29Z
+updated_at: 2026-12-13T16:53:49Z
 ---
 
 ## Problem
@@ -115,3 +115,27 @@ reason in its log.
 - still open: (1) the harness-side refusal in `run_holon_flow.py` and the atomic bean claim (exclusive-create claim
   file), which PR #351 does not touch; (2) a resume adopting a completed, pushed execution branch of a killed run
   instead of executing again. Stays `in-progress` until the maintainer decides whether these are scoped separately.
+
+## Resolution
+
+Delivered across HAC and harness:
+
+- **Engine per-slug/worktree run lock**: HAC
+  [PR #351](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/351) (`2f29d8c`) added
+  `sandbox_executor/flow/run_lock.py` (`acquire_flow_run_lock`, `hold_flow_run_lock`, `FlowRunLockHeld`) with exclusive
+  `fcntl.flock` on `<git-common-dir>/holon-flow-run-<slug>.lock`, holder PID reporting, dead-PID takeover, and child
+  reaping (`process_reaper.py`).
+- **Harness atomic claim and pre-log duplicate refusal**: `0423` added
+  `.agents/skills/holon_flow/scripts/flow_registry.py` (exclusive-create `O_CREAT | O_EXCL` claim files under
+  `.subagent/flows/<slug>.json` naming session, PID, runtime, bean, worktree, log path, and phase); `0396` added
+  `.agents/skills/holon_flow/scripts/flow_control.py` (`active_runner_refusal`), checking both
+  `.subagent/flows/<slug>.json` and `holon-flow-run-<slug>.lock` + live `holon.flow.run` containers. `run_holon_flow.py`
+  enforces `active_runner_refusal` in `main()` before opening `todo/flow-<slug>.log` (and in `run_flow()`
+  `preflight:active-runner`), exiting `2` without writing a stop/resume block into a live flow log, and reaps orphaned
+  dead-run containers via `flow_recovery.reap_orphaned_containers`. Claims are keyed per flow slug (recording `bean`) so
+  multi-slice beans can still run disjoint slices concurrently.
+- **Signal exit logging and execution branch adoption**: `run_holon_flow.py` (`on_signal_shutdown` + `flow_process.py`)
+  logs signal interruption, saves an interrupted checkpoint, and reaps containers (`0651`); HAC `execution_recovery.py`
+  (`_adopt_completed_execution`) and `stages/execute.py` adopt completed pushed execution branches on resume.
+- Verified with `uv run pytest tests/test_flow_control.py tests/test_flow_registry.py` (including
+  `test_0390_main_refuses_duplicate_active_runner_without_writing_flow_log`).

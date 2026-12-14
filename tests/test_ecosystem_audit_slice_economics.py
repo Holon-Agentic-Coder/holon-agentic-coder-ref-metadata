@@ -2,23 +2,14 @@ from __future__ import annotations
 
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
-
-ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS_DIR = ROOT / ".agents" / "skills" / "ecosystem_audit" / "scripts"
-FLOW_SCRIPTS_DIR = ROOT / ".agents" / "skills" / "holon_flow" / "scripts"
-for scripts in (SCRIPTS_DIR, FLOW_SCRIPTS_DIR):
-    if str(scripts) not in sys.path:
-        sys.path.insert(0, str(scripts))
-
-from ecosystem_audit_aspects import slice_economics_notes  # noqa: E402
-from flow_runs import record_flow_run  # noqa: E402
-from gh_pr_timeline import PrTimeline, fetch_pr_timelines, pr_timeline, timeline_metrics  # noqa: E402
-from measure_slice_economics import FlowRecord, entropy_risk_correlation, measure_slice_economics, size_band  # noqa: E402
+from ecosystem_audit_aspects import slice_economics_notes
+from flow_runs import record_flow_run
+from gh_pr_timeline import PrTimeline, fetch_pr_timelines, pr_timeline, timeline_metrics
+from measure_slice_economics import FlowRecord, entropy_risk_correlation, measure_slice_economics, size_band
 
 REPO_URL = "https://github.com/Org/holon-agentic-coder"
 
@@ -357,3 +348,104 @@ def test_the_wrapper_appends_one_run_row_per_attempt_with_its_resume_link(tmp_pa
     assert (first["attempt"], first["halt_kind"], first["resume_of"], first["reached_stage"]) == (1, "code", None, True)
     assert (second["attempt"], second["halt_kind"], second["resume_of"], second["pid"]) == (2, None, 1, 12)
     assert (first["start"], first["end"]) == ("2026-12-10T00:00:00Z", "2026-12-10T01:00:00Z")
+
+
+def test_measure_agent_loop_and_aspect_12_report_idle_slot_hours(tmp_path: Path) -> None:
+    from datetime import UTC, datetime
+
+    from ecosystem_audit_aspects import build_aspect_summary
+    from ecosystem_audit_report import render_markdown
+    from measure_agent_loop import measure_agent_loop
+    from measure_codebase import measure_codebase
+
+    repo = _target(tmp_path, [])
+    harness = _harness(tmp_path, [])
+    _flow_log(
+        harness,
+        "alpha",
+        [
+            "[2026-12-10T00:00:00Z] ===== LAUNCH run_holon_flow.py pid=1 todo/a.json =====",
+            "[2026-12-10T00:30:00Z] INFO: Released the host power assertion",
+        ],
+    )
+    sha = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=False
+    ).stdout
+    if not sha.strip():
+        (repo / "a.py").write_text("x = 1\n")
+        subprocess.run(["git", "-C", str(repo), "add", "a.py"], check=True)
+        subprocess.run(
+            ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "-m", "init"],
+            check=True,
+        )
+        sha = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        ).stdout
+    sha = sha.strip()
+    start = datetime(2026, 12, 10, 0, 0, tzinfo=UTC)
+
+    def offline(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 1, "", "offline")
+
+    without_harness = measure_agent_loop(repo, repo / ".git", sha, harness_root=None, gh_runner=offline)
+    assert without_harness["slot_utilisation"]["status"] == "NOT_MEASURED"
+    assert "idle_slot_hours" in without_harness["not_measured"]
+
+    measured = measure_agent_loop(
+        repo,
+        repo / ".git",
+        sha,
+        harness_root=harness,
+        window_since=start,
+        gh_runner=offline,
+    )
+    su = measured["slot_utilisation"]
+    assert su["status"] == "MEASURED"
+    assert su["slot_cap"] in (2, 8)
+    assert su["idle_slot_hours"] > 0
+    assert "idle_slot_hours" not in measured["not_measured"]
+
+    (harness / "todo" / "slot-keeper.log").write_text(
+        "2026-12-10T00:15:00Z live=1 cap=2 launched=- held=-\n", encoding="utf-8"
+    )
+    local_measured = measure_agent_loop(
+        repo,
+        repo / ".git",
+        sha,
+        harness_root=harness,
+        window_since=start,
+        gh_runner=offline,
+    )
+    assert local_measured["slot_utilisation"]["slot_cap"] == 2
+    hosted_measured = measure_agent_loop(
+        repo,
+        repo / ".git",
+        sha,
+        harness_root=harness,
+        window_since=start,
+        gh_runner=offline,
+        slot_cap=8,
+    )
+    assert hosted_measured["slot_utilisation"]["slot_cap"] == 8
+
+    repo_result: dict[str, Any] = {
+        "name": "holon-target",
+        "input_path": str(repo),
+        "ref": "HEAD",
+        "commit_sha": sha,
+        "codebase": measure_codebase(repo),
+        "agent_loop": measured,
+    }
+    aspects = build_aspect_summary(repo_result)
+    repo_result["aspects"] = aspects
+    assert "idle_slot_h=" in aspects[11]["signals"]
+    assert "idle_slot_h=NOT_MEASURED" not in aspects[11]["signals"]
+
+    markdown = render_markdown(
+        {
+            "generated_at": "2026-12-10T01:00:00Z",
+            "target_score": 9.5,
+            "repos": [repo_result],
+        }
+    )
+    assert "| Idle slot-hours (window) |" in markdown

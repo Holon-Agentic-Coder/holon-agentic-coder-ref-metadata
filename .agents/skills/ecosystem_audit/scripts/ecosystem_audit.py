@@ -7,24 +7,23 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-_SCRIPT_DIR = Path(__file__).resolve().parent
-if str(_SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(_SCRIPT_DIR))
-
-from ecosystem_audit_aspects import TARGET_SCORE, build_aspect_summary  # noqa: E402
-from ecosystem_audit_report import compare_snapshots, render_markdown, timestamped_report_filename  # noqa: E402
-from flow_log_signals import window_start  # noqa: E402
-from held_out_benchmark import (  # noqa: E402
+from ecosystem_audit_aspects import TARGET_SCORE, build_aspect_summary
+from ecosystem_audit_report import compare_snapshots, render_markdown, timestamped_report_filename
+from flow_log_signals import window_start
+from held_out_benchmark import (
     OPEN_TASK_FLOORS_RELATIVE_PATH,
     BenchmarkEntrypoint,
     load_open_task_floors,
     saturation_note,
     saturation_verdict,
 )
-from held_out_history import collect_history  # noqa: E402
-from measure_agent_loop import measure_agent_loop  # noqa: E402
-from measure_codebase import measure_codebase  # noqa: E402
-from worktree import RepoTarget, build_repo_target, discover_repos, temporary_worktree  # noqa: E402
+from held_out_history import collect_history
+from measure_agent_loop import measure_agent_loop
+from measure_codebase import measure_codebase
+from orchestrator_tokens import measure_orchestrator_tokens
+from slow_improvements import build_slow_improvement_flags, flag_slow_metrics, load_snapshots
+from verification_history import collect_verification_history
+from worktree import RepoTarget, build_repo_target, discover_repos, temporary_worktree
 
 
 def audit_target(
@@ -34,6 +33,8 @@ def audit_target(
     benchmark_entrypoint: BenchmarkEntrypoint | None = None,
     open_task_floor: dict[str, Any] | None = None,
     window_since: datetime | None = None,
+    slot_cap: int | None = None,
+    brain_dir: Path | None = None,
 ) -> dict[str, Any]:
     with temporary_worktree(target.git_dir, target.commit_sha) as wt:
         codebase = measure_codebase(wt)
@@ -45,6 +46,8 @@ def audit_target(
             harness_root=harness_root,
             benchmark_entrypoint=benchmark_entrypoint,
             window_since=window_since,
+            slot_cap=slot_cap,
+            brain_dir=brain_dir,
         )
     agent_loop["held_out_benchmark"].update(saturation_verdict(agent_loop["held_out_benchmark"], open_task_floor))
     repo_result: dict[str, Any] = {
@@ -95,6 +98,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--benchmark-entrypoint", action="append", default=[])
     parser.add_argument("--history-dir", type=Path, action="append", default=None)
     parser.add_argument("--open-task-floors", type=Path, default=None)
+    parser.add_argument("--slot-cap", "--cap", dest="slot_cap", type=int, default=None)
+    parser.add_argument("--brain-dir", type=Path, default=None)
     return parser
 
 
@@ -129,6 +134,16 @@ def _attach_comparisons(report: dict[str, Any], args: argparse.Namespace) -> Non
     history_dirs = args.history_dir or [d for d in (snapshot_dir, args.out_dir) if d is not None]
     if history_dirs:
         report["held_out_history"] = collect_history(history_dirs, report)
+        report["verification_history"] = collect_verification_history(history_dirs, report)
+        snapshots = load_snapshots(history_dirs, report)
+        for repo in report.get("repos", []):
+            metric_flags = flag_slow_metrics(snapshots, repo["name"])
+            existing = repo["agent_loop"].get("slow_improvement_flags") or {}
+            bean_flags = existing.get("flagged_beans") or []
+            repo["agent_loop"]["slow_improvement_flags"] = build_slow_improvement_flags(
+                bean_flags, metric_flags, measured=True
+            )
+            repo["aspects"] = build_aspect_summary(repo)
 
     if args.baseline is not None:
         baseline_data = json.loads(args.baseline.read_text(encoding="utf-8"))
@@ -199,9 +214,25 @@ def main(argv: list[str] | None = None) -> int:
             benchmark_entrypoint=benchmark_entrypoints.get(t.name),
             open_task_floor=open_task_floors.get(t.name),
             window_since=window_since,
+            slot_cap=args.slot_cap,
+            brain_dir=args.brain_dir,
         )
         for t in targets
     ]
+    merged_counts = [
+        pr_tl["window_prs"]
+        for repo in repo_results
+        if isinstance(
+            (pr_tl := (repo["agent_loop"].get("slice_economics") or {}).get("pr_timeline") or {}).get("window_prs"),
+            int,
+        )
+    ]
+    total_merged_prs = sum(merged_counts) if merged_counts else None
+    orchestrator_tokens = measure_orchestrator_tokens(
+        brain_dir=args.brain_dir,
+        window_since=window_since,
+        merged_prs=total_merged_prs,
+    )
 
     report: dict[str, Any] = {
         "schema_version": 1,
@@ -209,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         "audit_window": {"since": window_since.strftime("%Y-%m-%dT%H:%M:%SZ"), "source": window_source},
         "target_score": TARGET_SCORE,
         "target_enforced": False,
+        "orchestrator_tokens": orchestrator_tokens,
         "repos": repo_results,
     }
 

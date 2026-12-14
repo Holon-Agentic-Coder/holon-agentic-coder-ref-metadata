@@ -1,20 +1,16 @@
 import subprocess
-import sys
 import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
+import harness_lock
 import pytest
+import run_holon_flow
+import runner_image
 
 ROOT = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-import harness_lock  # noqa: E402
-import run_holon_flow  # noqa: E402
-import runner_image  # noqa: E402
 
 IMAGE_SHA = "a" * 40
 HOST_SHA = "b" * 40
