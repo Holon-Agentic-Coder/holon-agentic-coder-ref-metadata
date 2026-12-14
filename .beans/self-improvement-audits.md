@@ -5,6 +5,14 @@ first.
 
 ## Entries
 
+### 2026-12-14T04:45:17Z — Routine Audit (0-LLM)
+
+- **Trigger:** routine (`0-LLM` deterministic renderer).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-14T04-44-03Z.md](../docs/ecosystem-audit-report-2026-12-14T04-44-03Z.md) (HAC
+  8.91 (-0.25); COH 9.38 (+0.05); local-llm-eval 8.43 (new)).
+- **Threshold findings:** 0 filed, 0 deduplicated against open beans.
+
 ### 2026-12-13T21:45:48Z — Fifth-Merge Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
 - **Trigger:** fifth merge (`2026-12-13` UTC). Since the `2026-12-13T13:42:31Z` entry, HAC `#801`–`#804`, `#806`–`#808`

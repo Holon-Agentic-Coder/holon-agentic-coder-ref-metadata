@@ -9,7 +9,7 @@ tags:
   - hac
   - modularity
 created_at: 2026-12-05T11:50:47Z
-updated_at: 2026-12-13T23:58:30Z
+updated_at: 2026-12-14T03:22:57Z
 ---
 
 ## Notes
@@ -156,6 +156,15 @@ Split by responsibility, one module per flow, verbatim moves plus imports, as th
 - 2026-12-13T23:46:19Z: Flow hac-split-turns halted (PR #1044 on hold): diagnose the flow failure and resume from the
   checkpoint
 - 2026-12-13T23:58:30Z: PR #1044 merged (eeff911); closure unverified (Bean 0746 cannot close: 1 of 2 acceptance item(s)
+  have no merged PR in the coverage ledger:).
+- 2026-12-14T00:09:39Z: Flow hac-split-agent-runner halted (PR #852 on hold): diagnose the flow failure and resume from
+  the checkpoint
+- 2026-12-14T00:13:15Z: Flow hac-split-agent-runner halted (PR #852 on hold): diagnose the flow failure and resume from
+  the checkpoint
+- 2026-12-14T00:20:33Z: Flow hac-split-review-report-git halted: diagnose the flow failure and resume from the
+  checkpoint
+- 2026-12-14T01:48:39Z: Flow hac-split-entrypoint-review-loop completed (PR #1375, ready).
+- 2026-12-14T03:22:57Z: PR #1375 merged (75a90dd); closure unverified (Bean 0746 cannot close: 1 of 2 acceptance item(s)
   have no merged PR in the coverage ledger:).
 
 ## Acceptance
