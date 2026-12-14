@@ -115,6 +115,7 @@ __all__ = [
     "entry_slug",
     "fetch_merged_pr_heads",
     "fetch_open_pr_files",
+    "fetch_open_pr_files_by_repo",
     "fetch_open_pr_heads",
     "first_overlap",
     "flow_argv",
@@ -189,6 +190,10 @@ def _with_wake_resumes(
     return [*wake_entries, *active], wake_pids
 
 
+def _effective_pr_files(environment: Environment) -> OpenPrFiles:
+    return environment.open_pr_files_by_repo() if environment.open_pr_files_by_repo else environment.open_pr_files()
+
+
 def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult, list[Entry]]:
     live_keys = flow_registry.filter_active_flow_keys(
         environment.root / ".subagent",
@@ -197,7 +202,7 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
         exclude_released=True,
     )
     result = PassResult(stamp(environment.now()), len(live_keys), environment.cap)
-    pr_files = environment.open_pr_files()
+    pr_files = _effective_pr_files(environment)
     pr_heads = environment.open_pr_heads() if environment.open_pr_heads else {}
     merged_heads = environment.merged_pr_heads() if environment.merged_pr_heads else {}
     active: list[Entry] = []
@@ -269,6 +274,9 @@ def fetch_open_pr_files() -> dict[str, dict[int, list[str]]]:
     }
 
 
+fetch_open_pr_files_by_repo = fetch_open_pr_files
+
+
 def fetch_open_pr_heads() -> dict[str, dict[int, str]]:
     return {
         repo: {pr["number"]: str(pr.get("headRefName") or "") for pr in _gh_pr_list(repo, "open", "number,headRefName")}
@@ -321,6 +329,7 @@ def main(argv: list[str] | None = None) -> int:
         root=root,
         process_lines=list_process_lines,
         open_pr_files=fetch_open_pr_files,
+        open_pr_files_by_repo=fetch_open_pr_files_by_repo,
         launch=(lambda *_: None) if args.dry_run else launch_detached,
         now=utc_now,
         agent=args.agent,

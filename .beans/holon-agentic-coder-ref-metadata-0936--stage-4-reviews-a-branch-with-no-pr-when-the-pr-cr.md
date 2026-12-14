@@ -34,6 +34,9 @@ Found by the self-improvement audit of 2026-12-10T23:13:09Z (docs/ecosystem-audi
   before iteration 1; the broad except moves into loop_iteration._attempt_pr_create. Suite 15099 passed on ef7281bb0 and
   15031 passed with the patch on the PR #791 head, lint green. launch_readiness: no Refused, only overlap is PR #791 on
   tests/test_review_loop_ensemble.py, so launch after #791 merges. EV 38, P(clean) 0.85. Not launched.
+- 2026-12-13T11:23:57Z: PR #800 flow-complete (consensus 3/3, Stage 5 calibrated, CI green at cbf50200, non-draft,
+  CLEAN) and Ready-to-merge comment posted; as of 2026-12-13T11:45Z GitHub still reports state OPEN with no mergedAt -
+  post-merge waits on the actual merge (watcher armed)
 
 ## Acceptance
 

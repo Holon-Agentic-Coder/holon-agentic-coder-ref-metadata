@@ -72,6 +72,9 @@ class UnreachedGitHub:
     def open_head_refs(self) -> set[str]:
         raise AssertionError("open head refs must not be reached")
 
+    def close(self, number: int, comment: str) -> None:
+        raise AssertionError(f"close {number} must not be reached ({comment})")
+
 
 def test_post_merge_prune_refuses_the_default_real_harness_root(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]

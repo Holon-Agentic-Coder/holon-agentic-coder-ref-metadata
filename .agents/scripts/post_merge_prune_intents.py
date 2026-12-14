@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,6 +14,7 @@ from harness_shell import git
 
 INTENT_SEGMENT = re.compile(r"^I-(\d+)-([^/]+)$")
 ATTEMPT_SUFFIX = re.compile(r"-v\d+$")
+SUPERSEDES_MARK = re.compile(r"[Ss]upersedes #(\d+)")
 FINISHED_PR_STATES = {"MERGED", "CLOSED"}
 GITHUB_REMOTE = re.compile(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$")
 
@@ -92,6 +94,9 @@ class GhCli:
             check=True,
         )
 
+    def close(self, number: int, comment: str) -> None:
+        self.close_pull(number, comment)
+
 
 def git_lines(repo: Path | str, *args: str) -> list[str]:
     return [line for line in git(repo, *args, check=True).stdout.splitlines() if line.strip()]
@@ -146,15 +151,21 @@ def base_slug(slug: str) -> str:
     return ATTEMPT_SUFFIX.sub("", slug)
 
 
-def gather_intents(repo: Path | str, merged_prefix: str) -> list[Intent]:
+def intent_prefix_of_pull(github: PullSource, number: int) -> str | None:
+    head = str(github.pull(number).get("headRefName") or "")
+    return intent_segment(head)
+
+
+def gather_intents(repo: Path | str, merged_prefix: str, extra_prefixes: Sequence[str] = ()) -> list[Intent]:
     merged = INTENT_SEGMENT.match(merged_prefix.rstrip("/"))
     if merged is None:
         raise ValueError(f"{merged_prefix!r} is not a flow intent prefix")
     merged_ts, merged_slug = int(merged.group(1)), merged.group(2)
+    extra = frozenset(extra_prefixes)
     locals_, remotes = local_branches(repo), origin_branches(repo)
     intents: dict[str, Intent] = {}
     for branch in {*locals_, *remotes}:
-        intent = _related_intent(branch, merged_prefix, merged_ts, merged_slug)
+        intent = _related_intent(branch, merged_prefix, merged_ts, merged_slug, extra)
         if intent is not None:
             intents.setdefault(intent.prefix, intent)
     for intent in intents.values():
@@ -162,14 +173,19 @@ def gather_intents(repo: Path | str, merged_prefix: str) -> list[Intent]:
     return sorted(intents.values(), key=lambda intent: intent.timestamp)
 
 
-def _related_intent(branch: str, merged_prefix: str, merged_ts: int, merged_slug: str) -> Intent | None:
+def _related_intent(
+    branch: str, merged_prefix: str, merged_ts: int, merged_slug: str, extra_prefixes: frozenset[str] = frozenset()
+) -> Intent | None:
     prefix = intent_segment(branch)
     match = INTENT_SEGMENT.match(prefix.rstrip("/")) if prefix else None
     if prefix is None or match is None:
         return None
     timestamp, slug = int(match.group(1)), match.group(2)
     is_merged = prefix == merged_prefix
-    is_earlier_attempt = base_slug(slug) == base_slug(merged_slug) and timestamp < merged_ts
+    # why: a renamed -v2 attempt drops slug words, so an explicit supersedes marker names its intent prefix
+    is_earlier_attempt = (base_slug(slug) == base_slug(merged_slug) and timestamp < merged_ts) or (
+        prefix.rstrip("/") in extra_prefixes
+    )
     if not (is_merged or is_earlier_attempt):
         return None
     return Intent(prefix, timestamp, slug, not is_merged)
