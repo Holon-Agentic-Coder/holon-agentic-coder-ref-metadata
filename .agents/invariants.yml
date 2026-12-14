@@ -117,8 +117,9 @@ invariants:
   - id: "self-explaining-code"
     agents_rules:
       - "Self-explaining code (invariant)"
-    status: "enforced"
-    open_beans: []
+    status: "partial"
+    open_beans:
+      - "0153"
     runs_at:
       - "pre-commit"
       - "ci"

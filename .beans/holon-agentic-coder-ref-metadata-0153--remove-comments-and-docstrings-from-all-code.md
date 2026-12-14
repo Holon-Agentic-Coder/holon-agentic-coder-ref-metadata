@@ -3,7 +3,7 @@
 title:
   "Remove comments and docstrings from all code (Python, shell, JavaScript, build and CI files); make code
   self-documenting"
-status: completed
+status: in-progress
 type: task
 priority: normal
 tags:
@@ -13,7 +13,7 @@ tags:
   - holon-agentic-coder
   - holon-coherence
 created_at: 2026-10-25T07:42:56Z
-updated_at: 2026-12-14T08:15:06Z
+updated_at: 2026-12-14T08:21:52Z
 ---
 
 ## Problem
@@ -446,6 +446,9 @@ comment lines in code files against the self-explaining-code invariant: 1 explan
 Note (2026-11-26): PR #344 (bean 0506, `f37c1855`) added 14 docstring lines in its prune script
 (`scripts/prune_kb_single_flow_failures.py`) during its clean-up; the self-explaining sweep should remove them with the
 rest.
+
+- 2026-12-14T08:21:52Z: Reopened until final 2 acceptance criteria land via coh-shellcheck-js (Coherence CI shellcheck +
+  JS/HTML <script> check) and hac-self-explaining-js (HAC JS/HTML <script> check).
 
 ## Note (2026-11-27)
 
