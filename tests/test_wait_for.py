@@ -1,17 +1,10 @@
 import json
 import subprocess
-import sys
 from collections.abc import Iterable, Sequence
-from pathlib import Path
 from typing import Any
 
 import pytest
-
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import wait_for  # noqa: E402
+import wait_for
 
 REPO = "Holon-Agentic-Coder/holon-coherence"
 GhReply = subprocess.CompletedProcess[str] | BaseException

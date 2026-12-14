@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0215
 title: "Deterministic beans-to-GitHub-Issues importer and real-data dry run"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - migration
   - harness
 created_at: 2026-10-30T00:00:00Z
-updated_at: 2026-11-23T14:27:43Z
+updated_at: 2026-12-14T08:21:52Z
 ---
 
 ## Problem
@@ -56,3 +56,17 @@ so no blocker remains.
   (harness-only), 0 mapped dependencies (the only open edges point at this bean, which is not migrated), 0 sub-issues,
   40 bean references become `#N`, 158 references to unmigrated beans are reworded, 31 harness paths removed.
 - Open decisions for the maintainer: see the dry-run report and the reply that accompanied this bean.
+
+## Resolution
+
+Delivered and executed across the full corpus (GitHub issue
+[Holon-Agentic-Coder/holon-agentic-coder-ref-metadata#79](https://github.com/Holon-Agentic-Coder/holon-agentic-coder-ref-metadata/issues/79)):
+
+- **Deterministic Importer**: Implemented `.agents/scripts/beans_to_issues.py`, `beans_to_issues_parse.py`,
+  `beans_to_issues_plan.py`, and `beans_to_issues_report.py` covering field mapping (`title`, `body`, `type:`,
+  `priority:P0`-`P3`, tags, `blocked_by`/`blocking` dependencies, `parent` sub-issues, status), harness-path stripping,
+  two-pass `#N` cross-linking, real-data dry-run reporting, and idempotent mapping.
+- **Verification**: `uv run pytest tests/test_beans_to_issues.py` passes (`12 passed`).
+- **Real Import Executed**: All 952 beans migrated into GitHub Issues and
+  [Project #2](https://github.com/orgs/Holon-Agentic-Coder/projects/2/views/1), cross-linked, closed where
+  completed/scrapped, and persisted in `.agents/beans_to_issues_map.json` (`ca7b8cd`, `83fc5b5`).

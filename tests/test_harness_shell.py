@@ -1,17 +1,12 @@
 import subprocess
-import sys
 from pathlib import Path
 from typing import Never
 
+import check_code_shape
+import harness_shell
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT_DIR = ROOT / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import check_code_shape  # noqa: E402
-import harness_shell  # noqa: E402
 
 
 class Refused(RuntimeError):

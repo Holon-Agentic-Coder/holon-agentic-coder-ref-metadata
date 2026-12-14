@@ -1,25 +1,38 @@
 import json
-import sys
+import subprocess
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Never
 
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
+import pytest
+import slot_keeper
+import slot_keeper_queue
 
-import slot_keeper  # noqa: E402
-import slot_keeper_queue  # noqa: E402
+SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
 
 NOW = datetime(2026, 11, 27, 5, 0, 0, tzinfo=UTC)
 
 
+@pytest.fixture(autouse=True)
+def stub_model_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(slot_keeper_queue.flow_fallback, "probe_runner_tiers", lambda r, tier="top": None)
+
+
 class Harness:
-    def __init__(self, root: Path, live: Iterable[str] = (), pr_files: dict[int, list[str]] | None = None) -> None:
+    def __init__(
+        self,
+        root: Path,
+        live: Iterable[str] = (),
+        pr_files: slot_keeper_queue.OpenPrFiles | None = None,
+        pr_heads: slot_keeper_queue.OpenPrHeads | None = None,
+        merged_heads: slot_keeper_queue.MergedPrHeads | None = None,
+    ) -> None:
         self.root = root
         self.live = list(live)
-        self.pr_files = pr_files or {}
+        self.pr_files: slot_keeper_queue.OpenPrFiles = pr_files or {}
+        self.pr_heads: slot_keeper_queue.OpenPrHeads = pr_heads or {}
+        self.merged_heads: slot_keeper_queue.MergedPrHeads = merged_heads or {}
         self.launches: list[tuple[list[str], Path, Path]] = []
         self.environment = slot_keeper.Environment(
             root=root,
@@ -27,6 +40,8 @@ class Harness:
             open_pr_files=lambda: self.pr_files,
             launch=lambda argv, cwd, log: self.launches.append((argv, cwd, log)),
             now=lambda: NOW,
+            open_pr_heads=lambda: self.pr_heads,
+            merged_pr_heads=lambda: self.merged_heads,
         )
 
     def intent(self, name: str, scope: list[str]) -> str:
@@ -214,12 +229,48 @@ def test_new_launch_passes_bean_agent_and_model(tmp_path: Path) -> None:
     slot_keeper.run_pass(harness.environment, [harness.entry("0042", "n42", ["src/a.py"])])
     argv = harness.launches[0][0]
     assert slot_keeper.DEFAULT_AGENT == "antigravity-agent"
-    assert slot_keeper.DEFAULT_MODEL == "gemini-4-neon"
+    assert slot_keeper.default_model("antigravity-agent") == "gemini-4-neon"
     assert argv[:4] == ["uv", "run", "python", slot_keeper.FLOW_SCRIPT_PATH]
     assert argv[argv.index("--bean") + 1] == "0042"
     assert argv[argv.index("--agent") + 1] == "antigravity-agent"
     assert argv[argv.index("--model") + 1] == "gemini-4-neon"
     assert harness.launches[0][2] == tmp_path / "todo" / "flow-n42.log"
+
+
+def test_default_model_resolves_from_lowest_model_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        slot_keeper_queue.flow_fallback,
+        "probe_runner_tiers",
+        lambda r, tier="top": {"model": "claude-fable-5-2", "ladder": ["claude-fable-5-2"]},
+    )
+    assert slot_keeper_queue.default_model("claude-agent") == "claude-fable-5-2"
+
+
+def test_slot_keeper_main_resolves_tier_and_keeps_explicit_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[str | None] = []
+    monkeypatch.setattr(slot_keeper, "list_process_lines", list)
+    monkeypatch.setattr(slot_keeper, "fetch_open_pr_files", dict)
+    monkeypatch.setattr(slot_keeper, "fetch_open_pr_heads", dict)
+    monkeypatch.setattr(slot_keeper, "fetch_merged_pr_heads", dict)
+    monkeypatch.setattr(
+        slot_keeper_queue.flow_fallback,
+        "probe_runner_tiers",
+        lambda r, tier="top": {"model": f"{r}-{tier}", "ladder": []},
+    )
+
+    def fake_pass(env: slot_keeper.Environment, q: Path, log: Path, dry: bool) -> slot_keeper.PassResult:
+        seen.append(env.model)
+        return slot_keeper.PassResult("2026-12-13T00:00:00Z", 0, 8)
+
+    monkeypatch.setattr(slot_keeper, "pass_once", fake_pass)
+    assert slot_keeper.main(["--root", str(tmp_path), "--agent", "claude-agent", "--dry-run"]) == 0
+    assert (
+        slot_keeper.main(["--root", str(tmp_path), "--agent", "claude-agent", "--model", "explicit-m", "--dry-run"])
+        == 0
+    )
+    assert seen == ["claude-agent-top", "explicit-m"]
 
 
 def test_check_failures_are_held_with_a_reason(tmp_path: Path) -> None:
@@ -344,8 +395,436 @@ def test_main_check_heartbeat_exit_code(tmp_path: Path) -> None:
     assert slot_keeper.main(["--root", str(tmp_path), "--check-heartbeat"]) == 3
 
 
+def test_open_pr_files_are_scoped_by_target_repo(tmp_path: Path, monkeypatch: Any) -> None:
+    def fake_run(cmd: list[str], **_kwargs: Any) -> Any:
+        repo = cmd[cmd.index("--repo") + 1]
+        if repo.endswith("holon-coherence"):
+            payload = [
+                {
+                    "number": 185,
+                    "files": [{"path": ".github/workflows/test-hygiene.yml"}, {"path": ".github/workflows/ci.yml"}],
+                }
+            ]
+        else:
+            payload = [{"number": 185, "files": [{"path": "apps/sandbox-executor/src/a.py"}]}]
+
+        class Output:
+            returncode = 0
+            stdout = json.dumps(payload)
+            stderr = ""
+
+        return Output()
+
+    monkeypatch.setattr(slot_keeper.subprocess, "run", fake_run)
+    fetched = slot_keeper.fetch_open_pr_files()
+    assert fetched == {
+        "Holon-Agentic-Coder/holon-agentic-coder": {185: ["apps/sandbox-executor/src/a.py"]},
+        "Holon-Agentic-Coder/holon-coherence": {
+            185: [".github/workflows/test-hygiene.yml", ".github/workflows/ci.yml"]
+        },
+    }
+
+    harness = Harness(tmp_path, pr_files=fetched)
+    hac_ok = harness.entry("0933", "hac-ty", [".github/workflows/test-hygiene.yml"])
+    hac_blocked = harness.entry("0934", "hac-a", ["apps/sandbox-executor/src/a.py"])
+    coh_ok = harness.entry(
+        "0936",
+        "coh-free",
+        ["apps/sandbox-executor/src/a.py"],
+        target_worktree="apps/holon-coherence/main",
+    )
+    coh_blocked = harness.entry(
+        "0935",
+        "coh-hygiene",
+        [".github/workflows/ci.yml"],
+        target_worktree="apps/holon-coherence/main",
+    )
+    result, _ = slot_keeper.run_pass(harness.environment, [hac_ok, hac_blocked, coh_ok, coh_blocked])
+    assert result.launched == ["0933", "0936"]
+    assert result.held == [
+        ("0934", "overlap:apps/sandbox-executor/src/a.py:pr:185"),
+        ("0935", "overlap:.github/workflows/ci.yml:pr:185"),
+    ]
+
+
+def test_tuple_keyed_open_pr_files_do_not_collide_across_repos(tmp_path: Path) -> None:
+    pr_files: slot_keeper_queue.OpenPrFiles = {
+        ("Holon-Agentic-Coder/holon-agentic-coder", 185): ["shared/path.py"],
+        ("Holon-Agentic-Coder/holon-coherence", 185): ["shared/path.py", "coh/only.py"],
+    }
+    harness = Harness(tmp_path, pr_files=pr_files)
+    hac_entry = harness.entry("0950", "hac-other", ["coh/only.py"])
+    coh_entry = harness.entry("0951", "coh-same", ["shared/path.py"], target_worktree="apps/holon-coherence/main")
+    result, _ = slot_keeper.run_pass(harness.environment, [hac_entry, coh_entry])
+    assert result.launched == ["0950"]
+    assert result.held == [("0951", "overlap:shared/path.py:pr:185")]
+
+
+def test_fulfilled_entries_are_skipped_and_dropped_from_queue(tmp_path: Path) -> None:
+    beans_dir = tmp_path / ".beans"
+    beans_dir.mkdir()
+    (beans_dir / "x-0920-done.md").write_text("---\nstatus: completed\n---\n")
+    (beans_dir / "x-0921-gone.md").write_text("---\nstatus: scrapped\n---\n")
+    (beans_dir / "x-0928-open.md").write_text("---\nstatus: in-progress\n---\n")
+    (beans_dir / "x-0933-v2.md").write_text("---\nstatus: todo\n---\n")
+
+    harness = Harness(
+        tmp_path,
+        merged_heads={"Holon-Agentic-Coder/holon-agentic-coder": ["I-1796944528-hac-merged-slug/P-1-MOD/_"]},
+    )
+    (tmp_path / "todo").mkdir(exist_ok=True)
+    (tmp_path / "todo" / "cp-done.json").write_text("{}")
+    done_resume = harness.entry("0920", "done-slug", ["src/shared.py"], kind="resume", checkpoint="todo/cp-done.json")
+    scrapped = harness.entry("0921", "scrapped-slug", ["src/b.py"])
+    merged_pr = harness.entry("0928", "hac-merged-slug", ["src/shared.py"])
+    live_v2 = harness.entry("0933", "hac-merged-slug-v2", ["src/shared.py"])
+    queue = tmp_path / "todo" / "slot-queue.json"
+    log = tmp_path / "todo" / "slot-keeper.log"
+    slot_keeper.write_queue(queue, [done_resume, scrapped, merged_pr, live_v2])
+
+    result = slot_keeper.pass_once(harness.environment, queue, log)
+    assert result.launched == ["0933"]
+    assert result.held == []
+    assert result.dropped == [
+        ("0920", "fulfilled:bean-completed"),
+        ("0921", "fulfilled:bean-scrapped"),
+        ("0928", "fulfilled:merged-pr"),
+    ]
+    assert slot_keeper.read_queue(queue) == []
+    assert "dropped=0920:fulfilled:bean-completed" in log.read_text()
+
+
+def test_fulfilled_entry_on_local_origin_main_is_dropped(tmp_path: Path) -> None:
+    wt = tmp_path / "apps" / "holon-coherence" / "main"
+    wt.mkdir(parents=True)
+    for args in (
+        ["git", "-C", str(wt), "init", "-q"],
+        ["git", "-C", str(wt), "config", "user.email", "test@example.com"],
+        ["git", "-C", str(wt), "config", "user.name", "Test"],
+    ):
+        subprocess.run(args, check=True)
+    plan_dir = wt / "plans" / "I-1796944528-coh-already-landed"
+    plan_dir.mkdir(parents=True)
+    (plan_dir / "P-1.md").write_text("# Plan\n")
+    subprocess.run(["git", "-C", str(wt), "add", "plans"], check=True)
+    subprocess.run(["git", "-C", str(wt), "commit", "-q", "-m", "landed"], check=True)
+    subprocess.run(["git", "-C", str(wt), "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+
+    harness = Harness(tmp_path)
+    landed = harness.entry("0940", "coh-already-landed", ["src/a.py"], target_worktree="apps/holon-coherence/main")
+    pending = harness.entry("0941", "coh-already-landed-v2", ["src/b.py"], target_worktree="apps/holon-coherence/main")
+    result, remaining = slot_keeper.run_pass(harness.environment, [landed, pending])
+    assert result.dropped == [("0940", "fulfilled:merged-pr")]
+    assert result.launched == ["0941"]
+    assert remaining == []
+
+
+def test_own_pr_is_auto_detected_by_slug_and_avoids_self_overlap(tmp_path: Path) -> None:
+    harness = Harness(
+        tmp_path,
+        pr_files={
+            "Holon-Agentic-Coder/holon-agentic-coder": {
+                796: ["src/target.py"],
+                797: ["src/other.py"],
+                798: ["src/target.py"],
+            },
+            "Holon-Agentic-Coder/holon-coherence": {
+                796: ["src/target.py"],
+            },
+        },
+        pr_heads={
+            "Holon-Agentic-Coder/holon-agentic-coder": {
+                796: "I-1796944528-hac-my-feature/P-1-MOD/_",
+                797: "I-1796944528-hac-my-feature-v2/P-1-MOD/_",
+                798: "I-1796944528-unrelated/P-1-MOD/_",
+            },
+            "Holon-Agentic-Coder/holon-coherence": {
+                796: "I-1796944528-hac-my-feature/P-1-MOD/_",
+            },
+        },
+    )
+    own_without_field = harness.entry("0931", "hac-my-feature", ["src/target.py"])
+    result, _ = slot_keeper.run_pass(harness.environment, [own_without_field])
+    assert result.held == [("0931", "overlap:src/target.py:pr:798")]
+
+    harness.pr_files = {
+        "Holon-Agentic-Coder/holon-agentic-coder": {
+            796: ["src/target.py"],
+            797: ["src/other.py"],
+        }
+    }
+    result, _ = slot_keeper.run_pass(harness.environment, [own_without_field])
+    assert result.held == []
+    assert result.launched == ["0931"]
+    argv = harness.launches[0][0]
+    assert argv[argv.index("--supersedes") + 1] == "796"
+
+
 def test_script_has_no_docstrings_or_explanatory_comments() -> None:
-    source = (SCRIPT_DIR / "slot_keeper.py").read_text().splitlines()
-    comments = [line for line in source[1:] if line.strip().startswith("#") and not line.strip().startswith("# why:")]
-    assert comments == []
-    assert '"""' not in "\n".join(source)
+    for name in ("slot_keeper.py", "slot_keeper_holds.py", "slot_keeper_queue.py", "slot_keeper_wake.py"):
+        source = (SCRIPT_DIR / name).read_text().splitlines()
+        comments = [
+            line for line in source[1:] if line.strip().startswith("#") and not line.strip().startswith("# why:")
+        ]
+        assert comments == []
+        assert '"""' not in "\n".join(source)
+
+
+def test_0628_slot_keeper_blocks_on_disk_parked_touch_set_outside_queue(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(tmp_path)
+    parked = tmp_path / "apps" / "holon-agentic-coder" / "flow-parked-0216"
+    (parked / ".git").mkdir(parents=True)
+    plan_dir = parked / "plans" / "I-100-parked-0216"
+    plan_dir.mkdir(parents=True)
+    (plan_dir / "P-200-CLA.md").write_text("# Plan\n\n## Touch Set\n\n- `src/flow/stages/plan.py`\n")
+    cp_dir = parked / ".holon" / "flow"
+    cp_dir.mkdir(parents=True)
+    (cp_dir / "checkpoint-parked-0216.json").write_text(
+        json.dumps(
+            {
+                "intent_slug": "parked-0216",
+                "status": "parked",
+                "admission": {
+                    "state": "blocked",
+                    "blocked_since": "2026-11-26T21:23:42Z",
+                    "blocked_by": [{"kind": "pull_request", "number": 400}],
+                },
+            }
+        )
+    )
+
+    candidate = harness.entry("0610", "s2-in-scope", ["src/flow/stages/plan.py"])
+    result, remaining = slot_keeper.run_pass(harness.environment, [candidate])
+    assert result.launched == []
+    assert [entry.bean for entry in remaining] == ["0610"]
+    assert len(result.held) == 1
+    bean_id, reason = result.held[0]
+    assert bean_id == "0610"
+    assert "src/flow/stages/plan.py:disk-parked:parked-0216" in reason
+    assert "Oldest unblocked chain head: flow parked-0216" in reason
+    assert "Oldest unblocked chain head: flow parked-0216" in capsys.readouterr().err
+
+
+def test_0862_slot_keeper_resumes_stale_dead_flow_after_wake_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import slot_keeper_wake
+
+    harness = Harness(tmp_path)
+    intent_rel = harness.intent("0862-sleep", ["src/sleep.py"])
+    wt = tmp_path / "apps" / "holon-agentic-coder" / "flow-0862-sleep"
+    (wt / ".git").mkdir(parents=True)
+    (wt / ".git" / "holon-flow-run-0862-sleep.lock").write_text(
+        json.dumps({"pid": 999998, "slug": "0862-sleep", "run_id": "r1"}), encoding="utf-8"
+    )
+    chk = wt / ".holon" / "flow" / "checkpoint-0862-sleep.json"
+    chk.parent.mkdir(parents=True)
+    chk.write_text(json.dumps({"current_stage": "execute", "completed_stages": ["intent", "plan"]}), encoding="utf-8")
+
+    state_dir = tmp_path / ".subagent"
+    state_dir.mkdir()
+    state_file = state_dir / "flow_0862-sleep_state.json"
+    state_file.write_text(
+        json.dumps(
+            {
+                "slug": "0862-sleep",
+                "status": "running",
+                "exit_code": None,
+                "pid": 999999,
+                "heartbeat_at": slot_keeper.stamp(NOW - timedelta(minutes=10)),
+                "worktree": str(wt),
+                "intent_path": intent_rel,
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(slot_keeper_wake.flow_recovery, "is_pid_dead", lambda pid: pid >= 999998)
+
+    first, _ = slot_keeper.run_pass(harness.environment, [])
+    assert first.launched == ["0862"]
+    argv = harness.launches[0][0]
+    assert "--checkpoint" in argv
+    assert argv[argv.index("--checkpoint") + 1].endswith("checkpoint-0862-sleep.json")
+
+    harness.launches.clear()
+    second, _ = slot_keeper.run_pass(harness.environment, [])
+    assert second.launched == []
+    assert harness.launches == []
+
+
+def test_0523_slot_keeper_auto_resumes_parked_flow_when_blocker_merges(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import slot_keeper_wake
+
+    harness = Harness(
+        tmp_path,
+        pr_files={"Holon-Agentic-Coder/holon-agentic-coder": {400: ["src/other.py"]}},
+        pr_heads={"Holon-Agentic-Coder/holon-agentic-coder": {400: "I-100-blocker/P-1/_"}},
+    )
+    intent_rel = harness.intent("0523-parked", ["src/p.py"])
+    wt = tmp_path / "apps" / "holon-agentic-coder" / "flow-0523-parked"
+    (wt / ".git").mkdir(parents=True)
+    chk = wt / ".holon" / "flow" / "checkpoint-0523-parked.json"
+    chk.parent.mkdir(parents=True)
+    chk.write_text(
+        json.dumps(
+            {
+                "current_stage": "execute",
+                "completed_stages": ["intent", "plan"],
+                "admission": {"state": "blocked", "blocked_by": [{"kind": "pull_request", "number": 400}]},
+            }
+        ),
+        encoding="utf-8",
+    )
+    state_dir = tmp_path / ".subagent"
+    state_dir.mkdir()
+    state_file = state_dir / "flow_0523-parked_state.json"
+    state_file.write_text(
+        json.dumps(
+            {
+                "slug": "0523-parked",
+                "status": "parked",
+                "exit_code": 1,
+                "pid": 888888,
+                "blocking_prs": [400],
+                "blocking_flows": [],
+                "worktree": str(wt),
+                "intent_path": intent_rel,
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(slot_keeper_wake.flow_recovery, "is_pid_dead", lambda _pid: True)
+
+    while_blocked, _ = slot_keeper.run_pass(harness.environment, [])
+    assert while_blocked.launched == []
+    assert harness.launches == []
+
+    harness.pr_files = {"Holon-Agentic-Coder/holon-agentic-coder": {}}
+    harness.pr_heads = {"Holon-Agentic-Coder/holon-agentic-coder": {}}
+    unblocked, _ = slot_keeper.run_pass(harness.environment, [])
+    assert unblocked.launched == ["0523"]
+    argv = harness.launches[0][0]
+    assert argv[argv.index("--checkpoint") + 1].endswith("checkpoint-0523-parked.json")
+    assert "--no-wait-on-overlap" in argv
+
+    harness.launches.clear()
+    repeat, _ = slot_keeper.run_pass(harness.environment, [])
+    assert repeat.launched == []
+
+
+def test_0480_slot_keeper_resumes_parked_outage_after_cooldown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import slot_keeper_wake
+
+    harness = Harness(tmp_path)
+    intent_rel = harness.intent("0480-outage", ["src/o.py"])
+    wt = tmp_path / "apps" / "holon-agentic-coder" / "flow-0480-outage"
+    (wt / ".git").mkdir(parents=True)
+    chk = wt / ".holon" / "flow" / "checkpoint-0480-outage.json"
+    chk.parent.mkdir(parents=True)
+    chk.write_text(json.dumps({"current_stage": "execute", "completed_stages": ["intent", "plan"]}), encoding="utf-8")
+    state_dir = tmp_path / ".subagent"
+    state_dir.mkdir()
+    state_file = state_dir / "flow_0480-outage_state.json"
+    state_file.write_text(
+        json.dumps(
+            {
+                "slug": "0480-outage",
+                "status": "parked_outage",
+                "exit_code": 4,
+                "pid": 777777,
+                "parked_at": slot_keeper.stamp(NOW - timedelta(minutes=2)),
+                "worktree": str(wt),
+                "intent_path": intent_rel,
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(slot_keeper_wake.flow_recovery, "is_pid_dead", lambda _pid: True)
+
+    too_soon, _ = slot_keeper.run_pass(harness.environment, [])
+    assert too_soon.launched == []
+
+    state_file.write_text(
+        json.dumps(
+            {
+                "slug": "0480-outage",
+                "status": "parked_outage",
+                "exit_code": 4,
+                "pid": 777777,
+                "parked_at": slot_keeper.stamp(NOW - timedelta(minutes=10)),
+                "worktree": str(wt),
+                "intent_path": intent_rel,
+            }
+        ),
+        encoding="utf-8",
+    )
+    ready, _ = slot_keeper.run_pass(harness.environment, [])
+    assert ready.launched == ["0480"]
+    assert "--checkpoint" in harness.launches[0][0]
+
+
+def test_0523_parked_flows_on_blocker_queries_states_and_checkpoints(tmp_path: Path) -> None:
+    import launch_readiness_parked
+
+    state_dir = tmp_path / ".subagent"
+    state_dir.mkdir()
+    (state_dir / "flow_alpha_state.json").write_text(
+        json.dumps({"slug": "alpha", "status": "parked", "blocking_prs": [681], "blocking_flows": []}),
+        encoding="utf-8",
+    )
+    (state_dir / "flow_beta_state.json").write_text(
+        json.dumps({"slug": "beta", "status": "parked_outage", "next_action": "TLS outage"}),
+        encoding="utf-8",
+    )
+    cp = tmp_path / "apps" / "holon-agentic-coder" / "flow-gamma" / ".holon" / "flow" / "checkpoint-gamma.json"
+    cp.parent.mkdir(parents=True)
+    cp.write_text(
+        json.dumps({"status": "parked", "admission": {"state": "blocked", "blocked_by": [{"number": 681}]}}),
+        encoding="utf-8",
+    )
+    by_pr = launch_readiness_parked.parked_flows_on_blocker(tmp_path, "#681")
+    assert [row["slug"] for row in by_pr] == ["alpha", "gamma"]
+    by_cause = launch_readiness_parked.parked_flows_on_blocker(tmp_path, "tls")
+    assert [row["slug"] for row in by_cause] == ["beta"]
+
+
+def test_slot_keeper_wake_reads_legacy_run_record_heartbeat_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import slot_keeper_wake
+
+    harness = Harness(tmp_path)
+    intent_rel = harness.intent("0862-legacy", ["src/legacy.py"])
+    wt = tmp_path / "apps" / "holon-agentic-coder" / "flow-0862-legacy"
+    (wt / ".git").mkdir(parents=True)
+    chk = wt / ".holon" / "flow" / "checkpoint-0862-legacy.json"
+    chk.parent.mkdir(parents=True)
+    chk.write_text(json.dumps({"current_stage": "execute", "completed_stages": ["intent", "plan"]}), encoding="utf-8")
+    legacy_run = slot_keeper_wake.flow_recovery.legacy_run_record_path(wt, "0862-legacy")
+    legacy_run.write_text(
+        json.dumps({"heartbeat_at": slot_keeper.stamp(NOW - timedelta(minutes=10))}),
+        encoding="utf-8",
+    )
+
+    state_dir = tmp_path / ".subagent"
+    state_dir.mkdir()
+    (state_dir / "flow_0862-legacy_state.json").write_text(
+        json.dumps(
+            {
+                "slug": "0862-legacy",
+                "status": "running",
+                "exit_code": None,
+                "pid": 999999,
+                "worktree": str(wt),
+                "intent_path": intent_rel,
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(slot_keeper_wake.flow_recovery, "is_pid_dead", lambda pid: pid >= 999998)
+    first, _ = slot_keeper.run_pass(harness.environment, [])
+    assert first.launched == ["0862"]

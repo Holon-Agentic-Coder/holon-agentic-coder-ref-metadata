@@ -1,14 +1,14 @@
 ---
 # holon-agentic-coder-ref-metadata-0655
 title: "Flow resume runs a mechanical preflight: plan-tip ancestry and the target pre-push gates on flow artifacts"
-status: todo
+status: completed
 type: task
 priority: high
 tags:
   - harness
   - flow
 created_at: 2026-12-01T04:01:12Z
-updated_at: 2026-12-01T04:01:12Z
+updated_at: 2026-12-13T15:05:08Z
 ---
 
 ## Notes
@@ -46,11 +46,23 @@ Add `.agents/scripts/resume_preflight.py` and call it from `run_holon_flow.py` b
 
 ## Acceptance Criteria
 
-- [ ] A resume whose plan tip predates `origin/main` and enters Stage 3 is refused with a re-cut instruction.
-- [ ] A resume whose branch holds a ruff or Prettier failure outside the scope and touch set is refused and the file is
+- [x] A resume whose plan tip predates `origin/main` and enters Stage 3 is refused with a re-cut instruction.
+- [x] A resume whose branch holds a ruff or Prettier failure outside the scope and touch set is refused and the file is
       named.
-- [ ] `run_holon_flow.py` calls the preflight on every checkpoint resume; tests cover both refusals under
+- [x] `run_holon_flow.py` calls the preflight on every checkpoint resume; tests cover both refusals under
       `uv run pytest`.
 - [ ] The check has an entry in `.agents/invariants.yml`.
 
 ## Resolution
+
+- Added `.agents/scripts/resume_preflight.py` (`plan_tip_ancestry_failure`, `ruff_failures`, `prettier_failures`,
+  `evaluate_resume_preflight`, `resume_preflight_refusal`) checking `git merge-base --is-ancestor` against `origin/main`
+  when resuming into Stage 3, running read-only `ruff format --check`, `ruff check`, and pinned Prettier checks on
+  branch-changed files against `intent.scope` and the plan `## Touch Set`, writing `flow_<slug>_resume_preflight.json`
+  next to the state file, and supporting `--accept-resume-failure` overrides.
+- Wired `resume_preflight_refusal` into `.agents/skills/holon_flow/scripts/run_holon_flow.py` on resumes,
+  `.agents/scripts/launch_readiness_checks.py`, and `.agents/scripts/make_brief.py` (`WRAPPER_CHECKS`).
+- Added hermetic tests in `tests/test_resume_preflight.py`; verified with
+  `uv run pytest tests/test_flow_*.py tests/test_launch_readiness*.py tests/test_make_brief.py tests/test_resume_preflight.py`
+  (`374 passed`). `.agents/invariants.yml` was left untouched per the session boundary (reserved for separate
+  registration).

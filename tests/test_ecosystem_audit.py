@@ -5,23 +5,19 @@ import io
 import json
 import re
 import subprocess
-import sys
 import tokenize
 from pathlib import Path
 
+import ast_metrics
+import ecosystem_audit
+import measure_agent_loop
+import measure_codebase
 import pytest
+import worktree
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILL_DIR = ROOT / ".agents" / "skills" / "ecosystem_audit"
 SCRIPTS_DIR = SKILL_DIR / "scripts"
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
-
-import ast_metrics  # noqa: E402
-import ecosystem_audit  # noqa: E402
-import measure_agent_loop  # noqa: E402
-import measure_codebase  # noqa: E402
-import worktree  # noqa: E402
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -630,13 +626,16 @@ def test_ecosystem_audit_scripts_are_self_explaining() -> None:
 
 
 def test_typecheckers_ignore_mypy_cache_paths_and_detect_real_configuration(tmp_path: Path) -> None:
-    clean_task = '[tool.poe.tasks]\nclean = "find . -name .mypy_cache -o -name .pyright_cache | xargs rm -rf"\n'
+    clean_task = (
+        "[tool.poe.tasks]\n"
+        'clean = "find . -name .mypy_cache -o -name .pyright_cache -o -name .ty_cache | xargs rm -rf"\n'
+    )
     cache_only = tmp_path / "cache_only"
     _init_repo(
         cache_only,
         {
             "pyproject.toml": clean_task,
-            ".github/workflows/ci.yml": "jobs:\n  test:\n    steps:\n      - run: rm -rf .mypy_cache\n",
+            ".github/workflows/ci.yml": "jobs:\n  test:\n    steps:\n      - run: rm -rf .mypy_cache .ty_cache\n",
         },
     )
     assert measure_codebase.audit_tooling_and_supply_chain(cache_only)["static_typecheckers_configured"] == []
@@ -645,14 +644,27 @@ def test_typecheckers_ignore_mypy_cache_paths_and_detect_real_configuration(tmp_
     _init_repo(
         configured,
         {
-            "pyproject.toml": clean_task + "\n[tool.mypy]\nstrict = true\n",
+            "pyproject.toml": clean_task + "\n[tool.mypy]\nstrict = true\n\n[tool.ty.environment]\n",
             ".github/workflows/ci.yml": "jobs:\n  types:\n    steps:\n      - run: uv run basedpyright src\n",
         },
     )
     assert measure_codebase.audit_tooling_and_supply_chain(configured)["static_typecheckers_configured"] == [
         "mypy",
         "pyright",
+        "ty",
     ]
+
+    ty_ci_only = tmp_path / "ty_ci_only"
+    _init_repo(
+        ty_ci_only,
+        {
+            "pyproject.toml": clean_task,
+            ".github/workflows/ci.yml": (
+                "jobs:\n  types:\n    steps:\n      - run: uv run ty check --error-on-warning\n"
+            ),
+        },
+    )
+    assert measure_codebase.audit_tooling_and_supply_chain(ty_ci_only)["static_typecheckers_configured"] == ["ty"]
 
 
 def test_package_imported_only_via_submodules_is_not_dead(tmp_path: Path) -> None:

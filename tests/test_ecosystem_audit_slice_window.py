@@ -2,20 +2,14 @@ from __future__ import annotations
 
 import json
 import subprocess
-import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS_DIR = ROOT / ".agents" / "skills" / "ecosystem_audit" / "scripts"
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
-
-from ecosystem_audit_aspects import slice_economics_notes  # noqa: E402
-from flow_log_signals import ci_waits, stage4_ci_wait, window_start  # noqa: E402
-from gh_pr_timeline import PrTimeline, pr_timeline, timeline_metrics  # noqa: E402
-from measure_slice_economics import measure_slice_economics  # noqa: E402
+from ecosystem_audit_aspects import slice_economics_notes
+from flow_log_signals import ci_waits, stage4_ci_wait, window_start
+from gh_pr_timeline import PrTimeline, pr_timeline, timeline_metrics
+from measure_slice_economics import measure_slice_economics
 
 REPO_URL = "https://github.com/Org/holon-agentic-coder"
 SINCE = datetime(2026, 12, 10, 7, 6, 0, tzinfo=UTC)

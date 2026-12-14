@@ -10,8 +10,8 @@ description: >-
 # Ecosystem Audit Skill (`ecosystem-audit`)
 
 > [!NOTE] **Model tier:** The measurement script (`scripts/ecosystem_audit.py`) is mechanical and runs on any tier;
-> qualitative scoring, regression synthesis, and remediation bean logging run on the session model or one tier below
-> ([model-tiers.md](../../model-tiers.md)). Do not hard-code a model name here.
+> qualitative scoring, regression synthesis, and remediation GitHub Issue logging run on the session model or one tier
+> below ([model-tiers.md](../../model-tiers.md)). Do not hard-code a model name here.
 
 Provides a **dynamic, read-only, 12-aspect audit** for any repository using Holon (including Holon itself). Measures
 static AST architecture/code metrics, supply-chain and guardrail integrity, knowledge/ledger health, and agent-loop
@@ -41,7 +41,7 @@ economics inside **throwaway detached worktrees**, supporting baseline latching 
      `tokens: null`) MUST be reported explicitly as `NOT_MEASURED` with a brief reason.
 5. **Strictly Read-Only on Target Repositories**:
    - Never modify target repository code, branches, or ledgers; outputs go only to stdout, `--out`, `--out-dir`,
-     `--write-baseline`, or caller-managed reports and `.beans/`.
+     `--write-baseline`, or caller-managed reports and GitHub Issues.
 6. **Timestamped Reports for Time-Series Plotting**:
    - Write each audit report to a new immutable UTC-timestamped filename
      `ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md` (and matching `.json` snapshot) using `--out-dir` rather than
@@ -52,20 +52,20 @@ economics inside **throwaway detached worktrees**, supporting baseline latching 
 
 ## The 12-Aspect Rubric (Target: `9.5+ / 10`, Advisory)
 
-|  #  | Aspect                                                      | Quantitative Signals (`ecosystem_audit.py`)                                                                                                                                                   | `9.5+` Bar & Qualitative Review Focus                                                                              |
-| :-: | :---------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
-|  1  | **Clean Architecture & Layer Boundaries**                   | `import_cycle_count`, `hub_modules` fan-in, `unimported_module_count`                                                                                                                         | 0 cycles; crisp DAG boundaries; low hub contention; no dead unimported modules left behind                         |
-|  2  | **Modularity, Cohesion & File Sizing**                      | `files_over_200`, `files_over_350`, `files_over_400`, `budgets` (`over_budget`, `orphaned`, `stale`), `shallow_wrappers`                                                                      | Single-responsibility modules within `<= 350L`; 0 stale/orphaned overrides; no shallow wrapper bloat               |
-|  3  | **Complexity & Control Flow**                               | `max_cc`, `top_complexity` hotspots, `max_nesting`, `noqa_comments`                                                                                                                           | Low peak CC (`<= 15`), shallow nesting (`<= 4`), early returns, zero complexity `# noqa` escapes                   |
-|  4  | **Clean Code & Idiomatic Python**                           | `return_typed_pct`, `static_typecheckers_configured` (`mypy`/`pyright`), `direct_env_reads`, `sys_exit_calls`                                                                                 | Near-100% return typing with active `mypy`/`pyright` CI gate; typed settings over raw `os.environ`; zero DRY drift |
-|  5  | **Intention-Revealing & Self-Doc Code**                     | `docstrings_total`, `why_comments`, `other_prose_comments`                                                                                                                                    | Self-explaining identifiers; 0 docstrings/prose comments; `# why:` only where intent cannot be shown in code       |
-|  6  | **Extensibility & Plug-in Seams**                           | Qualitative review of Protocols, registries, CLI/config dispatch                                                                                                                              | Dynamic discovery, Protocol abstractions, shared registries over hardcoded switch/table duplication                |
-|  7  | **Testability, Verification & Determinism**                 | `test_functions`, `tests` LOC, `files_over_900`, `unittest_imports`; flakiness & feedback latency (`NOT_MEASURED`)                                                                            | 100% `pytest`, modular `< 1,000L` test files, behavior assertions, deterministic & fast patch-to-verdict loop      |
-|  8  | **Error Handling, Resilience & Failure Modes**              | `bare_except`, `broad_except`, `silent_except_pass`                                                                                                                                           | 0 bare catches & 0 silent `pass`; fail-closed boundaries; idempotent crash/restart resume & transient retries      |
-|  9  | **Security, Isolation, Blast Radius & Guardrail Integrity** | `unpinned_github_actions`, `unpinned_docker_from`, `guardrail_touch_count`, `skip_review_commit_mentions`, `touch_set`                                                                        | Pinned CI/Docker digests, secret redaction, high diff locality, 0 unauthorized guardrail/test/budget loosening     |
-| 10  | **Observability, Provenance & Knowledge Retention**         | `extra_ledger_stores`, `chronological_violations`, `pending_fragment_*`, `kb_files`, `wisdom_files`, `repeat_rate_pct`                                                                        | Strictly 3 chronological ledgers, low pending backlog, image/artifact commit stamps, KB prevents repeat failures   |
-| 11  | **Self-Improvement Efficacy & Non-Regression**              | `revert_commits`/`revert_rate_pct`, `hot_files`, `ev_error_median`, `bug_ev_drag_count`, `held_out_pass_at_1`; `slice_economics` cal. error per size band, entropy-risk corr                  | Verified capability gains without `main` breakages, low revert/oscillation rate, calibrated EV, no Goodhart gaming |
-| 12  | **Agent Loop Efficiency & Inference Economics**             | `duration_seconds_median`, `tokens_median`, `diff_lines_median`; `risk_adjusted_ev_per_slot_hour` (overall, per band), halt/resume rates; `tool_fail_rate`/`compaction_loss` (`NOT_MEASURED`) | Low wall-clock & token cost per verified merge, minimal review/CI churn, low tool thrashing & feedback latency     |
+|  #  | Aspect                                                      | Quantitative Signals (`ecosystem_audit.py`)                                                                                                                                                            | `9.5+` Bar & Qualitative Review Focus                                                                              |
+| :-: | :---------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
+|  1  | **Clean Architecture & Layer Boundaries**                   | `import_cycle_count`, `hub_modules` fan-in, `unimported_module_count`                                                                                                                                  | 0 cycles; crisp DAG boundaries; low hub contention; no dead unimported modules left behind                         |
+|  2  | **Modularity, Cohesion & File Sizing**                      | `files_over_200`, `files_over_350`, `files_over_400`, `budgets` (`over_budget`, `orphaned`, `stale`), `shallow_wrappers`                                                                               | Single-responsibility modules within `<= 350L`; 0 stale/orphaned overrides; no shallow wrapper bloat               |
+|  3  | **Complexity & Control Flow**                               | `max_cc`, `top_complexity` hotspots, `max_nesting`, `noqa_comments`                                                                                                                                    | Low peak CC (`<= 15`), shallow nesting (`<= 4`), early returns, zero complexity `# noqa` escapes                   |
+|  4  | **Clean Code & Idiomatic Python**                           | `return_typed_pct`, `static_typecheckers_configured` (`mypy`/`pyright`), `direct_env_reads`, `sys_exit_calls`                                                                                          | Near-100% return typing with active `mypy`/`pyright` CI gate; typed settings over raw `os.environ`; zero DRY drift |
+|  5  | **Intention-Revealing & Self-Doc Code**                     | `docstrings_total`, `why_comments`, `other_prose_comments`                                                                                                                                             | Self-explaining identifiers; 0 docstrings/prose comments; `# why:` only where intent cannot be shown in code       |
+|  6  | **Extensibility & Plug-in Seams**                           | Qualitative review of Protocols, registries, CLI/config dispatch                                                                                                                                       | Dynamic discovery, Protocol abstractions, shared registries over hardcoded switch/table duplication                |
+|  7  | **Testability, Verification & Determinism**                 | `test_functions`, `tests` LOC, `files_over_900`, `unittest_imports`, `flake_rate` (per job & overall), `patch_to_verdict_seconds_median`                                                               | 100% `pytest`, modular `< 1,000L` test files, behavior assertions, deterministic & fast patch-to-verdict loop      |
+|  8  | **Error Handling, Resilience & Failure Modes**              | `bare_except`, `broad_except`, `silent_except_pass`                                                                                                                                                    | 0 bare catches & 0 silent `pass`; fail-closed boundaries; idempotent crash/restart resume & transient retries      |
+|  9  | **Security, Isolation, Blast Radius & Guardrail Integrity** | `unpinned_github_actions`, `unpinned_docker_from`, `guardrail_touch_count`, `skip_review_commit_mentions`, `touch_set`                                                                                 | Pinned CI/Docker digests, secret redaction, high diff locality, 0 unauthorized guardrail/test/budget loosening     |
+| 10  | **Observability, Provenance & Knowledge Retention**         | `extra_ledger_stores`, `chronological_violations`, `pending_fragment_*`, `kb_files`, `wisdom_files`, `repeat_rate_pct`                                                                                 | Strictly 3 chronological ledgers, low pending backlog, image/artifact commit stamps, KB prevents repeat failures   |
+| 11  | **Self-Improvement Efficacy & Non-Regression**              | `revert_commits`/`revert_rate_pct`, `hot_files`, `ev_error_median`, `bug_ev_drag_count`, `held_out_pass_at_1`; `slice_economics` cal. error per size band, entropy-risk corr, `slow_improvement_flags` | Verified capability gains without `main` breakages, low revert/oscillation rate, calibrated EV, no Goodhart gaming |
+| 12  | **Agent Loop Efficiency & Inference Economics**             | `duration_seconds_median`, `tokens_median`, `diff_lines_median`; `risk_adjusted_ev_per_slot_hour` (overall, per band), halt/resume rates; `tool_fail_rate`/`compaction_loss` (`NOT_MEASURED`)          | Low wall-clock & token cost per verified merge, minimal review/CI churn, low tool thrashing & feedback latency     |
 
 ---
 
@@ -210,7 +210,7 @@ and on stderr: log new real open-defect tasks (reproduced on `main`, never synth
 defect bean for a repository with a held-out benchmark adds its failing case to the held-out tasks before its fix flow
 is launched, so the supply of open tasks follows the defects found.
 
-### 3. Qualitative Review & Bean Synthesis (When Called from Audits)
+### 3. Qualitative Review & GitHub Issue Filing (When Called from Audits)
 
 When invoked directly or via [`self-improvement-audit.md`](../../self-improvement-audit.md):
 
@@ -218,5 +218,10 @@ When invoked directly or via [`self-improvement-audit.md`](../../self-improvemen
    `hot_files`, `guardrail_touch_commits`, and `not_measured` details).
 2. Perform qualitative review for Aspects 6, 8, 9, 10, 11, and 12 (Protocol/plugin extensibility, crash resilience, diff
    minimality, KB utility, oscillation/Goodhart risks, churn).
-3. Record each actionable gap as one bean (or extend an existing open bean) and report distances to the `9.5+` target
-   honestly, keeping every unmeasured signal marked `NOT_MEASURED`.
+3. File each actionable finding as a GitHub Issue (`gh issue create --repo <owner>/<repo>`) with `## Scope`,
+   `## Acceptance` (`- [ ]` checkboxes), `Priority`, and `Predicted EV` (or comment on an existing open issue after
+   deduplicating against open issues), and add it to GitHub Project #2 (`Holon Ecosystem`, `PVT_kwDOD5xIM84Bvutc`,
+   `gh project item-add 2 --owner Holon-Agentic-Coder --url <issue_url>`) with `Status = Ready` (actionable now) or
+   `Backlog` (deferred/parent). Do not call `new_bean.py` or create `.beans/` files for new findings; record completed
+   audit log entries in `docs/self-improvement-audits.md` (with `.beans/self-improvement-audits.md` only as legacy
+   pointer until `#337` completes) and keep every unmeasured signal marked `NOT_MEASURED`.

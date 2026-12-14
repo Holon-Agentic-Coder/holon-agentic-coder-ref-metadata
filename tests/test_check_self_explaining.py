@@ -1,16 +1,11 @@
 import subprocess
-import sys
 from pathlib import Path
 
+import check_self_explaining
 import pytest
+import staged_validation
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT_DIR = ROOT / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import check_self_explaining  # noqa: E402
-import staged_validation  # noqa: E402
 
 FAILING_SOURCE = '''"""Module prose."""
 

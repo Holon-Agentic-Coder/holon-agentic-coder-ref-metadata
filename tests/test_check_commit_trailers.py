@@ -1,14 +1,10 @@
 import subprocess
-import sys
 from pathlib import Path
 
+import check_commit_trailers
 import pytest
 
 SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import check_commit_trailers  # noqa: E402
 
 ATTRIBUTION_MESSAGES = [
     "feat: x\n\nCo-Authored-By: Someone <someone@example.com>",

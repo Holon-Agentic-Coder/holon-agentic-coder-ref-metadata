@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0423
 title: "Two agent sessions launch flows into one workspace with no shared registry, cap or log"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - flow
   - concurrency
 created_at: 2026-11-24T12:58:00Z
-updated_at: 2026-11-25T05:45:00Z
+updated_at: 2026-12-13T16:43:44Z
 ---
 
 ## Problem
@@ -75,3 +75,17 @@ over-cap load and of the cross-session overlap above.
   sessions created 0452 and 0453, then both renamed to 0456 and 0457. One write to `.beans/self-improvement-audits.md`
   and one to Bean 0412 replaced the other session's text, which had to be written again. Bean ids need an
   exclusive-create claim, the same as flows, and edits to shared files should append rather than rewrite the whole file.
+
+## Resolution
+
+- Added `.agents/skills/holon_flow/scripts/flow_registry.py` managing exclusive-create per-flow claim files under
+  `.subagent/flows/<slug>.json` (`session`, `pid`, `runtime`, `bean`, `slug`, `worktree`, `log_path`, `phase`,
+  `timing_exclusive`), released on exit and taken over when the holder PID is dead.
+- Wired `claim_flow`, `release_flow_claim`, `update_flow_claim_phase` (`"waiting"` during `overlap-wait`, `limit-wait`,
+  and `docker-wait`), `is_timing_measurement_intent` / `--exclusive-host-slot`, and `registry_admission_refusal` into
+  `run_holon_flow.py` (and excluded waiting registry claims from `launch_readiness_checks.launch_admission_refusal`;
+  registered `registry_admission_refusal` in `.agents/scripts/make_brief.py`).
+- Updated `AGENTS.md` and `.agents/coordination.md` to document the shared `.subagent/flows/` registry, waiting-wrapper
+  exemption, and exclusive host slot for timing-measurement flows; wrapper log ownership (`todo/flow-<slug>.log`) is
+  already built in.
+- Added unit tests in `tests/test_flow_registry.py`.

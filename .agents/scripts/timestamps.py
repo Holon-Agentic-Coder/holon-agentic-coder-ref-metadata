@@ -13,6 +13,7 @@ STRICT_UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 SKEW = timedelta(minutes=5)
 MAX_BEFORE_WRITE = timedelta(hours=24)
 STRICT_FROM = datetime(2026, 11, 26, tzinfo=UTC)
+STAMP_HELPER = "run 'uv run python .agents/scripts/stamp.py' instead of typing times"
 
 
 class LineTimes(TypedDict):
@@ -52,19 +53,22 @@ def stamp_problems(
     parsed = parse_strict(value)
     if parsed is None:
         if strict:
-            return [f"{label}: {value!r} is not strict UTC YYYY-MM-DDTHH:MM:SSZ"]
+            return [f"{label}: {value!r} is not strict UTC YYYY-MM-DDTHH:MM:SSZ ({STAMP_HELPER})"]
         parsed = parse_lenient(value)
         if parsed is None:
-            return [f"{label}: {value!r} is not a timestamp"]
+            return [f"{label}: {value!r} is not a timestamp ({STAMP_HELPER})"]
     problems = []
     if parsed > now + SKEW:
-        problems.append(f"{label}: {value} is in the future (now {now:%Y-%m-%dT%H:%M:%SZ})")
+        problems.append(f"{label}: {value} is in the future (now {now:%Y-%m-%dT%H:%M:%SZ}; {STAMP_HELPER})")
     if written_at is not None and strict:
         if parsed > written_at + SKEW:
-            problems.append(f"{label}: {value} is after the commit that wrote it ({written_at:%Y-%m-%dT%H:%M:%SZ})")
+            problems.append(
+                f"{label}: {value} is after the commit that wrote it ({written_at:%Y-%m-%dT%H:%M:%SZ}; {STAMP_HELPER})"
+            )
         elif written_at == introduced_at and parsed < written_at - MAX_BEFORE_WRITE and not late_write_exempt:
             problems.append(
-                f"{label}: {value} is over 24h before the commit that wrote it ({written_at:%Y-%m-%dT%H:%M:%SZ})"
+                f"{label}: {value} is over 24h before the commit that wrote it "
+                f"({written_at:%Y-%m-%dT%H:%M:%SZ}; {STAMP_HELPER})"
             )
     return problems
 

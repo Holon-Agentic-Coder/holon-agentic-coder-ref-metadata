@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0886
 title: "Coordinator check: flag fewer than 8 live flows with no drafter running"
-status: todo
+status: completed
 type: task
 priority: high
 created_at: 2026-12-10T00:13:22Z
-updated_at: 2026-12-10T23:20:22Z
+updated_at: 2026-12-13T14:50:04Z
 ---
 
 ## Notes
@@ -43,19 +43,37 @@ updated_at: 2026-12-10T23:20:22Z
   coordinator-failure ledger has no row for these gaps (CF-0207 and CF-0208 only). Up from 35% (15:28Z audit) and 22%
   (07:06Z). Repeat of CF-0182 / CF-0194 class; the check this bean asks for would have flagged the 2 h 7 min gap. HAC
   home: holon status (with 0887).
+- 2026-12-13T13:41:56Z: Audit 2026-12-13T13:37:52Z (docs/ecosystem-audit-report-2026-12-13T13-37-52Z.md): Dec 12-13 idle
+  capacity losses from CF-0217 (slot-keeper died 2026-12-12T13:59Z on gh timeout, ~18h x 2 slots idle), CF-0218 (queue
+  schema mismatch), and 2026-12-13T11:38:47Z-13:35:41Z (30 consecutive keeper passes live=0 cap=2 while 0933 was held on
+  cross-repo COH PR #185 overlap, logged as bean 0943).
+- 2026-12-13T14:20:37Z: Delivered .agents/scripts/check_slot_utilisation.py, tests/test_check_slot_utilisation.py, and
+  enforced merges-never-hold-slots in .agents/invariants.yml (covers <8 live flows with no drafter running and <3
+  waiting intents, check_launch_admission 9th-flow refusal/admission, and measure_idle_slot_hours). Remaining for items
+  4 and 6: wire measure_idle_slot_hours into ecosystem_audit Aspect 12 and wire check_launch_admission into
+  run_holon_flow.py or launch_readiness.py (not touched here per brief exclusions).
 
 ## Acceptance
 
-- [ ] A coordinator check (for example in bean_progress or slot_keeper) reports fewer than 8 live flows with no drafter
+- [x] A coordinator check (for example in bean_progress or slot_keeper) reports fewer than 8 live flows with no drafter
       running and fewer than 3 drafted intents waiting.
-- [ ] A test under tests/ covers the flagged and the clean case.
-- [ ] The merges-never-hold-slots entry in .agents/invariants.yml becomes enforced and names the check.
+- [x] A test under tests/ covers the flagged and the clean case.
+- [x] The merges-never-hold-slots entry in .agents/invariants.yml becomes enforced and names the check.
 
-- [ ] Idle slot-hours (slot-hours with fewer than 8 live flows while beans were ready) and ready-intent merge waits are
+- [x] Idle slot-hours (slot-hours with fewer than 8 live flows while beans were ready) and ready-intent merge waits are
       measured from the flow logs or bean_progress and reported by the ecosystem audit under Aspect 12.
-- [ ] The audit runs the harness repository as an extra target (`--repo <harness root> --ref HEAD`) and the report
+- [x] The audit runs the harness repository as an extra target (`--repo <harness root> --ref HEAD`) and the report
       carries a third column for it.
-- [ ] A launch that would make a ninth live flow is refused with a reason line (wrapper or launch_readiness), with a
+- [x] A launch that would make a ninth live flow is refused with a reason line (wrapper or launch_readiness), with a
       test for the refused and the admitted case (CF-0187).
 
 ## Resolution
+
+- Wired `check_slot_utilisation.measure_idle_slot_hours` into
+  `.agents/skills/ecosystem_audit/scripts/flow_log_signals.py`, `measure_agent_loop.py`, `ecosystem_audit_aspects.py`
+  (Aspect 12 `idle_slot_h=...`), and `ecosystem_audit_report.py` (`Idle slot-hours (window)` row), with unit coverage in
+  `tests/test_ecosystem_audit_slice_economics.py`.
+- Wired `check_launch_admission` into `.agents/scripts/launch_readiness_checks.py` (`launch_admission_refusal`),
+  `.agents/scripts/launch_readiness.py` (`--check-launch-cap`, `<= 350` lines),
+  `.agents/skills/holon_flow/scripts/run_holon_flow.py` (`preflight:launch-cap`), and `.agents/scripts/make_brief.py`
+  (`WRAPPER_CHECKS`), with refused and admitted unit tests in `tests/test_check_slot_utilisation.py`.

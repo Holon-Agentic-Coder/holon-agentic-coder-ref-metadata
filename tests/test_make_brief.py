@@ -1,15 +1,9 @@
 import re
-import sys
 from pathlib import Path
 from typing import Any, Never
 
+import make_brief
 import pytest
-
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import make_brief  # noqa: E402
 
 REPO = "Holon-Agentic-Coder/holon-agentic-coder"
 HEAD = "I-1796846907-hac-agent-turn-watches-tree/P-1796846939-CLA-CO5.5/E-1796847117-CLA-CO5.5/_"

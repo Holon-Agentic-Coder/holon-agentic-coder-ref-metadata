@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0934
 title: "Promote the compatibility-plan check to the wrapper preflight and refuse same-slice add-and-remove"
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-10T22:28:49Z
-updated_at: 2026-12-10T23:20:22Z
+updated_at: 2026-12-13T14:19:26Z
 ---
 
 ## Notes
@@ -46,3 +46,17 @@ HAC home: the intent rules of `holon intent-check` (bean 0887).
   `flow-gate` in `runs_at`.
 
 ## Resolution
+
+Updated `.agents/scripts/launch_readiness_compatibility.py` and promoted `compatibility_refusal` to
+`.agents/skills/holon_flow/scripts/run_holon_flow.py` (`preflight:compatibility` on new launches, skipped on resumes)
+and `.agents/scripts/make_brief.py`:
+
+- Reads compatibility and retirement statements from `goal` alongside `assumptions` and `constraints`, adds `'task'`,
+  `'step'`, `'pin'` kinds (with modifier guards so `"tool call"` and `"task ids"` do not false-positive and additive
+  optional fields with compatibility guarantees pass), and inspects scope/prototype diffs for new `pyproject.toml`
+  dependency pins, `[tool.*]` sections, `[tool.taskipy.tasks]` tasks, workflow jobs/steps, and workflow-invoked scripts.
+- Refuses same-slice add-and-remove (e.g. adding `ty` while deleting `[tool.mypy]` or removing a workflow/gate in the
+  same slice) even when a compatibility statement is present.
+- Added unit and replay tests for all 6 audit intents (`0820`, `0748`, `0714`, `0831`, `0933`, `0935`), same-slice
+  add-and-remove, `run_holon_flow.py`, and `make_brief.py` in `tests/test_launch_readiness_compatibility.py`, and
+  promoted `compatibility-built-in` to `enforced` (`flow-gate`, `on-demand`) in `.agents/invariants.yml`.

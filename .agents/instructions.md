@@ -80,20 +80,10 @@ system safety, and clean documentation. Follow these core guidelines in every se
   - Use `invoke_subagent` with `TypeName: "self"` so child agents inherit full tools (view, edit, bash execution) and
     environment settings. Use `TypeName: "research"` for read-only research.
   - Set `Model: "inherit"` to match the parent agent's configuration.
-  - **Automatic Model Tier Fallback on Credit/Quota Exhaustion**: Applies to both **Claude** and **Antigravity**. When a
-    higher-level model runs out of credit, session quota, or rate-limit allowance, automatically fall back to the next
-    lower model tier that has credit and continue the flow or review loop from the current stage/branch without
-    restarting completed stages:
-    - **Every runner**: top $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the runner at time of use per
-      [model-tiers.md](model-tiers.md) (`lowest_model.py --tier`/`--ladder`; `--probe holon --runner <runner>` for the
-      `holon` CLI).
-    - **Antigravity (`antigravity-agent` in `holon` CLI)**: the probe cannot rank its codenamed models and exits 1;
-      follow the "Default Holon coding model" hard rule in [AGENTS.md](../AGENTS.md) for this runner.
-    - **AGY `invoke_subagent`**: `Model: "inherit"` first, then the same tier ladder with the tool's `Model` options
-      passed as `--candidates`.
-    - **No Cross-Runner Switch** (maintainer, 2026-11-23): if an entire runner's ladder is exhausted or stuck (e.g.
-      Claude OAuth session limit), stay on that runner's ladder and ask the maintainer before switching `--agent`
-      between `antigravity-agent` and `claude-agent`. Never switch on your own; report and wait for the go-ahead.
+  - **Model Selection & Quota Fallback**: follow the canonical default runner, model ladder, and No Cross-Runner Switch
+    rules in [holon-flow.md](holon-flow.md#-sole-change-path-the-holon-flow) and [model-tiers.md](model-tiers.md) (for
+    AGY `invoke_subagent`, default to `Model: "inherit"` then step down with `--candidates`; never switch `--agent`
+    across runners without the maintainer's go-ahead).
   - Never poll or sleep in a loop; AGY wakes the parent agent automatically when child tasks finish.
 - Generic coding agents (such as Claude Code, Codex, Pi, OpenCodeInterpreter) can execute child tasks using their native
   subagent or child process delegation mechanisms following the same prompt contracts.

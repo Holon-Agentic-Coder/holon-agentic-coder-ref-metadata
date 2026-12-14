@@ -1,14 +1,9 @@
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Never
 
-SCRIPT_DIR = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import beans_to_issues as b  # noqa: E402
+import beans_to_issues as b
 
 BEANS = Path(__file__).resolve().parent.parent / ".beans"
 
@@ -114,7 +109,7 @@ def test_routing_by_tag_and_not_migrated_list() -> None:
         if iss["route_basis"] == "tag" and tags & set(b.REPOS):
             assert iss["repo"].endswith("/" + sorted(tags & set(b.REPOS))[0])
     nm = {n["id"]: n for n in plan["not_migrated"]}
-    assert "0215" in nm and nm["0215"]["reason"] == "harness-only"
+    assert any(n["reason"] == "harness-only" for n in nm.values())
     assert len(plan["issues"]) + len(nm) == plan["open_total"]
 
 

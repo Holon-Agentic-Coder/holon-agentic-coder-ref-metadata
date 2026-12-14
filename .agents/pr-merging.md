@@ -90,11 +90,11 @@ checkpoint needing no reaction:
 
 1. **Update the beans**: set the bean(s) the PR delivered to `completed` with a summary (PR number, merge commit, review
    id, calibration commit and EV predicted vs actual), and refresh any related beans the merge unblocks or supersedes.
-2. **Refresh the triage**: update the `prioritise-beans` generator data (statistics, milestones, overrides, the
-   Recommended Next Execution Sequence) and regenerate `.beans/bean-triage-prioritisation.md`.
+2. **Update Project #2**: move the card to `Done` once every acceptance criterion is verified, and read the next work
+   item from the top of the `Ready` column on GitHub Project #2.
 3. **Backfill open flow slots (up to 8 concurrent flows; maintainer, 2026-11-27, was 4)**: after updating beans and
    refreshing triage, first resume parked flows unblocked by this merge from their checkpoint (they take free slots
-   ahead of new beans; parked flows do not count toward the 4; maintainer, 2026-11-26). Then, if fewer than 4
+   ahead of new beans; parked flows do not count toward the 8; maintainer, 2026-11-26). Then, if fewer than 8
    `holon-flow` background subagents are active on hosted runtimes (local runtimes remain capped at 1), automatically
    pick up and launch the highest-priority ready bean from the refreshed triage (honouring `blocked_by`, solo-sweep
    rules, and pairwise-disjoint touch sets with active flows; at most one bean touching a shared hotspot such as
@@ -119,9 +119,10 @@ coordinator. A merge-queue watcher always runs:
 - **Who**: one dedicated lowest-tier subagent (name `merge-queue-watcher`), started by the coordinator at session start
   and restarted whenever it stops
   ([coordination.md](coordination.md#7a-merges-never-hold-flow-slots-maintainer-2026-12-10)).
-- **Poll**: about every 4 min, read-only `gh` on `holon-agentic-coder` and `holon-coherence`: PRs merged into `main`
-  since its last seen merge, and each repo's merge-queue length. Bean 0906 replaces the hand-rolled poll with
-  `.agents/scripts/merge_queue_watcher.py`.
+- **Poll**: every ~4 min (`--interval 240` default), run `uv run python .agents/scripts/merge_queue_watcher.py` (or
+  `--once` / `--apply`): read-only GraphQL via `gh` on `holon-agentic-coder` and `holon-coherence` lists PRs merged into
+  `main` by `mergedAt` with cursor pagination since the last handled merge (state kept outside the tracked tree in
+  `.subagent/merge_queue_watcher_state.json`) and counts each repo's merge-queue length.
 - **Batch**: every PR merged since the last poll is one batch per repo; run the `post-pr-merge` skill once per batch at
   once (in its own lowest-tier subagent, or inline when the watcher is itself that subagent), passing the PR facts.
 - **Bean close vs note**: close a bean only when every Acceptance item is delivered; a multi-slice bean whose slice
@@ -133,4 +134,5 @@ coordinator. A merge-queue watcher always runs:
 - **Never**: merge, enqueue, dequeue, comment on or label a PR, or launch flows; backfill stays with the coordinator.
 - **Report**: one dense line to the coordinator per batch (repo, PRs, merge commits, beans closed or noted, worktrees
   pruned) plus each poll's queue length per repo; a queue length that rises across three polls is reported as such.
-- Automatic check: tracked by bean 0907 (fail at session start when no watcher has polled within 10 min).
+- **Session-start check**: `uv run python .agents/scripts/merge_queue_watcher.py --status` exits non-zero when no
+  merge-queue watcher has polled within the last 10 minutes (600 s).

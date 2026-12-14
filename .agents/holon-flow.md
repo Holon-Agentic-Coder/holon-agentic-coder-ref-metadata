@@ -54,22 +54,25 @@ stepping down model tiers, always resume through `holon flow <intent.json> --fro
 - Skipping a stage is not permitted: **never pass `--skip-review`**; no case needs it (maintainer, 2026-11-21). If Stage
   4 or any other stage fails or stalls (missing image, failed agent, unreachable remote), the change is **blocked**:
   halt and report the blocker instead of bypassing the stage or hand-applying the diff as a workaround.
-- **Automatic Model & Runner Fallback on Credit / Quota Exhaustion**: If a stage or subagent fails due to model credit
-  exhaustion, session quota limits, or rate-limit caps (e.g. `You've hit your session limit`, `insufficient_quota`,
-  `RESOURCE_EXHAUSTED`, or HTTP 429/quota errors), **do not stop or block** as long as a lower-tier model on the same
-  runner still has available credit. Automatically step down the fallback ladder and **continue the flow from the
-  current stage/checkpoint** (reusing any already-pushed `I-.../_`, `P-.../_`, or `E-.../_` branch):
-  - **Fallback ladder (every runner)**: top $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the runner at
-    time of use per [model-tiers.md](model-tiers.md) (`lowest_model.py --probe holon --runner <runner> --ladder`).
-    Launch on the first model of the ladder that answers (`--tier top --ladder --check-available`) and on a limit move
-    to the next model down the ladder, every top model before the middle tier. Pass the canonical id the probe prints,
-    never an alias; `holon` passes `--model` through to the runner verbatim, so no engine change is needed.
-  - **Antigravity (`antigravity-agent` in `holon` CLI)**: the probe cannot rank its codenamed models (no size marker and
-    no tier metadata in `holon models --json`), so it exits 1 there; follow the "Default Holon coding model" hard rule
-    in [AGENTS.md](../AGENTS.md) for this runner (use bare model ids without an effort suffix because
-    `AntigravityRunner` passes `--effort ${HOLON_AGENT_EFFORT:-medium}`).
-  - **AGY `invoke_subagent` fallback ladder**: `Model: "inherit"` first, then the same tier ladder with the tool's
-    `Model` options passed as `--candidates`.
+- **Default Runner, Model Ladder & Quota Fallback** (canonical rule):
+  - **Default runner & coding model**: `antigravity-agent` following the "Default Holon coding model" hard rule in
+    [AGENTS.md](../AGENTS.md) (`run_holon_flow.py` and `slot_keeper.py` default to `antigravity-agent` unless `--agent`
+    overrides it).
+  - **Fallback on Credit / Quota Exhaustion**: If a stage or subagent fails due to model credit exhaustion, session
+    quota limits, or rate-limit caps (e.g. `You've hit your session limit`, `insufficient_quota`, `RESOURCE_EXHAUSTED`,
+    or HTTP 429/quota errors), **do not stop or block** as long as a lower-tier model on the same runner still has
+    available credit. Automatically wait out any named reset or step down the active runner's fallback ladder and
+    **continue the flow from the current stage/checkpoint** (reusing any already-pushed `I-.../_`, `P-.../_`, or
+    `E-.../_` branch):
+    - **Rankable runners (e.g. `claude-agent`)**: top $\rightarrow$ middle $\rightarrow$ lowest, resolved at time of use
+      per [model-tiers.md](model-tiers.md)
+      (`lowest_model.py --probe holon --runner <runner> --tier top --ladder --check-available`). Pass the canonical id
+      the probe prints, never an alias; `holon` passes `--model` through to the runner verbatim.
+    - **Antigravity (`antigravity-agent` in `holon` CLI)**: the probe cannot rank its codenamed models and exits 1;
+      follow the "Default Holon coding model" hard rule in [AGENTS.md](../AGENTS.md) (use bare model ids without an
+      effort suffix because `AntigravityRunner` passes `--effort ${HOLON_AGENT_EFFORT:-medium}`).
+    - **AGY `invoke_subagent` fallback ladder**: `Model: "inherit"` first, then the same tier ladder with the tool's
+      `Model` options passed as `--candidates`.
   - **No Cross-Runner Switch** (maintainer, 2026-11-23): on a stuck or exhausted runner, stay on that runner's ladder
     and ask the maintainer before switching `--agent` between `claude-agent` and `antigravity-agent`. Never switch on
     your own; report the exhausted ladder and wait for the go-ahead.

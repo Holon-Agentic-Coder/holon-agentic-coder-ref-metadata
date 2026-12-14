@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0931
 title: "holon intent-check refuses a prototype whose moved or renamed symbols keep out-of-scope references"
-status: in-progress
+status: completed
 type: feature
 priority: high
 created_at: 2026-12-10T17:54:32Z
-updated_at: 2026-12-13T11:23:57Z
+updated_at: 2026-12-13T14:03:23Z
 ---
 
 Engine side of coordinator failure CF-0207 (HAC intent 0746). `holon intent-check` should refuse an intent whose
@@ -45,14 +45,28 @@ still references it through the old module, the way the harness launch gate now 
 
 ## Acceptance
 
-- [ ] `holon intent-check` with a prototype lists every out-of-scope reference to a moved, renamed or removed top-level
+- [x] `holon intent-check` with a prototype lists every out-of-scope reference to a moved, renamed or removed top-level
       name: from-import (including aliases), module-attribute access (call or not), `setattr`/`getattr`/`patch.object`
       with a string literal on the old module, and `patch`/`monkeypatch.setattr` dotted target strings.
-- [ ] Each such reference refuses the intent unless the referencing file is in scope or named by full path in an
+- [x] Each such reference refuses the intent unless the referencing file is in scope or named by full path in an
       assumption; naming only the old module and the symbol does not waive it.
-- [ ] A waived reference to a moved name is still printed as a warning naming file, line and symbol.
-- [ ] A test replays the 0746 shape (module-attribute call to a moved function in an out-of-scope test -> refused;
+- [x] A waived reference to a moved name is still printed as a warning naming file, line and symbol.
+- [x] A test replays the 0746 shape (module-attribute call to a moved function in an out-of-scope test -> refused;
       full-path assumption -> waived with a warning) and covers each reference form plus same-named symbols in other
       modules (not refused).
 
 ## Resolution
+
+Delivered via [HAC PR #801](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/801) and merged into `main`
+(`08bafd21`, `2026-12-13T13:56:07Z`):
+
+- **Key Deliverables**: Added `intent_prototype_moved.py` and wired moved/renamed/removed symbol reference detection
+  into `intent_prototype_reach.py`, `intent_prototype_callers.py`, and `cli/commands/intent_check.py`, covering
+  from-imports (with aliases), module-attribute access, `setattr`/`getattr`/`patch.object` literal calls, and
+  `patch`/`monkeypatch.setattr` dotted strings, with full-path assumption waivers emitting explicit warnings.
+- **Verification & Tests**: Added `tests/test_intent_prototype_moved.py` and updated
+  `tests/test_intent_prototype_reach.py` replaying the 0746 shape and all reference forms. All 18 CI checks passed on
+  head `c724d3df`, and `MAIN GREEN` verified on `08bafd21`.
+- **Holon Flow Traversal**: All 5 stages completed on `pi-agent` / `Qwen4-35B-A3B-oQ4e-mtp` (consensus `APPROVED` on
+  `eea21214`, Stage 5 calibration
+  `plans/I-1797160750-hac-intent-check-moved-refs/P-1797160768-PIA-Q3AOM_calibration.md`).

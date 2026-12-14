@@ -3,11 +3,11 @@
 title:
   "Stage 4 reviews a branch with no PR when the PR create fails: the failure is swallowed and the consensus post fails
   at the end"
-status: in-progress
+status: completed
 type: bug
 priority: high
 created_at: 2026-12-10T23:19:44Z
-updated_at: 2026-12-13T11:23:57Z
+updated_at: 2026-12-13T13:39:15Z
 ---
 
 ## Notes

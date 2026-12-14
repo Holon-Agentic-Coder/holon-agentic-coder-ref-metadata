@@ -24,6 +24,15 @@ EXECUTE_BUDGET_MINUTES = "10080"
 # why: Claude Code's code mode is on for every Claude run unless the caller already set a value
 CODE_MODE_VARIABLE = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"
 CODE_MODE_DEFAULT = "1"
+GIT_GUARD_BIN = Path(__file__).resolve().parents[3] / "bin"
+
+
+def prepend_git_guard_bin(path_value: str, bin_dir: Path = GIT_GUARD_BIN) -> str:
+    if not bin_dir.is_dir():
+        return path_value
+    target = str(bin_dir)
+    parts = [part for part in path_value.split(os.pathsep) if part and part != target]
+    return os.pathsep.join([target, *parts])
 
 
 class AuthRouteMissing(RuntimeError):
@@ -77,6 +86,7 @@ def build_flow_env(
     secrets_dir: Path | None = None,
 ) -> dict[str, str]:
     env = dict(os.environ if environ is None else environ)
+    env["PATH"] = prepend_git_guard_bin(env.get("PATH", ""))
     env.setdefault("PYTHONUNBUFFERED", "1")
     env.setdefault("HOLON_TOKEN_REDUCE", "0")
     env.setdefault(EXECUTE_BUDGET_VARIABLE, EXECUTE_BUDGET_MINUTES)

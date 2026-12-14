@@ -2,14 +2,14 @@
 # holon-agentic-coder-ref-metadata-0774
 title:
   "main_ci_check warns 'no BATCH READY verdict' when the merged sweep is a green subset of a recorded not-ready batch"
-status: todo
+status: completed
 type: bug
 priority: normal
 tags:
   - harness
   - post-merge
 created_at: 2026-12-05T14:58:19Z
-updated_at: 2026-12-05T14:58:19Z
+updated_at: 2026-12-13T14:09:32Z
 ---
 
 ## Notes
@@ -39,3 +39,12 @@ named.
 - The warning names the uncovered PR numbers (test: HAC sweep #599-#607 against the 14:16:34Z row warns for #606 only).
 
 ## Resolution
+
+- Updated `.agents/scripts/batch_ledger.py` (`_row_green_numbers`, `covered_prs`, `covers`, `uncovered_prs`) so
+  `covers()` accepts a `not-ready` row when its recorded `combined check green for ...` subset covers every PR and head
+  SHA in the sweep, and `uncovered_prs()` identifies the specific uncovered PR numbers against the best-covering ledger
+  row.
+- Updated `.agents/scripts/main_ci_check_beans.py` (`warn_unrecorded_batch`) to include `(uncovered: #...)` naming only
+  the uncovered PRs in the warning output.
+- Added regression tests in `tests/test_batch_ledger.py` replaying the coherence `0d29a4e` (`2026-12-05T13:52:23Z`) row
+  against `#130-#134, #136` and the HAC `14:16:34Z` row against `#599-#607`.

@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0581
 title: "Single writer for the shared harness branch: per-agent paths or a serialised commit step"
-status: in-progress
+status: completed
 type: task
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - git
   - coordination
 created_at: 2026-11-26T23:51:36Z
-updated_at: 2026-11-27T04:37:04Z
+updated_at: 2026-12-13T14:53:11Z
 ---
 
 ## Evidence
@@ -33,13 +33,16 @@ updated_at: 2026-11-27T04:37:04Z
 
 Ends cross-agent sweeps and the temptation to bypass hooks. Cost: one script, tests. Complements 0577 and 0578.
 
-## Resolution (partial, 2026-11-27T04:37:04Z)
+## Resolution
 
-Built `.agents/scripts/harness_commit.py` (lock under the git common dir via `harness_lock.py`, waits for an empty
-index, prettier, staged-blob validation, commit, push with pull --rebase, unstage and release on every exit path),
-`new_bean.py` (same lock, next sequential id, clock-read skeleton) and `staged_validation.py` (bean, audit and
-failure-ledger checks over `git show :path`; implements the 0577 staged-blob part). The pre-commit hook now runs
-`staged_validation.py` and prettier on staged Markdown only, so another agent's bad uncommitted file no longer blocks a
-commit. Tests: `tests/test_harness_commit.py`. Remaining: nothing forces agents onto the script (a plain `git commit`
-from the REPL still works); needs the git guard to cover REPL commits (0577 note) before this is enforced; CI per-commit
-replay (0577) not done.
+- `.agents/scripts/harness_commit.py` serialises commits on the shared harness branch under
+  `.agents/scripts/harness_lock.py` (`flock` on `harness-commit.lock` in the git common dir), waits for an empty index
+  (refusing pre-staged or mismatched files without touching them), formats staged Markdown, validates staged blobs via
+  `.agents/scripts/staged_validation.py`, commits only the named paths, pushes with `pull --rebase`, and
+  unstages/releases the lock on every exit path.
+- `.agents/scripts/new_bean.py` shares the same lock for sequential bean id allocation.
+- Added concurrency (`test_concurrent_commits_serialise_under_the_lock`) and mismatched-staged-file
+  (`test_mismatched_staged_file_is_refused_and_preserved`) tests in `tests/test_harness_commit.py`, paired with the
+  per-commit CI replay from bean `0577`.
+- Updated `single-commit-and-bean-id-path` in `.agents/invariants.yml` (direct `git commit` refusal on the shared
+  harness branch remains tracked under `0575`).

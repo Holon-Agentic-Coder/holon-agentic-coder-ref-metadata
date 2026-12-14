@@ -4,11 +4,8 @@ import json
 import subprocess
 import sys
 from datetime import UTC, datetime
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-
-from harness_shell import git  # noqa: E402
+from harness_shell import git
 
 CLI_DESCRIPTION = """\
 Resolve the append-only conflicts that need no judgement, inside a merge in progress.

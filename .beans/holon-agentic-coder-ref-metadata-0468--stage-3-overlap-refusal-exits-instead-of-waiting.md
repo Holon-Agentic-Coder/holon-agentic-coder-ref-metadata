@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0468
 title: "run_holon_flow.py exits on a Stage 3 overlap refusal instead of waiting it out"
-status: todo
+status: scrapped
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - admission
   - holon-agentic-coder
 created_at: 2026-11-25T23:05:00Z
-updated_at: 2026-11-25T23:05:00Z
+updated_at: 2026-12-13T16:26:36Z
 ---
 
 ## Problem
@@ -52,3 +52,13 @@ The same macos-unit-only-when-relevant run later resumed from its checkpoint on 
 (PR #315), after PR #310 merged. So the overlap wait does resume in at least this case. The first exit (2026-11-25
 23:03Z) is still unexplained; the flow log holds only the final line (Bean 0385). Keep this open for investigation of
 why the wrapper exited at the first refusal.
+
+## Resolution
+
+Superseded by the 2026-11-26 maintainer ruling ("Stage 3 overlap refusals are parked, not waited out") codified in
+`.agents/skills/holon_flow/SKILL.md` and `.agents/coordination.md`:
+
+- `slot_keeper_holds.py` (`flow_argv`) launches flows with `--no-wait-on-overlap` so Stage 3 overlap refusals park with
+  `status: "parked"` and free their concurrency slot instead of polling in-process (delivered in Bean `0481`).
+- The missing flow log output during runs was separately resolved by line-buffered `TimestampedLogTee` streaming in
+  `open_flow_log` (`run_holon_flow.py`, Bean `0385`, verified in `tests/test_flow_log_ownership.py`).

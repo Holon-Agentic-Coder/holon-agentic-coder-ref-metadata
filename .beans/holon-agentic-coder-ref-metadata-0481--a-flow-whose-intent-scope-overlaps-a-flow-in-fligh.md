@@ -2,7 +2,7 @@
 # holon-agentic-coder-ref-metadata-0481
 title:
   "A flow whose intent scope overlaps a flow in flight is launched anyway and holds a concurrency slot while it waits"
-status: todo
+status: completed
 type: feature
 priority: high
 tags:
@@ -12,7 +12,7 @@ tags:
   - admission
   - holon-agentic-coder
 created_at: 2026-11-26T05:25:00Z
-updated_at: 2026-11-26T05:25:00Z
+updated_at: 2026-12-13T16:03:03Z
 ---
 
 ## Problem
@@ -58,3 +58,24 @@ Small to medium in `run_holon_flow.py` and the backfill step of `post-pr-merge`/
 - Related: Bean 0395 (do useful work during the overlap wait), Bean 0410 (generated README files as conflict magnets:
   the #315 wait was mostly on one), Bean 0463 (directory touch sets widen overlap), Bean 0476 (overlap poll relaunches
   every minute), Bean 0477 (relaunch after overlap exit restarts from intent), Bean 0423 (shared flow registry).
+
+## Resolution
+
+All three acceptance items are delivered and verified in the harness:
+
+1. **Pre-launch overlap detection**: `.agents/scripts/launch_readiness.py` (`launch_refusal`, `holders`),
+   `.agents/skills/holon_flow/scripts/run_holon_flow.py` (`preflight:overlap`), and `.agents/scripts/slot_keeper.py` +
+   `slot_keeper_holds.py` (`live_holders`, `parked_holders`, `disk_parked_holders`, `pull_request_holders`) compare
+   intent `scope` and plan touch sets against in-flight worktrees/checkpoints and open PRs before launching, holding
+   overlapping beans while launching disjoint ready beans.
+2. **Park on Stage 3 overlap & resume from checkpoint**: `slot_keeper_holds.py` (`flow_argv`) launches with
+   `--no-wait-on-overlap` so `run_holon_flow.py` records `status: "parked"` with blockers in the checkpoint/state file
+   and exits to free the concurrency slot; `slot_keeper.py` prioritizes `resume` entries (`ordered()`) with
+   `--checkpoint` once blockers merge.
+3. **Triage & progress visibility**: `bean_progress` renders `Stage 3 (Blocked: ...)` and `blocked_by` details, and
+   `.agents/skills/prioritise_beans/scripts/prioritise_beans.py` + `prioritise_beans_live.py` +
+   `prioritise_beans_document.py` scan parked checkpoints to emit `## Parked Flows` (and annotate parked bean rows) in
+   `.beans/bean-triage-prioritisation.md`.
+
+- Verified with
+  `uv run pytest tests/test_launch_readiness.py tests/test_slot_keeper.py tests/test_bean_progress.py tests/test_prioritise_beans.py`.

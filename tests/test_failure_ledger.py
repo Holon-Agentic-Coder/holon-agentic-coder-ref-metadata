@@ -106,3 +106,20 @@ def test_append_only_allows_correcting_a_stamp_that_postdates_its_commit() -> No
     valid_head = [_entry(1, created_at="2026-11-26T22:00:00Z")]
     assert m.check_append_only(fixed, valid_head, [commit])
     assert m.check_append_only([_entry(1, created_at="2026-11-26T22:36:23Z", rule="y")], head, [commit])
+
+
+def test_halt_coverage_flags_uncovered_halt_and_passes_covered_and_quota() -> None:
+    runs = [
+        {"slug": "demo-halt", "status": "failed", "halt_kind": "failed", "end": "2026-12-13T16:10:00Z"},
+        {"slug": "demo-quota", "status": "parked_quota", "halt_kind": "quota", "end": "2026-12-13T16:12:00Z"},
+        {"slug": "demo-ok", "status": "completed", "halt_kind": None, "end": "2026-12-13T16:15:00Z"},
+        {"slug": "old-halt", "status": "failed", "halt_kind": "failed", "end": "2026-12-13T15:00:00Z"},
+    ]
+    missing = m.check_halt_coverage(runs, [], since="2026-12-13T16:00:00Z")
+    assert len(missing) == 1 and "demo-halt" in missing[0]
+
+    stale_row = [{"id": "CF-0222", "created_at": "2026-12-13T16:05:00Z", "failure": "demo-halt", "refs": []}]
+    assert len(m.check_halt_coverage(runs, stale_row, since="2026-12-13T16:00:00Z")) == 1
+
+    valid_row = [{"id": "CF-0222", "created_at": "2026-12-13T16:11:00Z", "failure": "demo-halt halted", "refs": []}]
+    assert m.check_halt_coverage(runs, valid_row, since="2026-12-13T16:00:00Z") == []

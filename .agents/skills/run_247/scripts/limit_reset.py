@@ -84,14 +84,25 @@ def _clock(match: re.Match[str]) -> tuple[int, int]:
     return hour, int(match.group("minute") or 0)
 
 
+RELATIVE_RE = re.compile(
+    r"in\s+(?:(?P<h>\d+)\s*h(?:ours?|rs?)?(?![A-Za-z]))?[\s,]*(?:and\s*)?"
+    r"(?:(?P<m>\d+)\s*m(?:in(?:ute)?s?)?(?![A-Za-z]))?[\s,]*(?:and\s*)?"
+    r"(?:(?P<s>\d+)\s*s(?:ec(?:ond)?s?)?(?![A-Za-z]))?",
+    re.I,
+)
+RESET_CUE = re.compile(r"\bresets?\s+(?:at\s+)?", re.I)
+
+
 def _relative_reset(rest: str, now: datetime | None) -> datetime | None:
-    relative = re.match(
-        r"in\s+(?:(?P<h>\d+)\s*h(?:ours?|rs?)?)?\s*(?:and\s*)?(?:(?P<m>\d+)\s*m(?:in(?:ute)?s?)?)?", rest, re.I
-    )
-    if not (relative and (relative.group("h") or relative.group("m"))):
+    relative = RELATIVE_RE.match(rest)
+    if not (relative and any(relative.group(unit) for unit in ("h", "m", "s"))):
         return None
     base = now or datetime.now().astimezone()
-    return base + timedelta(hours=int(relative.group("h") or 0), minutes=int(relative.group("m") or 0))
+    return base + timedelta(
+        hours=int(relative.group("h") or 0),
+        minutes=int(relative.group("m") or 0),
+        seconds=int(relative.group("s") or 0),
+    )
 
 
 def _current_time(rest: str, now: datetime | None) -> datetime:
@@ -131,12 +142,7 @@ def _time_of_day_reset(current: datetime, hour: int, minute: int) -> datetime:
     return reset
 
 
-def parse_reset(message: str, now: datetime | None = None) -> datetime | None:
-    found = re.search(r"resets?\s+(?:at\s+)?(?P<rest>[^\n]*)", message, re.I)
-    if not found:
-        return None
-    rest = found.group("rest").strip()
-
+def _parse_reset_rest(rest: str, now: datetime | None) -> datetime | None:
     relative = _relative_reset(rest, now)
     if relative is not None:
         return relative
@@ -152,6 +158,15 @@ def parse_reset(message: str, now: datetime | None = None) -> datetime | None:
     if weekly is not None:
         return weekly
     return _time_of_day_reset(current, hour, minute) if time_match else None
+
+
+def parse_reset(message: str, now: datetime | None = None) -> datetime | None:
+    for found in reversed(list(RESET_CUE.finditer(message))):
+        rest = message[found.end() :].split("\n", 1)[0].strip()
+        parsed = _parse_reset_rest(rest, now)
+        if parsed is not None:
+            return parsed
+    return None
 
 
 def load_registry(path: Path = REGISTRY_PATH) -> dict[str, dict[str, str]]:
@@ -242,6 +257,18 @@ def _self_test() -> None:
     assert record_latest_reset(registry, "claude", "session", reset)["claude"]["label"] == "session"
     relative = describe("resets in 3 hours 20 minutes", now)
     assert relative["seconds_until_resume"] == 3 * 3600 + 20 * 60 + 60, relative
+    assert describe("Resets in 51m58s", now)["seconds_until_resume"] == 51 * 60 + 58 + 60
+    assert describe("Resets in 45s", now)["seconds_until_resume"] == 45 + 60
+    assert describe("Resets in 1h 2m 3s", now)["seconds_until_resume"] == 3723 + 60
+    assert (
+        describe("Earlier resets 9am (Australia/Melbourne)\nError: Resets in 45s", now)["seconds_until_resume"]
+        == 45 + 60
+    )
+    assert (
+        describe("Intent mentions resets 9am (UTC); Error: Resets in 51m58s", now)["seconds_until_resume"]
+        == 51 * 60 + 58 + 60
+    )
+    assert describe("resets in 5 sessions", now)["resume_at"] is None
     assert describe("You've reached your Fable limit. Run /usage-credits to continue", now)["resume_at"] is None
     print("limit_reset self-test passed")
 

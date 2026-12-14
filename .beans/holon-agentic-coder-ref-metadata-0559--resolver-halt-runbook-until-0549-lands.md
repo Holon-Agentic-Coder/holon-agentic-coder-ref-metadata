@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0559
 title: "Resolver-halt runbook and ledger line until bean 0549 lands"
-status: todo
+status: scrapped
 type: task
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - review-loop
   - runbook
 created_at: 2026-11-26T22:59:59Z
-updated_at: 2026-11-26T22:59:59Z
+updated_at: 2026-12-13T16:15:26Z
 ---
 
 ## Problem
@@ -36,3 +36,7 @@ Fewer lost edits and stash-style breaches, and the first measurement of halt cos
 convention.
 
 ## Resolution
+
+Superseded by bean `0549` (completed on 2026-11-27 via HAC PR #360 at `a937e904` and PR #380 at `b5d9bfce`), which
+delivered automated test-failure recording, 3-way diagnosis, fix loop, and Stage 5 promotion and retired the manual
+fail-to-diagnose loop. The temporary runbook and ledger line are no longer needed.

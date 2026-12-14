@@ -9,14 +9,14 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import check_beans  # noqa: E402
-import check_failure_ledger  # noqa: E402
-import timestamps  # noqa: E402
+import check_beans
+import check_failure_ledger
+import timestamps
 
 ROOT = Path(__file__).resolve().parents[2]
 BEANS = ROOT / ".beans"
+AUDITS = BEANS / "self-improvement-audits.md"
+ENTRIES_HEADING = "## Entries"
 LEDGER = check_failure_ledger.LEDGER
 STAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 LEDGER_FIELDS = ("failure", "my_part", "cost", "rule")
@@ -100,6 +100,27 @@ def append_note(path: Path, text: str, stamp: str) -> None:
     set_frontmatter_stamp(path, "updated_at", stamp)
 
 
+def append_audit_entry(title: str, stamp: str, audits: Path | None = None, body: Sequence[str] = ()) -> str:
+    cleaned = " ".join(title.split())
+    if not cleaned:
+        raise SystemExit("stamp: empty audit title")
+    target = AUDITS if audits is None else audits
+    lines = target.read_text(encoding="utf-8").split("\n")
+    heading = next((i for i, line in enumerate(lines) if line.strip() == ENTRIES_HEADING), None)
+    if heading is None:
+        raise SystemExit(f"stamp: {target.name} has no '{ENTRIES_HEADING}' section")
+    first_entry = next((i for i in range(heading + 1, len(lines)) if lines[i].strip()), len(lines))
+    body_lines = [line.rstrip() for line in body if line.strip()]
+    block = ["", f"### {stamp} — {cleaned}"]
+    if body_lines:
+        block.extend(["", *body_lines])
+    if first_entry < len(lines):
+        block.append("")
+    lines[heading + 1 : first_entry] = block
+    target.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+    return stamp
+
+
 def ledger_rows(ledger: Path = LEDGER) -> list[dict[str, Any]]:
     return [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines() if line.strip()]
 
@@ -110,7 +131,12 @@ def next_failure_id(rows: Sequence[dict[str, Any]]) -> str:
 
 
 def ledger_row(
-    rows: Sequence[dict[str, Any]], category: str, fields: dict[str, str], refs: list[str], stamp: str
+    rows: Sequence[dict[str, Any]],
+    category: str,
+    fields: dict[str, str],
+    refs: list[str],
+    stamp: str,
+    hac_home: str | None = None,
 ) -> dict[str, Any]:
     if category not in check_failure_ledger.CATEGORIES:
         allowed = ", ".join(sorted(check_failure_ledger.CATEGORIES))
@@ -118,7 +144,7 @@ def ledger_row(
     empty = [name for name in LEDGER_FIELDS if not fields[name].strip()]
     if empty:
         raise SystemExit(f"stamp: empty ledger fields: {empty}")
-    return {
+    row: dict[str, Any] = {
         "id": next_failure_id(rows),
         "created_at": stamp,
         "session_date": stamp[:10],
@@ -126,10 +152,22 @@ def ledger_row(
         **fields,
         "refs": refs,
     }
+    if hac_home is not None:
+        cleaned = hac_home.strip()
+        if not cleaned:
+            raise SystemExit("stamp: empty --hac-home")
+        row["hac_home"] = cleaned
+    return row
 
 
-def append_ledger_row(category: str, fields: dict[str, str], refs: list[str], ledger: Path = LEDGER) -> dict[str, Any]:
-    row = ledger_row(ledger_rows(ledger), category, fields, refs, current_stamp())
+def append_ledger_row(
+    category: str,
+    fields: dict[str, str],
+    refs: list[str],
+    ledger: Path = LEDGER,
+    hac_home: str | None = None,
+) -> dict[str, Any]:
+    row = ledger_row(ledger_rows(ledger), category, fields, refs, current_stamp(), hac_home=hac_home)
     existing = ledger.read_text(encoding="utf-8")
     separator = "" if existing.endswith("\n") or not existing else "\n"
     with ledger.open("a", encoding="utf-8") as handle:
@@ -155,7 +193,11 @@ def build_parser() -> argparse.ArgumentParser:
     ledger.add_argument("category")
     for name in LEDGER_FIELDS:
         ledger.add_argument(f"--{name.replace('_', '-')}", dest=name, required=True)
+    ledger.add_argument("--hac-home", dest="hac_home", default=None)
     ledger.add_argument("--ref", dest="refs", action="append", default=[])
+    audit = commands.add_parser("audit-entry")
+    audit.add_argument("title")
+    audit.add_argument("--bullet", dest="bullets", action="append", default=[])
     return parser
 
 
@@ -191,7 +233,11 @@ def _run_note(args: argparse.Namespace) -> str:
 
 def _run_ledger_append(args: argparse.Namespace) -> str:
     fields = {name: getattr(args, name) for name in LEDGER_FIELDS}
-    return append_ledger_row(args.category, fields, args.refs)["id"]
+    return append_ledger_row(args.category, fields, args.refs, hac_home=args.hac_home)["id"]
+
+
+def _run_audit_entry(args: argparse.Namespace) -> str:
+    return append_audit_entry(args.title, current_stamp(), body=args.bullets)
 
 
 _COMMAND_RUNNERS = {
@@ -200,6 +246,7 @@ _COMMAND_RUNNERS = {
     "created": _run_created,
     "status": _run_status,
     "note": _run_note,
+    "audit-entry": _run_audit_entry,
 }
 
 

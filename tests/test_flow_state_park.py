@@ -1,12 +1,7 @@
 import json
-import sys
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import run_holon_flow as rhf  # noqa: E402
+import run_holon_flow as rhf
 
 PLAN_LINE = "Stage 2 completed: planner agent produced 'plans/I-1/P-2.md' on 'I-1/P-2/_' (EV=38.42)."
 CALIBRATION_LINE = "Predicted EV: 53.71 | Actual EV: 69.81 (ΔEV: +16.10)"

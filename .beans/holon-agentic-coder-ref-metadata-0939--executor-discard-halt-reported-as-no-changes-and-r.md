@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-11T00:14:58Z
-updated_at: 2026-12-11T00:14:58Z
+updated_at: 2026-12-14T03:22:57Z
 ---
 
 ## Notes
@@ -22,6 +22,12 @@ updated_at: 2026-12-11T00:14:58Z
   certain repeat of a deterministic halt (one wasted run, about 2.2 min plus container start-up).
 - HAC home: flow engine Stage 3 result classification and checkpoint resume (execute stage and flow checkpoint modules),
   plus the flow summary line; the harness wrapper should stop offering a plain resume for this status.
+- 2026-12-14T00:01:03Z: Flow hac-executor-discard-halt halted: diagnose the flow failure and resume from the checkpoint
+- 2026-12-14T01:13:08Z: Flow hac-executor-discard-halt completed (PR #1172, ready).
+- 2026-12-14T01:22:50Z: PR #1172 READY (head 0d834cc4, APPROVED on 4ee33a05, Stage 5 calibrated, 18/18 CI green,
+  MERGEABLE/CLEAN); awaiting maintainer merge.
+- 2026-12-14T03:22:57Z: PR #1172 merged (f58c17a); closure unverified (Bean 0939 cannot close: 1 of 4 acceptance item(s)
+  have no merged PR in the coverage ledger:).
 
 ## Acceptance
 

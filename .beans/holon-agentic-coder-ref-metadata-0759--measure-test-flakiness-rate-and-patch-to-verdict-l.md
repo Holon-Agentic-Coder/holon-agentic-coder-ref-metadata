@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0759
 title: "Measure test flakiness rate and patch-to-verdict latency so Verification can reach 9.5 in both repos"
-status: todo
+status: completed
 type: task
 priority: normal
 tags:
@@ -10,7 +10,7 @@ tags:
   - holon-agentic-coder
   - holon-coherence
 created_at: 2026-12-05T12:39:28Z
-updated_at: 2026-12-07T20:58:23Z
+updated_at: 2026-12-13T14:30:25Z
 ---
 
 ## Notes
@@ -47,9 +47,19 @@ Self-improvement audit 2026-12-05T12:35:30Z (fifth merge).
 
 ## Acceptance
 
-- `ecosystem_audit.py --json` reports `flake_rate` (per job and overall) and `patch_to_verdict_seconds_median` for each
-  repo, or `NOT_MEASURED` with a reason when `gh` is unavailable.
-- The Markdown report shows both in the Verification row and in the per-audit history table.
-- Tests use recorded run fixtures (no network) and cover a same-SHA fail-then-pass rerun.
+- [x] `ecosystem_audit.py --json` reports `flake_rate` (per job and overall) and `patch_to_verdict_seconds_median` for
+      each repo, or `NOT_MEASURED` with a reason when `gh` is unavailable.
+- [x] The Markdown report shows both in the Verification row and in the per-audit history table.
+- [x] Tests use recorded run fixtures (no network) and cover a same-SHA fail-then-pass rerun.
 
 ## Resolution
+
+- Added `.agents/skills/ecosystem_audit/scripts/gh_ci_fetch.py`,
+  `.agents/skills/ecosystem_audit/scripts/gh_ci_verification.py`, and
+  `.agents/skills/ecosystem_audit/scripts/verification_history.py`, wired into `measure_agent_loop.py`,
+  `ecosystem_audit.py`, `ecosystem_audit_aspects.py`, and `ecosystem_audit_report.py`.
+- Computes `flake_rate` (overall and `flake_rate_by_job`) from same-SHA fail-then-pass CI job sequences (including
+  in-place `run_attempt > 1` reruns via `gh api`) and `patch_to_verdict_seconds_median` from PR push time to last
+  required check completion, falling back explicitly to `NOT_MEASURED` with reason when `gh` or remote is unavailable.
+- Renders both in `## Snapshot Metrics`, the Aspect 7 Verification row, and `## Verification per Audit` history table,
+  covered by hermetic recorded-fixture tests in `tests/test_ecosystem_audit_ci_verification.py`.

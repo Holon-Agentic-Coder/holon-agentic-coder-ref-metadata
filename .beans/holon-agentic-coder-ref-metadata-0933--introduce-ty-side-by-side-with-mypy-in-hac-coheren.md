@@ -1,11 +1,11 @@
 ---
 # holon-agentic-coder-ref-metadata-0933
 title: "Introduce ty side by side with mypy in HAC, Coherence and the harness, then retire mypy once ty is clean"
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-10T22:25:23Z
-updated_at: 2026-12-13T11:23:57Z
+updated_at: 2026-12-13T21:43:03Z
 ---
 
 ## Notes
@@ -92,6 +92,24 @@ HAC home: the lint and typecheck tasks, CI workflow and typing ratchet tests of 
   launched.
 - 2026-12-13T11:23:57Z: HAC flow running (epoch I-1797160751? see flow-hac-ty-beside-mypy.log); coh re-cut epoch v3 flow
   completed with PR #185 all-green draft awaiting review
+- 2026-12-13T13:41:56Z: Audit 2026-12-13T13:37:52Z: HAC #793 merged (f31c0f20); COH PR #184 unmergeable due to CF-0216
+  trailers; COH PR #185 (coh-ty-beside-mypy-v3) open and approved/calibrated; HAC intent-0933 re-ran unnecessarily on
+  2026-12-13T11:18:54Z (693.7 s wasted, tracked in bean 0943); ecosystem_audit.py still reports typecheckers=[mypy] for
+  both HAC and harness.
+- 2026-12-13T13:55:03Z: PR #185 (753b608a) merged; TY PIN OK across harness, HAC, Coherence; only later mypy-retirement
+  slices remain (bean 0933 kept open until mypy is fully removed).
+- 2026-12-13T14:13:55Z: ecosystem_audit now detects ty in measure_codebase_supply_chain.py (_TY_TOOL_RE matching
+  [tool.ty] and word-bounded ty invocations while ignoring .ty_cache); verified static_typecheckers_configured=['mypy',
+  'ty'] across holon-agentic-coder, holon-coherence, and holon-agentic-coder-ref-metadata (unit tests in
+  tests/test_ecosystem_audit.py).
+- 2026-12-13T15:29:04Z: Harness mypy-retirement slice: removed mypy>=1.13 and [tool.mypy] from pyproject.toml (updated
+  uv.lock), removed mypy step from .github/workflows/test-hygiene.yml (and .github/workflows/README.md), removed
+  run_mypy from .agents/scripts/staged_validation.py (keeping run_ty blocking with --error-on-warning), and updated
+  tests/test_type_gate.py and .agents/invariants.yml so ty==1.4.0 is the sole blocking type checker in the harness; HAC
+  and Coherence mypy-retirement slices still remain.
+- 2026-12-13T20:12:36Z: HAC PR #806 (hac-retire-mypy-v2, head 700d46f7) READY: 3/3 APPROVED (0/0/0), calibrated
+  (Predicted EV 62.87 / Actual 55.07), 18/18 CI green, MERGEABLE/CLEAN, certified in 5-PR HAC batch #802 #803 #804 #806
+  #807 on origin/main 08bafd21. Closes 0933 once both #806 and Coherence #186 merge.
 
 ## Acceptance
 
@@ -104,3 +122,38 @@ HAC home: the lint and typecheck tasks, CI workflow and typing ratchet tests of 
 - A later slice removes mypy only after ty is blocking and clean in that repo, as the maintainer confirmed (2026-12-10).
 
 ## Resolution
+
+Completed across all three repositories (`holon-agentic-coder-ref-metadata`, `holon-agentic-coder`, and
+`holon-coherence`) with `ty==1.4.0` pinned identically as the sole blocking type checker and `mypy` retired:
+
+- **Harness (`holon-agentic-coder-ref-metadata`)**:
+  - Landed `ty==1.4.0` side by side with `mypy` in `3295da7` and cross-repo pin guard `.agents/scripts/check_ty_pins.py`
+    in `8a5f952`.
+  - Retired `mypy` in `b9ad892` (`pyproject.toml`, `uv.lock`, `.github/workflows/test-hygiene.yml`,
+    `.agents/scripts/staged_validation.py`, `tests/test_type_gate.py`, `.agents/invariants.yml`).
+- **HAC (`holon-agentic-coder`)**:
+  - Side-by-side adoption delivered via [PR #793](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/793)
+    (`f31c0f20`).
+  - `mypy` retired via [PR #806](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/806)
+    (`hac-retire-mypy-v2`, merged `9a3ffbaf041c0e5c6c9a9249666476cc41a6b486`): removed `mypy==1.19.1` and `[tool.mypy]`
+    from `pyproject.toml`, updated `uv.lock`, removed `Type check with mypy` from `.github/workflows/test-hygiene.yml`,
+    updated `README.md` and `apps/sandbox-executor/tests/test_ty_gate.py`, and deleted
+    `apps/sandbox-executor/tests/test_typecheck_gate.py`.
+  - `pr_readiness.py 806 --repo Holon-Agentic-Coder/holon-agentic-coder --record`: head
+    `700d46f73ecc4f15ec2a83f00baa8266dda7ecd1`, consensus `APPROVED` on `1e2bc64c`, 18/18 CI `SUCCESS`, Stage 5
+    calibration `calibrate=success` (`plans/I-1797186884-hac-retire-mypy-v2/P-1797186921-PIA-Q3AOM_calibration.md`).
+  - `intent_coverage.py --bean 0933 --check-closure --pr 806 --slug hac-retire-mypy-v2` exited `0`.
+- **Coherence (`holon-coherence`)**:
+  - Side-by-side adoption delivered via [PR #185](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/185)
+    (`753b608a`).
+  - `mypy` retired via [PR #186](https://github.com/Holon-Agentic-Coder/holon-coherence/pull/186) (`coh-retire-mypy-v2`,
+    merged `8ca0908094c64fa1aad7f626b2277acee26cda74`): removed `mypy==2.4.1`, `typecheck` task, and `[tool.mypy]` from
+    `pyproject.toml`, updated `uv.lock`, `Makefile`, `.github/workflows/test-hygiene.yml`, `README.md`,
+    `.github/workflows/README.md`, `holon-config/hygiene/whole_tree_ratchets.json`,
+    `tests/test_whole_tree_ratchets_registry.py`, and `tests/test_ty_gate.py`, and deleted `tests/test_mypy_strict.py`
+    and `tests/test_typecheck_gate.py`.
+  - `pr_readiness.py 186 --repo Holon-Agentic-Coder/holon-coherence --record`: head
+    `20373f57e5129fd3c9ce4677ce6d471e5a53336a`, consensus `APPROVED` on `ae19f749`, 12/12 CI `SUCCESS`, Stage 5
+    calibration `calibrate=success` (`plans/I-1797177141-coh-retire-mypy-v2/P-1797177160-PIA-Q3AOM_calibration.md`).
+- **Cross-Repo Pin Verification**: `uv run python .agents/scripts/check_ty_pins.py` confirmed `TY PIN OK: ty==1.4.0`
+  across harness, `holon-agentic-coder`, and `holon-coherence`.

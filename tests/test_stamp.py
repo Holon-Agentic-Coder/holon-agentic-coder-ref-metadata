@@ -245,6 +245,52 @@ def test_ledger_append_accepts_git_safety(tmp_path: Path) -> None:
     assert stamp.check_failure_ledger.check_lines(ledger.read_text().splitlines()) == []
 
 
+def test_audit_entry_prepends_clock_stamped_heading_and_passes_check_audits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    audits = tmp_path / "self-improvement-audits.md"
+    audits.write_text("# Audits\n\n## Entries\n\n### 2026-11-26T21:10:00Z — Older\n\n- old\n", encoding="utf-8")
+    monkeypatch.setattr(stamp, "AUDITS", audits)
+    assert stamp.main(["audit-entry", "Fifth-Merge  Audit", "--bullet", "- **Trigger:** merge 5."]) == 0
+    written_stamp = capsys.readouterr().out.strip()
+    assert STRICT.match(written_stamp)
+    text = audits.read_text(encoding="utf-8")
+    assert text.startswith("# Audits\n\n## Entries\n\n### ")
+    expected = f"### {written_stamp} — Fifth-Merge Audit\n\n- **Trigger:** merge 5.\n\n### 2026-11-26T21:10:00Z — Older"
+    assert expected in text
+    check_beans = _load_check_beans()
+    assert check_beans.check_audits(text, stamp.timestamps.utc_now()) == []
+
+
+def test_audit_entry_into_empty_entries_and_error_cases(tmp_path: Path) -> None:
+    audits = tmp_path / "self-improvement-audits.md"
+    audits.write_text("# Audits\n\n## Entries\n", encoding="utf-8")
+    written = stamp.append_audit_entry("Session-Start Audit", "2026-12-13T14:00:00Z", audits=audits)
+    assert written == "2026-12-13T14:00:00Z"
+    assert (
+        audits.read_text(encoding="utf-8")
+        == "# Audits\n\n## Entries\n\n### 2026-12-13T14:00:00Z — Session-Start Audit\n"
+    )
+    with pytest.raises(SystemExit, match="empty audit title"):
+        stamp.append_audit_entry("   ", "2026-12-13T14:00:00Z", audits=audits)
+    missing = tmp_path / "no-entries.md"
+    missing.write_text("# Audits\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="no '## Entries'"):
+        stamp.append_audit_entry("Title", "2026-12-13T14:00:00Z", audits=missing)
+
+
+def test_timestamp_failure_messages_name_stamp_helper() -> None:
+    now = stamp.timestamps.utc_now()
+    problems = stamp.timestamps.stamp_problems("updated_at", "2026-01-01T00:00:00.123Z", now)
+    assert problems and all(".agents/scripts/stamp.py" in p for p in problems)
+    check_beans = _load_check_beans()
+    bean_text = BEAN.replace("updated_at: 2026-01-01T00:00:00.123Z", "updated_at: 2025-01-01T00:00:00Z").replace(
+        "created_at: 2026-01-01T00:00:00Z", 'created_at: "2026-01-01T00:00:00Z"'
+    )
+    bean_problems = check_beans.check_bean(Path("holon-agentic-coder-ref-metadata-0900--t.md"), bean_text, now, None)
+    assert bean_problems and any(".agents/scripts/stamp.py" in p for p in bean_problems)
+
+
 def _load_check_beans() -> ModuleType:
     path = Path(__file__).resolve().parents[1] / ".agents" / "scripts" / "check_beans.py"
     spec = importlib.util.spec_from_file_location("check_beans_for_stamp", path)

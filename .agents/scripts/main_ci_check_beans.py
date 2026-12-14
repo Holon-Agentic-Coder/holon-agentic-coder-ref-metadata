@@ -125,12 +125,14 @@ def warn_unrecorded_batch(repo_root: Path, repo: str, sweep: Sequence[MergedPr])
     if len(sweep) < 2:
         return
     heads = {merged.number: merged.head for merged in sweep}
-    if batch_ledger.sweep_recorded(batch_ledger.ledger_path(repo_root), repo, heads):
+    uncovered = batch_ledger.uncovered_prs(batch_ledger.ledger_path(repo_root), repo, heads)
+    if not uncovered:
         return
     numbers = " ".join(f"#{merged.number}" for merged in sweep)
+    missing = " ".join(f"#{number}" for number in uncovered)
     print(
-        f"WARN: no BATCH READY verdict recorded for sweep {numbers} on {repo} in {batch_ledger.RELATIVE_LEDGER}; "
-        "the combined check for this merge sweep cannot be audited"
+        f"WARN: no BATCH READY verdict recorded for sweep {numbers} (uncovered: {missing}) on {repo} in "
+        f"{batch_ledger.RELATIVE_LEDGER}; the combined check for this merge sweep cannot be audited"
     )
 
 

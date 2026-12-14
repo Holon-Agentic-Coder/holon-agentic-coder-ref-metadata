@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
+import argparse
 import json
 import re
 import subprocess
 import sys
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import timestamps  # noqa: E402
+import timestamps
 
 LEDGER = Path(__file__).resolve().parents[1] / "ledger" / "coordinator-failures.jsonl"
+FLOW_RUNS = Path(__file__).resolve().parents[2] / ".subagent" / "flow_runs.jsonl"
+COVERAGE_SINCE = "2026-12-13T16:00:00Z"
+NON_FAILURE_STATUSES = frozenset({"completed", "parked_quota"})
+NON_FAILURE_HALT_KINDS = frozenset({"quota", "parked_quota"})
 REQUIRED = ("id", "created_at", "session_date", "category", "failure", "my_part", "cost", "rule", "refs")
 CATEGORIES = {
     "brief",
@@ -57,7 +61,8 @@ def check_lines(
         stamp = timestamps.parse_strict(obj["created_at"])
         if stamp and previous and stamp < previous:
             errors.append(
-                f"line {n}: created_at {obj['created_at']} precedes the previous row (ledger must be ordered)"
+                f"line {n}: created_at {obj['created_at']} precedes the previous row "
+                f"(ledger must be ordered; {timestamps.STAMP_HELPER})"
             )
         previous = stamp or previous
     return errors
@@ -138,7 +143,78 @@ def head_version(path: Path = LEDGER) -> list[str]:
     return out.stdout.splitlines() if out.returncode == 0 else []
 
 
-def main() -> int:
+def load_jsonl(path: Path) -> list[dict[str, Any]]:
+    if not path.is_file():
+        return []
+    rows: list[dict[str, Any]] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(obj, dict):
+            rows.append(obj)
+    return rows
+
+
+def _pr_token(pr_url: object) -> str | None:
+    match = re.search(r"/pull/(\d+)\b", str(pr_url or ""))
+    return match.group(1) if match else None
+
+
+def row_covers_run(row: dict[str, Any], run: dict[str, Any]) -> bool:
+    row_time = timestamps.parse_strict(row.get("created_at"))
+    run_end = timestamps.parse_strict(run.get("end"))
+    if row_time is not None and run_end is not None and row_time < run_end - timedelta(seconds=60):
+        return False
+    haystack = " ".join(
+        [
+            str(row.get("failure") or ""),
+            str(row.get("my_part") or ""),
+            *(str(item) for item in (row.get("refs") or [])),
+        ]
+    )
+    slug = str(run.get("slug") or "")
+    if slug and slug in haystack:
+        return True
+    pr_num = _pr_token(run.get("pr_url"))
+    return bool(pr_num and re.search(rf"(?:#|\b){re.escape(pr_num)}\b", haystack))
+
+
+def check_halt_coverage(
+    runs: Sequence[dict[str, Any]],
+    ledger_rows: Sequence[dict[str, Any]],
+    *,
+    since: str | None = None,
+) -> list[str]:
+    since_dt = timestamps.parse_strict(since) if since else None
+    problems: list[str] = []
+    for run in runs:
+        status = str(run.get("status") or "")
+        halt_kind = str(run.get("halt_kind") or "")
+        if status in NON_FAILURE_STATUSES or halt_kind in NON_FAILURE_HALT_KINDS:
+            continue
+        end_dt = timestamps.parse_strict(run.get("end"))
+        if since_dt is not None and end_dt is not None and end_dt < since_dt:
+            continue
+        if any(row_covers_run(row, run) for row in ledger_rows):
+            continue
+        slug = run.get("slug") or "<unknown>"
+        problems.append(
+            f"uncovered flow halt/park: {slug} (status={status}, ended={run.get('end')}) "
+            "has no matching row in coordinator-failures.jsonl"
+        )
+    return problems
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Validate coordinator failure ledger and halt coverage.")
+    parser.add_argument("--check-coverage", action="store_true", help="Require ledger rows for flow_runs.jsonl halts.")
+    parser.add_argument("--since", default=COVERAGE_SINCE, help="ISO UTC lower bound for flow_runs coverage checks.")
+    args = parser.parse_args(list(argv) if argv is not None else None)
+
     lines = [x for x in LEDGER.read_text().splitlines() if x.strip()]
     repo = LEDGER.parents[2]
     rel = str(LEDGER.relative_to(repo))
@@ -146,6 +222,8 @@ def main() -> int:
     written = None if shallow else timestamps.blame_times(repo, rel)
     head_written = None if shallow else timestamps.blame_times(repo, rel, "HEAD")
     errors = check_lines(lines, written) + check_append_only(lines, head_version(), head_written)
+    if args.check_coverage or FLOW_RUNS.is_file():
+        errors += check_halt_coverage(load_jsonl(FLOW_RUNS), load_jsonl(LEDGER), since=args.since)
     for e in errors:
         print(e, file=sys.stderr)
     return 1 if errors else 0

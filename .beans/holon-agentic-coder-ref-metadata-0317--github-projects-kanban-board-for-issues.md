@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0317
 title: "GitHub Projects kanban board over the target repositories' issues"
-status: todo
+status: in-progress
 type: task
 priority: normal
 tags:
@@ -13,7 +13,7 @@ tags:
 blocked_by:
   - "0215"
 created_at: 2026-11-17T10:15:00Z
-updated_at: 2026-11-19T11:30:00Z
+updated_at: 2026-12-13T22:42:41Z
 ---
 
 ## Problem
@@ -38,4 +38,17 @@ beads data; with GitHub Issues as the tracker (Bean 0333) the board needs no syn
 - Prerequisite: the `gh` token needs the `project` scope, which it lacks today (scopes: `repo`, `workflow`, `read:org`,
   `gist`, `admin:public_key`). The maintainer runs `gh auth refresh -s project`.
 - Most useful after the import (Bean 0215), but the board can be created empty beforehand.
-- Related: Bean 0333 (decision), Bean 0216 (flow sets In progress), Bean 0217 (coherence), Bean 0218 (retirement).
+- Related: Bean 0333 (decision), Bean 0216 (flow sets In progress), Bean 0217 (coherence), Bean 0218 (retirement), Bean
+  0956 (0-LLM static launch readiness), Bean 0957 (distributed multi-host card-driven intent decomposition & cross-host
+  handoff across `m5-max.local` / `m1-max.local`).
+- Maintainer update (2026-12-13): GitHub Project cards + Sub-Issues should carry intent decomposition directly (Scope,
+  Priority, Predicted EV, Host lease, Lease expiry) so any host (`m5-max.local`, `m1-max.local`) can claim, compile
+  Stage 1 deterministically, and resume halted flows without relying on local `m5-max.local` files; promoted into active
+  parallel work alongside local Qwen4 flows. Prerequisite `gh auth refresh -s project` still needed on the host token
+  (`gist, read:org, repo, workflow` currently).
+- 2026-12-13T22:42:41Z: Created org Project #2 'Holon Ecosystem'
+  (https://github.com/orgs/Holon-Agentic-Coder/projects/2, id PVT_kwDOD5xIM84Bvutc), linked
+  Holon-Agentic-Coder/holon-agentic-coder and Holon-Agentic-Coder/holon-coherence, configured Status columns (Backlog,
+  Ready, In progress, In review, Blocked, Done) and distributed fields (Priority P0-P3, Predicted EV, Scope, Host, Lease
+  Until, Flow Branch). Remaining UI-only steps: switch default view to Board (grouped by Status) and enable built-in
+  auto-add / PR-merged->Done workflows in Project Settings -> Workflows.

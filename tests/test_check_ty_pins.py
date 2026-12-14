@@ -1,16 +1,11 @@
 import subprocess
-import sys
 from collections.abc import Mapping
 from pathlib import Path
 
+import check_ty_pins
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT_DIR = ROOT / ".agents" / "scripts"
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import check_ty_pins  # noqa: E402
 
 HAC, COH = check_ty_pins.TARGET_COMMON_DIRS
 HARNESS = check_ty_pins.HARNESS

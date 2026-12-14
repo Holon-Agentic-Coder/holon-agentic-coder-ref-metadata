@@ -141,9 +141,9 @@ the event is recorded as seen and ignored.
 2. **Human-only actions stay human-only.** No event ever merges, enables auto-merge, joins a merge queue, approves on
    the maintainer's behalf, or pushes to `main`.
 3. **Destructive actions follow the existing rules.** Cleanup after `pr_merged` runs only under the `clean-workspace`
-   and `clean-branches` protections: audit branches the maintainer asked to keep stay, unmerged work stays (saved as
-   patches first), and the `apps/*/main` worktrees are never touched. `pr_merged` counts as the merge confirmation those
-   rules wait for; nothing else does.
+   protections: audit branches the maintainer asked to keep stay, unmerged work stays (saved as patches first), and the
+   `apps/*/main` worktrees are never touched. `pr_merged` counts as the merge confirmation those rules wait for; nothing
+   else does.
 4. **Superseded heads are ignored.** CI and review events whose `sha` is not the tracked head are recorded and dropped.
 5. **Idempotent handlers.** A handler checks the state file before acting (iteration already dispatched, step already
    done) and records what it did, so a replayed event (`id` already handled) is harmless.

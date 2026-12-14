@@ -33,18 +33,52 @@ AWAIT_RULE = (
 WRAPPER_CHECKS = {
     "forbidden_flag_refusal": "--skip-review is always refused; --skip-preflight and --allow-overlap need the "
     "maintainer's recorded authorisation",
+    "foreground_run_refusal": "refuses a foreground TTY flow run unless --foreground or --detach is passed "
+    "(preserving non-TTY/background launches and --dry-run)",
     "target_mismatch_refusal": "the intent scope belongs to the --target-worktree repository",
     "budget_change_refusal": "an intent touching the module budget file carries the maintainer's instruction",
     "coverage_refusal": "every bean acceptance item is covered, mapped or excluded in todo/intent-coverage-<bean>"
     "[-<slug>].json (new launches with --bean)",
     "full_suite_refusal": "the coverage file records a passing full-suite run on the prototype (new launches with "
     "--bean)",
-    "launch_refusal": "the intent scope shares no file with an open pull request or a local flow (new launches)",
+    "maintainer_only_acceptance_refusal": "no unchecked acceptance item names module_budgets.json without a "
+    "recorded maintainer instruction (new launches with --bean)",
+    "assumption_schema_refusal": "every declared assumption has validation and risk entries matching the schema "
+    "(new launches)",
+    "compatibility_refusal": "new tools, gates, workflows, pins, tasks or steps state a compatibility plan and "
+    "retirement condition and never remove the old one in the same slice (new launches)",
+    "plan_branch_pick_refusal": "--from-stage plan prints the newest complete plan branch and requires "
+    "--confirm-adopt-plan or --retire-plan",
+    "intent_branch_scope_refusal": "--from-stage plan refuses when the intent JSON scope differs from the I-branch "
+    "intents row scope",
+    "prettier_check_refusal": "checks the flow's own plans/ and executions/ files with the target's pinned Prettier "
+    "after Stage 2 and Stage 3",
+    "launch_admission_refusal": "refuses when 8 live flows are already running (cap=8, CF-0187) or the same intent is "
+    "already live",
+    "registry_admission_refusal": "refuses when 8 live non-waiting engines or an exclusive timing flow holds the "
+    "workspace-wide .subagent/flows registry",
+    "active_runner_refusal": "refuses before preflight or log write when the slug already has a live runner claim or "
+    "engine lock",
+    "quota_probe_refusal": "honours any active quota marker under ~/.holon/ without probing, else runs a one-turn "
+    "runner probe and refuses when quota is exhausted",
+    "non_default_runner_refusal": "refuses non-antigravity-agent runners while the default runner and top-tier coding "
+    "model pass run_preflight_probe unless HOLON_MAINTAINER_AUTH authorises the override",
+    "launch_refusal": "the intent scope shares no file with an open pull request, local flow or parked checkpoint "
+    "(new launches and pre-review resumes)",
     "reserved_path_refusal": "neither the intent scope nor its prototype patch touches a maintainer-reserved path in "
     ".agents/reserved_paths.json (new launches, even with --allow-overlap)",
     "stale_runner_image_refusal": "the runner image is rebuilt when it is older than the installed engine",
     "base_ci_refusal": "waits for the base branch CI to settle, then refuses a red base or one still pending after "
     "the wait budget",
+    "resume_preflight_refusal": "on resume, checks plan-tip ancestry against origin/main before Stage 3 and checks "
+    "ruff and Prettier on branch-changed files outside scope and touch set",
+    "slug_length_refusal": "refuses new intents whose slug exceeds 32 characters (CF-0104)",
+    "harness_reference_refusal": "refuses new intents whose fields mention harness bean IDs or harness paths "
+    "(.beans/, todo/, .agents/)",
+    "budget_headroom_refusal": "checks scoped .py files against module_budgets.json (40L source / 120L test headroom) "
+    "when no (new) sibling module is declared",
+    "unverified_ratchet_refusal": "refuses intents naming numeric ratchet thresholds without a verified origin/main "
+    "post-expansion baseline",
 }
 
 View = Callable[[str, str], dict]

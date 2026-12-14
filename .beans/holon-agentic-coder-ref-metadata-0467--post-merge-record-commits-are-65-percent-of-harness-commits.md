@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0467
 title: "Per-merge record commits make up 60 of the last 92 harness commits"
-status: todo
+status: completed
 type: task
 priority: normal
 tags:
@@ -9,7 +9,7 @@ tags:
   - churn
   - post-merge
 created_at: 2026-11-25T22:49:00Z
-updated_at: 2026-11-25T22:49:00Z
+updated_at: 2026-12-13T16:53:49Z
 ---
 
 ## Problem
@@ -42,3 +42,18 @@ About two thirds fewer harness commits and a stable, derived merge count for the
 
 - All `5` of the last `5` commits on the harness branch (`757bbf0`, `53cc14f`, `e5b1de8`, `0b1d299`, `c7cafb8`) are
   `docs(post-merge)` commits (`100%` in this window).
+
+## Resolution
+
+Delivered via `.agents/scripts/merge_queue_watcher.py` + `.agents/scripts/merge_queue_watcher_post.py` (`0906`) and the
+`post-pr-merge` workflow:
+
+- `merge_queue_watcher.py` polls both target repositories and groups all PRs merged since the previous poll into one
+  batch per repository (`apply_repo_batch`), updating/closing beans and pruning merged worktrees in a single batch pass.
+- `.agents/skills/post_pr_merge/SKILL.md` (Steps 2, 5, and 6) and `.agents/pr-merging.md` run post-merge updates once
+  per batch and commit via `.agents/scripts/harness_commit.py` once per batch instead of committing per-PR lines into
+  Bean `0153`.
+- Audit merge counts in `post-pr-merge` Step 7 and `.agents/self-improvement-audit.md` are derived directly from
+  `gh pr list --state merged --base main --json number,mergedAt` since the newest `.beans/self-improvement-audits.md`
+  entry rather than from a bean body.
+- Verified with `uv run pytest tests/test_merge_queue_watcher.py`.

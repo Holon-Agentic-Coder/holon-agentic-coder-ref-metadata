@@ -3,11 +3,8 @@ import sys
 import time
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1] / ".agents/skills/holon_flow/scripts"
-
 DRIVER = """
 import sys
-sys.path.insert(0, {scripts!r})
 import run_holon_flow as r
 r.enable_line_buffering()
 r.log_info("wrapper line")
@@ -20,9 +17,7 @@ code, _ = r.execute_flow_process(
 def test_wrapper_and_child_lines_reach_redirected_log_before_exit(tmp_path: Path) -> None:
     log = tmp_path / "flow.log"
     with log.open("w") as out:
-        proc = subprocess.Popen(
-            [sys.executable, "-c", DRIVER.format(scripts=str(SCRIPTS))], stdout=out, stderr=subprocess.STDOUT
-        )
+        proc = subprocess.Popen([sys.executable, "-c", DRIVER], stdout=out, stderr=subprocess.STDOUT)
         try:
             deadline = time.time() + 20
             text = ""

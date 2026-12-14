@@ -3,8 +3,8 @@ name: holon-flow
 description:
   Automates executing the full 5-stage Holon flow (intent -> plan -> execute -> review -> calibrate) inside an
   autonomous background subagent with automatic model fallback, checkpoint resumption, PR verification, and calibration
-  inclusion. Activate this skill whenever the user asks to run holon flow, execute a bean through the flow, run a flow
-  in the background, or invoke `/holon-flow`.
+  inclusion. Activate this skill whenever the user asks to run holon flow, execute a GitHub issue (or legacy bean)
+  through the flow, run a flow in the background, or invoke `/holon-flow`.
 ---
 
 # Autonomous Holon Flow Driver Skill (`holon-flow`)
@@ -21,14 +21,15 @@ multi-hour containerised lifecycle, **the flow is executed inside a dedicated ba
 
 ## 📐 Architecture & Principles
 
-1. **Background Subagent Execution (Bean 0212 & Flow Delegation)**: Running `holon flow` across all 5 stages takes
-   between 15 minutes and several hours depending on plan complexity and review iterations. The main interactive agent
-   **MUST NOT execute the flow inline**. Instead, it delegates to a background `Holon Flow Subagent` (`invoke_subagent`
-   with `TypeName: "self"`, `Role: "bean <id> - holon flow <slug>"` (named per
+1. **Background Subagent Execution (Issue Flow Delegation)**: Running `holon flow` across all 5 stages takes between 15
+   minutes and several hours depending on plan complexity and review iterations. The main interactive agent **MUST NOT
+   execute the flow inline**. Instead, it delegates to a background `Holon Flow Subagent` (`invoke_subagent` with
+   `TypeName: "self"`, `Role: "<repo>#<N> - holon flow <slug>"` (named per
    [subagents.md, "Subagent names"](../../subagents.md#subagent-names)), `Model` = the lowest tier per
    `.agents/model-tiers.md`) and immediately returns control to the user. Up to **8 concurrent `holon-flow` background
    subagents** may run at once on hosted runtimes (each in its own `flow-<slug>` worktree; local runtimes stay at 1),
-   with automatic backfill of the next highest-priority ready bean once a PR merges per `post-pr-merge`.
+   with automatic backfill by picking up the next highest-priority card from the top of `Ready` on GitHub Project #2
+   (`Holon Ecosystem`, `PVT_kwDOD5xIM84Bvutc`) once a PR merges per `post-pr-merge`.
 2. **Sole Change Path Invariant**: Every target codebase change (`holon-agentic-coder` or `holon-coherence`) MUST
    traverse the 5 containerised stages:
    - **Stage 1 (Intent)**: `I-{ts}-{slug}/_` branch created and logged to `holon-knowledge/ledger/intents.jsonl`.
@@ -63,21 +64,15 @@ multi-hour containerised lifecycle, **the flow is executed inside a dedicated ba
    - **A parent or subagent that receives a quota failure naming a reset schedules the resume at once** (`schedule` with
      the reset plus one minute) in the same turn, before doing anything else; it never waits for the user to say
      "continue" (maintainer, 2026-11-24).
-   - **When no reset time is named** (true credit exhaustion), step down the fallback ladder and continue the flow from
-     the current stage or checkpoint:
+   - **When no reset time is named** (true credit exhaustion), follow the canonical fallback ladder and No Cross-Runner
+     Switch rules in [holon-flow.md](../../holon-flow.md#-sole-change-path-the-holon-flow) and
+     [model-tiers.md](../../model-tiers.md): step down the active runner's ladder and continue from the current
+     checkpoint; when that runner's ladder is exhausted, `scripts/run_holon_flow.py` stops and reports so the maintainer
+     decides whether to switch runner (never switch `--agent` on your own). A reset written without minutes
+     (`resets 10am (UTC)`) counts as a named reset, so the flow waits for it.
    - **A model that thinks longer before it streams (Fable today) needs `HOLON_TURN_STALL_SECONDS=600`** (2026-11-23):
      launch `run_holon_flow.py` with it for such a model. With the default 90 s every reviewer was cut ("review stall
      budget of 90 s exceeded").
-   - **Every runner**: top $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the runner at time of use per
-     [model-tiers.md](../../model-tiers.md) (`lowest_model.py --probe holon --runner <runner> --tier`/`--ladder`).
-   - **Antigravity (`antigravity-agent`)**: the probe cannot rank its codenamed models and exits 1; follow the "Default
-     Holon coding model" hard rule in [AGENTS.md](../../../AGENTS.md) for this runner.
-   - **Antigravity AGY Subagent Runtime**: `Model: "inherit"` first, then the same tier ladder with the tool's `Model`
-     options passed as `--candidates`.
-   - **No Cross-Runner Switch**: never switch `--agent` between `claude-agent` and `antigravity-agent` on your own. When
-     the active runner's ladder is exhausted, `scripts/run_holon_flow.py` stops and reports. The maintainer decides
-     whether to switch runner. A reset written without minutes (`resets 10am (UTC)`) counts as a named reset, so the
-     flow waits for it.
 6. **PR Creation & Calibration Report Inclusion**:
    - Once Stage 3 pushes the `E-.../_` execution branch, the PR is opened via `gh pr create` targeting `main`.
    - Stage 5 Calibration creates the `/calibrated` audit branch. The calibration report (`plans/P-*_calibration.md`)
@@ -100,21 +95,22 @@ multi-hour containerised lifecycle, **the flow is executed inside a dedicated ba
 
 Before executing any flow commands, evaluate the **Re-Entrancy Guard**:
 
-- **Re-Entrancy Guard**: If the currently executing agent is _already_ the spawned `bean <id> - holon flow <slug>`
+- **Re-Entrancy Guard**: If the currently executing agent is _already_ the spawned `<repo>#<N> - holon flow <slug>`
   subagent, **DO NOT spawn another nested subagent**. Proceed directly to
   [Step 1: Validate Prerequisites & Parameters](#step-1-validate-prerequisites--parameters).
 - **Main Interactive Agent Delegation**: When the user (or parent session) requests running a flow (e.g.
   `/holon-flow <intent.json>`):
-  1. Parse the intent file path, target worktree, and optional `--agent` and `--model`.
+  1. Parse the GitHub issue (`--issue <repo>#<N>` or legacy `--bean <NNNN>`), intent file path, target worktree, and
+     optional `--agent` and `--model`.
   2. Immediately spawn a single background **Holon Flow Subagent** via `invoke_subagent` and return control to the user
      in the same turn:
 
      ```json
      {
        "TypeName": "self",
-       "Role": "bean <id> - holon flow <slug>",
+       "Role": "<repo>#<N> - holon flow <slug>",
        "Model": "<lowest-tier model, probed per .agents/model-tiers.md>",
-       "Prompt": "You are the background Holon Flow Subagent for intent `<intent_path>` (target_worktree: `<target_worktree>`, agent: `<agent>`, model: `<model>`). Execute `.agents/skills/holon_flow/SKILL.md`. Because you are already the spawned Holon Flow Subagent, pass the Step 0 re-entrancy guard and proceed directly to Step 1. Drive the entire 5-stage Holon flow lifecycle (Intent -> Plan -> Execute -> Review Loop -> Calibration). Ensure PR creation, handle model fallback ladders on quota errors, verify that the calibration report is committed and pushed into the PR diff, check mergeability against target branch, and record state in `.subagent/flow_<slug>_state.json`. Do NOT send intermediate messages; call `send_message` to the parent agent ONLY ONCE upon terminal completion (PR approved, calibrated, and awaiting human merge) or an unresolvable blocker."
+       "Prompt": "You are the background Holon Flow Subagent for issue `<repo>#<N>` and intent `<intent_path>` (target_worktree: `<target_worktree>`, agent: `<agent>`, model: `<model>`). Execute `.agents/skills/holon_flow/SKILL.md`. Because you are already the spawned Holon Flow Subagent, pass the Step 0 re-entrancy guard and proceed directly to Step 1. Drive the entire 5-stage Holon flow lifecycle (Intent -> Plan -> Execute -> Review Loop -> Calibration). Ensure PR creation, handle model fallback ladders on quota errors, verify that the calibration report is committed and pushed into the PR diff, check mergeability against target branch, and record state in `.subagent/flow_<slug>_state.json`. Do NOT send intermediate messages; call `send_message` to the parent agent ONLY ONCE upon terminal completion (PR approved, calibrated, and awaiting human merge) or an unresolvable blocker."
      }
      ```
 
@@ -133,24 +129,31 @@ Inside the background subagent, perform pre-flight verification:
    add it if missing. For self-doc or comment-removal intents, also instruct the planner to preserve every non-obvious
    rationale as `# why:` and record counts of reasons kept as `# why:` vs deleted as shown by code in execution notes
    and the PR body. Give the intent a descriptive `slug` of up to 32 characters (lowercase, hyphen-separated); the
-   engine rejects longer root slugs, and since the short branch names of PR #206 two levels of nested child intents with
-   32-character slugs fit GitHub's 255-character ref limit (see `.agents/rules.md`, "Git ref names are limited to 255
-   characters").
+   wrapper and engine reject longer root slugs (`CF-0104`), and since the short branch names of PR #206 two levels of
+   nested child intents with 32-character slugs fit GitHub's 255-character ref limit (see `.agents/rules.md`, "Git ref
+   names are limited to 255 characters"). Never write harness bean IDs (`bean NNNN`) or harness paths (`.beans/`,
+   `todo/`, `.agents/`) anywhere in the intent (`CF-0100`). When editing a `.py` file with `< 40` lines of headroom
+   against `holon-config/hygiene/module_budgets.json` (or `< 120` lines against `900` for `tests/`), declare a `(new)`
+   sibling helper module in `scope` (`CF-0101`, `CF-0150`). Before putting any numeric ratchet threshold in an intent
+   goal, compute and record the exact post-expansion baseline on `origin/main` in `assumptions` or `constraints`
+   (`CF-0102`).
 4. **Verify Target Worktree**: Ensure `--target-worktree` is a dedicated `flow-<slug>` worktree (never the `main`
    worktree itself) that exists and is a clean git repository. Create it from `origin/main` first if it does not exist.
+   **Never edit, copy, or rewrite `todo/intent-*.json` files** inside a `holon-flow` driver subagent (never create
+   `todo/intent-modified-*` or `todo/intent-truncated-*` copies or alter `"slug"`), and **never add `intent-<id>-`
+   prefixes to `flow-<slug>` worktree names** (bean 0426).
 5. **Intent check (bean 0508, PR #348)**: with the target worktree at current `origin/main`, run
    `holon intent-check <intent_path> --target-worktree <target_worktree>`. Add each companion file it lists as missing
    to the intent's scope (files only, never directories), or record in the bean why not. Proposed companions and
    warnings are advisory.
 6. **Determine Runner & Model**:
-   - Default agent: `antigravity-agent` (or `claude-agent`)
-   - Model: at launch run
-     `python3 .agents/scripts/lowest_model.py --probe holon --runner <runner> --tier top --ladder --check-available` and
-     pass its `model` as `--model`: the first model of the ladder (every top model, then every middle model, then every
-     lowest model, per [model-tiers.md](../../model-tiers.md)) that answers now. On a limit, run it again; it skips the
-     limited model and returns the next one down the ladder. When the probe exits 1 because it cannot rank
-     `antigravity-agent`'s codenamed models, follow the "Default Holon coding model" hard rule in
-     [AGENTS.md](../../../AGENTS.md) for that runner.
+   - Default agent: `antigravity-agent` per the canonical default runner rule in
+     [holon-flow.md](../../holon-flow.md#-sole-change-path-the-holon-flow) and the "Default Holon coding model" hard
+     rule in [AGENTS.md](../../../AGENTS.md); pass `--agent claude-agent` only when requested or authorised.
+   - Model: follow [holon-flow.md](../../holon-flow.md#-sole-change-path-the-holon-flow) and
+     [model-tiers.md](../../model-tiers.md)
+     (`lowest_model.py --probe holon --runner <runner> --tier top --ladder --check-available` for rankable runners; the
+     `AGENTS.md` default coding model rule when the probe exits 1 on `antigravity-agent`'s codenamed models).
 
 ---
 
@@ -166,32 +169,58 @@ holon flow <intent_path> \
   --model <model>
 ```
 
-Or using the automated companion orchestrator:
+Or using the automated companion orchestrator (GitHub Issue + Project #2 workflow, with `--bean <NNNN>` retained as
+legacy fallback until `.beans/` is retired in `#337`):
 
 ```bash
-python3 .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> \
+# Target GitHub Issues + Project #2 workflow (`Ready -> In progress -> In review`):
+uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> \
+  --issue <owner/repo>#<N> \
+  --target-worktree <target_worktree> \
+  --agent <agent> \
+  --model <model>
+
+# Legacy bean fallback (while .beans/ cutover in #337 is in progress):
+uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> \
   --bean <NNNN> \
   --target-worktree <target_worktree> \
   --agent <agent> \
   --model <model>
 ```
 
+### GitHub Issue & Project #2 Lifecycle (`Ready -> In progress -> In review`)
+
+1. **Pick up work from the top of `Ready`**: Select the highest-priority disjoint card from Project #2
+   (`Holon Ecosystem`, `PVT_kwDOD5xIM84Bvutc`) in status `Ready` (`Priority=P0` first, then `P1`/`P2`, highest
+   `Predicted EV`) with no active `Host`/`Lease Until` claim and no scope overlap against open PRs or `In progress` /
+   `In review` cards (compiled via `.agents/scripts/gh_card_intent.py`).
+2. **Claim and move to `In progress`**: Set Project #2 `Status = In progress`, `Host = <hostname>`, and `Lease Until`
+   before launching the flow; read the acceptance checklist (`## Acceptance` / `- [ ]` checkboxes) directly from the
+   GitHub issue body (`gh issue view <N> --repo <owner/repo> --json title,body,state`).
+3. **Move to `In review` when PR opens**: Once Stage 3/4 opens the PR, transition Project #2 `Status = In review` (or
+   `Blocked` with a comment on halt), leaving `Done` for `post-pr-merge` after the human maintainer merges the PR.
+
 Build the driver's launch or resume brief with `uv run python .agents/scripts/make_brief.py launch|resume` (see
-[coordination.md](../../coordination.md)); it lists the checks below so a brief never repeats them as preconditions.
-Always pass `--bean <NNNN>` on a fresh launch. `scripts/intent_coverage.py` extracts the bean's Acceptance, Check,
-Common acceptance, Gaps to close, Next step and Done when items (headings match case-insensitively by prefix at any
-level from `##` to `####`, so `### Acceptance Criteria` counts, and a section ends at the next heading of the same or
-higher level; a bean with no such section is refused with "bean has no acceptance section") and requires each to be
-covered by an intent `acceptance_criteria` item (normalised fuzzy match, code spans verbatim), mapped in
-`todo/intent-coverage-<NNNN>-<slug>.json` (the intent's slug; falls back to `todo/intent-coverage-<NNNN>.json`, so
-slices of one bean keep separate files) (`{bean_item: intent_item}`; the intent item must exist verbatim and share a
-content token with the bean item), or explicitly excluded in the same file:
-`{"excluded": {bean_item: {"reason": "delivered by PR #N" | "out of scope: <why>", "pr": N}}}`. An exclusion counts only
-with a non-empty reason in one of those two forms; a "delivered by PR #N" claim is checked merged via `gh` (skipped with
-a warning when offline) and every exclusion is listed in the launch log. Never map an already-delivered or out-of-scope
-item to an unrelated criterion; exclude it. An uncovered item exits 2 and lists it; fix the intent or the file, never
-bypass. The bean id stays on the command line and is never written into the intent. A launch without `--bean` logs a
-loud warning (it becomes mandatory); a resume from `--checkpoint` or `--from-stage` skips the check.
+[coordination.md](../../coordination.md)); it lists the checks below so a brief never repeats them as preconditions. On
+a fresh launch, verify coverage of every acceptance checkbox from the linked GitHub issue (or pass `--bean <NNNN>` on
+the legacy fallback). `scripts/intent_coverage.py` extracts Acceptance, Check, Common acceptance, Gaps to close, Next
+step and Done when items (headings match case-insensitively by prefix at any level from `##` to `####`, so
+`### Acceptance Criteria` counts, and a section ends at the next heading of the same or higher level) and requires each
+to be covered by an intent `acceptance_criteria` item (normalised fuzzy match, code spans verbatim), mapped in
+`todo/intent-coverage-<id>-<slug>.json` (or legacy `todo/intent-coverage-<NNNN>-<slug>.json`, so slices of one issue
+keep separate files) (`{issue_item: intent_item}` with match scores recorded in `"scores"` and per-item `"ledger"` rows
+via `intent_coverage.py --write`; the intent item must exist verbatim and share at least two content tokens at or above
+`EXPLICIT_MATCH_THRESHOLD` on multi-token items — a one-token match is refused), or explicitly excluded in the same
+file:
+`{"excluded": {issue_item: {"reason": "delivered by PR #N" | "out of scope: <why>", "pr": N, "intent": "todo/intent-..."}}}`.
+An exclusion must name an existing sibling intent file, a verified merged PR (`delivered by PR #N`), or (legacy)
+`out of scope: <why>`; a "delivered by PR #N" claim is checked merged via `gh` (skipped with a warning when offline), a
+named sibling intent must exist in `todo/`, and every exclusion is listed in the launch log. An intent covering fewer
+than half of the issue's acceptance items is refused unless every remaining sibling intent is queued in
+`todo/slot-queue.json`. Never map an already-delivered or out-of-scope item to an unrelated criterion; exclude it. An
+uncovered item exits 2 and lists it; fix the intent or the file, never bypass. On legacy bean launches,
+`intent_coverage.py` requires `--bean` on both launch and `--resume`, and `post-pr-merge` blocks closing the issue or
+bean until every acceptance item has a merged PR. Never write harness `.beans/` paths into any target-repo intent.
 
 The same coverage file must record the drafter's full-suite run on the intent's prototype (ledger CF-0175):
 `{"full_suite": {"base_sha": "<origin/main sha>", "exit_code": 0, "passed": <count>, "failed": 0}}`. With `--bean`, a
@@ -242,16 +271,15 @@ If `holon flow` exits with an error:
    Summary, never earlier quota lines the engine already stepped past) contains `session limit`, `insufficient_quota`,
    `RESOURCE_EXHAUSTED`, or HTTP 429. A Stage 4 `Resolver pre-push test failed` halt is a code halt: the wrapper reports
    it as such (`halt_kind: code` in the state file) and never retries it on another model.
-   - Find the next model down the ladder that answers now:
-     `python3 .agents/scripts/lowest_model.py --probe holon --runner <runner> --tier top --ladder --check-available`
-     (see [model-tiers.md](../../model-tiers.md)); it walks every top model before the middle tier.
+   - Find the next model down the active runner's ladder per
+     [holon-flow.md](../../holon-flow.md#-sole-change-path-the-holon-flow) and [model-tiers.md](../../model-tiers.md).
    - Never switch `--agent` across runners without the maintainer's go-ahead; report the exhausted ladder instead.
    - Resume the flow using the saved checkpoint:
 
      ```bash
      holon flow <intent_path> \
        --target-worktree <target_worktree> \
-       --agent <new_agent> \
+       --agent <agent> \
        --model <new_model> \
        --checkpoint <target_worktree>/.holon/flow/checkpoint-<slug>.json
      ```
@@ -386,6 +414,14 @@ read fails closed. The base is the intent's `target_branch` (a decomposed child'
 naming the open `critical` bean for the red base (`--main-red-fix` is a hidden deprecated alias kept for resumes of
 flows launched before the rename). Park refused flows; resume them once the base is green.
 
+Pre-flight also runs `preflight:launch-cap` (refusing exit 2 when 8 live flows are already running, CF-0187) and
+`preflight:quota` (`scripts/flow_quota.py`, exit 2, skipped on `--dry-run`, `--skip-preflight`,
+`--from-stage calibrate`, or non-quota flows such as `pi-agent` with `HOLON_LOCAL_LLM=1`): it checks any active quota
+marker under `~/.holon/quota-markers/` first and refuses without probing until the reset passes, else runs a one-turn
+runner probe (`holon doctor --json`) and refuses on quota exhaustion while recording the marker. During a flow,
+`limit-wait` waits only when the reset is within `HOLON_LIMIT_WAIT_MAX_SECONDS` (default 60 min); longer resets record
+the marker and exit 3 asking for the maintainer's runner decision.
+
 ### Push notifications (ntfy.sh)
 
 `scripts/run_holon_flow.py` sends **one** push notification, and only when calibration is done: the flow exited cleanly
@@ -394,20 +430,24 @@ stops, fails or waits on a usage limit sends nothing, and neither does the limit
 `HOLON_NTFY_TOPIC` or `~/.holon/secrets/ntfy-topic` (mode 600, never committed or printed in reports; anyone who knows
 it can read the messages). With no topic configured it silently does nothing. Messages stay on the ntfy server for a
 while, so they carry only the intent slug and the PR number (no URL or repository name). Send a manual one with
-`python3 .agents/skills/holon_flow/scripts/notify_ntfy.py "Title" "Message" --priority high`; use it after any hand-run
-`holon calibrate` that the maintainer is waiting on, and only once calibration has finished.
+`uv run python .agents/skills/holon_flow/scripts/notify_ntfy.py "Title" "Message" --priority high`; use it after any
+hand-run `holon calibrate` that the maintainer is waiting on, and only once calibration has finished.
 
 ### Step 5: Terminal Completion & Notification
 
 0. **Wrapper gate and state file**: `run_holon_flow.py` itself exits non-zero when the flow exits 0 but the PR is
    missing, the calibration report is absent from the PR diff, or the PR is CONFLICTING/DIRTY, and waits (bounded, 45
-   min, via `gh pr checks`) for pending checks before reporting success. It writes `.subagent/flow_<slug>_state.json`
-   itself at the end (status, PR number/url, stage reached, consensus, calibration EV when logged, merge state, next
-   action, `log_path`, and `steps`: wrapper step timings with UTC start/end and elapsed seconds for pre-flight and its
-   worktree, prerequisites and auth-env parts, each `holon-run`, each engine stage, overlap and limit waits, and verify;
-   the same start/end lines are in the log); the driver only reads it and may add fields. A merged PR is a clean finish.
-   Dry runs skip all of this. A "spend limit" message is a quota error: with no reset time the wrapper steps down the
-   ladder, with a named reset it waits.
+   min, via `gh pr checks`) for pending checks before reporting success. Once `verify` passes on an open PR,
+   `verify:batch-readiness` (`scripts/flow_batch_readiness.py`) checks for other ready open PRs in the same target and,
+   when at least one exists, runs `pr_readiness.check_batch` in a scratch worktree to append the `BATCH READY:` or
+   `batch not ready:` row to `.agents/ledger/batch-readiness.jsonl` and record `batch_readiness_verdict` in the state
+   file (skipping when no other ready PR exists). It writes `.subagent/flow_<slug>_state.json` itself at the end
+   (status, PR number/url, stage reached, consensus, calibration EV when logged, merge state, next action, `log_path`,
+   and `steps`: wrapper step timings with UTC start/end and elapsed seconds for pre-flight and its worktree,
+   prerequisites and auth-env parts, each `holon-run`, each engine stage, overlap and limit waits, and verify; the same
+   start/end lines are in the log); the driver only reads it and may add fields. A merged PR is a clean finish. Dry runs
+   skip all of this. A "spend limit" message is a quota error: with no reset time the wrapper steps down the ladder,
+   with a named reset it waits (within the 60-minute `limit-wait` bound).
 1. **Write State Artifact**: Record completion summary to `.subagent/flow_<slug>_state.json`:
 
    ```json

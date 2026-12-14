@@ -4,7 +4,6 @@ import json
 import os
 import re
 import subprocess
-import sys
 import time
 import urllib.request
 from collections.abc import Callable, Generator
@@ -12,9 +11,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-
-import harness_lock  # noqa: E402
+import harness_lock
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[4]
 # why: the engine pre-flight compares the image label with HEAD of this editable install's package directory

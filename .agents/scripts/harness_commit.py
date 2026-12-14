@@ -2,19 +2,20 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import harness_lock  # noqa: E402
-import staged_validation  # noqa: E402
-from harness_shell import git, git_checked  # noqa: E402
+import harness_lock
+import install_git_hooks
+import staged_validation
+from harness_shell import git, git_checked
 
 PROTECTED_BRANCHES = {"main", "master"}
+HARNESS_COMMIT_ENV = "HOLON_HARNESS_COMMIT"
 INDEX_WAIT_SECONDS = 120
 POLL_SECONDS = 0.5
 
@@ -63,17 +64,27 @@ def prettier_format(repo: Path, paths: Sequence[str]) -> None:
     markdown = [path for path in paths if path.endswith(".md") and (repo / path).exists()]
     if not markdown:
         return
-    done = subprocess.run(["npx", "prettier", "--write", *markdown], cwd=repo, capture_output=True, text=True)
+    done = subprocess.run(
+        ["npx", "--yes", "prettier", "--write", *markdown],
+        cwd=repo,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+    )
     if done.returncode != 0:
         raise HarnessCommitError(f"prettier failed: {(done.stderr or done.stdout).strip()}")
 
 
+def _commit_env() -> dict[str, str]:
+    return {**os.environ, HARNESS_COMMIT_ENV: "1"}
+
+
 def unstage_everything(repo: Path) -> None:
-    git(repo, "reset", "-q")
+    git(repo, "reset", "-q", env=_commit_env())
 
 
 def stage_named_paths(repo: Path, paths: Sequence[str]) -> None:
-    git_checked(repo, "add", "--", *paths, error=HarnessCommitError)
+    git_checked(repo, "add", "--", *paths, error=HarnessCommitError, env=_commit_env())
     if index_is_empty(repo):
         raise HarnessCommitError("nothing to commit for the named paths")
 
@@ -85,11 +96,19 @@ def refuse_invalid_staged_content(repo: Path) -> None:
 
 
 def push_with_rebase(repo: Path, branch: str) -> None:
-    pushed = git(repo, "push", "origin", branch)
+    pushed = git(repo, "push", "origin", branch, env=_commit_env())
     if pushed.returncode == 0:
         return
-    git_checked(repo, "pull", "--rebase", "origin", branch, error=HarnessCommitError)
-    git_checked(repo, "push", "origin", branch, error=HarnessCommitError)
+    git_checked(repo, "pull", "--rebase", "origin", branch, error=HarnessCommitError, env=_commit_env())
+    git_checked(repo, "push", "origin", branch, error=HarnessCommitError, env=_commit_env())
+
+
+def refuse_uninstalled_hooks(repo: Path) -> None:
+    if not (repo / ".agents" / "hooks").is_dir():
+        return
+    problems = install_git_hooks.check_hooks_installed(repo)
+    if problems:
+        raise HarnessCommitError("git hooks are missing or stale:\n" + "\n".join(problems))
 
 
 def commit_and_push(
@@ -103,6 +122,7 @@ def commit_and_push(
     branch = current_branch(repo)
     if branch in PROTECTED_BRANCHES or branch == "HEAD":
         raise HarnessCommitError(f"refusing to commit on {branch}")
+    refuse_uninstalled_hooks(repo)
     named = relative_paths(repo, paths)
     with harness_lock.exclusive_harness_lock(repo):
         wait_for_empty_index(repo, index_wait)
@@ -110,7 +130,7 @@ def commit_and_push(
             formatter(repo, named)
             stage_named_paths(repo, named)
             refuse_invalid_staged_content(repo)
-            git_checked(repo, "commit", "-q", "-m", message, "--", *named, error=HarnessCommitError)
+            git_checked(repo, "commit", "-q", "-m", message, "--", *named, error=HarnessCommitError, env=_commit_env())
         except BaseException:  # why: an interrupted commit must not leave our paths staged for the next agent
             unstage_everything(repo)
             raise

@@ -1,14 +1,12 @@
+import json
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import flow_gates
+import flow_quota
 import pytest
-
-SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import flow_gates  # noqa: E402
-import run_holon_flow  # noqa: E402
+import run_holon_flow
 
 
 @pytest.fixture
@@ -102,3 +100,181 @@ def test_the_command_line_refuses_skip_review(tmp_path: Path, monkeypatch: pytes
     with pytest.raises(SystemExit) as caught:
         run_holon_flow.main()
     assert caught.value.code == 2
+
+
+def test_0671_non_default_runner_refused_when_antigravity_probe_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    probed: list[tuple[str, str]] = []
+
+    def ok_probe(agent: str, model: str) -> flow_quota.ProbeOutcome:
+        probed.append((agent, model))
+        return flow_quota.ProbeOutcome("ok")
+
+    refusal = flow_gates.non_default_runner_refusal("claude-agent", environ={}, home=tmp_path, env={}, probe=ok_probe)
+    assert refusal is not None
+    assert "claude-agent" in refusal and "antigravity-agent" in refusal and "gemini-4-neon" in refusal
+    assert probed == [("antigravity-agent", "gemini-4-neon")]
+
+    intent = write_intent(tmp_path, scope=["src/a.py"])
+    monkeypatch.setattr(run_holon_flow, "target_mismatch_refusal", lambda *a: None)
+    monkeypatch.setattr(
+        run_holon_flow,
+        "non_default_runner_refusal",
+        lambda agent, **kw: flow_gates.non_default_runner_refusal(
+            agent, environ={}, home=tmp_path, env={}, probe=ok_probe
+        ),
+    )
+    launched: list[object] = []
+
+    def fake_engine(*a: object, **k: object) -> tuple[int, str]:
+        launched.append(a)
+        return (0, "")
+
+    monkeypatch.setattr(run_holon_flow, "execute_flow_process", fake_engine)
+    code = run_holon_flow.run_flow(intent, tmp_path, "claude-agent", "claude-opus-5-5")
+    assert code == 2 and launched == []
+    assert "antigravity-agent" in capsys.readouterr().err
+
+
+def test_0671_non_default_runner_allowed_with_auth_or_exhausted_cooldown(tmp_path: Path, maintainer_home: Path) -> None:
+    def fail_if_probed(agent: str, model: str) -> flow_quota.ProbeOutcome:
+        raise AssertionError(f"probe should not run for {agent}/{model}")
+
+    assert (
+        flow_gates.non_default_runner_refusal(
+            "antigravity-agent", environ={}, home=tmp_path, env={}, probe=fail_if_probed
+        )
+        is None
+    )
+    assert (
+        flow_gates.non_default_runner_refusal(
+            "claude-agent",
+            environ={flow_gates.AUTH_ENV: "maintainer-secret"},
+            home=maintainer_home,
+            env={},
+            probe=fail_if_probed,
+        )
+        is None
+    )
+
+    now = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
+    flow_quota.record_quota_marker(
+        "antigravity-agent",
+        "gemini-4-neon",
+        reset_at=now + timedelta(hours=2),
+        account_wide=True,
+        home=tmp_path,
+        now=now,
+    )
+    assert (
+        flow_gates.non_default_runner_refusal(
+            "claude-agent", environ={}, home=tmp_path, env={}, probe=fail_if_probed, now=now + timedelta(minutes=5)
+        )
+        is None
+    )
+
+    fresh_home = tmp_path / "fresh"
+    fresh_home.mkdir()
+    assert (
+        flow_gates.non_default_runner_refusal(
+            "claude-agent",
+            environ={},
+            home=fresh_home,
+            env={},
+            probe=lambda a, m: flow_quota.ProbeOutcome("quota_exhausted", "RESOURCE_EXHAUSTED", account_wide=True),
+            now=now,
+        )
+        is None
+    )
+    assert (
+        flow_quota.read_active_quota_marker("antigravity-agent", "gemini-4-neon", home=fresh_home, now=now) is not None
+    )
+
+
+def test_0671_run_preflight_probe_invokes_holon_python_and_parses_status(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_holon = tmp_path / "holon"
+    fake_holon.write_text(f"#!{sys.executable}\n")
+    monkeypatch.setattr(flow_gates.shutil, "which", lambda name: str(fake_holon) if name == "holon" else None)
+
+    seen_cmds: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_kw: object) -> object:
+        seen_cmds.append(cmd)
+
+        class Proc:
+            returncode = 0
+            stdout = json.dumps({"status": "ok", "hint": "", "output_excerpt": "OK"})
+            stderr = ""
+
+        return Proc()
+
+    monkeypatch.setattr(flow_gates.subprocess, "run", fake_run)
+    outcome = flow_gates.run_preflight_probe("antigravity-agent", "gemini-4-neon")
+    assert outcome.status == "ok"
+    assert seen_cmds[0][0] == sys.executable
+    assert "run_preflight_probe" in seen_cmds[0][2]
+
+
+def test_0575_default_runner_off_ladder_model_refused_unless_authorised(
+    tmp_path: Path, maintainer_home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert (
+        flow_gates.non_default_runner_refusal("antigravity-agent", model="gemini-4-neon", environ={}, home=tmp_path)
+        is None
+    )
+    assert (
+        flow_gates.non_default_runner_refusal(
+            "antigravity-agent", model="gemini-4-argon-medium", environ={}, home=tmp_path
+        )
+        is None
+    )
+    refusal = flow_gates.non_default_runner_refusal(
+        "antigravity-agent", model="gemini-2.5-pro", environ={}, home=tmp_path
+    )
+    assert refusal is not None and "not on the antigravity-agent ladder" in refusal
+    assert (
+        flow_gates.non_default_runner_refusal(
+            "antigravity-agent",
+            model="gemini-2.5-pro",
+            environ={flow_gates.AUTH_ENV: "maintainer-secret"},
+            home=maintainer_home,
+        )
+        is None
+    )
+    intent = write_intent(tmp_path, scope=["src/a.py"])
+    monkeypatch.setattr(run_holon_flow, "target_mismatch_refusal", lambda *a: None)
+    monkeypatch.setattr(
+        run_holon_flow,
+        "non_default_runner_refusal",
+        lambda agent, **kw: flow_gates.non_default_runner_refusal(
+            agent, model=kw.get("model"), environ={}, home=tmp_path
+        ),
+    )
+    launched: list[object] = []
+    monkeypatch.setattr(run_holon_flow, "execute_flow_process", lambda *a, **k: (launched.append(a), (0, ""))[1])
+    code = run_holon_flow.run_flow(intent, tmp_path, "antigravity-agent", "gemini-2.5-pro")
+    assert code == 2 and launched == []
+    assert "not on the antigravity-agent ladder" in capsys.readouterr().err
+
+
+def test_0605_foreground_run_refusal_blocks_tty_unless_foreground_detach_dry_run_or_detached() -> None:
+    class FakeStream:
+        def __init__(self, tty: bool) -> None:
+            self._tty = tty
+
+        def isatty(self) -> bool:
+            return self._tty
+
+    tty = FakeStream(True)
+    pipe = FakeStream(False)
+    refusal = flow_gates.foreground_run_refusal(environ={}, stdin=tty, stdout=tty)
+    assert refusal is not None and "--detach" in refusal and "--foreground" in refusal
+    assert flow_gates.foreground_run_refusal(environ={}, stdin=pipe, stdout=tty) is not None
+    assert flow_gates.foreground_run_refusal(environ={}, stdin=pipe, stdout=pipe) is None
+    assert flow_gates.foreground_run_refusal(foreground=True, environ={}, stdin=tty, stdout=tty) is None
+    assert flow_gates.foreground_run_refusal(detach=True, environ={}, stdin=tty, stdout=tty) is None
+    assert flow_gates.foreground_run_refusal(dry_run=True, environ={}, stdin=tty, stdout=tty) is None
+    assert flow_gates.foreground_run_refusal(environ={"HOLON_FLOW_DETACHED": "1"}, stdin=tty, stdout=tty) is None

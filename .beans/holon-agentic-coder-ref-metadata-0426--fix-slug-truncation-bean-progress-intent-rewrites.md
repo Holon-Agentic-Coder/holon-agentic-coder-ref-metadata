@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0426
 title: "Fix run_holon_flow slug truncation, bean-progress truncated-slug attribution, and subagent intent rewrites"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - bean-progress
   - attribution
 created_at: 2026-11-24T13:00:00Z
-updated_at: 2026-11-24T13:00:00Z
+updated_at: 2026-12-13T16:03:03Z
 ---
 
 ## Why
@@ -65,3 +65,18 @@ subagents from creating duplicate/stale worktrees and mutated intent files.
 
 Small harness-only change in `.agents/skills/holon_flow/scripts/run_holon_flow.py`,
 `.agents/skills/bean_progress/scripts/bean_progress.py`, `.agents/skills/holon_flow/SKILL.md`, and `tests/`.
+
+## Resolution
+
+Delivered in the harness:
+
+- `run_holon_flow.py`: `slug_length_refusal` enforces `len(slug) <= 32` before launch, the hardcoded `0380` field
+  injection was removed (verified in `tests/test_flow_gates.py`), and `resolve_flow_worktree`,
+  `verify_pr_and_calibration`, and `_notify_outcome` receive the validated slug (`flow_log_slug` uses `truncate_slug`).
+- `bean_progress` (`.agents/skills/bean_progress/scripts/bean_progress_timing.py`, `bean_progress_models.py`,
+  `bean_progress_row_index.py`, `bean_progress_rows.py`, `bean_progress_live.py`, `bean_progress_pr_match.py`,
+  `bean_progress_stages.py`): indexes 32-char `truncate_slug` aliases alongside full slugs for intent attribution, PR
+  matching, and live process linking, and extracts `intent-<id>-` embedded bean IDs.
+- `.agents/skills/holon_flow/SKILL.md`: Step 1.4 explicitly forbids `holon-flow` driver subagents from editing, copying,
+  or rewriting `todo/intent-*.json` files or adding `intent-<id>-` prefixes to `flow-<slug>` worktree names.
+- Verified with `uv run pytest tests/test_bean_progress*.py tests/test_flow_gates.py`.

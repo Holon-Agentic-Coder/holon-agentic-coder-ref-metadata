@@ -87,7 +87,10 @@ These apply to every task. Each links to the file that holds the full rule.
   sets) to keep up to 8 flows running (maintainer, 2026-11-24; raised from 4 to 8 on 2026-11-27 because flows run with
   much less friction). A blocked flow (Stage 3 overlap refusal or waiting on another flow's PR) does not hold a slot:
   park it, backfill at once, and resume parked flows from their checkpoint ahead of new beans (maintainer, 2026-11-26).
-  See [coordination.md](.agents/coordination.md) and [pr-merging.md](.agents/pr-merging.md).
+  Every launcher shares the workspace-wide exclusive-create registry under `.subagent/flows/` (checked by
+  `run_holon_flow.py` across all sessions and runtimes; waiting wrappers do not count against the cap, and
+  timing-measurement flows take an exclusive host slot). See [coordination.md](.agents/coordination.md) and
+  [pr-merging.md](.agents/pr-merging.md).
 - **Finish more than you start**: always prioritise resuming and finishing existing in-flight, parked, or halted beans
   and PRs ahead of starting new beans. Never start a new bean while any existing in-flight, parked, or halted flow can
   be resumed, unblocked, or re-scoped into an open slot. When a Holon flow breaks mid-lifecycle, manually kick off its
@@ -150,7 +153,8 @@ These apply to every task. Each links to the file that holds the full rule.
 
 1. **Verify your environment**: check the working directory and locate `.beans`. If `apps/holon-agentic-coder/` or
    `apps/holon-coherence/` is missing, follow the checkout steps in [README.md](README.md). Install the git hooks with
-   `python3 .agents/scripts/install_git_hooks.py` (idempotent).
+   `python3 .agents/scripts/install_git_hooks.py` (idempotent). Run `git status --short`, report the count of
+   uncommitted harness paths, and commit or name them before starting new work.
 2. **Run the self-improvement audit**: spawn the audit subagent described in
    [.agents/self-improvement-audit.md](.agents/self-improvement-audit.md) and carry on; do not wait for it.
 3. **Read the coordinator failure ledger**: read

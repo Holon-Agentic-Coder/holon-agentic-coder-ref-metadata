@@ -1,16 +1,10 @@
 import json
-import sys
 from collections.abc import Iterator
 from pathlib import Path
 
+import flow_failure
 import pytest
-
-ROOT = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-import flow_failure  # noqa: E402
-import run_holon_flow  # noqa: E402
+import run_holon_flow
 
 EARLIER_REVIEWER_QUOTA = """[Review Loop] Starting review iteration 1/25
 Reviewer agent command failed with code 1 (stop reason: quota).

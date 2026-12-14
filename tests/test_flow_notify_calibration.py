@@ -1,16 +1,10 @@
 import json
-import sys
 from pathlib import Path
 from typing import Never
 
+import notify_ntfy
 import pytest
-
-ROOT = Path(__file__).resolve().parent.parent / ".agents" / "skills" / "holon_flow" / "scripts"
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-import notify_ntfy  # noqa: E402
-import run_holon_flow  # noqa: E402
+import run_holon_flow
 
 Sent = list[tuple[tuple[str, ...], dict[str, object]]]
 

@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0577
 title: "Hooks validate the working tree, not the staged commit; a staged-bad row landed (CF-0021)"
-status: todo
+status: completed
 type: bug
 priority: high
 tags:
@@ -10,7 +10,7 @@ tags:
   - invariants
   - ci
 created_at: 2026-11-26T23:31:46Z
-updated_at: 2026-11-26T23:48:01Z
+updated_at: 2026-12-13T14:53:11Z
 ---
 
 ## Problem
@@ -68,3 +68,17 @@ The hook also runs the validator from the working tree, so an uncommitted valida
 Because the hook validates the whole working tree, one agent's uncommitted bad file blocks every other agent's commit:
 the PR #357 post-merge commit was refused for a millisecond `updated_at` in another flow's uncommitted bean 0489.
 Validating only the staged blobs (this bean) fixes both symptoms.
+
+## Resolution
+
+- `.agents/scripts/staged_validation.py` validates staged blobs from the index (`git cat-file --batch` /
+  `git show :path`) and rejects any staged `ACMR` path whose working-tree content differs from the index
+  (`unstaged_mismatch_problems`).
+- `.agents/hooks/pre-commit` extracts `HEAD`'s committed `.agents/scripts` and `.agents/skills/ecosystem_audit/scripts`
+  into a temporary directory, overlays only cleanly staged validator edits (`git show :path`), and runs
+  `staged_validation.py` before `npx prettier --check`, so unstaged working-tree edits to validators cannot widen what
+  is accepted and unrelated dirty validator files do not block other commits.
+- `.agents/scripts/check_commit_replay.py` and `.github/workflows/test-hygiene.yml` replay `staged_validation` over
+  every non-merge commit in `origin/<base>..HEAD` on pull requests (`Replay staged validators on every PR commit`).
+- Registered `hooks-validate-staged-blobs` in `.agents/invariants.yml` and added end-to-end hook and replay regression
+  tests in `tests/test_staged_validation.py` and `tests/test_harness_commit.py`.

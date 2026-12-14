@@ -1,7 +1,7 @@
 ---
 # holon-agentic-coder-ref-metadata-0794
 title: "Launch readiness verifies Proposed companions and split-sibling symbol references to stop intent-scope halts"
-status: todo
+status: completed
 type: feature
 priority: high
 tags:
@@ -9,7 +9,7 @@ tags:
   - intent-scope
   - launch-readiness
 created_at: 2026-12-07T01:54:20Z
-updated_at: 2026-12-08T10:13:51Z
+updated_at: 2026-12-13T13:56:49Z
 ---
 
 ## Notes
@@ -72,3 +72,26 @@ pre-launch checks).
   companion), and `COH #148` (missing `A3` assumption fields) cases; `uv run pytest` passes.
 
 ## Resolution
+
+Delivered in `.agents/scripts/launch_readiness.py` (with `.agents/scripts/launch_readiness_assumptions.py`,
+`.agents/scripts/launch_readiness_companions.py`, `.agents/scripts/launch_readiness_symbols.py`) and
+`.agents/skills/holon_flow/scripts/run_holon_flow.py`:
+
+- Stage 1 assumption schema validation (`assumption_schema_refusal`): validates every `assumptions` entry has matching
+  `assumption_validation` and `assumption_risk` entries (including required risk fields, high-score untestable
+  mitigation, and `pr_question` impact checks) in `launch_readiness.py` and in `run_holon_flow.py` before worktree
+  creation (`preflight:assumption-schema`), while preserving backward compatibility for intents with omitted/empty
+  `assumptions`.
+- Scope-completeness companion & caller checks (`companion_report`, `--ack-excluded-companions`, `--intent-check-json`):
+  - Surfaces `holon intent-check --json` `Proposed companions` and refuses unacknowledged omissions matching symbols or
+    modules named in the intent (including `sys.modules` and `from pkg import mod` references).
+  - Checks split-sibling `.py` files (`<stem>_*.py`) when `<stem>.py` holds no matching symbol/literal on
+    `origin/main`/`HEAD` while a split sibling does.
+  - Scans `*.py` files for retired/boundary-modified symbols and dotted modules, `container_env.py`/`forwarded_env`
+    `env_file_lines` characterisation snapshots (`CF-0151`), `flow/review/records.py` +
+    `test_carried_finding_clean_tree.py` (`CF-0154`), and the `GitForge` protocol trio on `adapter.py` operations
+    (`CF-0155`).
+- Tests: `tests/test_launch_readiness.py` (`COH #148`, `CF-0148`, `CF-0149` replays) and
+  `tests/test_launch_readiness_companions.py` (`CF-0147`, `CF-0151`, `CF-0154`, `CF-0155`, `--intent-check-json`, schema
+  edge cases); `uv run pytest tests/test_launch_readiness*.py` (93 passed) and `ruff` / `mypy` / `ty` /
+  `check_code_shape.py` / `check_self_explaining.py` passed.

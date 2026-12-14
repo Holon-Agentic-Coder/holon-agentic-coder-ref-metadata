@@ -349,9 +349,11 @@ resolution step is executed in a dedicated, fresh subagent**.
     interactive session, the main agent MUST NOT execute the loop inline. Running the multi-iteration loop directly in
     the main interactive thread hijacks the user's conversation across dozens of subagent wakeups. Instead, the main
     agent immediately delegates the entire loop lifecycle to a dedicated background **PR Review Loop Orchestrator**
-    subagent (`invoke_subagent` with `TypeName: "self"`, `Model: "inherit"`, `Role: "#<N> - review loop orchestrator"`,
-    named per [subagents.md, "Subagent names"](../../subagents.md#subagent-names)) and immediately returns control to
-    the user (see [Step 0](#step-0-entrypoint-delegation--spawn-the-background-loop-orchestrator-subagent) and
+    subagent via the matching recipe from
+    [subagents.md Dispatch Recipes](../../subagents.md#dispatch-recipes-per-runtime) (in AGY: `invoke_subagent` with
+    `TypeName: "self"`, `Model: "inherit"`, `Role: "#<N> - review loop orchestrator"`, named per
+    [subagents.md, "Subagent names"](../../subagents.md#subagent-names)) and immediately returns control to the user
+    (see [Step 0](#step-0-entrypoint-delegation--spawn-the-background-loop-orchestrator-subagent) and
     [`.agents/coordination.md`](../../coordination.md)).
 
 ---
@@ -387,9 +389,9 @@ Before executing any loop setup or iteration steps, evaluate the **Re-Entrancy G
      In runtimes without a subagent tool (Codex, pi, any CLI-only agent), the equivalent is a background one-shot
      print-mode child per the [pi child sessions recipe](../../subagents.md#pi-child-sessions-and-other-cli-only-agents)
      carrying the same `Prompt` text (for pi:
-     `timeout <budget_s> pi -p --model <model> --provider <provider> "<prompt>" </dev/null`, launched detached so the
-     parent stays responsive); a background flow orchestrator executing Stage 4 already passes the re-entrancy guard and
-     skips this spawn entirely.
+     `timeout <budget_s> pi -p --model <model> --provider <provider> --session-dir <session_dir> "<prompt>" </dev/null`,
+     launched detached so the parent stays responsive); a background flow orchestrator executing Stage 4 already passes
+     the re-entrancy guard and skips this spawn entirely.
 
   3. The spawned `#<N> - review loop orchestrator` subagent owns the entire loop lifecycle across all phases and
      iterations:
@@ -442,8 +444,9 @@ Before launching the new dry-run code review pass on Iteration 1:
 
 1. Check for pre-existing review comments on the target PR (`gh pr view <pr> --json reviews`).
 2. If actionable review comments exist from human reviewers or previous review passes:
-   - Spawn a resolver subagent (in AGY via `invoke_subagent` with `TypeName: "self"`, or native child agent delegation)
-     to execute `pr-review-resolver` on `<pr_url_or_number>`.
+   - Spawn a resolver subagent using the matching recipe from
+     [subagents.md Dispatch Recipes](../../subagents.md#dispatch-recipes-per-runtime) (in AGY via `invoke_subagent` with
+     `TypeName: "self"`, or native child agent delegation) to execute `pr-review-resolver` on `<pr_url_or_number>`.
    - The resolver will critically evaluate each comment for diff grounding, technical accuracy, actionability, and
      scope.
    - If any comment is verified to be true and valid, apply the fix, commit
@@ -508,10 +511,10 @@ Execute the review pass in a clean, isolated subagent context.
   vote**. The pass is recorded `DEAD` in `passes[]` of `_state.json`, excluded from the vote, and re-cast on a
   write-capable child. In AGY, always use `TypeName: "self"` (inherits write tools); never use read-only types such as
   `TypeName: "research"`.
-- **Model**: Inherit the parent agent's model (`inherit`). If credit or quota runs out on it, step down the tier ladder:
-  top $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the runner at time of use per
-  [model-tiers.md](../../model-tiers.md) (`lowest_model.py --tier`/`--ladder`; in AGY pass the `invoke_subagent` `Model`
-  options as `--candidates`), and continue the loop from the current iteration without losing completed work.
+- **Model**: Inherit the parent agent's model (`inherit`). If credit or quota runs out on it, follow the canonical
+  fallback ladder and No Cross-Runner Switch rules in
+  [holon-flow.md](../../holon-flow.md#-sole-change-path-the-holon-flow) and [model-tiers.md](../../model-tiers.md),
+  continuing the loop from the current iteration without losing completed work.
 - **Prompt Instructions**:
   > Load and execute the `pr-reviewer` skill for `<pr_url_or_number>` in **Dry-Run Mode (`--dry-run`)** with
   > **Single-Agent Mode** enabled.
@@ -758,10 +761,10 @@ Execute the resolution pass in a clean, isolated subagent context.
   or child process to keep parent context clean and apply code fixes safely.
 - **Capabilities**: Child agent MUST possess file-writing and command execution tools (`write_to_file`,
   `replace_file_content`, `run_command`, or child equivalent). In AGY, always use `TypeName: "self"`.
-- **Model**: Inherit the parent agent's model (`inherit`). If credit or quota runs out on it, step down the tier ladder:
-  top $\rightarrow$ middle $\rightarrow$ lowest, each resolved for the runner at time of use per
-  [model-tiers.md](../../model-tiers.md) (`lowest_model.py --tier`/`--ladder`; in AGY pass the `invoke_subagent` `Model`
-  options as `--candidates`), and continue the loop from the current iteration without losing completed work.
+- **Model**: Inherit the parent agent's model (`inherit`). If credit or quota runs out on it, follow the canonical
+  fallback ladder and No Cross-Runner Switch rules in
+  [holon-flow.md](../../holon-flow.md#-sole-change-path-the-holon-flow) and [model-tiers.md](../../model-tiers.md),
+  continuing the loop from the current iteration without losing completed work.
 - **Target Worktree**: Locate the target repository worktree under `apps/holon-agentic-coder/{branch}`,
   `apps/holon-coherence/{branch}`, or repository root.
 - **Prompt Instructions**:

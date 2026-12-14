@@ -35,13 +35,21 @@ jobs:
         if: github.event_name == 'pull_request'
         run: python3 .agents/scripts/check_commit_trailers.py --range "origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}"
 
+      - name: Replay staged validators on every PR commit
+        if: github.event_name == 'pull_request'
+        run: python3 .agents/scripts/check_commit_replay.py --range "origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}"
+
       - name: Run Prettier Check
         run: npx prettier --check "**/*.md"
 
       - name: Validate bean files, audit entries and failure ledger (ids, status, timestamps)
         run: |
           python3 .agents/scripts/check_beans.py
+          python3 .agents/scripts/check_audit_log.py
           python3 .agents/scripts/check_failure_ledger.py
+          python3 .agents/scripts/check_hac_home.py
+          python3 .agents/scripts/check_test_commands.py
+          python3 .agents/scripts/check_coding_model.py
 
       - name: Validate Markdown Links
         run: node .agents/scripts/validate-links.js
@@ -58,9 +66,6 @@ jobs:
         run: |
           uv run ruff check .agents/ tests/
           uv run ruff format --check .agents/ tests/
-
-      - name: Run Mypy Type Check
-        run: uv run mypy
 
       - name: Run ty Type Check
         run: uv run ty check --error-on-warning
