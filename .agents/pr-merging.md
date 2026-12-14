@@ -90,8 +90,8 @@ checkpoint needing no reaction:
 
 1. **Update the beans**: set the bean(s) the PR delivered to `completed` with a summary (PR number, merge commit, review
    id, calibration commit and EV predicted vs actual), and refresh any related beans the merge unblocks or supersedes.
-2. **Refresh the triage**: update the `prioritise-beans` generator data (statistics, milestones, overrides, the
-   Recommended Next Execution Sequence) and regenerate `.beans/bean-triage-prioritisation.md`.
+2. **Update Project #2**: move the card to `Done` once every acceptance criterion is verified, and read the next work
+   item from the top of the `Ready` column on GitHub Project #2.
 3. **Backfill open flow slots (up to 8 concurrent flows; maintainer, 2026-11-27, was 4)**: after updating beans and
    refreshing triage, first resume parked flows unblocked by this merge from their checkpoint (they take free slots
    ahead of new beans; parked flows do not count toward the 8; maintainer, 2026-11-26). Then, if fewer than 8

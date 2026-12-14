@@ -180,7 +180,6 @@ def test_apply_executes_full_deterministic_pipeline_and_closes_proven_beans(
         "intent_coverage.py --bean 0952 --check-closure --pr 801",
         "stamp.py status 0952 completed",
         "post_merge_prune.py",
-        "prioritise_beans.py",
         "harness_commit.py",
     ]
     positions = [next(idx for idx, line in enumerate(hac_cmds) if needle in line) for needle in expected_order]
@@ -190,7 +189,7 @@ def test_apply_executes_full_deterministic_pipeline_and_closes_proven_beans(
     coh_cmds = [" ".join(c) for c in runner.calls[hac_end + 1 :]]
     assert any("install_coherence.py --no-sync" in line for line in coh_cmds)
     assert any("stamp.py status 0953 completed" in line for line in coh_cmds)
-    assert any(".beans/bean-triage-prioritisation.md" in line for line in coh_cmds if "harness_commit.py" in line)
+    assert any("harness_commit.py" in line for line in coh_cmds)
 
 
 def test_multi_slice_and_unproven_coverage_preserve_bean_with_clock_note(tmp_path: Path) -> None:

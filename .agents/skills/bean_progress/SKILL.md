@@ -108,9 +108,9 @@ child PR.
 | Row shows                                                 | Meaning                                                              | Act                                                                                      |
 | :-------------------------------------------------------- | :------------------------------------------------------------------- | :--------------------------------------------------------------------------------------- |
 | Stage `Merged — post-merge pending`, PR cell `#n merged`  | PR is MERGED on GitHub (read via `gh`) but the bean is not completed | Run the `post-pr-merge` skill; the row disappears once the bean is completed             |
-| Stage `PR closed — dead worktree`                         | Flow PR was closed unmerged and no runner is live                    | Decide: re-run the flow or scrap the bean; then `clean_branches` removes the worktree    |
+| Stage `PR closed — dead worktree`                         | Flow PR was closed unmerged and no runner is live                    | Decide: re-run the flow or scrap the bean; then `clean-workspace` removes the worktree   |
 | Stage `Stage 3 (Blocked: ...; blocker gone, not resumed)` | Blockers merged or vanished, no runner resumed the flow              | Park or backfill (see `.agents/coordination.md`); resume the flow if it should still run |
-| `stale attempt ...` in Notes                              | An earlier attempt of the same bean with no runner and no PR         | Ignore it; remove with `clean_branches`                                                  |
+| `stale attempt ...` in Notes                              | An earlier attempt of the same bean with no runner and no PR         | Ignore it; remove with `clean-workspace`                                                 |
 | `idle` with a Stage but no PR for long                    | Runner died mid-flow                                                 | Resume or investigate the flow                                                           |
 
 A merged PR with a completed bean never appears (completed beans are always excluded).

@@ -157,7 +157,7 @@ def _final_pr_cells(cells: _StageCells, final: PullRequestInfo | None, live: Liv
         notes = _prefix_note("PR merged; run post-pr-merge", cells.notes)
         return _StageCells(MERGED_STAGE, MERGED_STAGE, f"[#{final.number}]({final.url}) merged", notes, True)
     if final is not None and final.state == "CLOSED" and live is None:
-        notes = _prefix_note("PR closed, runner dead; clean_branches", cells.notes)
+        notes = _prefix_note("PR closed, runner dead; clean-workspace", cells.notes)
         return _StageCells(CLOSED_STAGE, CLOSED_STAGE, f"[#{final.number}]({final.url}) closed", notes, True)
     return cells
 

@@ -41,8 +41,8 @@ This skill orchestrates the end-to-end post-merge lifecycle across the Holon eco
    - **Step 4: Clean Up PR Worktree, Flow Branches & Stale Plans (`clean-workspace`)**: Remove the merged PR's worktree,
      its earlier attempts and its flow branches (local and remote), delete every stale plan left by other flows, and
      prune stale tracking refs.
-   - **Step 5: Refresh Triage & Matrix (`prioritise-beans`)**: Run the triage script to update completion stats and the
-     Active Beans Prioritisation Matrix.
+   - **Step 5: Update GitHub Project #2**: Move the delivered card to `Done` (only once every acceptance criterion is
+     checked off) and pick up the next card from the top of the `Ready` column.
    - **Step 6: Commit Harness State, Recommend & Backfill Next Task**: Commit all updated bean files and triage matrices
      to the current operational harness branch, report next priority beans, and automatically launch the next
      highest-priority ready bean via `holon-flow` whenever active concurrent flows are under 4 on hosted runtimes.
@@ -368,19 +368,11 @@ was backed up and what was kept in the post-merge report.
 
 ---
 
-### Step 5: Refresh Prioritisation Matrix
+### Step 5: Update GitHub Project #2
 
-Run the prioritisation script to recompute project completion statistics and generate the updated triage matrix:
-
-```bash
-uv run python .agents/skills/prioritise_beans/scripts/prioritise_beans.py
-```
-
-Format the generated document with Prettier:
-
-```bash
-npx prettier --write .beans/bean-triage-prioritisation.md
-```
+Verify every acceptance criterion on the linked GitHub Issue is ticked off; close the issue and move its card to `Done`
+on GitHub Project #2 (or keep it open / reopen it and queue a follow-up PR if any criterion remains). Pick up the next
+card from the top of the `Ready` column.
 
 ---
 

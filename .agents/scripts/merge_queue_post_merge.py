@@ -217,21 +217,7 @@ def _prune_step(
     return True, rc
 
 
-def _prioritise_and_commit(ctx: _BatchCtx, prs: Sequence[MergedPull]) -> None:
-    triage = ctx.root / ".beans" / "bean-triage-prioritisation.md"
-    pri_cmd = _uv_py(
-        ".agents/skills/prioritise_beans/scripts/prioritise_beans.py",
-        "--beans-dir",
-        str(ctx.root / ".beans"),
-        "--output",
-        str(triage),
-    )
-    rc, out, err = ctx.runner(pri_cmd, ctx.root)
-    ctx.steps.append("prioritise_beans:ok" if rc == 0 else f"prioritise_beans:exit-{rc}")
-    if rc == 0:
-        ctx.touched.append(triage)
-    else:
-        ctx.alerts.append(f"prioritise_beans failed: {_first_detail(out, err, f'exit {rc}')}")
+def _commit_harness_updates(ctx: _BatchCtx, prs: Sequence[MergedPull]) -> None:
     unique_paths = list(dict.fromkeys(_rel_path(ctx.root, p) for p in ctx.touched))
     if not unique_paths:
         ctx.steps.append("harness_commit:skipped")
@@ -287,7 +273,7 @@ def apply_post_merge_batch(
             continue
         updates.extend(_process_bean(ctx, b, pr, ci_green, ci_status) for b in beans)
     pruned, prune_exit = _prune_step(ctx, prs, github, processes)
-    _prioritise_and_commit(ctx, prs)
+    _commit_harness_updates(ctx, prs)
     return RepoApplyResult(
         repo, updates, pruned, prune_exit, alerts=ctx.alerts, steps=ctx.steps, main_ci_state=ci_status
     )
