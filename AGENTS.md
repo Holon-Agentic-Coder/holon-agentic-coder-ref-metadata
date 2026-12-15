@@ -24,7 +24,8 @@ entirety before performing any operations or modifying any code.
 - [.agents/worktrees-and-git.md](.agents/worktrees-and-git.md) - Worktrees, naming, formatting, squash rules.
 - [.agents/pr-merging.md](.agents/pr-merging.md) - Human-only PR merging, post-merge protocol.
 - [.agents/engineering-rules.md](.agents/engineering-rules.md) - Benchmarks, tokens, isolation, tests, ledgers.
-- [.agents/subagents.md](.agents/subagents.md) - Subagent invocation, Antigravity runtime.
+- [.agents/subagents.md](.agents/subagents.md) - Subagent invocation; AGY, pi-native (`pi-subagents` expected), and
+  CLI-only runtimes.
 - [.agents/self-improvement-audit.md](.agents/self-improvement-audit.md) - Self-improvement audit at session start and
   every fifth merge.
 - [.agents/skills/](.agents/skills/) - Project-specific agent skills.
@@ -93,6 +94,11 @@ These apply to every task. Each links to the file that holds the full rule.
 - **Format before commit**: `npx prettier --write "**/*.md"` in the harness; only changed files in a target worktree.
 - **Subagents** follow [subagents.md](.agents/subagents.md) and the model tiers in
   [model-tiers.md](.agents/model-tiers.md); post-merge steps run through the `post-pr-merge` skill.
+- **Skill-named delegation is authorization**: when a Holon skill, script, or workflow names a model tier for execution,
+  invoking it is the operator's request to delegate; the agent must spawn the dedicated subagent (resolve the tier, then
+  launch; when the probe cannot rank, the child inherits the active model and the report says so). Running the mandated
+  task inline is forbidden unless the session roster has no subagent tool, and then the report must say so (maintainer,
+  2026-12-15). See [subagents.md](.agents/subagents.md) and [model-tiers.md](.agents/model-tiers.md).
 - **Flow concurrency & merge backfill**: up to **8 concurrent `holon-flow` background subagents** may run at once on
   hosted runtimes (local runtimes stay at 1). Once a target-repo PR merges and `post-pr-merge` completes, automatically
   pick up and launch the next highest-priority ready bean (honouring `blocked_by`, solo-sweep rules, and disjoint touch

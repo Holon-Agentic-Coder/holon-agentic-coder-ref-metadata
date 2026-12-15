@@ -42,11 +42,11 @@ the first model of tier X as `model`. `--ladder` also prints the fallback ladder
 model, then every lowest model (repeats removed), so a limit on one top model falls to the next top model, not to the
 middle tier.
 
-| Harness                         | Probe                                                                                                                                     |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Antigravity                     | `python3 .agents/scripts/lowest_model.py --probe antigravity --tier <tier>` (reads `agy models`)                                          |
-| `holon` CLI (`--model`)         | `python3 .agents/scripts/lowest_model.py --probe holon --runner <runner> --tier <tier>` (reads `holon models --json --agent <runner>`)    |
-| Claude Code and other harnesses | Read the model options your own subagent tool offers (for Claude Code, the `model` values of the `Agent` tool), then `--candidates a,b,c` |
+| Harness                         | Probe                                                                                                                                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Antigravity                     | `python3 .agents/scripts/lowest_model.py --probe antigravity --tier <tier>` (reads `agy models`)                                                                                                 |
+| `holon` CLI (`--model`)         | `python3 .agents/scripts/lowest_model.py --probe holon --runner <runner> --tier <tier>` (reads `holon models --json --agent <runner>`)                                                           |
+| Claude Code and other harnesses | Read the model options your own subagent tool offers (for Claude Code, the `model` values of the `Agent` tool; for pi, the `provider/model` ids in its models config), then `--candidates a,b,c` |
 
 `--tier` defaults to `lowest`. The output is JSON: `model` (the tier's first model, or with `--check-available` its
 first that answers), `ladder` (with `--ladder`), `tiers` (every tier's models in order), `lowest`, `ranked` (every model
@@ -67,8 +67,13 @@ cannot be resolved by the probe; for that runner follow the "Default Holon codin
 [AGENTS.md](../AGENTS.md). If the harness adds a model the probe should place, extend the markers in `lowest_model.py`
 rather than hard-coding a model in a skill.
 
-Confirm the chosen model answers before relying on it (`--check-available`). If the probe fails (exit 1), or the harness
-cannot pick a model per subagent, run inline on the active model and say so in the report. Never fail the skill over it.
+Confirm the chosen model answers before relying on it (`--check-available`). If the probe fails (exit 1) but the harness
+can still spawn a per-child subagent — pi's native `subagent` tool with the `pi-subagents` extension installed, for
+example — start the dedicated subagent anyway and omit the `model` so the child inherits the active model, and say so in
+the report. A probe that cannot rank is never grounds for running inline. Run inline on the active model only when the
+harness genuinely cannot pick a model per subagent (no subagent tool in the session roster), and say so in the report.
+Never fail the skill over it. Invoking a skill that names a tier is the operator's authorization to delegate (the
+"Skill-named delegation is authorization" hard rule in [AGENTS.md](../AGENTS.md)).
 
 ## How a skill uses it
 
