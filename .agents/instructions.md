@@ -42,6 +42,11 @@ system safety, and clean documentation. Follow these core guidelines in every se
 10. **No Status Labels**: Never use `in-progress`, `done`, `ready`, `blocked`, or any other Project #2 column name as a
     GitHub Issue label. The board column is the single source of truth for workflow status; labels are for metadata
     (priority, type, area, component). Remove any stale status label when moving a card between columns.
+11. **Skill-Named Delegation Is Authorization**: when a skill, script, or workflow names a model tier for execution,
+    invoking it is the operator's authorization to delegate. Resolve the tier and spawn the dedicated subagent; when the
+    probe cannot rank, the child inherits the active model and the report says so. Never run a tier-mandated task inline
+    unless the session roster has no subagent tool (see [subagents.md](subagents.md) and
+    [model-tiers.md](model-tiers.md)).
 
 ---
 
@@ -99,6 +104,11 @@ system safety, and clean documentation. Follow these core guidelines in every se
   - Never poll or sleep in a loop; AGY wakes the parent agent automatically when child tasks finish.
 - Generic coding agents (such as Claude Code, Codex, Pi, OpenCodeInterpreter) can execute child tasks using their native
   subagent or child process delegation mechanisms following the same prompt contracts.
+- **pi (assumption: `pi-subagents` installed)**: the pi runtime is expected to carry the `pi-subagents` extension
+  (`pi list` shows `npm:pi-subagents`; install with `pi install npm:pi-subagents` when missing, then restart pi).
+  Delegation then runs through the native `subagent` tool — async children with native wake-up (never poll), per-child
+  `model` with an optional `:level` suffix — per the dispatch recipe in [subagents.md](subagents.md). The print-mode
+  `pi -p` child stays the fallback for runtimes where the extension is absent.
 
 ### 6. Token Conservation & Concise Communication (Harness & Subagents)
 

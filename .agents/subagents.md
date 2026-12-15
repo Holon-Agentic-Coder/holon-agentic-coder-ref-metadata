@@ -37,14 +37,35 @@ child, the skill's brief as the child prompt, the child writes its artifact to t
 [coordination.md §4](coordination.md#4-dispatch-concurrency-local-vs-hosted-runtimes)) children run strictly one at a
 time; on hosted runtimes they may run concurrently.
 
-| Runtime                   | Spawn mechanism            | Concrete form                                                                                                                                                                                 |
-| ------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Antigravity (AGY)         | `invoke_subagent` tool     | `invoke_subagent` with `TypeName: "self"` (write-capable) or `"research"` (read-only), `Model: "inherit"`, and the `#<PR> - <what>` role; completion arrives via reactive wakeup, never poll. |
-| Claude Code               | Task/Agent tool            | One Task per child with `subagent_type` set to a write-capable agent, the brief as the prompt, and the `#<PR> - <what>` name; completion on tool return.                                      |
-| Codex                     | `codex exec` child process | `timeout <budget_s> codex exec --full-auto "<brief>"` from the worktree root; completion on process exit.                                                                                     |
-| pi and any CLI-only agent | print-mode one-shot child  | `timeout <budget_s> pi -p --model <model> --provider <provider> --session-dir <session_dir> "<brief>"` (see below).                                                                           |
+| Runtime                                          | Spawn mechanism            | Concrete form                                                                                                                                                                                 |
+| ------------------------------------------------ | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Antigravity (AGY)                                | `invoke_subagent` tool     | `invoke_subagent` with `TypeName: "self"` (write-capable) or `"research"` (read-only), `Model: "inherit"`, and the `#<PR> - <what>` role; completion arrives via reactive wakeup, never poll. |
+| Claude Code                                      | Task/Agent tool            | One Task per child with `subagent_type` set to a write-capable agent, the brief as the prompt, and the `#<PR> - <what>` name; completion on tool return.                                      |
+| Codex                                            | `codex exec` child process | `timeout <budget_s> codex exec --full-auto "<brief>"` from the worktree root; completion on process exit.                                                                                     |
+| pi (pi-subagents extension installed)            | native `subagent` tool     | `subagent({ agent: "worker", task: "<brief>" })` — async child, native wake-up, per-child `model`/`:level` (see below).                                                                       |
+| pi without the extension, and any CLI-only agent | print-mode one-shot child  | `timeout <budget_s> pi -p --model <model> --provider <provider> --session-dir <session_dir> "<brief>"` (see below).                                                                           |
 
-### pi child sessions (and other CLI-only agents)
+### pi native subagent tool (`pi-subagents` extension — assumed installed)
+
+Every pi runtime in this ecosystem is expected to carry the `pi-subagents` extension: `pi list` shows
+`npm:pi-subagents`. When it is missing, install it with `pi install npm:pi-subagents` and restart pi before delegating.
+With the extension the session exposes the native `subagent` tool:
+
+- **Roster**: builtin agents cover the harness roles — `worker` (mechanical and script-driven work, cleanup, installs,
+  post-merge), `delegate` (lightweight, inherits the parent model), `scout` (read-only recon), `reviewer`,
+  `evidence-auditor`, `oracle` (advice); external-CLI agents (`claude-code`, `codex-exec`, `cursor-agent`) appear when
+  those CLIs are installed and authenticated.
+- **Tier and model**: resolve the tier per [model-tiers.md](model-tiers.md) and pass the resolved model as the launch
+  `model` (an optional `:level` suffix sets the child's thinking). When the probe cannot rank (exit 1), omit `model` so
+  the child inherits the active model and say so in the report — a failed probe is never grounds for running inline.
+- **Async and wake-up**: launches detach by default and pi wakes the parent natively on completion — never sleep, poll,
+  or `bg_wait` for a natively woken child; a one-shot `subagent({ action: "status", id })` check is allowed.
+- **Context**: `context: "fresh"` is the default; `"fork"` only when the child needs the parent's history (a forked
+  child reuses the parent's prompt cache).
+- **Briefs**: every task carries the standing git-safety preamble verbatim and names the artifact path the child writes
+  (report-first, as everywhere else).
+
+### pi print-mode children (fallback for runtimes without a subagent tool)
 
 Runtimes without a subagent tool spawn children as one-shot print-mode processes:
 

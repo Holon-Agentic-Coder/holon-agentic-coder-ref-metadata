@@ -887,3 +887,41 @@ invariants:
       - "script:.agents/scripts/slot_keeper_holds.py"
       - "script:.agents/scripts/slot_keeper_queue.py"
       - "test:tests/test_slot_keeper.py::test_unmet_acceptance_entries_are_picked_up_before_resumes_and_new"
+  - id: "definition-of-done"
+    agents_rules:
+      - "Definition of done"
+    status: "missing"
+    open_beans:
+      - "0959"
+    runs_at:
+      - "on-demand"
+    checks: []
+  - id: "issue-state-board-sync"
+    agents_rules:
+      - "Issue state ↔ board column sync"
+    status: "missing"
+    open_beans:
+      - "0959"
+    runs_at:
+      - "on-demand"
+    checks: []
+  - id: "no-status-labels"
+    agents_rules:
+      - "No status labels"
+    status: "missing"
+    open_beans:
+      - "0959"
+    runs_at:
+      - "on-demand"
+    checks: []
+  - id: "skill-named-delegation-is-authorization"
+    agents_rules:
+      - "Skill-named delegation is authorization"
+    status: "enforced"
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "test:tests/test_delegation_authorisation.py::test_the_delegation_authorisation_rule_is_stated_in_every_governing_doc"
+      - "test:tests/test_delegation_authorisation.py::test_model_tiers_requires_the_dedicated_subagent_when_the_probe_cannot_rank"
+      - "test:tests/test_delegation_authorisation.py::test_the_inline_on_probe_failure_sanction_is_gone"
