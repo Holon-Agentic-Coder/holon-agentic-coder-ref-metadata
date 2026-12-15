@@ -1,10 +1,10 @@
 ---
 name: post-pr-merge
-description:
+description: >-
   Automates the complete post-merge lifecycle after a Pull Request merges to main (fast-forwarding main worktree,
   running install-holon/install-coherence, verifying every GitHub Issue acceptance checkbox against the merged diff,
-  closing the linked GitHub Issue and moving its Project #2 card to Done, pruning worktree/branches, and picking up
-  the next Ready card). Activate this skill whenever the user announces a PR has been merged, or requests post-PR merge
+  closing the linked GitHub Issue and moving its Project #2 card to Done, pruning worktree/branches, and picking up the
+  next Ready card). Activate this skill whenever the user announces a PR has been merged, or requests post-PR merge
   automation.
 ---
 
