@@ -1,5 +1,5 @@
 ---
-name: run_247
+name: run-247
 description:
   Computes when a coding-agent (Claude, Codex, Antigravity, ...) usage limit resets and when to resume. Use when a run
   dies on a limit message naming a reset time.
