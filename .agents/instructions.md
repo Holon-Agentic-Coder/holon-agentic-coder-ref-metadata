@@ -20,15 +20,15 @@ system safety, and clean documentation. Follow these core guidelines in every se
    use paths relative to the project root (e.g. `.agents/instructions.md`) to ensure portability across developer
    workspaces.
 6. **Finish More Than You Start**: Always prioritise resuming, unblocking, and finishing existing in-flight, parked, or
-   halted beans ahead of starting new work; when a flow breaks mid-stage, manually kick off its resume until all 5
+   halted issues ahead of starting new work; when a flow breaks mid-stage, manually kick off its resume until all 5
    stages complete (see [coordination.md](coordination.md)).
 7. **Build In Backward and Forward Compatibility (maintainer, 2026-12-10)**: anything new (tool, gate, check, file
    format, schema, API, CLI flag, script, ledger field) is introduced side by side with what it replaces. It is backward
    compatible (old callers, open PRs, running flows, older checkpoints and ledgers keep working) and forward compatible
    (old readers tolerate the new form). Both run until the new one is clean; the old one retires only in a later slice,
    once its stated retirement condition is met. Never add and remove in the same slice. Example: ty runs beside mypy in
-   every repository, and mypy retires only once ty is clean and blocking (bean 0933). Every intent that introduces
-   something new states its compatibility plan in its assumptions or constraints
+   every repository, and mypy retires only once ty is clean and blocking (holon-agentic-coder#1383). Every intent that
+   introduces something new states its compatibility plan in its assumptions or constraints
    ([coordination.md](coordination.md#7a-merges-never-hold-flow-slots-maintainer-2026-12-10)).
 8. **Definition of Done**: `Done` means **all acceptance criteria are ticked off** (each one verified against the merged
    diff), the change is **merged to `main`**, **and** it is **verified** (CI green on the merged head). Never mark a
@@ -86,10 +86,11 @@ system safety, and clean documentation. Follow these core guidelines in every se
 - Repository worktrees (e.g. `apps/holon-agentic-coder/{branch}` or `apps/holon-coherence/{branch}`) are for building
   images, reading code, running verification, and operating the harness -- never for hand-authoring target codebase
   source changes outside the flow.
-- The repository root is strictly for control plane coordination, task tracking (`.beans/`), and agent guidance; those
-  harness files are edited directly, since the flow does not target this metadata repository. Harness branches (e.g.
-  `docs/harness-YYYYMMDD`) are operational branches that maintain the ongoing audit record of work performed across
-  sessions; they do not need to be merged into `main` frequently or turned into PRs for routine operational tracking.
+- The repository root is strictly for control plane coordination, task tracking (GitHub Issues and Project #2), and
+  agent guidance; those harness files are edited directly, since the flow does not target this metadata repository.
+  Harness branches (e.g. `docs/harness-YYYYMMDD`) are operational branches that maintain the ongoing audit record of
+  work performed across sessions; they do not need to be merged into `main` frequently or turned into PRs for routine
+  operational tracking.
 
 ### 5. Subagent Delegation (AGY & Generic Coding Agents)
 
@@ -124,9 +125,9 @@ system safety, and clean documentation. Follow these core guidelines in every se
 - **Subagent Cleanup**: Merged, stale, or superseded patch, diff, and review files in `.subagent/` must be pruned or
   archived immediately once their respective iteration or PR lifecycle completes.
 
-### 7. Australian English (`en-AU`) Orthography Standard (Bean 0105)
+### 7. Australian English (`en-AU`) Orthography Standard (holon-agentic-coder#956)
 
-- **House Style**: All documentation, agent instructions, skill guides, bean descriptions, commit messages, PR bodies,
+- **House Style**: All documentation, agent instructions, skill guides, issue descriptions, commit messages, PR bodies,
   and user-facing copy across the Holon ecosystem MUST use **Australian English (`en-AU`)** spelling (e.g.
   `standardise`, `optimise`, `synchronise`, `prioritise`, `categorise`, `behaviour`, `colour`, `catalogue`, `licence` as
   noun / `license` as verb).
@@ -138,8 +139,8 @@ system safety, and clean documentation. Follow these core guidelines in every se
 
 - **Strict Boundary**: Target codebases (`apps/holon-agentic-coder`, `apps/holon-coherence`) are independent systems and
   must remain strictly agnostic to the harness metadata repository (`holon-agentic-coder-ref-metadata`).
-- **Zero Leakage**: Never reference, import, or hardcode harness directories (`.beans/`, `todo/`, `.agents/`) in target
-  repository source code, path prefix lists, ignore patterns, calibration metrics, pre-commit checks, or test suites.
+- **Zero Leakage**: Never reference, import, or hardcode harness directories (`todo/`, `.agents/`) in target repository
+  source code, path prefix lists, ignore patterns, calibration metrics, pre-commit checks, or test suites.
 
 ### 9. Strict Test Execution & Tooling Standards
 

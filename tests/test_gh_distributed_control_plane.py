@@ -80,7 +80,7 @@ def test_compile_issue_intent_parses_project_card_and_validates_static_rules(tmp
     assert intent["predicted_ev"] == 40.0
     assert any("self-explaining" in c.lower() for c in intent["constraints"])
 
-    bad_harness_ref = _sample_project_card(415, scope=[".beans/0001.md"])
+    bad_harness_ref = _sample_project_card(415, scope=["todo/0001.md"])
     with pytest.raises(gh_card_intent.CardCompilationError, match="harness-reference"):
         gh_card_intent.compile_issue_intent(bad_harness_ref)
 

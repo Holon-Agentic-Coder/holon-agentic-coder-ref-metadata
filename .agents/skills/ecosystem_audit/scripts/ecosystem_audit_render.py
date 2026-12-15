@@ -10,8 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import harness_bootstrap
-import bean_layout
-import check_beans
+import project_cards
 import stamp
 from ecosystem_audit_aspects import build_aspect_summary
 from ecosystem_audit_report import render_markdown, timestamped_report_filename
@@ -30,8 +29,14 @@ from ecosystem_audit_thresholds import (
     repo_aliases,
     repo_label,
 )
+from project_cards import GhRunner
 
 ROOT = harness_bootstrap.ROOT
+DRY_RUN_REF = "DRY-RUN"
+ISSUE_LIST_LIMIT = "200"
+ISSUE_FIELDS = "number,title,labels"
+TARGET_REPOS: dict[str, str] = json.loads((ROOT / ".agents" / "target_repos.json").read_text(encoding="utf-8"))
+PRIORITY_LABELS = {"critical": "P0", "high": "P1", "medium": "P2", "normal": "P2", "low": "P3"}
 __all__ = [
     "REPORT_NAME_RE",
     "SCORE_CELL_RE",
@@ -42,95 +47,101 @@ __all__ = [
 
 
 @dataclass(frozen=True)
-class OpenBean:
-    bean_id: str
+class OpenIssue:
+    ref: str
     title: str
-    tags: tuple[str, ...]
+    labels: tuple[str, ...]
 
 
-def load_open_beans(beans_dir: Path) -> list[OpenBean]:
-    if not beans_dir.is_dir():
-        return []
-    found: list[OpenBean] = []
-    for path in sorted(beans_dir.glob("*.md")):
-        parsed = bean_layout.parse_frontmatter(path.read_text(encoding="utf-8"))
-        if parsed and parsed["fields"].get("status") in check_beans.ACTIVE_STATUSES:
-            fields = parsed["fields"]
-            raw_tags = fields.get("tags") or []
-            tags = tuple(str(t).lower() for t in raw_tags) if isinstance(raw_tags, list) else ()
-            found.append(OpenBean(path.stem.split("--", 1)[0].rsplit("-", 1)[-1], str(fields.get("title") or ""), tags))
+def _priority(finding: ThresholdFinding) -> str:
+    return PRIORITY_LABELS.get(finding.priority, "P2")
+
+
+def github_repo(name: str) -> str:
+    return TARGET_REPOS.get(name.strip().lower(), TARGET_REPOS["harness"])
+
+
+def load_open_issues(gh: GhRunner, findings: Sequence[ThresholdFinding]) -> list[OpenIssue]:
+    found: list[OpenIssue] = []
+    for repo in dict.fromkeys(github_repo(f.repo) for f in findings):
+        raw = gh(
+            ["issue", "list", "--repo", repo, "--state", "open", "--limit", ISSUE_LIST_LIMIT, "--json", ISSUE_FIELDS]
+        )
+
+        name = repo.rsplit("/", 1)[-1]
+        for item in json.loads(raw or "[]"):
+            labels = tuple(str(label.get("name", "")).lower() for label in item.get("labels") or [])
+            found.append(OpenIssue(f"{name}#{item['number']}", str(item.get("title") or ""), labels))
     return found
 
 
-def find_matching_open_bean(finding: ThresholdFinding, open_beans: Sequence[OpenBean]) -> OpenBean | None:
+def find_matching_open_issue(finding: ThresholdFinding, open_issues: Sequence[OpenIssue]) -> OpenIssue | None:
     target = " ".join(finding.title.lower().split())
     aliases = repo_aliases(finding.repo)
     keywords = CATEGORY_KEYWORDS[finding.category]
-    for bean in open_beans:
-        if " ".join(bean.title.lower().split()) == target:
-            return bean
-        haystack = f"{bean.title.lower()} {' '.join(bean.tags)}"
+    for issue in open_issues:
+        if " ".join(issue.title.lower().split()) == target:
+            return issue
+        haystack = f"{issue.title.lower()} {' '.join(issue.labels)}"
         if any(a in haystack for a in aliases) and any(k in haystack for k in keywords):
-            return bean
+            return issue
     return None
 
 
-def _file_bean_subprocess(root: Path, finding: ThresholdFinding) -> Path:
-    cmd = [
-        sys.executable,
-        str(root / ".agents" / "scripts" / "new_bean.py"),
-        finding.title,
-        "--type",
-        finding.bean_type,
-        "--priority",
-        finding.priority,
-    ]
-    for tag in finding.tags:
-        cmd.extend(["--tag", tag])
-    return Path(subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=True).stdout.strip())
+def _issue_body(finding: ThresholdFinding) -> str:
+    return (
+        f"Deterministic threshold finding from the ecosystem audit (`{finding.key}`): {finding.detail}.\n\n"
+        "## Acceptance\n\n"
+        f"- [ ] The `{finding.category}` threshold no longer fires for `{finding.repo}` in the next audit snapshot.\n"
+    )
 
 
-def deduplicate_and_file_beans(
+def file_threshold_issue(gh: GhRunner, finding: ThresholdFinding) -> str:
+    labels = ["bug" if finding.issue_type == "bug" else "enhancement", f"priority:{_priority(finding)}"]
+    ref, _ = project_cards.create_ready_card(
+        gh, github_repo(finding.repo), finding.title, _issue_body(finding), labels, _priority(finding)
+    )
+    return str(ref)
+
+
+def deduplicate_and_file_issues(
     findings: Sequence[ThresholdFinding],
-    beans_dir: Path,
-    root: Path,
     *,
     dry_run: bool = False,
-    bean_filer: Callable[[Path, ThresholdFinding], Path] | None = None,
-) -> tuple[list[tuple[ThresholdFinding, str]], list[tuple[ThresholdFinding, Path]]]:
-    open_beans = load_open_beans(beans_dir)
+    gh: GhRunner = project_cards.run_gh,
+    issue_filer: Callable[[ThresholdFinding], str] | None = None,
+) -> tuple[list[tuple[ThresholdFinding, str]], list[tuple[ThresholdFinding, str]]]:
+    open_issues = load_open_issues(gh, findings) if findings else []
     deduped: list[tuple[ThresholdFinding, str]] = []
-    filed: list[tuple[ThresholdFinding, Path]] = []
-    filer = bean_filer or _file_bean_subprocess
+    filed: list[tuple[ThresholdFinding, str]] = []
+    filer = issue_filer or (lambda finding: file_threshold_issue(gh, finding))
     for finding in findings:
-        if match := find_matching_open_bean(finding, open_beans):
-            deduped.append((finding, match.bean_id))
+        if match := find_matching_open_issue(finding, open_issues):
+            deduped.append((finding, match.ref))
             continue
-        created = beans_dir / "DRY-RUN" if dry_run else filer(root, finding)
-        bid = "DRY" if dry_run else created.stem.split("--", 1)[0].rsplit("-", 1)[-1]
-        filed.append((finding, created))
-        open_beans.append(OpenBean(bid, finding.title, finding.tags))
+        ref = DRY_RUN_REF if dry_run else filer(finding)
+        filed.append((finding, ref))
+        open_issues.append(OpenIssue(ref, finding.title, finding.tags))
     return deduped, filed
 
 
 def render_findings_section(
     deduped: Sequence[tuple[ThresholdFinding, str]],
-    filed: Sequence[tuple[ThresholdFinding, Path]],
+    filed: Sequence[tuple[ThresholdFinding, str]],
 ) -> list[str]:
     lines = ["", "## Threshold Findings", ""]
     if not deduped and not filed:
         return [*lines, "- None: no deterministic threshold triggers fired."]
-    lines.extend(f"- Deduplicated against open bean `{bid}`: `{f.repo}` ({f.detail}) — {f.title}" for f, bid in deduped)
-    lines.extend(f"- Filed `{p.name}`: `{f.repo}` ({f.detail}) — {f.title}" for f, p in filed)
+    lines.extend(
+        f"- Deduplicated against open issue `{ref}`: `{f.repo}` ({f.detail}) — {f.title}" for f, ref in deduped
+    )
+    lines.extend(f"- Filed `{ref}`: `{f.repo}` ({f.detail}) — {f.title}" for f, ref in filed)
     return lines
 
 
 def _append_audit_log(root: Path, audits_path: Path, title: str, bullets: Sequence[str]) -> str:
     stamp_script = root / ".agents" / "scripts" / "stamp.py"
-    if (
-        not stamp_script.is_file()
-        or audits_path.resolve() != (root / ".beans" / "self-improvement-audits.md").resolve()
-    ):
+    if not stamp_script.is_file() or audits_path.resolve() != (root / "docs" / "self-improvement-audits.md").resolve():
         return stamp.append_audit_entry(title, stamp.current_stamp(), audits=audits_path, body=bullets)
     cmd = [sys.executable, str(stamp_script), "audit-entry", title]
     for bullet in bullets:
@@ -139,13 +150,13 @@ def _append_audit_log(root: Path, audits_path: Path, title: str, bullets: Sequen
 
 
 def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="0-LLM deterministic ecosystem audit report renderer and bean filer")
+    p = argparse.ArgumentParser(description="0-LLM deterministic ecosystem audit report renderer and issue filer")
     p.add_argument("--snapshot", type=Path, required=True)
-    for flag in ("--write-report", "--update-audit-log", "--file-beans", "--dry-run"):
+    for flag in ("--write-report", "--update-audit-log", "--file-issues", "--dry-run"):
         p.add_argument(flag, action="store_true")
     p.add_argument("--trigger", default="routine")
     p.add_argument("--root", type=Path, default=ROOT)
-    for opt in ("--docs-dir", "--beans-dir", "--audits-file"):
+    for opt in ("--docs-dir", "--audits-file"):
         p.add_argument(opt, type=Path, default=None)
     return p.parse_args(list(argv) if argv is not None else None)
 
@@ -164,7 +175,7 @@ def _record_audit(
     bullets = [
         f"- **Trigger:** {args.trigger} (`0-LLM` deterministic renderer).",
         f"- **Architecture report:** [docs/{report_name}](../docs/{report_name}) ({summary}).",
-        f"- **Threshold findings:** {filed_count} filed, {deduped_count} deduplicated against open beans.",
+        f"- **Threshold findings:** {filed_count} filed, {deduped_count} deduplicated against open issues.",
     ]
     (audit_appender or _append_audit_log)(root, audits_file, f"{args.trigger.title()} Audit (0-LLM)", bullets)
 
@@ -172,13 +183,13 @@ def _record_audit(
 def main(
     argv: Sequence[str] | None = None,
     *,
-    bean_filer: Callable[[Path, ThresholdFinding], Path] | None = None,
+    gh: GhRunner = project_cards.run_gh,
+    issue_filer: Callable[[ThresholdFinding], str] | None = None,
     audit_appender: Callable[[Path, Path, str, Sequence[str]], str] | None = None,
 ) -> int:
     args = _parse_args(argv)
     root = args.root.resolve()
     docs_dir = args.docs_dir or (root / "docs")
-    beans_dir = args.beans_dir or (root / ".beans")
     report = json.loads(args.snapshot.read_text(encoding="utf-8"))
     for repo in report.get("repos") or []:
         if "aspects" not in repo:
@@ -186,10 +197,10 @@ def main(
     prev = latest_previous_report(docs_dir, str(report["generated_at"]))
     prev_scores, prev_means = parse_previous_scores(prev.read_text(encoding="utf-8")) if prev else ({}, {})
     deduped, filed = (
-        deduplicate_and_file_beans(
-            extract_threshold_findings(report), beans_dir, root, dry_run=args.dry_run, bean_filer=bean_filer
+        deduplicate_and_file_issues(
+            extract_threshold_findings(report), dry_run=args.dry_run, gh=gh, issue_filer=issue_filer
         )
-        if args.file_beans
+        if args.file_issues
         else ([], [])
     )
     _, means = render_scorecard_section(report, prev, prev_scores, prev_means)
@@ -210,7 +221,7 @@ def main(
         report_path.parent.mkdir(parents=True, exist_ok=True)
         report_path.write_text(full_md, encoding="utf-8")
     if args.update_audit_log and not args.dry_run:
-        audits_file = args.audits_file or (beans_dir / "self-improvement-audits.md")
+        audits_file = args.audits_file or (docs_dir / "self-improvement-audits.md")
         _record_audit(args, root, audits_file, report_name, means, len(filed), len(deduped), audit_appender)
     sys.stdout.write(full_md if not args.write_report or args.dry_run else f"{report_path}\n")
     return 0

@@ -21,23 +21,20 @@ code in this repository.
    incident, a non-obvious decision) — never what the code does. Machine directives are not comments in this sense and
    stay allowed: shebangs, encoding lines, `# noqa`, `# type:`, `# pragma`, `# fmt:`, shellcheck directives. Keep README
    and `docs/*.md` files current with your changes; that is documentation, not code comments.
-6. **No Logic in `__init__.py` (maintainer, 2026-11-23; Bean 0379)**: A package `__init__.py` only exposes public
-   functions and variables: imports of the public names and `__all__`. Never define functions, classes or constants
-   there, and never run work at import time; put the code in a named module of the package and re-export it.
+6. **No Logic in `__init__.py` (maintainer, 2026-11-23; holon-agentic-coder#1157)**: A package `__init__.py` only
+   exposes public functions and variables: imports of the public names and `__all__`. Never define functions, classes or
+   constants there, and never run work at import time; put the code in a named module of the package and re-export it.
 7. **Modular File Sizing & Enforced Line Limits**: follow the canonical sizing rules in
    [engineering-rules.md](engineering-rules.md) (Rules 15 and 16): 200-line decomposition guideline (`holon-coherence`
    default), enforced target module budgets (`holon-config/hygiene/module_budgets.json`) and harness size gates
    (`<= 350` source / `<= 900` test in `.agents/scripts/check_code_shape.py`), and no growth over 1,000 lines.
-8. **Clock-read UTC timestamps only (bean 0561)**: every timestamp an agent writes (bean `created_at`/`updated_at`,
-   ledger rows, audit entries, checkpoints) comes from `date -u +%Y-%m-%dT%H:%M:%SZ` (or `datetime.now(timezone.utc)`)
-   at write time; never typed, estimated, rounded, copied from another record or written as local time labelled `Z`.
-   Never type a timestamp: `uv run python .agents/scripts/stamp.py` prints the time (`now`), sets bean `updated_at`
-   (`touch <bean-id>`) or `created_at`/`updated_at` (`created <bean-id>`), sets `status` with `updated_at`
-   (`status <bean-id> <todo|in-progress|completed|scrapped>`), appends a dated bean note under `## Notes`
-   (`note <bean-id> "<text>"`), and appends a validated ledger row with the next CF id
-   (`ledger-append <category> --failure ... --my-part ... --cost ... --rule ... --ref ...`).
-   `.agents/scripts/check_beans.py` and `check_failure_ledger.py` reject future, malformed, misordered or post-commit
-   values at commit and in CI.
+8. **Clock-read UTC timestamps only (holon-agentic-coder#1230)**: every timestamp an agent writes (ledger rows, audit
+   entries, checkpoints) comes from `date -u +%Y-%m-%dT%H:%M:%SZ` (or `datetime.now(timezone.utc)`) at write time; never
+   typed, estimated, rounded, copied from another record or written as local time labelled `Z`. Never type a timestamp:
+   `uv run python .agents/scripts/stamp.py` prints the time (`now`) and appends a validated ledger row with the next CF
+   id (`ledger-append <category> --failure ... --my-part ... --cost ... --rule ... --ref ...`).
+   `.agents/scripts/check_failure_ledger.py` rejects future, malformed, misordered or post-commit values at commit and
+   in CI.
 
 ---
 
@@ -85,13 +82,14 @@ code in this repository.
      `jq -s 'add' a.json b.json`, `jq -e . f.json` to validate, `jq -r 'keys[]' f.json`; `yq` for YAML; `grep`/`awk` for
      line extraction; `diff`/`cmp` for comparison; `gh api --jq` for API responses. Keep `stderr` separate from `stdout`
      (or pass `2>/dev/null` in shell reads, never `2>&1` or `stderr=subprocess.STDOUT`) on `gh pr view` / `gh api` reads
-     because `gh` writes its `event listen` hint block to `stderr` for open PRs (bean `0658`).
+     because `gh` writes its `event listen` hint block to `stderr` for open PRs (`holon-agentic-coder#1268`).
    - The tell is reaching for `import json`, `json.load`, `require('fs')`, or a `python - <<'PY'` heredoc **to look at
      data**. That is inspection, not implementation: stop and use `jq`.
    - Reserve writing a program for logic that must be committed, tested and maintained. Inspection and verification are
      shell one-liners.
    - When a needed tool is genuinely missing from the image, add it to `apps/sandbox-executor/Dockerfile` and expose it
-     through a Makefile target (Bean `0085` tracks the lint toolbelt) rather than substituting an ad-hoc script for it.
+     through a Makefile target (`holon-agentic-coder#952` tracks the lint toolbelt) rather than substituting an ad-hoc
+     script for it.
    - Scratch scripts, when truly unavoidable, live in the git-ignored scratch area (`todo/` in this harness, `/tmp` in
      the sandbox), never in the repository tree, and are deleted when the check is done.
 6. **Universal Agent Credentials (`HOLON_AGENT_KEY`)**:
@@ -186,9 +184,9 @@ code in this repository.
    - Per-agent worktrees remain mandatory for harness operation, image builds, code inspection, and verification runs --
      they are explicitly **not** a surface for hand-authoring `holon-agentic-coder` or `holon-coherence` changes outside
      the flow.
-   - The sole exceptions are (a) the `holon-agentic-coder-ref-metadata` control plane itself (`.beans/`, `.agents/`,
+   - The sole exceptions are (a) the `holon-agentic-coder-ref-metadata` control plane itself (`.agents/`,
      [holon-flow.md](holon-flow.md)), which is edited directly, and (b) an explicit, specific user instruction to edit
-     outside the flow, which must be recorded in the commit message and the bean summary.
+     outside the flow, which must be recorded in the commit message and the issue summary.
 
 9. **MITM Proxy Telemetry System of Record (`X-Holon-*`)**:
    - Streaming performance metrics (TTFT, Prefill TPS, Tail Prefill TPS, Decode Time, Output TPS, Total Time, Prompt
@@ -249,13 +247,13 @@ code in this repository.
       use the target repository's own configuration (or `--no-config` if none exists), and verify `git diff --stat`
       before committing to ensure zero collateral files were modified.
 
-14. **Pre-Commit Credential Leakage & Scratch File Detection Invariant (Bean 0110)**:
+14. **Pre-Commit Credential Leakage & Scratch File Detection Invariant (holon-agentic-coder-ref-metadata#143)**:
     - Before committing staged changes in any repository, run `uv run python .agents/scripts/pre_commit_check.py` (or
       `scripts/pre_commit_check.py` in target codebases) to ensure no API keys (`AIza...`, `ghp_...`, `github_pat_...`,
       `sk-...`, `sk-ant-...`) or disallowed ephemeral scratch paths (`tmp/*`, `*.tmp`, `*.log`, `.index/*`) are staged.
 
-15. **Australian English (`en-AU`) Orthography Invariant (Bean 0105)**:
-    - All documentation, markdown guides, skill instructions, bean specifications, and user-facing strings must use
+15. **Australian English (`en-AU`) Orthography Invariant (holon-agentic-coder#956)**:
+    - All documentation, markdown guides, skill instructions, issue specifications, and user-facing strings must use
       Australian English (`en-AU`) spelling (`standardise`, `optimise`, `synchronise`, `prioritise`, `behaviour`,
       `colour`, `catalogue`), while keeping programmatic code symbols and external API contracts unchanged.
 
@@ -273,8 +271,8 @@ code in this repository.
 17. **Target Repository Isolation & Zero Harness Path Leaks Invariant**:
     - Target repositories (`holon-agentic-coder` and `holon-coherence`) are independent systems and MUST remain
       completely decoupled from the harness metadata repository (`holon-agentic-coder-ref-metadata`).
-    - **NEVER** introduce, reference, or hardcode harness-specific paths (`.beans/`, `todo/`, `.agents/`) in any target
-      repository source code, path prefix lists (e.g., `METADATA_PATH_PREFIXES`), regex patterns (e.g.,
+    - **NEVER** introduce, reference, or hardcode harness-specific paths (`todo/`, `.agents/`) in any target repository
+      source code, path prefix lists (e.g., `METADATA_PATH_PREFIXES`), regex patterns (e.g.,
       `SPELLING_EXEMPT_PATTERNS`), ignore lists, or test suites.
     - Inside target repositories, metadata paths are strictly limited to target-native artifacts (`holon-knowledge/`,
       `plans/`, `.holon/`). Harness concepts must never leak into target codebases under any circumstances.
@@ -304,21 +302,21 @@ code in this repository.
       such as a serial before/after baseline, and then run that baseline once.
     - Report every run (pass/fail count and the pytest-reported time) and the median, from real runs only (invariant
       10). Do not repeat a measurement that is already recorded for the same commit.
-    - Origin: Bean 0168's Stage 3 spent about 55 of its 75 minutes in test runs, 27 minutes of it on 50 serial loaded
-      repetitions that `-n auto` would have roughly halved.
+    - Origin: holon-agentic-coder#999's Stage 3 spent about 55 of its 75 minutes in test runs, 27 minutes of it on 50
+      serial loaded repetitions that `-n auto` would have roughly halved.
 
 - **Git ref names are limited to 255 characters, `refs/heads/` included (measured 2026-11-11).** GitHub accepts a full
   ref of up to 255 characters and rejects 256 and above with `remote: ref too long` / `pre-receive hook declined`. A
   branch name can therefore be at most 244 characters, and a flow's execution branch (`I-…/P-…/E-…/_`) at most 235, so
   that its `/calibrated` sibling (9 characters longer than `/_`) also fits. Git itself only limits each `/`-separated
   segment (255 bytes on most filesystems), so the problem shows up at the push, after the agent has finished.
-  - **Decomposed flows nest names.** A child branch repeats the parent plan and the child slug. Before Bean 0321 (PR
-    #206) it also repeated the full agent and model labels, so a 56-character slug gave a 282-character execution branch
-    and slugs were held to 8 characters. Since PR #206, plan and execution IDs use a runner ticker and model code
-    (`P-{epoch}-CLA-CO5.5`), the engine rejects a root slug over 32 characters and cuts derived slugs to 32, and two
-    levels of nested child intents with 32-character slugs fit unshortened. **Give every intent a descriptive slug of up
-    to 32 characters** (lowercase words joined by hyphens, e.g. `crashed-resolver-findings-open`), using the full length
-    when it helps; the old 8-character limit no longer applies.
+  - **Decomposed flows nest names.** A child branch repeats the parent plan and the child slug. Before
+    holon-agentic-coder#1112 (PR #206) it also repeated the full agent and model labels, so a 56-character slug gave a
+    282-character execution branch and slugs were held to 8 characters. Since PR #206, plan and execution IDs use a
+    runner ticker and model code (`P-{epoch}-CLA-CO5.5`), the engine rejects a root slug over 32 characters and cuts
+    derived slugs to 32, and two levels of nested child intents with 32-character slugs fit unshortened. **Give every
+    intent a descriptive slug of up to 32 characters** (lowercase words joined by hyphens, e.g.
+    `crashed-resolver-findings-open`), using the full length when it helps; the old 8-character limit no longer applies.
   - **How it was measured:** throwaway branches pushed to and deleted from the harness repository at full ref lengths
     200, 250, 253, 254, 255 (accepted) and 256, 257, 258, 260, 270, 293 (rejected). Re-measure the same way if GitHub's
     behaviour is ever in doubt, and delete the branches afterwards.

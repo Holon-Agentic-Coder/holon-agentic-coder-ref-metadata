@@ -47,14 +47,13 @@ def _stub_run_flow(monkeypatch: pytest.MonkeyPatch, target: Path, executed: list
 @pytest.mark.parametrize(
     ("field", "value"),
     [
-        ("goal", "Fix issue from bean 0656 in executor."),
-        ("description", "See Bean-0656 for details."),
+        ("goal", "Fix from holon-agentic-coder-ref-metadata#656 in executor."),
+        ("description", "See holon-agentic-coder-ref-metadata#656 for details."),
         ("rationale", "Follow up on todo/prototype-x.patch."),
-        ("acceptance_criteria", ["Document findings in .beans/task.md"]),
         ("assumptions", ["Read .agents/rules.md before running"]),
     ],
 )
-def test_run_flow_refuses_harness_bean_ids_and_paths_before_stage_one(
+def test_run_flow_refuses_harness_issue_references_and_paths_before_stage_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], field: str, value: Any
 ) -> None:
     wt = tmp_path / "apps" / "target" / "main"
@@ -154,7 +153,7 @@ def test_import_cycle_advisory_flags_unscoped_incoming_cycle_callers(tmp_path: P
     assert "Advisory (import-cycle-ratchet)" in advisories[0] and "local_llm" in advisories[0]
 
 
-def test_launch_readiness_cli_refuses_bean_id_and_low_headroom(
+def test_launch_readiness_cli_refuses_issue_reference_and_low_headroom(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     wt = _make_git_repo(tmp_path / "apps" / "target" / "main")
@@ -162,7 +161,7 @@ def test_launch_readiness_cli_refuses_bean_id_and_low_headroom(
     _write_lines(wt / "src" / "tight.py", 340)
     intent_path = tmp_path / "intent.json"
     intent_path.write_text(
-        json.dumps({"slug": "demo", "goal": "Fix bean 0656.", "scope": ["src/tight.py"]}),
+        json.dumps({"slug": "demo", "goal": "Fix holon-agentic-coder-ref-metadata#656.", "scope": ["src/tight.py"]}),
         encoding="utf-8",
     )
     monkeypatch.setattr(launch_readiness, "holders", lambda *a, **k: {})

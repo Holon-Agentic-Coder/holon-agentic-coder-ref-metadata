@@ -142,7 +142,7 @@ def test_patch_diff_detects_pyproject_pins_tool_sections_taskipy_tasks_and_workf
     assert "new step: Type check with ty in .github/workflows/test-hygiene.yml" in found
 
 
-def test_replay_of_bean_0934_six_intents_fixes_false_positives_and_catches_false_negatives() -> None:
+def test_replay_of_issue_0934_six_intents_fixes_false_positives_and_catches_false_negatives() -> None:
     intent_0820 = intent("Add a measured tool call count from tool_call_count.")
     intent_0748 = intent(
         "Add an optional cache_write_tokens field to TokenUsage (last, default None, so positional construction keeps "
@@ -237,6 +237,6 @@ def test_run_flow_runs_preflight_compatibility_on_new_launch_and_skips_on_resume
 
 
 def test_make_brief_describes_compatibility_refusal(capsys: pytest.CaptureFixture[str]) -> None:
-    code = make_brief.main(["launch", "--bean", "0934", "--intent", "todo/i.json", "--model", "claude-opus-5-5"])
+    code = make_brief.main(["launch", "--issue", "0934", "--intent", "todo/i.json", "--model", "claude-opus-5-5"])
     assert code == 0
     assert "compatibility_refusal" in capsys.readouterr().out

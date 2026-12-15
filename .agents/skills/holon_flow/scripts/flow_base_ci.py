@@ -10,8 +10,8 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from urllib.parse import quote
 
+import issue_ref
 import main_ci_check
-import new_bean
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -20,8 +20,7 @@ BRANCH_REF_PREFIXES = ("refs/heads/", "refs/remotes/origin/", "origin/")
 DEFAULT_TIMEOUT_SECONDS = 1200
 BASE_CI_PENDING_ENV = "HOLON_BASE_CI_PENDING_SECONDS"
 GITHUB_ORIGIN = re.compile(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$")
-OPEN_STATUS = re.compile(r"^status:\s*(todo|draft|in-progress)\s*$", re.MULTILINE)
-CRITICAL_PRIORITY = re.compile(r"^priority:\s*critical\s*$", re.MULTILINE)
+CRITICAL_PRIORITY_LABELS = frozenset({"priority:p0", "critical"})
 
 
 def github_repo(worktree: Path) -> str | None:
@@ -80,20 +79,17 @@ def starting_base_sha_for_worktree(worktree: Path, base: str, slug: str = "") ->
     return None
 
 
-def open_critical_bean(beans_dir: Path, bean_id: str) -> bool:
-    matches = sorted(beans_dir.glob(f"{new_bean.PREFIX}-{bean_id}--*.md"))
-    if len(matches) != 1:
+def open_critical_issue(issue: str) -> bool:
+    if issue_ref.gh_issue_state(issue) != "open":
         return False
-    text = matches[0].read_text(encoding="utf-8")
-    return bool(OPEN_STATUS.search(text) and CRITICAL_PRIORITY.search(text))
+    return bool(CRITICAL_PRIORITY_LABELS & set(issue_ref.gh_issue_labels(issue)))
 
 
 def base_red_refusal(
     repo: str,
-    repairs_bean: str | None,
+    repairs_issue: str | None,
     base: str = DEFAULT_BASE_BRANCH,
     api: main_ci_check.Api = main_ci_check.gh_api,
-    beans_dir: Path = ROOT / ".beans",
     timeout: float | None = None,
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
@@ -130,24 +126,24 @@ def base_red_refusal(
             f"Refusing to start: {repo} {base} `{short}` CI still pending after {int(effective_timeout)} s; "
             "re-run once it settles."
         )
-    if repairs_bean is not None:
-        if open_critical_bean(beans_dir, repairs_bean):
+    if repairs_issue is not None:
+        if open_critical_issue(repairs_issue):
             return None
         return (
-            f"Refusing to start: --repairs-base {repairs_bean} does not name an open critical bean; "
+            f"Refusing to start: --repairs-base {repairs_issue} does not name an open critical issue; "
             f"{repo} {base} `{short}` is red ({', '.join(ci.failing)})."
         )
     return (
         f"Refusing to start: {repo} {base} `{short}` is red, failing {', '.join(ci.failing)}. "
-        "HOLD LAUNCHES and resumes until it is green; only the repair flow starts, with --repairs-base <bean> "
-        "naming the open critical bean for the red base."
+        "HOLD LAUNCHES and resumes until it is green; only the repair flow starts, with --repairs-base <issue> "
+        "naming the open critical issue for the red base."
     )
 
 
 def base_ci_refusal(
     worktree: Path,
     base: str,
-    repairs_bean: str | None,
+    repairs_issue: str | None,
     *,
     starting_base_sha: str | None = None,
     timeout: float | None = None,
@@ -157,7 +153,7 @@ def base_ci_refusal(
         return None
     return base_red_refusal(
         repo,
-        repairs_bean,
+        repairs_issue,
         base,
         timeout=timeout,
         starting_base_sha=starting_base_sha,

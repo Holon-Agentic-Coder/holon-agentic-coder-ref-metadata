@@ -49,15 +49,15 @@ gh pr diff <pr_url_or_number>
 > continuity but are never written to.
 >
 > [!IMPORTANT] **`<artifacts_dir>` is the `.subagent/` of the `holon-agentic-coder-ref-metadata` harness checkout** --
-> the repository holding `.agents/` and `.beans/` and this copy of the skill -- never the `.subagent/` of the
-> target-repository worktree the PR branch sits in. A worktree is disposable (it gets renamed, and deleted once the PR
-> merges); the harness outlives every run, so it is the only place a successor will think to look. Record the absolute
-> path as `artifacts_dir` in `<repo>_pr<N>_state.json`.
+> the repository holding `.agents/` and this copy of the skill -- never the `.subagent/` of the target-repository
+> worktree the PR branch sits in. A worktree is disposable (it gets renamed, and deleted once the PR merges); the
+> harness outlives every run, so it is the only place a successor will think to look. Record the absolute path as
+> `artifacts_dir` in `<repo>_pr<N>_state.json`.
 
 ### Step 2a: Determine the Review Scope (Full vs Increment-Scoped Mode)
 
-Under `pr-review-loop`, the scope is set by [principle 12](../pr_review_loop/SKILL.md#12-convergence-rules-bean-0170)
-(Bean 0170):
+Under `pr-review-loop`, the scope is set by [principle 12](../pr_review_loop/SKILL.md#12-convergence-rules)
+(holon-agentic-coder#1001):
 
 - **Full mode** (no `voted_head` in `<repo>_pr<N>_state.json`, or a standalone review): review the whole PR.
 - **Increment-Scoped Mode** (a `voted_head` exists, the head of the last complete 3-reviewer ensemble): each reviewer
@@ -68,8 +68,8 @@ Under `pr-review-loop`, the scope is set by [principle 12](../pr_review_loop/SKI
     first sweep of a new area is recorded there (area, iteration, head, mutants, survivors).
   - A Nit or surviving mutant a reviewer still notices on unchanged code is listed under a separate
     `Out of increment (deferral candidates)` heading, does not count toward the `NIT` trailer total, and is handed to
-    the resolver to record as `rejected: deferred: unchanged code -> <bean id>`. Items already in `deferred_findings` of
-    `<repo>_pr<N>_coordination.json` are not re-raised.
+    the resolver to record as `rejected: deferred: unchanged code -> <issue ref>`. Items already in `deferred_findings`
+    of `<repo>_pr<N>_coordination.json` are not re-raised.
   - State the scope (`full` or `increment <voted_head>..<head>`) at the top of every report.
 
 ### Step 3: Run Multi-Agent Ensemble Review (3 Independent Passes)
@@ -271,7 +271,7 @@ addition to (or instead of) `gh pr review`._
 
 - Never delete `<repo>_pr<N>_review_body.md`: it is the only local record of what was submitted. Its absence on PR #61
   forced a later session to reconstruct a verdict from the GitHub thread, which cannot say what head that review was
-  written against (Bean 0063).
+  written against (holon-agentic-coder#940).
 - Keep the verbatim submitted text in `<repo>_pr<N>_posted_review.md` with its GitHub receipt (`url`, `submitted_at`,
   the kind GitHub actually accepted, head SHA), mirrored in `<repo>_pr<N>_state.json`.
 - If the directory genuinely must be tidied, **move** this repo+PR's completed intermediates into

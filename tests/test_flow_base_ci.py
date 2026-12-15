@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Never
 
 import flow_base_ci
+import issue_ref
 import pytest
 import run_holon_flow
 
@@ -16,6 +17,8 @@ CheckRuns = Sequence[Mapping[str, object]]
 ApiReply = dict[str, object]
 
 REPO = "Holon-Agentic-Coder/holon-agentic-coder"
+REPAIR_ISSUE = "holon-agentic-coder-ref-metadata#727"
+MISSING_ISSUE = "holon-agentic-coder-ref-metadata#999"
 HEAD = "a" * 40
 RED = [{"name": "Test - Integration", "status": "completed", "conclusion": "failure"}]
 GREEN = [{"name": "Test - Integration", "status": "completed", "conclusion": "success"}]
@@ -33,22 +36,31 @@ def fake_api(runs: CheckRuns, base: str = "main") -> Callable[[str], ApiReply]:
     return api
 
 
-def write_bean(beans: Path, number: str, status: str = "in-progress", priority: str = "critical") -> Path:
-    beans.mkdir(exist_ok=True)
-    path = beans / f"holon-agentic-coder-ref-metadata-{number}--hac-main-red.md"
-    path.write_text(f"---\nstatus: {status}\ntype: bug\npriority: {priority}\n---\n")
-    return path
+@pytest.fixture(autouse=True)
+def github_issues(monkeypatch: pytest.MonkeyPatch) -> dict[str, tuple[str, tuple[str, ...]]]:
+    issues: dict[str, tuple[str, tuple[str, ...]]] = {}
+    monkeypatch.setattr(issue_ref, "gh_issue_state", lambda ref: issues[ref][0] if ref in issues else None)
+    monkeypatch.setattr(issue_ref, "gh_issue_labels", lambda ref: issues[ref][1] if ref in issues else ())
+    return issues
+
+
+def register_issue(
+    issues: dict[str, tuple[str, tuple[str, ...]]],
+    ref: str = REPAIR_ISSUE,
+    state: str = "open",
+    labels: tuple[str, ...] = ("priority:p0",),
+) -> None:
+    issues[ref] = (state, labels)
 
 
 def refusal(
-    runs: CheckRuns, tmp_path: Path, repairs_bean: str | None = None, base: str = "main", **kwargs: Any
+    runs: CheckRuns, tmp_path: Path, repairs_issue: str | None = None, base: str = "main", **kwargs: Any
 ) -> str | None:
     return flow_base_ci.base_red_refusal(
         REPO,
-        repairs_bean,
+        repairs_issue,
         base,
         api=fake_api(runs, base),
-        beans_dir=tmp_path / ".beans",
         sleep=lambda s: None,
         **kwargs,
     )
@@ -82,12 +94,14 @@ def test_a_main_that_settles_green_while_waiting_passes(tmp_path: Path) -> None:
             return {"sha": HEAD}
         return {"check_runs": next(states)}
 
-    assert flow_base_ci.base_red_refusal(REPO, None, api=api, beans_dir=tmp_path, sleep=lambda s: None) is None
+    assert flow_base_ci.base_red_refusal(REPO, None, api=api, sleep=lambda s: None) is None
 
 
-def test_the_repairs_base_flow_launches_on_a_red_base(tmp_path: Path) -> None:
-    write_bean(tmp_path / ".beans", "0727")
-    assert refusal(RED, tmp_path, repairs_bean="0727") is None
+def test_the_repairs_base_flow_launches_on_a_red_base(
+    tmp_path: Path, github_issues: dict[str, tuple[str, tuple[str, ...]]]
+) -> None:
+    register_issue(github_issues)
+    assert refusal(RED, tmp_path, repairs_issue=REPAIR_ISSUE) is None
 
 
 def test_a_red_parent_plan_branch_refuses_a_child_flow(tmp_path: Path) -> None:
@@ -115,28 +129,28 @@ def test_the_flow_base_is_the_intent_target_branch_else_main(intent: dict[str, s
     assert flow_base_ci.flow_base_branch(intent) == base
 
 
-@pytest.mark.parametrize(
-    ("status", "priority"), [("completed", "critical"), ("scrapped", "critical"), ("in-progress", "high")]
-)
-def test_the_exemption_needs_an_open_critical_bean(tmp_path: Path, status: str, priority: str) -> None:
-    write_bean(tmp_path / ".beans", "0727", status=status, priority=priority)
-    message = refusal(RED, tmp_path, repairs_bean="0727")
+@pytest.mark.parametrize(("state", "labels"), [("closed", ("priority:p0",)), ("open", ("priority:p1",)), ("open", ())])
+def test_the_exemption_needs_an_open_critical_issue(
+    tmp_path: Path, github_issues: dict[str, tuple[str, tuple[str, ...]]], state: str, labels: tuple[str, ...]
+) -> None:
+    register_issue(github_issues, state=state, labels=labels)
+    message = refusal(RED, tmp_path, repairs_issue=REPAIR_ISSUE)
     assert message is not None
-    assert "0727" in message
+    assert REPAIR_ISSUE in message
     assert "open critical" in message
 
 
-def test_the_exemption_needs_an_existing_bean(tmp_path: Path) -> None:
-    message = refusal(RED, tmp_path, repairs_bean="0999")
+def test_the_exemption_needs_an_existing_issue(tmp_path: Path) -> None:
+    message = refusal(RED, tmp_path, repairs_issue=MISSING_ISSUE)
     assert message is not None
-    assert "0999" in message
+    assert MISSING_ISSUE in message
 
 
 def test_an_unreadable_base_ci_fails_closed(tmp_path: Path) -> None:
     def api(path: str) -> Never:
         raise subprocess.CalledProcessError(1, ["gh", "api", path])
 
-    message = flow_base_ci.base_red_refusal(REPO, None, api=api, beans_dir=tmp_path)
+    message = flow_base_ci.base_red_refusal(REPO, None, api=api)
     assert message is not None
     assert "could not read" in message
 
@@ -161,8 +175,8 @@ def test_a_worktree_without_a_github_origin_has_no_repository(tmp_path: Path) ->
     assert flow_base_ci.github_repo(tmp_path) is None
 
 
-def red_gate(worktree: Path, base: str, bean: str | None) -> str:
-    return f"{base} is red ({bean})"
+def red_gate(worktree: Path, base: str, issue: str | None) -> str:
+    return f"{base} is red ({issue})"
 
 
 def red_base_run(
@@ -194,7 +208,7 @@ def red_base_run(
 
 @pytest.mark.parametrize(
     "kwargs",
-    [{}, {"checkpoint": Path("checkpoint-demo.json")}, {"from_stage": "review"}, {"repairs_base": "0727"}],
+    [{}, {"checkpoint": Path("checkpoint-demo.json")}, {"from_stage": "review"}, {"repairs_base": REPAIR_ISSUE}],
 )
 def test_run_flow_refuses_a_red_base_before_any_work_on_launch_and_resume(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kwargs: dict[str, Any]
@@ -206,7 +220,7 @@ def test_run_flow_refuses_a_red_base_before_any_work_on_launch_and_resume(
 
 def test_run_flow_launches_when_the_base_ci_gate_passes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(run_holon_flow, "build_flow_env", lambda agent: {})
-    code, launched = red_base_run(tmp_path, monkeypatch, gate=lambda worktree, base, bean: None)
+    code, launched = red_base_run(tmp_path, monkeypatch, gate=lambda worktree, base, issue: None)
     assert launched == ["worktree", "run"]
 
 
@@ -222,13 +236,13 @@ def test_run_flow_checks_ci_on_the_intent_base_branch(
 ) -> None:
     seen: list[tuple[str, str | None]] = []
 
-    def gate(worktree: Path, checked: str, bean: str | None) -> str:
-        seen.append((checked, bean))
+    def gate(worktree: Path, checked: str, issue: str | None) -> str:
+        seen.append((checked, issue))
         return "red"
 
-    code, launched = red_base_run(tmp_path, monkeypatch, gate=gate, intent=intent, repairs_base="0727")
+    code, launched = red_base_run(tmp_path, monkeypatch, gate=gate, intent=intent, repairs_base=REPAIR_ISSUE)
     assert code == 2
-    assert seen == [(base, "0727")]
+    assert seen == [(base, REPAIR_ISSUE)]
 
 
 @pytest.mark.parametrize("flag", ["--repairs-base", "--main-red-fix"])
@@ -244,11 +258,11 @@ def test_the_command_line_forwards_repairs_base_and_its_deprecated_alias(
     intent = tmp_path / "intent.json"
     intent.write_text(json.dumps({"slug": "demo", "goal": "g"}))
     monkeypatch.setattr(run_holon_flow, "run_flow", fake_run_flow)
-    argv = ["run_holon_flow.py", str(intent), flag, "0727", "--dry-run"]
+    argv = ["run_holon_flow.py", str(intent), flag, REPAIR_ISSUE, "--dry-run"]
     monkeypatch.setattr(sys, "argv", argv)
     with pytest.raises(SystemExit):
         run_holon_flow.main()
-    assert seen["repairs_base"] == "0727"
+    assert seen["repairs_base"] == REPAIR_ISSUE
     assert "main_red_fix" not in seen
 
 
@@ -263,7 +277,7 @@ def test_the_deprecated_alias_is_hidden_from_help(
     assert "--main-red-fix" not in help_text
 
 
-def test_run_flow_sets_repairs_base_boolean_without_bean_id_when_flag_is_given(
+def test_run_flow_sets_repairs_base_boolean_without_issue_when_flag_is_given(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cmds: list[list[str]] = []
@@ -274,7 +288,7 @@ def test_run_flow_sets_repairs_base_boolean_without_bean_id_when_flag_is_given(
 
     intent_path = tmp_path / "intent.json"
     intent_path.write_text(json.dumps({"slug": "demo", "goal": "g", "scope": ["a.py"]}))
-    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda worktree, base, bean: None)
+    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda worktree, base, issue: None)
     monkeypatch.setattr(run_holon_flow, "resolve_flow_worktree", lambda *a, **k: tmp_path)
     monkeypatch.setattr(run_holon_flow, "target_mismatch_refusal", lambda *a: None)
     monkeypatch.setattr(run_holon_flow, "run_prerequisites_check", lambda w: None)
@@ -282,12 +296,14 @@ def test_run_flow_sets_repairs_base_boolean_without_bean_id_when_flag_is_given(
     monkeypatch.setattr(run_holon_flow, "verify_pr_and_calibration", lambda *a, **k: {"ok": True, "problems": []})
     monkeypatch.setattr(run_holon_flow, "execute_flow_process", fake_engine)
 
-    code = run_holon_flow.run_flow(intent_path, tmp_path, "antigravity-agent", "gemini-4-neon", repairs_base="0727")
+    code = run_holon_flow.run_flow(
+        intent_path, tmp_path, "antigravity-agent", "gemini-4-neon", repairs_base=REPAIR_ISSUE
+    )
     assert code == 0
     passed_intent = Path(cmds[0][2])
     payload = json.loads(passed_intent.read_text())
     assert payload["repairs_base"] is True
-    assert "0727" not in passed_intent.read_text()
+    assert REPAIR_ISSUE not in passed_intent.read_text()
 
 
 def test_run_flow_does_not_inject_repairs_base_without_flag(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -299,7 +315,7 @@ def test_run_flow_does_not_inject_repairs_base_without_flag(tmp_path: Path, monk
 
     intent_path = tmp_path / "intent.json"
     intent_path.write_text(json.dumps({"slug": "demo", "goal": "g", "scope": ["a.py"]}))
-    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda worktree, base, bean: None)
+    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda worktree, base, issue: None)
     monkeypatch.setattr(run_holon_flow, "resolve_flow_worktree", lambda *a, **k: tmp_path)
     monkeypatch.setattr(run_holon_flow, "target_mismatch_refusal", lambda *a: None)
     monkeypatch.setattr(run_holon_flow, "run_prerequisites_check", lambda w: None)
@@ -340,7 +356,6 @@ def test_resume_grace_allows_pending_main_when_starting_base_is_green_but_refuse
             None,
             "main",
             api=pending_api,
-            beans_dir=tmp_path / ".beans",
             timeout=1200,
             sleep=lambda s: None,
             clock=lambda: next(ticks),
@@ -355,7 +370,6 @@ def test_resume_grace_allows_pending_main_when_starting_base_is_green_but_refuse
         None,
         "main",
         api=pending_api,
-        beans_dir=tmp_path / ".beans",
         timeout=1200,
         sleep=lambda s: None,
         clock=lambda: next(fresh_ticks),
@@ -369,7 +383,6 @@ def test_resume_grace_allows_pending_main_when_starting_base_is_green_but_refuse
         None,
         "main",
         api=fake_api(RED, "main"),
-        beans_dir=tmp_path / ".beans",
         sleep=lambda s: None,
         starting_base_sha=start_sha,
     )
@@ -406,7 +419,7 @@ def capacity_api(
 
 
 def capacity_refusal(api: Callable[[str], ApiReply], tmp_path: Path) -> str | None:
-    return flow_base_ci.base_red_refusal(REPO, None, api=api, beans_dir=tmp_path, sleep=lambda s: None)
+    return flow_base_ci.base_red_refusal(REPO, None, api=api, sleep=lambda s: None)
 
 
 def test_a_job_only_queued_for_a_runner_does_not_refuse(tmp_path: Path) -> None:
@@ -470,7 +483,6 @@ def event_refusal(runs: CheckRuns, tmp_path: Path, naps: list[float]) -> str | N
         REPO,
         None,
         api=event_api(runs),
-        beans_dir=tmp_path,
         timeout=1200,
         sleep=naps.append,
         clock=lambda: next(ticks),
@@ -515,7 +527,6 @@ def test_a_resume_passes_when_its_starting_base_has_a_green_merge_queue_run(tmp_
         REPO,
         None,
         api=api,
-        beans_dir=tmp_path,
         timeout=1200,
         sleep=lambda s: None,
         clock=lambda: next(ticks),

@@ -294,10 +294,22 @@ def aged(path: Path, text: str = "{}") -> Path:
     return path
 
 
-def bean(repos: Repos, bean_id: str, status: str) -> None:
-    beans = repos["harness"] / ".beans"
-    beans.mkdir(exist_ok=True)
-    (beans / f"holon-agentic-coder-ref-metadata-{bean_id}--x.md").write_text(f"---\nstatus: {status}\n---\n")
+ISSUE_STATES: dict[int, str] = {}
+
+
+@pytest.fixture(autouse=True)
+def issue_states(monkeypatch: pytest.MonkeyPatch) -> None:
+    ISSUE_STATES.clear()
+    monkeypatch.setattr("clean_workspace_todo.issue_state_via_gh", lambda ref: ISSUE_STATES.get(ref.number, "OPEN"))
+
+
+def issue(_repos: Repos, number: int, state: str) -> None:
+    ISSUE_STATES[number] = state
+
+
+def intent_text(number: int) -> str:
+    url = f"https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/{number}"
+    return json.dumps({"issue_number": number, "issue_url": url})
 
 
 def flow_files(repos: Repos) -> dict[str, Path]:
@@ -305,8 +317,8 @@ def flow_files(repos: Repos) -> dict[str, Path]:
     subagent = repos["harness"] / ".subagent"
     url = json.dumps({"status": "completed", "pr_url": "https://github.com/o/holon-coherence/pull/7"})
     return {
-        "intent": aged(todo / "intent-0900-feat-x-v2.json"),
-        "earlier_intent": aged(todo / "intent-0900-feat-x.json"),
+        "intent": aged(todo / "intent-0900-feat-x-v2.json", intent_text(900)),
+        "earlier_intent": aged(todo / "intent-0900-feat-x.json", intent_text(900)),
         "coverage": aged(todo / "intent-coverage-0900.json"),
         "log": aged(todo / "flow-feat-x-v2.log"),
         "attempt": aged(todo / "flow-feat-x-v2.log.attempt1"),
@@ -321,18 +333,18 @@ def keepers(repos: Repos) -> dict[str, Path]:
     (todo / "stale-worktree-backups").mkdir()
     return {
         "audit": aged(todo / "ecosystem-audit-report-2026-12-05T09-55-08Z-hac.json"),
-        "other_intent": aged(todo / "intent-0901-other.json"),
+        "other_intent": aged(todo / "intent-0901-other.json", intent_text(901)),
         "other_review": aged(subagent / "holon-coherence_pr8_state.json"),
         "foreign": aged(subagent / "local-llm-eval_pr7_state.json"),
         "fresh_log": todo / "flow-feat-x.log",
     }
 
 
-def test_a_merged_flow_of_a_completed_bean_loses_its_todo_and_subagent_files(
+def test_a_merged_flow_of_a_closed_issue_loses_its_todo_and_subagent_files(
     repos: Repos, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    bean(repos, "0900", "completed")
-    bean(repos, "0901", "todo")
+    issue(repos, 900, "CLOSED")
+    issue(repos, 901, "OPEN")
     files, kept = flow_files(repos), keepers(repos)
     kept["fresh_log"].write_text("live")
 
@@ -350,19 +362,21 @@ def test_a_merged_flow_of_a_completed_bean_loses_its_todo_and_subagent_files(
     assert "SUBAGENT REMOVED: .subagent/holon-coherence_pr7_consensus_review_iter_1_abc.md" in out
 
 
-def test_a_bean_that_stays_open_keeps_its_intent_and_coverage(repos: Repos, capsys: pytest.CaptureFixture[str]) -> None:
-    bean(repos, "0900", "in-progress")
+def test_an_issue_that_stays_open_keeps_its_intent_and_coverage(
+    repos: Repos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    issue(repos, 900, "OPEN")
     files = flow_files(repos)
 
     assert run(repos, merged_pull()) == 0
 
     assert files["intent"].exists() and files["coverage"].exists()
     assert not files["log"].exists()
-    assert "TODO KEPT: intent-coverage-0900.json (bean 0900 is in-progress)" in capsys.readouterr().out
+    assert "TODO KEPT: intent-coverage-0900.json (issue 900 is open)" in capsys.readouterr().out
 
 
 def test_a_refused_intent_keeps_every_todo_and_subagent_file(repos: Repos) -> None:
-    bean(repos, "0900", "completed")
+    issue(repos, 900, "CLOSED")
     files = flow_files(repos)
     lock = repos["local"] / ".git" / "holon-flow-run-feat-x-v2.lock"
     with lock.open("w") as handle:
@@ -372,7 +386,7 @@ def test_a_refused_intent_keeps_every_todo_and_subagent_file(repos: Repos) -> No
 
 
 def test_dry_run_lists_todo_files_without_removing_them(repos: Repos, capsys: pytest.CaptureFixture[str]) -> None:
-    bean(repos, "0900", "completed")
+    issue(repos, 900, "CLOSED")
     files = flow_files(repos)
 
     assert run(repos, merged_pull(), extra=["--dry-run"]) == 0
@@ -400,7 +414,7 @@ def sibling_flow_files(repos: Repos) -> dict[str, Path]:
 
 
 def test_no_sweep_removes_only_the_merged_flows_files(repos: Repos, capsys: pytest.CaptureFixture[str]) -> None:
-    bean(repos, "0900", "completed")
+    issue(repos, 900, "CLOSED")
     files, kept, siblings = flow_files(repos), keepers(repos), sibling_flow_files(repos)
 
     assert run(repos, merged_pull(), extra=["--no-sweep"]) == 0
@@ -417,7 +431,7 @@ def test_no_sweep_removes_only_the_merged_flows_files(repos: Repos, capsys: pyte
 def test_the_default_run_sweeps_stale_files_and_reports_the_count(
     repos: Repos, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    bean(repos, "0900", "completed")
+    issue(repos, 900, "CLOSED")
     files, siblings = flow_files(repos), sibling_flow_files(repos)
 
     assert run(repos, merged_pull()) == 0
@@ -670,7 +684,7 @@ def test_superseded_by_marker_on_open_pr_discovers_and_closes_for_specific_pr(
 def test_base_slug_open_pr_is_closed_bundled_and_cleaned_with_close_superseded(
     repos: Repos, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    bean(repos, "0900", "completed")
+    issue(repos, 900, "CLOSED")
     files = flow_files(repos)
     old_review = aged(repos["harness"] / ".subagent" / "holon-coherence_pr5_consensus_review_iter_1.md")
     github = FakeGitHub(
@@ -691,7 +705,7 @@ def test_base_slug_open_pr_is_closed_bundled_and_cleaned_with_close_superseded(
 def test_unclosed_superseded_open_pr_does_not_block_merged_cleanup_or_sweep(
     repos: Repos, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    bean(repos, "0900", "completed")
+    issue(repos, 900, "CLOSED")
     files, siblings = flow_files(repos), sibling_flow_files(repos)
     github = FakeGitHub({7: {"state": "MERGED", "headRefName": HEAD_REF}}, open_heads={f"{EARLIER}/_"})
     assert run(repos, github) == 1

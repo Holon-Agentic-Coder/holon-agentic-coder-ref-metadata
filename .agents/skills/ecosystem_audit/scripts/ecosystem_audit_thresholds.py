@@ -45,7 +45,7 @@ class ThresholdFinding:
     category: str
     repo: str
     title: str
-    bean_type: str
+    issue_type: str
     priority: str
     tags: tuple[str, ...]
     detail: str

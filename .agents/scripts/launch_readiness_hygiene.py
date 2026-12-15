@@ -28,9 +28,8 @@ TEXT_FIELDS = (
 )
 EVIDENCE_FIELDS = ("assumptions", "constraints", "rationale", "ratchet_baseline")
 
-BEAN_ID_REF = re.compile(r"(?<![a-z])bean[ _-]?\d{4}(?!\d)", re.IGNORECASE)
+ISSUE_ID_REF = re.compile(r"(?<![A-Za-z0-9-])holon-agentic-coder-ref-metadata#\d+(?!\d)", re.IGNORECASE)
 HARNESS_PATHS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    (".beans/", re.compile(r"(?<![^\s\"'`(/])\.beans(?=/|[.,;:!?]*(?:[\s\"'`)]|$))")),
     ("todo/", re.compile(r"(?<![^\s\"'`(/])todo/")),
     (".agents/", re.compile(r"(?<!~/)(?<!HOME/)(?<![^\s\"'`(/])\.agents(?=/|[.,;:!?]*(?:[\s\"'`)]|$))")),
     (".claude/", re.compile(r"(?<!~/)(?<!HOME/)(?<![^\s\"'`(/])\.claude/")),
@@ -78,8 +77,8 @@ def slug_length_refusal(intent: Mapping[str, object]) -> str | None:
 
 
 def _matching_harness_ref(text: str) -> str | None:
-    if match := BEAN_ID_REF.search(text):
-        return f"harness bean ID '{match.group(0)}'"
+    if match := ISSUE_ID_REF.search(text):
+        return f"harness issue reference '{match.group(0)}'"
     for label, pattern in HARNESS_PATHS:
         if pattern.search(text):
             return f"harness path '{label}'"
@@ -92,7 +91,7 @@ def harness_reference_refusal(intent: Mapping[str, object]) -> str | None:
             if found := _matching_harness_ref(text):
                 return (
                     f"Refused (harness-reference): intent {field} mentions {found}; "
-                    "target intents must never reference harness bean IDs or harness paths (.beans/, todo/, .agents/)."
+                    "target intents must never reference harness issues or harness paths (todo/, .agents/)."
                 )
     return None
 

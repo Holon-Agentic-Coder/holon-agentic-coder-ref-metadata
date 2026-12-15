@@ -14,9 +14,9 @@ sizing. Moved verbatim from `AGENTS.md`.
     resolved or consensus approved. Prune stale `.subagent/` artifacts upon completion.
 12. **Target Repository Isolation & Zero Harness Path Leaks**: Target repositories (`holon-agentic-coder` and
     `holon-coherence`) are independent, standalone software systems. They **MUST NEVER** know about, import, reference,
-    or configure harness-specific directories, conventions, or tooling (`.beans/`, `todo/`, `.agents/`). Any path lists,
-    ignore patterns, filters, or calibration logic inside target repositories must strictly contain target-native paths
-    only (`holon-knowledge/`, `plans/`, `.holon/`). Harness concerns must never leak into target codebases.
+    or configure harness-specific directories, conventions, or tooling (`todo/`, `.agents/`). Any path lists, ignore
+    patterns, filters, or calibration logic inside target repositories must strictly contain target-native paths only
+    (`holon-knowledge/`, `plans/`, `.holon/`). Harness concerns must never leak into target codebases.
 13. **Strict Test Execution & Tooling Prohibition (NEVER `unittest`, NEVER `python3 -m unittest`, NEVER `PYTHONPATH`)**:
     All test suites across all target repositories and the harness MUST be executed strictly using `uv run pytest`.
     - Running `unittest`, `python3 -m unittest`, `python -m unittest`, or bare `pytest` is strictly forbidden.
@@ -31,18 +31,18 @@ sizing. Moved verbatim from `AGENTS.md`.
     `ACT-POST`, tool operations) and lifecycle summaries (`entry_type: "summary"`, such as `E-...`, `REV-...`) MUST be
     interleaved chronologically inside `executions.jsonl` under `LedgerLock`. Auxiliary ledgers fragment the provenance
     trail, break downstream query engines, and are strictly prohibited.
-    - **Per-Flow Pending Fragments and CI Promotion (maintainer, 2026-11-23; Bean 0371)**: Per-flow pending fragments
-      (`holon-knowledge/ledger/pending/<ledger>/<intent-id>.jsonl`) are the same three ledgers split by flow, not
-      auxiliary ledgers: each fragment holds rows of exactly one of `intents`, `plans` or `executions`, in the canonical
-      row format. Once Bean 0371 lands, flows append only to their own fragments and never write the canonical `*.jsonl`
-      files; readers merge canonical rows and all fragments by `created_at`; and only the CI promotion job on push to
-      `main` folds fragments into the canonical ledgers (append-only, idempotent, ledger-only commit). Until then, flows
-      keep writing the canonical files and the conflict rules below apply.
+    - **Per-Flow Pending Fragments and CI Promotion (maintainer, 2026-11-23; holon-agentic-coder#1142)**: Per-flow
+      pending fragments (`holon-knowledge/ledger/pending/<ledger>/<intent-id>.jsonl`) are the same three ledgers split
+      by flow, not auxiliary ledgers: each fragment holds rows of exactly one of `intents`, `plans` or `executions`, in
+      the canonical row format. Once holon-agentic-coder#1142 lands, flows append only to their own fragments and never
+      write the canonical `*.jsonl` files; readers merge canonical rows and all fragments by `created_at`; and only the
+      CI promotion job on push to `main` folds fragments into the canonical ledgers (append-only, idempotent,
+      ledger-only commit). Until then, flows keep writing the canonical files and the conflict rules below apply.
     - **Ledger-Only Conflict Resolution (No Tests Required)**: When syncing or merging `origin/main` into a flow branch
       results in conflicts strictly confined to ledger files (`holon-knowledge/ledger/*.jsonl`), **do NOT run the test
       suites**. Keep `origin/main`'s ledger file exactly as it is on main, in main's order, and append only the rows the
       branch adds (ordered by `created_at` among themselves); never move or re-sort a row already on main (the one-time
-      chronological sort is a separate, deliberate change tracked in the harness beans). Verify that all lines parse
+      chronological sort is a separate, deliberate change tracked in the harness issues). Verify that all lines parse
       cleanly as valid JSON, commit the resolved merge, and push.
     - **Mandatory Target-Branch Conflict Resolution Before Review & Calibration**: Prior to posting an approved
       consensus review to GitHub or executing Stage 5 calibration, agents and loop orchestrators **MUST** verify that
@@ -82,8 +82,8 @@ sizing. Moved verbatim from `AGENTS.md`.
     module collected after it). A new fixture never goes into a shared `conftest.py`; a flow that needs one adds it to
     the module under test or an imported helper, so conftests stop being touch-set magnets. A new autouse fixture, or a
     new fixture in a directory `conftest.py`, is an Important review finding; an autouse fixture that hides a real call
-    (a stub that makes a test pass) is Critical. The existing conftests are split by the series in the harness bean for
-    `conftest.py` (0540).
+    (a stub that makes a test pass) is Critical. The existing conftests are split by the series in the harness issue for
+    `conftest.py` (holon-agentic-coder#877).
 18. **Self-Explaining Code** (maintainer, 2026-11-27): code carries no docstrings and no explanatory comments in any
     language; names state intent, and the only allowed comment is a `# why:` comment recording a reason the code cannot
     show (full text: rule 5 in [rules.md](rules.md)). Machine directives (shebangs, encoding lines, `# noqa`, `# type:`,

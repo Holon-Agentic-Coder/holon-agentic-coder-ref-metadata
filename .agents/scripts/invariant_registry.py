@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import json
 import re
+import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -9,11 +11,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_PATH = ROOT / ".agents" / "invariants.yml"
 AGENTS_PATH = ROOT / "AGENTS.md"
-BEANS_DIRECTORY = ROOT / ".beans"
+ISSUE_OWNER = "Holon-Agentic-Coder"
+ISSUE_REFERENCE = re.compile(r"^([A-Za-z0-9._-]+)#(\d+)$")
 STATUSES = {"enforced", "partial", "missing"}
 RUNS_AT = {"pre-commit", "commit-msg", "ci", "flow-gate", "agent-hook", "on-demand"}
-CLOSED_BEAN_STATUSES = {"completed", "scrapped"}
-LIST_FIELDS = {"agents_rules", "open_beans", "runs_at", "checks"}
+IssueStateReader = Callable[[str], str | None]
+LIST_FIELDS = {"agents_rules", "issues", "runs_at", "checks"}
 ENTRY_START = re.compile(r"^  - (\w+): (.*)$")
 FIELD = re.compile(r"^    (\w+):(?: (.*))?$")
 LIST_ITEM = re.compile(r"^      - (.*)$")
@@ -74,17 +77,6 @@ def _set_field(entry: dict, key: str, value: str | None, number: int) -> list | 
 def hard_rule_titles(agents_text: str) -> list[str]:
     section = agents_text.split("## ⚖️ Hard Rules", 1)[1].split("\n---", 1)[0]
     return [match.group(1) for line in section.splitlines() if (match := HARD_RULE_TITLE.match(line))]
-
-
-def status_in_bean_text(text: str) -> str | None:
-    found = re.search(r"^status:\s*(\S+)", text, re.MULTILINE)
-    return found.group(1) if found else None
-
-
-def bean_status(bean_number: str, beans_directory: Path = BEANS_DIRECTORY) -> str | None:
-    for path in beans_directory.glob(f"*-{bean_number}--*.md"):
-        return status_in_bean_text(path.read_text())
-    return None
 
 
 def check_reference(check: str) -> str:
@@ -172,25 +164,37 @@ def entry_problems(entry: dict, root: Path = ROOT) -> list[str]:
     return problems
 
 
-def open_bean_problems(entry: dict, beans_directory: Path = BEANS_DIRECTORY) -> list[str]:
-    return open_bean_problems_by(entry, lambda bean: bean_status(bean, beans_directory))
+def gh_issue_state(reference: str) -> str | None:
+    match = ISSUE_REFERENCE.match(reference)
+    if not match:
+        return None
+    command = ["gh", "issue", "view", match.group(2), "--repo", f"{ISSUE_OWNER}/{match.group(1)}", "--json", "state"]
+    done = subprocess.run(command, capture_output=True, text=True, check=False, timeout=30)
+    if done.returncode != 0:
+        return None
+    return json.loads(done.stdout or "{}").get("state")
 
 
-def open_bean_problems_by(entry: dict, status_of: Callable[[str], str | None]) -> list[str]:
+def reference_problem(name: str, issue: str, state_of: IssueStateReader | None) -> str | None:
+    if not ISSUE_REFERENCE.match(issue):
+        return f"{name}: issue {issue!r} must be written repo#N"
+    state = state_of(issue) if state_of is not None else "OPEN"
+    if state is None:
+        return f"{name}: issue {issue} does not exist"
+    if state != "OPEN":
+        return f"{name}: issue {issue} is {state.lower()}; update the entry"
+    return None
+
+
+def issue_problems(entry: dict, state_of: IssueStateReader | None = None) -> list[str]:
     name = entry.get("id", "<no id>")
     if entry.get("status") not in {"missing", "partial"}:
         return []
-    beans = entry.get("open_beans", [])
-    if not beans:
-        return [f"{name}: {entry.get('status')} without an open bean"]
-    problems = []
-    for bean in beans:
-        status = status_of(bean)
-        if status is None:
-            problems.append(f"{name}: bean {bean} does not exist")
-        elif status in CLOSED_BEAN_STATUSES:
-            problems.append(f"{name}: bean {bean} is {status}; update the entry")
-    return problems
+    issues = entry.get("issues", [])
+    if not issues:
+        return [f"{name}: {entry.get('status')} without an open issue"]
+    found = (reference_problem(name, issue, state_of) for issue in issues)
+    return [problem for problem in found if problem is not None]
 
 
 def unmapped_hard_rules(entries: list[dict], agents_text: str) -> list[str]:
@@ -203,7 +207,7 @@ def dangling_agents_rules(entries: list[dict], agents_text: str) -> list[str]:
     return [rule for entry in entries for rule in entry.get("agents_rules", []) if rule not in titles]
 
 
-def all_problems(entries: list[dict] | None = None) -> list[str]:
+def all_problems(entries: list[dict] | None = None, state_of: IssueStateReader | None = None) -> list[str]:
     entries = load_registry() if entries is None else entries
     agents_text = AGENTS_PATH.read_text()
     problems = [f"hard rule without a registry entry: {title}" for title in unmapped_hard_rules(entries, agents_text)]
@@ -211,13 +215,14 @@ def all_problems(entries: list[dict] | None = None) -> list[str]:
         f"registry names a hard rule AGENTS.md lacks: {rule}" for rule in dangling_agents_rules(entries, agents_text)
     ]
     for entry in entries:
-        problems += entry_problems(entry) + open_bean_problems(entry)
+        problems += entry_problems(entry) + issue_problems(entry, state_of)
     return problems
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    live = "--live" in (argv or [])
     entries = load_registry()
-    problems = all_problems(entries)
+    problems = all_problems(entries, gh_issue_state if live else None)
     for problem in problems:
         print(problem, file=sys.stderr)
     unverified = len(unverifiable_target_checks(entries))
@@ -227,4 +232,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

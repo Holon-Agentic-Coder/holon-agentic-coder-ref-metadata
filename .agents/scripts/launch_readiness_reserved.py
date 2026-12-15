@@ -19,18 +19,19 @@ class ReservedPathsInvalid(RuntimeError):
 @dataclass(frozen=True)
 class Reservation:
     pattern: str
-    beans: tuple[str, ...]
+    issues: tuple[str, ...]
 
 
 def _reservation(repo: str, entry: object) -> Reservation:
     if not isinstance(entry, dict):
-        raise ReservedPathsInvalid(f"{repo}: each entry must be an object with path and beans")
-    pattern, beans = entry.get("path"), entry.get("beans")
+        raise ReservedPathsInvalid(f"{repo}: each entry must be an object with path and issues")
+    pattern, issues = entry.get("path"), entry.get("issues")
     if not isinstance(pattern, str) or not pattern.strip():
         raise ReservedPathsInvalid(f"{repo}: an entry has no path")
-    if not isinstance(beans, list) or not beans or not all(isinstance(bean, str) and bean.strip() for bean in beans):
-        raise ReservedPathsInvalid(f"{repo}: {pattern} names no bean that holds it")
-    return Reservation(clean_path(pattern), tuple(beans))
+    valid_refs = isinstance(issues, list) and all(isinstance(issue, str) and issue.strip() for issue in issues)
+    if not issues or not valid_refs:
+        raise ReservedPathsInvalid(f"{repo}: {pattern} names no issue that holds it")
+    return Reservation(clean_path(pattern), tuple(issues))
 
 
 def load_reservations(source: Path | None = None) -> dict[str, list[Reservation]]:
@@ -76,7 +77,7 @@ def reserved_refusals(
     if patch_text:
         found.append(("prototype patch", reserved_hits(repo, patch_paths(patch_text), reservations)))
     return [
-        f"{REFUSED}: {path} in the {where} is reserved by the maintainer for bean(s) {', '.join(holder.beans)} "
+        f"{REFUSED}: {path} in the {where} is reserved by the maintainer for issue(s) {', '.join(holder.issues)} "
         f"({holder.pattern} in .agents/reserved_paths.json); leave it out of the scope and the prototype."
         for where, hits in found
         for path, holder in hits.items()

@@ -26,10 +26,10 @@ phrasing, or skill instructions:
 for example a sub-intent PR into its plan branch. Before merging, verify immediately beforehand that the PR's
 `baseRefName` is not `main` or the default branch (refuse otherwise), that its consensus review is approved, that its
 calibration report is included, that CI is green, that it is mergeable and, for a flow-engine change, that the affected
-suite ran under the review environment with the result recorded (bean 0557). Prefer a merge commit, so the branch's
-commits stay ancestors of the base. Auto-merge, the merge queue and `gh repo edit` settings that merge on their own stay
-prohibited. **Everything else in this section applies unchanged to a PR that targets `main`**, including the combined PR
-from a decomposed plan's branch into `main`.
+suite ran under the review environment with the result recorded (holon-agentic-coder#1227). Prefer a merge commit, so
+the branch's commits stay ancestors of the base. Auto-merge, the merge queue and `gh repo edit` settings that merge on
+their own stay prohibited. **Everything else in this section applies unchanged to a PR that targets `main`**, including
+the combined PR from a decomposed plan's branch into `main`.
 
 **What agents must do instead:**
 
@@ -50,11 +50,11 @@ comment from a halt, first post
 > been completed and included in the PR. Please review and merge it manually at `<pr_url>` when you are ready; merging
 > before stage 5 (`holon calibrate`) has run destroys the `E-...` branch that calibration reads.
 
-**Batch readiness: combined check (bean 0725).** Each PR green on its own base does not make a batch green: on
-2026-12-05 sibling PRs broke `main` in both targets (a path-keyed ratchet allowance against a moved file; a test
-importing a module a sibling deleted). Whenever two or more PRs on one target are ready at once, and before any merge
-sweep, run the batch form of the readiness script, which merges every ready PR onto `origin/main` in a scratch worktree
-(plumbing merges, no hooks, removed afterwards) and runs the target's unit and integration suites there:
+**Batch readiness: combined check (holon-agentic-coder-ref-metadata#248).** Each PR green on its own base does not make
+a batch green: on 2026-12-05 sibling PRs broke `main` in both targets (a path-keyed ratchet allowance against a moved
+file; a test importing a module a sibling deleted). Whenever two or more PRs on one target are ready at once, and before
+any merge sweep, run the batch form of the readiness script, which merges every ready PR onto `origin/main` in a scratch
+worktree (plumbing merges, no hooks, removed afterwards) and runs the target's unit and integration suites there:
 
 ```bash
 uv run python .agents/scripts/pr_readiness.py <pr> <pr> ... --repo <owner>/<target>
@@ -88,21 +88,22 @@ Branch and worktree cleanup (removal of feature branch worktrees, pruning tracki
 PRs are exempt: harness branches are the operational logbook and their merge to `main` is an infrequent maintainer
 checkpoint needing no reaction:
 
-1. **Update the beans**: set the bean(s) the PR delivered to `completed` with a summary (PR number, merge commit, review
-   id, calibration commit and EV predicted vs actual), and refresh any related beans the merge unblocks or supersedes.
+1. **Update the issues**: comment on the issue(s) the PR delivered with a summary (PR number, merge commit, review id,
+   calibration commit and EV predicted vs actual), tick the acceptance boxes the merged diff delivers, and refresh any
+   related issues the merge unblocks or supersedes.
 2. **Update Project #2**: move the card to `Done` once every acceptance criterion is verified, and read the next work
    item from the top of the `Ready` column on GitHub Project #2.
-3. **Backfill open flow slots (up to 8 concurrent flows; maintainer, 2026-11-27, was 4)**: after updating beans and
-   refreshing triage, first resume parked flows unblocked by this merge from their checkpoint (they take free slots
-   ahead of new beans; parked flows do not count toward the 8; maintainer, 2026-11-26). Then, if fewer than 8
-   `holon-flow` background subagents are active on hosted runtimes (local runtimes remain capped at 1), automatically
-   pick up and launch the highest-priority ready bean from the refreshed triage (honouring `blocked_by`, solo-sweep
-   rules, and pairwise-disjoint touch sets with active flows; at most one bean touching a shared hotspot such as
-   `flow.py` or `cli.py` per repository unless explicitly allowed) via `holon-flow` in a background subagent. Report
-   both the post-merge summary and the newly launched flow (or explain why no eligible bean could start).
+3. **Backfill open flow slots (up to 8 concurrent flows; maintainer, 2026-11-27, was 4)**: after updating issues, first
+   resume parked flows unblocked by this merge from their checkpoint (they take free slots ahead of new issues; parked
+   flows do not count toward the 8; maintainer, 2026-11-26). Then, if fewer than 8 `holon-flow` background subagents are
+   active on hosted runtimes (local runtimes remain capped at 1), automatically pick up and launch the highest-priority
+   card in the `Ready` column (honouring `blocked_by`, solo-sweep rules, and pairwise-disjoint touch sets with active
+   flows; at most one issue touching a shared hotspot such as `flow.py` or `cli.py` per repository unless explicitly
+   allowed) via `holon-flow` in a background subagent. Report both the post-merge summary and the newly launched flow
+   (or explain why no eligible issue could start).
 4. **Self-improvement audit**: after each merge, count the pull requests merged into `main` of both target repositories
-   since the newest entry in `.beans/self-improvement-audits.md`. When the count reaches five, launch the
-   self-improvement audit subagent per [self-improvement-audit.md](self-improvement-audit.md).
+   since the newest entry in `docs/self-improvement-audits.md`. When the count reaches five, launch the self-improvement
+   audit subagent per [self-improvement-audit.md](self-improvement-audit.md).
 
 ---
 
@@ -125,14 +126,13 @@ coordinator. A merge-queue watcher always runs:
   `.subagent/merge_queue_watcher_state.json`) and counts each repo's merge-queue length.
 - **Batch**: every PR merged since the last poll is one batch per repo; run the `post-pr-merge` skill once per batch at
   once (in its own lowest-tier subagent, or inline when the watcher is itself that subagent), passing the PR facts.
-- **Bean close vs note**: close a bean only when every Acceptance item is delivered; a multi-slice bean whose slice
-  merged gets a clock-read note (`stamp.py note`) naming the PR and what remains, and stays open.
+- **Issue close vs note**: close an issue only when every Acceptance item is delivered; a multi-slice issue whose slice
+  merged gets a comment naming the PR and what remains, and stays open in `In progress`.
 - **Prune scope**: only the merged flows' worktrees and branches (`post_merge_prune.py --pr <N> ... --no-sweep`); never
   another flow's worktree, checkpoint or files.
-- **Commit**: bean and triage updates through `uv run python .agents/scripts/harness_commit.py "<message>" <paths...>`
-  only.
+- **Commit**: harness updates through `uv run python .agents/scripts/harness_commit.py "<message>" <paths...>` only.
 - **Never**: merge, enqueue, dequeue, comment on or label a PR, or launch flows; backfill stays with the coordinator.
-- **Report**: one dense line to the coordinator per batch (repo, PRs, merge commits, beans closed or noted, worktrees
+- **Report**: one dense line to the coordinator per batch (repo, PRs, merge commits, issues closed or noted, worktrees
   pruned) plus each poll's queue length per repo; a queue length that rises across three polls is reported as such.
 - **Session-start check**: `uv run python .agents/scripts/merge_queue_watcher.py --status` exits non-zero when no
   merge-queue watcher has polled within the last 10 minutes (600 s).

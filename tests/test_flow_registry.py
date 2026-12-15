@@ -15,7 +15,7 @@ def test_0423_claim_flow_exclusive_create_fields_release_and_dead_pid_takeover(t
         state_dir,
         "demo",
         pid=4242,
-        bean="0423",
+        issue="holon-agentic-coder#423",
         worktree=tmp_path / "flow-demo",
         intent_path=tmp_path / "todo" / "intent-0423-demo.json",
         log_path=tmp_path / "todo" / "flow-demo.log",
@@ -25,7 +25,7 @@ def test_0423_claim_flow_exclusive_create_fields_release_and_dead_pid_takeover(t
     data = json.loads(claim_path.read_text(encoding="utf-8"))
     assert claim_path == state_dir / "flows" / "demo.json"
     assert data["session"] == "conv-123" and data["runtime"] == "antigravity"
-    assert data["pid"] == 4242 and data["bean"] == "0423" and data["slug"] == "demo"
+    assert data["pid"] == 4242 and data["issue"] == "holon-agentic-coder#423" and data["slug"] == "demo"
     assert str(tmp_path / "flow-demo") in data["worktree"]
     assert str(tmp_path / "todo" / "flow-demo.log") in data["log_path"]
 
@@ -43,7 +43,7 @@ def test_0423_claim_flow_exclusive_create_fields_release_and_dead_pid_takeover(t
         state_dir,
         "demo",
         pid=os.getpid(),
-        bean="0423",
+        issue="holon-agentic-coder#423",
         environ={"CLAUDE_SESSION_ID": "claude-2"},
         is_dead=lambda p: p == 4242,
     )
@@ -122,10 +122,8 @@ def test_0423_launch_admission_refusal_ignores_waiting_wrappers_in_registry(
         phase="waiting",
         is_dead=lambda _p: False,
     )
-    lines = [
-        f"uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py todo/intent-090{i}-live.json --bean 090{i}"
-        for i in range(8)
-    ]
+    script = ".agents/skills/holon_flow/scripts/run_holon_flow.py"
+    lines = [f"uv run python {script} todo/intent-090{i}-live.json --issue holon-agentic-coder#90{i}" for i in range(8)]
     assert launch_readiness.launch_admission_refusal("todo/intent-0999-new.json", process_lines=lines) is None
 
 
@@ -171,7 +169,7 @@ def test_0423_run_flow_claims_updates_waiting_phase_and_releases_on_exit(
     monkeypatch.setattr(rhf, "wait_for_overlapping_prs", record_wait_phase)
     monkeypatch.setattr(rhf, "execute_flow_process", fake_exec)
 
-    rc = rhf.run_flow(intent, worktree, "claude-agent", "claude-opus-5-5", bean="0423")
+    rc = rhf.run_flow(intent, worktree, "claude-agent", "claude-opus-5-5", issue="holon-agentic-coder#423")
     assert rc == 0
     assert seen_phases == ["running", "during_wait:waiting", "running"]
     assert not (state_dir / "flows" / "demo.json").exists()

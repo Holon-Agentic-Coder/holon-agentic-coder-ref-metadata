@@ -457,7 +457,7 @@ def _tail_contains_any(text: str, patterns: list[str]) -> bool:
     return any(pattern in tail for pattern in patterns)
 
 
-# why: only the exiting run's failure is scanned; prose and stepped-past quota lines misfired (PR #257, bean 0855)
+# why: only the exiting run's failure is scanned; prose and stepped-past quota lines misfired (PR #257)
 def is_quota_error(text: str) -> bool:
     return _tail_contains_any(text, QUOTA_ERROR_PATTERNS)
 
@@ -923,7 +923,7 @@ def _is_post_execution_resume(from_stage: str | None, checkpoint: Path | None) -
     return False
 
 
-# why: above the complexity limit until its port into holon-agentic-coder lands (bean 0887)
+# why: above the complexity limit until its port into holon-agentic-coder lands
 def run_flow(
     intent_path: Path,
     target_worktree: Path,
@@ -939,7 +939,7 @@ def run_flow(
     wait_on_overlap: bool = True,
     overlap_poll_seconds: int = OVERLAP_POLL_SECONDS,
     outcome: dict | None = None,
-    bean: str | None = None,
+    issue: str | None = None,
     supersedes: tuple[int, ...] = (),
     repairs_base: str | None = None,
     confirm_adopt_plan: bool = False,
@@ -1002,7 +1002,7 @@ def run_flow(
 
     resuming = checkpoint is not None or from_stage is not None
     if resuming:
-        log_info("Resuming from a checkpoint; the bean intent-coverage check is skipped.")
+        log_info("Resuming from a checkpoint; the issue intent-coverage check is skipped.")
         with steps.step("preflight:resume"):
             resume_err = resume_preflight_refusal(
                 target_worktree,
@@ -1016,16 +1016,16 @@ def run_flow(
         if resume_err:
             log_error(resume_err)
             return 2
-    elif bean is None:
+    elif issue is None:
         log_warn(
-            "No --bean given: the intent is NOT checked against a bean's acceptance items. Pass --bean NNNN on every "
-            "launch; it will become mandatory."
+            "No --issue given: the intent is NOT checked against an issue's acceptance items. Pass "
+            "--issue <repo>#<number> on every launch; it will become mandatory."
         )
     else:
         coverage = (
-            coverage_refusal(intent_data, bean)
-            or full_suite_refusal(intent_data, bean)
-            or maintainer_only_acceptance_refusal(intent_data, bean)
+            coverage_refusal(intent_data, issue)
+            or full_suite_refusal(intent_data, issue)
+            or maintainer_only_acceptance_refusal(intent_data, issue)
         )
         if coverage:
             log_error(coverage)
@@ -1057,7 +1057,7 @@ def run_flow(
         if reserved:
             log_error(reserved)
             return 2
-        for advisory in launch_advisories(intent_data, target_worktree, bean):
+        for advisory in launch_advisories(intent_data, target_worktree, issue):
             log_warn(advisory)
     elif from_stage == "plan":
         if not dry_run and target_worktree.is_dir():
@@ -1190,7 +1190,7 @@ def run_flow(
             claim_flow(
                 _effective_state_dir(),
                 slug,
-                bean=bean,
+                issue=issue,
                 worktree=target_worktree,
                 intent_path=intent_path,
                 log_path=outcome.get("log_path"),
@@ -1843,18 +1843,18 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--repairs-base",
         type=str,
-        metavar="BEAN",
+        metavar="ISSUE",
         help=(
-            "Open critical bean whose repair this flow is; the only way to launch or resume while the CI of the "
+            "Open critical issue whose repair this flow is; the only way to launch or resume while the CI of the "
             "flow's base branch (the intent's target_branch, else main) is red."
         ),
     )
     # why: flows launched before the rename resume with the old flag, so it stays as a hidden alias.
     parser.add_argument("--main-red-fix", dest="repairs_base", type=str, help=argparse.SUPPRESS)
     parser.add_argument(
-        "--bean",
+        "--issue",
         type=str,
-        help="Bean id whose acceptance items the intent must cover (never written into the intent).",
+        help="Issue <repo>#<number> whose acceptance items the intent must cover (never written into the intent).",
     )
     parser.add_argument("--skip-review", action="store_true", help="Always refused; never allowed.")
     parser.add_argument(
@@ -2021,7 +2021,7 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         wait_on_overlap=not args.no_wait_on_overlap,
         overlap_poll_seconds=args.overlap_poll_seconds,
         outcome=outcome,
-        bean=args.bean,
+        issue=args.issue,
         supersedes=tuple(args.supersedes or ()),
         repairs_base=args.repairs_base,
         confirm_adopt_plan=args.confirm_adopt_plan,

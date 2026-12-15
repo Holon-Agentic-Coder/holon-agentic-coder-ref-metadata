@@ -113,7 +113,7 @@ def slow_improvement_note(slow: dict[str, Any]) -> str:
     if count == 0:
         return "slow_improvements=0"
     labels = [
-        f"bean:{item['bean']}" if item.get("kind") == "bean" else str(item.get("metric")) for item in slow["flags"]
+        f"issue:{item['issue']}" if item.get("kind") == "issue" else str(item.get("metric")) for item in slow["flags"]
     ]
     return f"slow_improvements={count} ({', '.join(labels[:5])})"
 

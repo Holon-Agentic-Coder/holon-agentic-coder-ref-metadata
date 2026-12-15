@@ -69,7 +69,7 @@ def test_a_gh_failure_fails_closed_with_exit_two(capsys: pytest.CaptureFixture[s
 def test_cf_0176_cf_0179_a_launch_brief_lists_the_wrapper_checks_capacity_rule_and_no_base_sha(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    argv = ["launch", "--bean", "0999", "--intent", "todo/i.json", "--model", "claude-opus-5-5"]
+    argv = ["launch", "--issue", "holon-agentic-coder#999", "--intent", "todo/i.json", "--model", "claude-opus-5-5"]
     code, out, _ = run(argv, {}, capsys)
     assert code == 0
     source = make_brief.WRAPPER.read_text(encoding="utf-8")
@@ -78,7 +78,7 @@ def test_cf_0176_cf_0179_a_launch_brief_lists_the_wrapper_checks_capacity_rule_a
     assert "coverage_refusal" in out and "full_suite_refusal" in out and "base_ci_refusal" in out
     assert make_brief.CAPACITY_RULE in out and make_brief.AWAIT_RULE in out
     assert not re.search(r"\b[0-9a-f]{8,40}\b", out)
-    assert "--bean 0999" in out and "--model claude-opus-5-5" in out
+    assert "--issue holon-agentic-coder#999" in out and "--model claude-opus-5-5" in out
 
 
 def test_every_check_the_wrapper_runs_has_a_brief_description() -> None:
@@ -110,7 +110,7 @@ def test_the_audit_brief_says_plainly_it_is_a_self_improvement_audit(capsys: pyt
     assert code == 0 and "This is a self-improvement audit" in out
 
 
-def test_launch_without_bean_or_model_is_a_usage_error() -> None:
+def test_launch_without_issue_or_model_is_a_usage_error() -> None:
     with pytest.raises(SystemExit) as stopped:
         make_brief.main(["launch", "--intent", "todo/i.json"])
     assert stopped.value.code == 2

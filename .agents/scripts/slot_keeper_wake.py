@@ -9,11 +9,11 @@ from pathlib import Path
 from typing import Any
 
 import flow_recovery
+import issue_ref
 from slot_keeper_queue import STAMP_FORMAT, Entry, OpenPrFiles, OpenPrHeads, stamp
 
 STALE_HEARTBEAT_SECONDS = 300.0
 OUTAGE_COOLDOWN_SECONDS = 300.0
-BEAN_FROM_INTENT = re.compile(r"intent-(\d{4})-")
 FLOW_BRANCH_SLUG = re.compile(r"(?:^|/)I-\d+-([^/]+?)(?:/|$)")
 
 
@@ -275,11 +275,10 @@ def _entry_from_state_file(
     chk_rel = _rel_or_str(root, chk)
     if intent_rel in live_keys or chk_rel in live_keys:
         return None
-    bean_match = BEAN_FROM_INTENT.search(Path(intent_rel).name)
-    bean = bean_match.group(1) if bean_match else slug
+    issue = issue_ref.issue_ref_from_intent_name(Path(intent_rel).name) or slug
     own_pr = state.get("pr_number") if isinstance(state.get("pr_number"), int) else None
     entry = Entry(
-        bean=bean,
+        issue=issue,
         intent_path=intent_rel,
         kind="resume",
         checkpoint=chk_rel,

@@ -80,7 +80,7 @@ def test_0396_list_attach_and_stop_supervised_flows(tmp_path: Path) -> None:
         state_dir,
         "alpha",
         pid=8888,
-        bean="0396",
+        issue="holon-agentic-coder#396",
         log_path=log_path,
         environ={"ANTIGRAVITY_CONVERSATION_ID": "agy-9"},
         is_dead=lambda p: p != 8888,

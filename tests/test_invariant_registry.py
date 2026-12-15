@@ -25,8 +25,8 @@ def test_every_referenced_check_exists() -> None:
     assert problems == []
 
 
-def test_missing_and_partial_entries_name_an_open_bean() -> None:
-    problems = [problem for entry in ENTRIES for problem in registry.open_bean_problems(entry)]
+def test_missing_and_partial_entries_name_an_open_issue() -> None:
+    problems = [problem for entry in ENTRIES for problem in registry.issue_problems(entry)]
     assert problems == []
 
 
@@ -42,7 +42,6 @@ def test_the_registry_covers_every_maintainer_invariant() -> None:
         "main-worktrees-untouched",
         "forbidden-flow-flags",
         "budget-authorisation",
-        "bean-format",
         "every-review-finding-actioned",
         "flow-concurrency",
         "tests-only-via-uv-run-pytest",
@@ -133,14 +132,31 @@ def test_enforced_without_a_check_and_bad_status_are_reported() -> None:
     assert registry.entry_problems({"id": "y", "status": "done", "runs_at": ["ci"]}, ROOT)
 
 
-def test_missing_without_a_bean_or_with_a_completed_bean_is_reported(tmp_path) -> None:
-    (tmp_path / "p-0001--a.md").write_text("---\nstatus: completed\n---\n")
-    (tmp_path / "p-0002--b.md").write_text("---\nstatus: todo\n---\n")
-    assert registry.open_bean_problems({"id": "a", "status": "missing", "open_beans": []}, tmp_path)
-    assert registry.open_bean_problems({"id": "b", "status": "partial", "open_beans": ["0001"]}, tmp_path)
-    assert registry.open_bean_problems({"id": "c", "status": "missing", "open_beans": ["0009"]}, tmp_path)
-    assert registry.open_bean_problems({"id": "d", "status": "missing", "open_beans": ["0002"]}, tmp_path) == []
-    assert registry.open_bean_problems({"id": "e", "status": "enforced", "open_beans": []}, tmp_path) == []
+def test_missing_without_an_issue_or_with_a_closed_issue_is_reported() -> None:
+    states = {"repo#1": "CLOSED", "repo#2": "OPEN"}
+    assert registry.issue_problems({"id": "a", "status": "missing", "issues": []}, states.get)
+    assert registry.issue_problems({"id": "b", "status": "partial", "issues": ["repo#1"]}, states.get)
+    assert registry.issue_problems({"id": "c", "status": "missing", "issues": ["repo#9"]}, states.get)
+    assert registry.issue_problems({"id": "d", "status": "missing", "issues": ["repo#2"]}, states.get) == []
+    assert registry.issue_problems({"id": "e", "status": "enforced", "issues": []}, states.get) == []
+
+
+def test_an_issue_reference_must_be_written_repo_hash_number() -> None:
+    problems = registry.issue_problems({"id": "a", "status": "missing", "issues": ["0575", "repo#7"]})
+    assert problems == ["a: issue '0575' must be written repo#N"]
+
+
+def test_the_live_state_reader_asks_gh_for_the_named_repository(monkeypatch) -> None:
+    seen: list[list[str]] = []
+
+    def fake_run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        seen.append(command)
+        return subprocess.CompletedProcess(command, 0, stdout='{"state": "OPEN"}', stderr="")
+
+    monkeypatch.setattr(registry.subprocess, "run", fake_run)
+    assert registry.gh_issue_state("holon-agentic-coder#880") == "OPEN"
+    assert seen[0][seen[0].index("--repo") + 1] == "Holon-Agentic-Coder/holon-agentic-coder"
+    assert registry.gh_issue_state("not-a-reference") is None
 
 
 def test_the_loader_rejects_unsupported_syntax(tmp_path) -> None:

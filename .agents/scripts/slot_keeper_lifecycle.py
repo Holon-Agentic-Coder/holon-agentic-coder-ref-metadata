@@ -9,11 +9,10 @@ from pathlib import Path
 from typing import Any
 
 import harness_shell
+import issue_ref
 from pr_readiness_evaluate import DEFAULT_REPO, PR_URL_RE
 from slot_keeper_queue import Environment, stamp
 
-BEAN_FROM_INTENT = re.compile(r"intent-(\d{4})-")
-SLUG_BEAN_RE = re.compile(r"(?<!\d)(\d{4})(?!\d)")
 WORKTREE_REPO_RE = re.compile(r"/apps/([^/]+)/")
 ON_HOLD_MARKER_PREFIX = "<!-- holon-pr-on-hold:"
 HOLD_CLEARED_MARKER_PREFIX = "<!-- holon-pr-hold-cleared:"
@@ -31,7 +30,7 @@ class LifecycleAction:
     slug: str
     outcome: str
     pr_number: int | None = None
-    bean_id: str | None = None
+    issue: str | None = None
     reverted_to_draft: bool = False
     posted_on_hold: bool = False
     posted_ready_to_merge: bool = False
@@ -45,7 +44,7 @@ class _FlowCtx:
     repo: str
     runner: CmdRunner
     pr_number: int | None
-    bean_id: str | None
+    issue: str | None
     errors: list[str] = field(default_factory=list)
 
 
@@ -82,16 +81,12 @@ def _resolve_repo(state: Mapping[str, Any]) -> str:
     return DEFAULT_REPO
 
 
-def _resolve_bean_id(state: Mapping[str, Any], slug: str) -> str | None:
-    raw_bean = state.get("bean")
-    if isinstance(raw_bean, str) and raw_bean.strip():
-        return raw_bean.strip()
+def _resolve_issue(state: Mapping[str, Any]) -> str | None:
+    raw_issue = state.get("issue")
+    if isinstance(raw_issue, str) and raw_issue.strip():
+        return raw_issue.strip()
     intent_path = str(state.get("intent_path") or "")
-    if intent_path and (match := BEAN_FROM_INTENT.search(Path(intent_path).name)):
-        return match.group(1)
-    if slug_match := SLUG_BEAN_RE.search(slug):
-        return slug_match.group(1)
-    return None
+    return issue_ref.issue_ref_from_intent_name(Path(intent_path).name) if intent_path else None
 
 
 def _resolve_pr_number(state: Mapping[str, Any]) -> int | None:
@@ -153,11 +148,13 @@ def _post_pr_comment(ctx: _FlowCtx, body: str) -> bool:
 
 
 def _stamp_note(ctx: _FlowCtx, text: str) -> None:
-    if not ctx.bean_id:
+    if not ctx.issue or not issue_ref.is_issue_ref(ctx.issue):
         return
-    rc, out, err = ctx.runner(_uv_py(".agents/scripts/stamp.py", "note", ctx.bean_id, text), ctx.root)
+    repo, number = issue_ref.split_issue_ref(ctx.issue)
+    command = ["gh", "issue", "comment", str(number), "--repo", f"{issue_ref.GITHUB_OWNER}/{repo}", "--body", text]
+    rc, out, err = ctx.runner(command, ctx.root)
     if rc != 0:
-        ctx.errors.append(f"stamp.py note {ctx.bean_id} failed: {(err or out).strip()}")
+        ctx.errors.append(f"gh issue comment {ctx.issue} failed: {(err or out).strip()}")
 
 
 def _halt_cause(state: Mapping[str, Any]) -> str:
@@ -222,7 +219,7 @@ def _handle_completed(ctx: _FlowCtx, slug: str) -> LifecycleAction:
         note = f"Flow {slug} completed with no PR."
     _stamp_note(ctx, note)
     kw: dict[str, Any] = {"posted_ready_to_merge": posted_ready, "readiness_ready": ready, "errors": ctx.errors}
-    return LifecycleAction(slug, "completed", ctx.pr_number, ctx.bean_id, **kw)
+    return LifecycleAction(slug, "completed", ctx.pr_number, ctx.issue, **kw)
 
 
 def _handle_halted(ctx: _FlowCtx, slug: str, state: Mapping[str, Any]) -> LifecycleAction:
@@ -254,7 +251,7 @@ def _handle_halted(ctx: _FlowCtx, slug: str, state: Mapping[str, Any]) -> Lifecy
     )
     _stamp_note(ctx, note)
     kw: dict[str, Any] = {"reverted_to_draft": reverted, "posted_on_hold": posted_hold, "errors": ctx.errors}
-    return LifecycleAction(slug, "halted", ctx.pr_number, ctx.bean_id, **kw)
+    return LifecycleAction(slug, "halted", ctx.pr_number, ctx.issue, **kw)
 
 
 def process_exited_flows(environment: Environment) -> list[LifecycleAction]:
@@ -276,8 +273,8 @@ def process_exited_flows(environment: Environment) -> list[LifecycleAction]:
         if outcome is None or already:
             continue
         slug = str(state.get("slug") or path.name.removeprefix("flow_").removesuffix("_state.json"))
-        bean_id = _resolve_bean_id(state, slug)
-        ctx = _FlowCtx(environment.root, _resolve_repo(state), runner, _resolve_pr_number(state), bean_id)
+        issue = _resolve_issue(state)
+        ctx = _FlowCtx(environment.root, _resolve_repo(state), runner, _resolve_pr_number(state), issue)
         action = _handle_completed(ctx, slug) if outcome == "completed" else _handle_halted(ctx, slug, state)
         updated = dict(state)
         updated["lifecycle_handled_at"] = stamp(environment.now())

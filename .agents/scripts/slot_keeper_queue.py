@@ -17,6 +17,7 @@ from pathlib import Path
 
 import harness_bootstrap
 import flow_fallback
+import issue_ref
 
 HARNESS_ROOT = harness_bootstrap.ROOT
 
@@ -35,7 +36,7 @@ OPTIONS_WITH_VALUE = frozenset(
         "--model",
         "--from-stage",
         "--checkpoint",
-        "--bean",
+        "--issue",
         "--overlap-poll-seconds",
         "--supersedes",
     }
@@ -165,7 +166,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-CLOSED_BEAN_STATUSES = frozenset({"completed", "scrapped"})
+CLOSED_ISSUE_STATES = issue_ref.CLOSED_ISSUE_STATES
 TOUCH_SET_HEADING = "## Touch Set"
 STAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 HEARTBEAT_LIMIT_SECONDS = 120
@@ -174,7 +175,7 @@ TRIGGER_POLL_SECONDS = 5
 
 @dataclass(frozen=True)
 class Entry:
-    bean: str
+    issue: str
     intent_path: str
     kind: str = "new"
     checkpoint: str | None = None
@@ -201,11 +202,11 @@ class PassResult:
 
     def log_line(self) -> str:
         launched = ",".join(self.launched) or "-"
-        held = " ".join(f"{bean}:{reason}" for bean, reason in self.held) or "-"
+        held = " ".join(f"{issue}:{reason}" for issue, reason in self.held) or "-"
         line = f"{self.timestamp} live={self.live} cap={self.cap} launched={launched} held={held}"
         if not self.dropped:
             return line
-        dropped = " ".join(f"{bean}:{reason}" for bean, reason in self.dropped)
+        dropped = " ".join(f"{issue}:{reason}" for issue, reason in self.dropped)
         return f"{line} dropped={dropped}"
 
 
@@ -235,11 +236,11 @@ def parse_queue(text: str) -> list[Entry]:
     rows = (data["queue"] if "queue" in data else data.get("entries", [])) if isinstance(data, dict) else data
     return [
         Entry(
-            bean=str(row["bean"]),
+            issue=str(row["issue"]),
             intent_path=row["intent_path"],
             kind=row.get("kind", "new"),
             checkpoint=row.get("checkpoint"),
-            blocked_by=tuple(str(bean) for bean in row.get("blocked_by", [])),
+            blocked_by=tuple(str(issue) for issue in row.get("blocked_by", [])),
             target_worktree=row.get("target_worktree", DEFAULT_TARGET_WORKTREE),
             own_pr=row.get("own_pr"),
             labels=tuple(str(label) for label in row.get("labels", [])),

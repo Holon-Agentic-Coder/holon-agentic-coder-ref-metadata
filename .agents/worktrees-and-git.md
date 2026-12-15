@@ -19,19 +19,19 @@ verbatim from `AGENTS.md`.
      exceptional cases only, follow the legacy worktree instructions below:
    - For `apps/holon-agentic-coder/`, all development and feature work must be based off the `origin/main` branch.
    - For `apps/holon-coherence/`, all development and feature work must be based off the `origin/main` branch.
-   - Name the worktree and branch after you or your bean so concurrent agents never share a directory or a branch. Which
-     name applies is decided by this order:
+   - Name the worktree and branch after you or your issue so concurrent agents never share a directory or a branch.
+     Which name applies is decided by this order:
      - **Holon flow (`holon flow`)**: The worktree is named `apps/<project>/flow-<slug>`. It is provisioned at the start
-       of the flow (Bean 0259) and **persists across all 5 stages** (Intent $\rightarrow$ Plan $\rightarrow$ Execute
-       $\rightarrow$ PR Review Loop $\rightarrow$ Calibrate). Opening a PR does NOT rename or recreate the worktree; the
-       review loop and calibration reuse `flow-<slug>` directly.
+       of the flow (holon-agentic-coder#1071) and **persists across all 5 stages** (Intent $\rightarrow$ Plan
+       $\rightarrow$ Execute $\rightarrow$ PR Review Loop $\rightarrow$ Calibrate). Opening a PR does NOT rename or
+       recreate the worktree; the review loop and calibration reuse `flow-<slug>` directly.
      - **Standalone PR review (no local worktree checked out)**: If an ad-hoc review (`/pr-reviewer`, `/pr-review-loop`)
        is triggered for an existing remote PR and **no local worktree exists** for that branch, provision
        `apps/<project>/pr<N>-<slug>`. If a local worktree (`flow-<slug>`) is already checked out, reuse it directly
        instead of creating a redundant checkout.
-     - **No Holon flow branch involved** (hand-authored harness work or fallback): the **bean number goes in the name**
-       -- directory `apps/<project>/<type>-<bean-id>-<slug>` for branch `<type>/<bean-id>-<slug>`. Work that has neither
-       a PR nor a bean yet needs the bean logged first.
+     - **No Holon flow branch involved** (hand-authored harness work or fallback): the **issue number goes in the name**
+       -- directory `apps/<project>/<type>-<N>-<slug>` for branch `<type>/<N>-<slug>` (`<N>` is the GitHub issue
+       number). Work that has neither a PR nor an issue yet needs the issue opened first.
    - **A worktree created for temporary use MUST be named descriptively enough to still read as its purpose months
      later**: `<purpose>-<subject>-<qualifier>`, for example
      `apps/holon-agentic-coder/verify-pr61-agent-output-redaction` or
@@ -102,10 +102,10 @@ This metadata repository hosts bare clones of target codebases with checkout wor
 | **holon-coherence**     | `apps/holon-coherence/main`     | `apps/holon-coherence/.git`     | `origin/main` | `git worktree add --no-track -b {branch} ../{branch} origin/main` |
 
 All code development must take place within the appropriate repository worktree. The metadata repository root is
-strictly for coordination, task tracking (`.beans/`), and agent guidance.
+strictly for coordination, task tracking (GitHub Issues and Project #2), and agent guidance.
 
 > [!IMPORTANT] **One worktree per agent.** Each agent creates and owns its own worktree per project, named after its
-> agent or bean id, and works exclusively inside it -- never in `main` (the user's playground) and never in another
+> agent or issue id, and works exclusively inside it -- never in `main` (the user's playground) and never in another
 > agent's worktree. Run the feature-branch command from the bare repository directory (for example
 > `apps/holon-coherence/.git`): `../` resolves relative to that directory, which is what places the checkout at
 > `apps/holon-coherence/{branch}`. Each worktree also owns its own virtualenv (`uv sync --group dev` when hand-authoring

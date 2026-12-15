@@ -26,7 +26,7 @@ resolution step is executed in a dedicated, fresh subagent**.
    Review results are **strictly posted to GitHub only when there is nothing left to action** (or when the max iteration
    cap is reached), and **MUST be posted strictly once** using exclusively `gh pr review` (`--approve`, `--comment`, or
    `--request-changes`); never call `gh pr comment` to post or dual-post a review. The divergence report of
-   [principle 12](#12-convergence-rules-bean-0170) also ends the loop, and posts nothing to GitHub.
+   [principle 12](#12-convergence-rules) also ends the loop, and posts nothing to GitHub.
    - **Nit policy (Nits are actioned, not waved through)**: every Nit / Optional 🟢 finding is adjudicated by the
      resolver exactly like a Critical or Important one and ends in one of two dispositions: `applied` (fixed and pushed)
      or `rejected` (with a one-line reason: not diff-grounded, inaccurate, out of scope, or conflicts with a
@@ -49,20 +49,20 @@ resolution step is executed in a dedicated, fresh subagent**.
      pass produces no new actionable finding. A loop that ends with "no head ever held three clean votes" has not
      converged, and must say so plainly rather than reporting an aggregate verdict across mismatched heads.
    - **Exception: a merge of the target branch that leaves the PR's own diff unchanged keeps the votes** (maintainer,
-     2026-11-23; Bean 0372). When the only push since the votes is a merge of `origin/<target>` whose conflicts, if any,
-     were ledger/KB files under `holon-knowledge/` resolved mechanically, and `git diff` from the merge-base with the
-     target to the head (excluding `holon-knowledge/**` and calibration reports) is identical before and after, do not
-     re-review. Wait for every CI check on the new head instead; re-review only if CI fails there or the PR's own diff
-     changed (a hand-resolved code conflict, a resolver or agent code push).
+     2026-11-23; holon-agentic-coder#1143). When the only push since the votes is a merge of `origin/<target>` whose
+     conflicts, if any, were ledger/KB files under `holon-knowledge/` resolved mechanically, and `git diff` from the
+     merge-base with the target to the head (excluding `holon-knowledge/**` and calibration reports) is identical before
+     and after, do not re-review. Wait for every CI check on the new head instead; re-review only if CI fails there or
+     the PR's own diff changed (a hand-resolved code conflict, a resolver or agent code push).
 3. **Deterministic Convergence (Never Pause)**: The loop has **no pause state and never asks for guidance mid-flight**.
    The only exits are a clean consensus approval posted to the PR, the **max iteration cap** with a final review posted,
-   or the **divergence report** of [principle 12](#12-convergence-rules-bean-0170) (diff size and Nit count both rising
-   for three ensembles running), which is a terminal report to the maintainer, not a pause awaiting a reply. If the
-   exact same issue is flagged across 3 consecutive iterations with no diff change, or if reviewers oscillate between
-   conflicting recommendations, the loop climbs the **Convergence Escalation Ladder** in
+   or the **divergence report** of [principle 12](#12-convergence-rules) (diff size and Nit count both rising for three
+   ensembles running), which is a terminal report to the maintainer, not a pause awaiting a reply. If the exact same
+   issue is flagged across 3 consecutive iterations with no diff change, or if reviewers oscillate between conflicting
+   recommendations, the loop climbs the **Convergence Escalation Ladder** in
    [Phase B](#phase-b-evaluate-exit-conditions--post-final-review) instead of stopping: re-sync, re-adjudicate the
    finding against primary sources, apply the union of the competing recommendations, rule false findings out in writing
-   in `.subagent/<repo>_pr<N>_coordination.json`, or defer an out-of-scope finding to a new bean. Iterations are spent
+   in `.subagent/<repo>_pr<N>_coordination.json`, or defer an out-of-scope finding to a new issue. Iterations are spent
    resolving, not waiting.
    - **CI is a gate, not a waiting room**: wait for CI only when no Critical, Important or Nit finding is outstanding,
      which means the dry run is clean at the current head and the next step is the ensemble or posting. While any
@@ -75,7 +75,7 @@ resolution step is executed in a dedicated, fresh subagent**.
      background throughout. Its result is consulted only at the ensemble and posting gate (Phase B), and only for the
      head under review.
 
-   - **Waiting uses the shared primitives, never a hand-written loop** (Bean 0182, rules in
+   - **Waiting uses the shared primitives, never a hand-written loop** (holon-agentic-coder-ref-metadata#148, rules in
      [`.agents/watcher/README.md`](../../watcher/README.md)). The CI watcher is
      `uv run python .agents/scripts/wait_for.py ci <owner/repo> <N> --sha <head>`, started in the background with the
      session's background or monitor tooling: exit 0 green, 1 failed, 2 timeout, 3 head superseded (discard the result
@@ -100,9 +100,9 @@ resolution step is executed in a dedicated, fresh subagent**.
    every Pull Request worked in the same checkout, so an unscoped filename is a collision waiting to happen -- one
    already happened on PR #47, where a parallel session's `consensus_review_iter_1_<sha>.md` landed on the same path as
    this loop's report of that name, and the earlier `dry_run_review_iter_1_<sha>.md` had to be archived by hand as
-   `prior_antigravity_dry_run_iter_1_<sha>.md` before the loop could write its own (bean 0057). **Every** file any pass
-   of this loop creates, including anything a subagent invents for itself, MUST live under `.subagent/` and match the
-   pattern below -- or, for an artifact class the table enumerates, that row's name:
+   `prior_antigravity_dry_run_iter_1_<sha>.md` before the loop could write its own (holon-agentic-coder#934). **Every**
+   file any pass of this loop creates, including anything a subagent invents for itself, MUST live under `.subagent/`
+   and match the pattern below -- or, for an artifact class the table enumerates, that row's name:
 
    ```text
    .subagent/<repo>_pr<N>_<purpose>_iter_<iteration>_{short_git_commit}.<ext>
@@ -113,15 +113,15 @@ resolution step is executed in a dedicated, fresh subagent**.
    ledger, history). Never write to `scratch/`, the repository root, `todo/`, or any unscoped name.
 
    **Which `.subagent/` — the harness, always.** The artifacts directory is the `.subagent/` of the
-   `holon-agentic-coder-ref-metadata` **harness** checkout: the repository holding the `.agents/` and `.beans/`
-   directories and the copy of this skill being executed. It is **not** the `.subagent/` of the target-repository
-   worktree the PR branch happens to be checked out in. The worktree is disposable — Bean 0061 renamed one mid-loop, and
-   a merged PR's worktree is deleted — while the harness outlives every loop, so a handoff written into a worktree
-   vanishes at the exact moment a successor needs it. Resolve the harness root once per session from the location of
-   this skill file and write every artifact path under it; record the absolute path in `<repo>_pr<N>_state.json` as
-   `artifacts_dir` so no later agent has to guess. When a prior pass left artifacts in some other `.subagent/` (a
-   worktree, or this loop's own earlier location), read them, **copy** them forward into the harness directory — never
-   move, never delete, never assume the source survives — and note the source path in the state file as `migrated_from`.
+   `holon-agentic-coder-ref-metadata` **harness** checkout: the repository holding the `.agents/` directory and the copy
+   of this skill being executed. It is **not** the `.subagent/` of the target-repository worktree the PR branch happens
+   to be checked out in. The worktree is disposable — holon-agentic-coder#938 renamed one mid-loop, and a merged PR's
+   worktree is deleted — while the harness outlives every loop, so a handoff written into a worktree vanishes at the
+   exact moment a successor needs it. Resolve the harness root once per session from the location of this skill file and
+   write every artifact path under it; record the absolute path in `<repo>_pr<N>_state.json` as `artifacts_dir` so no
+   later agent has to guess. When a prior pass left artifacts in some other `.subagent/` (a worktree, or this loop's own
+   earlier location), read them, **copy** them forward into the harness directory — never move, never delete, never
+   assume the source survives — and note the source path in the state file as `migrated_from`.
 
    | Artifact                                            | Name                                                                  |
    | --------------------------------------------------- | --------------------------------------------------------------------- |
@@ -154,9 +154,10 @@ resolution step is executed in a dedicated, fresh subagent**.
    excluded from any tidy pass: `_state.json`, `_coordination.json`, `_loop_history.md`, the final consensus report, and
    `_posted_review.md` when a review was posted. The delete-on-completion rule this replaces cost PR #61 an entire
    re-derivation: the following session inherited two stub reports and rebuilt the review from the GitHub thread, which
-   does not record the head a review was written against (Bean 0063). Regenerable caches are the one exception: Phase
-   A0.5 discards and re-fetches stale `<repo>_pr<N>_diff.txt` / `<repo>_pr<N>_meta.json` dumps whenever the head moves,
-   because a stale diff is worse than no diff — a cache is disposable precisely because re-fetching it is free.
+   does not record the head a review was written against (holon-agentic-coder#940). Regenerable caches are the one
+   exception: Phase A0.5 discards and re-fetches stale `<repo>_pr<N>_diff.txt` / `<repo>_pr<N>_meta.json` dumps whenever
+   the head moves, because a stale diff is worse than no diff — a cache is disposable precisely because re-fetching it
+   is free.
 
 8. **Human-Only PR Merging Boundary**: The loop's **GitHub-write** scope terminates upon posting the approved consensus
    review -- after that it makes no further `gh pr` call of any kind, and the only action it still takes is stage 5
@@ -198,8 +199,7 @@ resolution step is executed in a dedicated, fresh subagent**.
      on disk AND closes with that trailer block, review `git diff <prior-head>..HEAD` plus the touched files and
      re-verify only the findings still open; previously cleared items stay cleared unless the increment disturbs them. A
      report without the footer is a stub, and a stub is never a baseline: complete it with a full-file review. After the
-     first complete ensemble, the ensemble itself is increment-scoped too
-     ([principle 12](#12-convergence-rules-bean-0170));
+     first complete ensemble, the ensemble itself is increment-scoped too ([principle 12](#12-convergence-rules));
    - **be salvaged on death** -- re-run the step in salvage mode: find the partial report, re-verify what it
      established, review only what is missing or moved, finish. Relaunch it **on its own**, never as a second child
      alongside a still-running sibling (principle 11). Reduce the thinking level or split the scope if the failure
@@ -255,7 +255,7 @@ resolution step is executed in a dedicated, fresh subagent**.
       },
       "residual_risks": ["<open nit / deferred finding / out-of-scope item and where it was deferred to>"],
       "voted_head": "<sha of the last head a complete 3-reviewer ensemble voted on, or null before the first>",
-      "deferral_bean": "<bean id collecting this loop's deferred Nits and mutants, or null>",
+      "deferral_issue": "<issue ref collecting this loop's deferred Nits and mutants, or null>",
       "mutation_sweeps": [
         { "area": "<module or doc area>", "iteration": 3, "head": "<sha>", "mutants": 12, "survivors": 1 }
       ],
@@ -264,7 +264,9 @@ resolution step is executed in a dedicated, fresh subagent**.
         "ensembles": [{ "iteration": 4, "head": "<sha>", "files": 18, "additions": 1400, "deletions": 210, "nits": 4 }],
         "diverging": false
       },
-      "post_merge": ["<step to run when pr_merged arrives, e.g. install-holon from main, clean-workspace, close bean>"],
+      "post_merge": [
+        "<step to run when pr_merged arrives, e.g. install-holon from main, clean-workspace, close issue>"
+      ],
       "next_action": "<one sentence: exactly what the next agent should do first>",
       "updated": "<iso8601>"
     }
@@ -308,31 +310,32 @@ resolution step is executed in a dedicated, fresh subagent**.
     - **Timeouts are infrastructure, not verdicts.** Read the child's report file before deciding whether it voted;
       recover with a bounded finish-only resume; never run a replacement beside a live sibling.
 
-12. **Convergence Rules (Bean 0170)**: The loop on holon-agentic-coder PR #97 ran 33 iterations without converging: the
-    diff tripled under review (16 files, +1192/-204 to 33 files, +4015/-423), Critical findings stopped after iteration
-    2 (only two Important ones followed), and Nit totals spiked from fresh mutation batches over code earlier rounds had
-    added. These rules make the review surface shrink instead of grow. They narrow **where** findings may block; they
-    never relax **how** a finding is handled — every finding the reviewers raise still reaches the resolver and ends
-    `applied` or `rejected` with a reason, and "deferred" is a recorded rejection reason, never a silent skip.
+12. **Convergence Rules (holon-agentic-coder#1001)**: The loop on holon-agentic-coder PR #97 ran 33 iterations without
+    converging: the diff tripled under review (16 files, +1192/-204 to 33 files, +4015/-423), Critical findings stopped
+    after iteration 2 (only two Important ones followed), and Nit totals spiked from fresh mutation batches over code
+    earlier rounds had added. These rules make the review surface shrink instead of grow. They narrow **where** findings
+    may block; they never relax **how** a finding is handled — every finding the reviewers raise still reaches the
+    resolver and ends `applied` or `rejected` with a reason, and "deferred" is a recorded rejection reason, never a
+    silent skip.
     1. **Increment-scoped review after the first full ensemble.** The first complete 3-reviewer ensemble reviews the
        whole PR, and its head becomes `voted_head` in `_state.json`. Every later dry run and ensemble reviews
        `git diff <voted_head>..HEAD` (plus the files it touches), and still reports any **Critical or Important** defect
        anywhere in the PR. A **new Nit on code the increment did not change** does not block approval: the resolver
-       dispositions it `rejected` with reason `deferred: unchanged code -> <bean id>`, appends it to `deferred_findings`
-       in `<repo>_pr<N>_coordination.json` (finding id, file:line, text, iteration, head) and to `residual_risks`, and
-       adds it to the loop's single follow-up bean (`deferral_bean`; created on the first deferral, next sequential id,
-       listing every deferred item). A Nit inside the increment blocks exactly as before. Recording a deferral touches
-       only the harness ledger and bean, never the PR branch, so it does not move the head or void the votes cast at it.
-       `voted_head` moves forward each time a complete ensemble votes.
+       dispositions it `rejected` with reason `deferred: unchanged code -> <issue ref>`, appends it to
+       `deferred_findings` in `<repo>_pr<N>_coordination.json` (finding id, file:line, text, iteration, head) and to
+       `residual_risks`, and adds it to the loop's single follow-up issue (`deferral_issue`; created on the first
+       deferral with `gh issue create`, listing every deferred item). A Nit inside the increment blocks exactly as
+       before. Recording a deferral touches only the harness ledger and issue, never the PR branch, so it does not move
+       the head or void the votes cast at it. `voted_head` moves forward each time a complete ensemble votes.
     2. **Bounded mutation work.** One systematic mutation sweep per area (module, script or doc set) is allowed, and it
        is recorded in `mutation_sweeps` in `_state.json` (area, iteration, head, mutants, survivors). Later rounds
        mutate only code the increment changed. A surviving mutant in unchanged, already-swept code is deferred like a
-       Nit on unchanged code (rule 1: resolver disposition `rejected: deferred: unchanged code -> <bean id>`, recorded
+       Nit on unchanged code (rule 1: resolver disposition `rejected: deferred: unchanged code -> <issue ref>`, recorded
        in the coordination ledger); a surviving mutant in the increment is a finding like any other.
     3. **Scope freeze.** Resolvers fix only the findings handed to them and add no unrelated tests, docs or behaviour. A
        test a fix needs is part of the fix; a test "while I am here" is not. The orchestrator adds no scope mid-loop (no
        CI-runtime fix, `main` sync or full sweep beyond rule 2) without the maintainer's say-so; real out-of-scope work
-       goes to a new bean (Convergence Escalation Ladder rung 5).
+       goes to a new issue (Convergence Escalation Ladder rung 5).
     4. **Single source for behaviour docs.** When a resolver finds one behaviour described in several docs, it makes one
        authoritative section and turns the others into one-line references to it, instead of editing every copy.
     5. **Convergence report.** After every complete ensemble, append the PR's diff size
@@ -345,11 +348,11 @@ resolution step is executed in a dedicated, fresh subagent**.
     6. **Integrity rules unchanged.** The Nit policy holds inside the increment; approval still needs three unanimous
        clean votes at one head with CI green at that head; any push still voids earlier votes; no approval is ever
        fabricated or aggregated across heads.
-13. **Background Orchestrator Delegation (Bean 0212)**: When `/pr-review-loop <PR_URL_OR_NUMBER>` is invoked in the main
-    interactive session, the main agent MUST NOT execute the loop inline. Running the multi-iteration loop directly in
-    the main interactive thread hijacks the user's conversation across dozens of subagent wakeups. Instead, the main
-    agent immediately delegates the entire loop lifecycle to a dedicated background **PR Review Loop Orchestrator**
-    subagent via the matching recipe from
+13. **Background Orchestrator Delegation (holon-agentic-coder-ref-metadata#149)**: When
+    `/pr-review-loop <PR_URL_OR_NUMBER>` is invoked in the main interactive session, the main agent MUST NOT execute the
+    loop inline. Running the multi-iteration loop directly in the main interactive thread hijacks the user's
+    conversation across dozens of subagent wakeups. Instead, the main agent immediately delegates the entire loop
+    lifecycle to a dedicated background **PR Review Loop Orchestrator** subagent via the matching recipe from
     [subagents.md Dispatch Recipes](../../subagents.md#dispatch-recipes-per-runtime) (in AGY: `invoke_subagent` with
     `TypeName: "self"`, `Model: "inherit"`, `Role: "#<N> - review loop orchestrator"`, named per
     [subagents.md, "Subagent names"](../../subagents.md#subagent-names)) and immediately returns control to the user
@@ -466,7 +469,7 @@ reality, so reviewers never evaluate a diff that no longer exists. Nothing here 
 2. **Consolidate another author's in-flight work**: run `git status --porcelain`. If tracked files hold edits the loop
    did not author (a human maintainer or a parallel agent session working the same branch):
    - Capture them first: `git diff > .subagent/<repo>_pr<N>_concurrent_iter_<iteration>_{short_git_commit}.patch`.
-   - Re-verify each hunk against the PR diff, `.agents/rules.md`, `.beans/` ground truth and CI. Verified, in-scope,
+   - Re-verify each hunk against the PR diff, `.agents/rules.md`, the linked GitHub issue and CI. Verified, in-scope,
      prettier-clean edits are **adopted**: commit them as their own `fix: consolidate concurrent review fixes ...`
      commit that names where the work came from and lists any dropped hunk with the reason (for example "re-wrapped by
      `prettier --check`, which CI enforces").
@@ -593,12 +596,11 @@ Wait for the subagent to complete and inspect its report.
          > Model**. Spawn 3 independent subagents, merge their consensus findings into a consolidated report, and
          > evaluate issue counts.
          >
-         > **Review scope** ([principle 12](#12-convergence-rules-bean-0170)): when `_state.json` records a
-         > `voted_head`, run in **Increment-Scoped Mode** (`pr-reviewer` Step 2a): reviewers review
-         > `git diff <voted_head>..HEAD`, report Critical and Important defects anywhere in the PR, raise Nits and
-         > mutants only on lines the increment changed, and consult `mutation_sweeps` before mutating. With no
-         > `voted_head`, review the whole PR. Read `deferred_findings` from the coordination ledger and do not re-raise
-         > them.
+         > **Review scope** ([principle 12](#12-convergence-rules)): when `_state.json` records a `voted_head`, run in
+         > **Increment-Scoped Mode** (`pr-reviewer` Step 2a): reviewers review `git diff <voted_head>..HEAD`, report
+         > Critical and Important defects anywhere in the PR, raise Nits and mutants only on lines the increment
+         > changed, and consult `mutation_sweeps` before mutating. With no `voted_head`, review the whole PR. Read
+         > `deferred_findings` from the coordination ledger and do not re-raise them.
          >
          > **Posting Gate (Strict Single-Posting Invariant)**:
          >
@@ -679,7 +681,7 @@ Wait for the subagent to complete and inspect its report.
          > calibration reads.
        - Branch and worktree cleanup must only be performed after the human confirms the merge has completed, or when
          the user explicitly requests cleanup. Record the PR's post-merge steps (install from `main` when the PR changed
-         `holon` or `holon-coherence`, the `clean-workspace` skill, closing the bean) in `post_merge` in `_state.json`.
+         `holon` or `holon-coherence`, the `clean-workspace` skill, closing the issue) in `post_merge` in `_state.json`.
          A `pr_merged` event from the watcher, or exit 0 of
          `uv run python .agents/scripts/wait_for.py merged <owner/repo> <N>`, is that confirmation; it runs exactly the
          recorded steps under the existing cleanup protections and nothing else (rules table in
@@ -714,9 +716,9 @@ Wait for the subagent to complete and inspect its report.
      1. **Re-sync** (Phase A0.5) and re-review the refreshed diff. Adopting a concurrent commit or rebasing a moved head
         silently clears a surprising share of "stuck" findings, because reviewers were reading a diff that no longer
         exists.
-     2. **Re-adjudicate against primary sources.** Read the file, run the command, open the bean, check the YAML schema,
-        or read the CI log instead of trusting any reviewer's recollection. A finding that cites a claim must be checked
-        against that claim's source of truth (e.g. `grep '^status:' .beans/*-0039--*.md`).
+     2. **Re-adjudicate against primary sources.** Read the file, run the command, open the issue, check the YAML
+        schema, or read the CI log instead of trusting any reviewer's recollection. A finding that cites a claim must be
+        checked against that claim's source of truth (e.g. `gh issue view <N> --json state`).
      3. **Apply the union of recommendations.** When reviewers prescribe different fixes for the same defect, implement
         the most conservative superset that satisfies all of them simultaneously; for prose, choose the wording that is
         true under every reading.
@@ -725,8 +727,8 @@ Wait for the subagent to complete and inspect its report.
         resolver passes read that ledger (step 3e of `pr-review-resolver`), which is the mechanism that actually stops
         re-flagging -- a pause never did.
      5. **Re-scope oversized findings.** When a finding is real but bigger than this PR (cross-repository bug, missing
-        migration, product decision), open a new sequentially numbered bean, mark the finding `deferred -> <bean id>` in
-        the coordination ledger, and continue reviewing the reduced scope.
+        migration, product decision), open a new sequentially numbered issue, mark the finding `deferred -> <issue ref>`
+        in the coordination ledger, and continue reviewing the reduced scope.
    - Every rung is executed and pushed by the loop itself. If the ladder is exhausted for a finding, keep iterating to
      the cap and surface it there: the iteration cap is the only place an unresolved finding may end the loop.
 
@@ -776,9 +778,9 @@ Execute the resolution pass in a clean, isolated subagent context.
   > 3. Apply changes to resolve **all Critical (🔴) and Important (🟡) issues**, and **action every Nit/Optional (🟢)**
   >    finding: each Nit is either `applied` or `rejected` with a one-line reason. Silently skipping a Nit is not
   >    allowed. A Nit or surviving mutant on code outside the increment since `voted_head` (principle 12, rules 1-2) is
-  >    dispositioned `rejected` with reason `deferred: unchanged code -> <bean id>`, appended to `deferred_findings` in
-  >    `.subagent/<repo>_pr<N>_coordination.json` and to `residual_risks`, and listed in the loop's follow-up bean
-  >    (create it on the first deferral, next sequential id, and record it as `deferral_bean`). **Scope freeze**
+  >    dispositioned `rejected` with reason `deferred: unchanged code -> <issue ref>`, appended to `deferred_findings`
+  >    in `.subagent/<repo>_pr<N>_coordination.json` and to `residual_risks`, and listed in the loop's follow-up issue
+  >    (create it on the first deferral with `gh issue create`, and record it as `deferral_issue`). **Scope freeze**
   >    (principle 12, rule 3): change only what the handed findings require. Add no unrelated tests, docs or behaviour.
   >    When the same behaviour is described in several docs, make one authoritative section and turn the others into
   >    references to it (rule 4) rather than editing every copy.
@@ -787,7 +789,7 @@ Execute the resolution pass in a clean, isolated subagent context.
   >    subset**: changed and added test files, plus every test file that imports a changed source module. Run the full
   >    test suite only after the subset passes. Fix any failure before starting the next, slower step.
   > 5. Commit applied changes with message: `fix: apply validated PR review suggestions (Iteration <iteration>)`, with a
-  >    provenance trailer block so the action can be attributed (Bean 0077): `Action-Origin: pr_review`,
+  >    provenance trailer block so the action can be attributed (holon-agentic-coder#947): `Action-Origin: pr_review`,
   >    `Review-Severity: critical|important|nit` (one commit per severity where practical, otherwise the highest
   >    severity applied), `Review-Iteration: <iteration>`, `Review-Finding-Ids: <ids>`.
   > 6. Push local commits to remote feature branch (`git push origin <branch_name>`) so GitHub PR diff updates for the
@@ -848,7 +850,7 @@ Once the loop terminates, format all findings into a clean summary table for the
 - **Final PR Status**: `APPROVED` / `CHANGES_REQUESTED` (Cap Reached) / `DIVERGING` (convergence report delivered,
   principle 12). There is no `PAUSED` status: the loop self-heals drift and escalates non-convergent findings instead of
   stopping.
-- **Deferred to follow-up bean**: `<bean id and count of deferred Nits / mutants, or none>`
+- **Deferred to follow-up issue**: `<issue ref and count of deferred Nits / mutants, or none>`
 - **Drift Consolidated During Loop**: `<none | list of adopted/rebased commits and patches>`
 
 #### Cycle History:

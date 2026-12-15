@@ -146,8 +146,8 @@ Review-Finding-Ids: <comma-separated ids>"
 
 > [!WARNING] **Never `git add -A` or `git add .`.** Stage the explicit paths this pass edited, immediately after
 > re-running `git status --porcelain`. A parallel agent session or the human maintainer can hold unrelated in-flight
-> edits in the same worktree, and a blanket add commits them under your message -- the hazard bean 0056 records as the
-> reason `pr-review-loop` runs Phase A0.5 before every pass.
+> edits in the same worktree, and a blanket add commits them under your message -- the hazard
+> holon-agentic-coder-ref-metadata#133 records as the reason `pr-review-loop` runs Phase A0.5 before every pass.
 
 Do **not** push to the remote unless the user explicitly instructs you to do so (or when operating within an automated
 `pr-review-loop` iteration).

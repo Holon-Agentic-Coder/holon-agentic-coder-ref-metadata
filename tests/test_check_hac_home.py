@@ -44,29 +44,6 @@ def test_new_ledger_rule_without_hac_home_fails_and_with_hac_home_passes() -> No
     assert check_hac_home.ledger_hac_home_problems([legacy, with_field, with_rule]) == []
 
 
-def test_new_harness_bean_without_hac_home_fails_and_target_bean_passes(tmp_path: Path) -> None:
-    bean_path = tmp_path / "holon-agentic-coder-ref-metadata-0948--harness-new-check.md"
-    missing_text = (
-        "---\n# holon-agentic-coder-ref-metadata-0948\n"
-        'title: "Harness check missing home"\nstatus: todo\ntags:\n  - harness\n'
-        "created_at: 2026-12-14T00:00:00Z\nupdated_at: 2026-12-14T00:00:00Z\n---\n\n## Notes\n\n- gap\n"
-    )
-    problems = check_hac_home.bean_hac_home_problems(bean_path, missing_text)
-    assert len(problems) == 1
-    assert "0948--harness-new-check.md" in problems[0]
-
-    with_home = missing_text + "\nHAC home: apps/sandbox-executor/src/sandbox_executor/launcher/\n"
-    assert check_hac_home.bean_hac_home_problems(bean_path, with_home) == []
-
-    target_path = tmp_path / "holon-agentic-coder-ref-metadata-0948--hac-engine-fix.md"
-    target_text = (
-        "---\n# holon-agentic-coder-ref-metadata-0948\n"
-        'title: "HAC: fix review loop"\nstatus: todo\n'
-        "created_at: 2026-12-14T00:00:00Z\nupdated_at: 2026-12-14T00:00:00Z\n---\n\n## Notes\n\n- engine fix\n"
-    )
-    assert check_hac_home.bean_hac_home_problems(target_path, target_text) == []
-
-
 def test_new_audit_report_harness_finding_requires_hac_home(tmp_path: Path) -> None:
     report = tmp_path / "ecosystem-audit-report-2026-12-14T00-00-00Z.md"
     bad_text = (

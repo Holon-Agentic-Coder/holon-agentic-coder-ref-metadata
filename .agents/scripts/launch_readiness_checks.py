@@ -88,12 +88,11 @@ def _has_recorded_maintainer_instruction(intent: Mapping[str, object], markdown:
 
 
 def maintainer_only_acceptance_refusal(
-    intent: Mapping[str, object], bean_id: str, root: Path = HARNESS_ROOT
+    intent: Mapping[str, object], issue: str, root: Path = HARNESS_ROOT
 ) -> str | None:
-    path = intent_coverage.bean_file(bean_id, root)
-    if path is None:
+    markdown = intent_coverage.issue_acceptance_markdown(issue)
+    if markdown is None:
         return None
-    markdown = path.read_text(encoding="utf-8")
     if _has_recorded_maintainer_instruction(intent, markdown):
         return None
     blocked = [
@@ -105,7 +104,7 @@ def maintainer_only_acceptance_refusal(
         return None
     listed = "; ".join(blocked)
     return (
-        f"Refused (maintainer-only acceptance): bean {bean_id} has unchecked acceptance item(s) naming a "
+        f"Refused (maintainer-only acceptance): issue {issue} has unchecked acceptance item(s) naming a "
         f"maintainer-only path with no recorded maintainer instruction (module_budget_change): {listed}"
     )
 
@@ -151,10 +150,10 @@ def _init_shape_tests(repo_dir: Path, scope: set[str]) -> list[str]:
     return sorted(line.strip() for line in hits.splitlines() if line.strip())
 
 
-def _stale_base_advisory(intent: Mapping[str, object], repo_dir: Path, bean_id: str | None, root: Path) -> str | None:
-    if not bean_id:
+def _stale_base_advisory(intent: Mapping[str, object], repo_dir: Path, issue: str | None, root: Path) -> str | None:
+    if not issue:
         return None
-    record = intent_coverage.coverage_file(bean_id, root, str(intent.get("slug") or "")).get(
+    record = intent_coverage.coverage_file(issue, root, str(intent.get("slug") or "")).get(
         intent_coverage.FULL_SUITE_KEY
     )
     base_sha = str(record.get("base_sha") or "") if isinstance(record, dict) else ""
@@ -188,7 +187,7 @@ def _lazy_exports_advisory(scope: set[str], joined: str) -> str | None:
 def launch_advisories(
     intent: Mapping[str, object],
     repo_dir: Path | None,
-    bean_id: str | None = None,
+    issue: str | None = None,
     root: Path = HARNESS_ROOT,
 ) -> list[str]:
     advisories: list[str] = []
@@ -208,7 +207,7 @@ def launch_advisories(
                     "Advisory (feature-worktree-cwd-tests): goal adds network/git/gh calls on a flow path; "
                     f"_FEATURE_WORKTREE_CWD_TESTS in conftest.py lists: {', '.join(cwd_tests)}"
                 )
-        if stale := _stale_base_advisory(intent, repo_dir, bean_id, root):
+        if stale := _stale_base_advisory(intent, repo_dir, issue, root):
             advisories.append(stale)
         advisories.extend(import_cycle_advisories(intent, repo_dir))
     if lazy := _lazy_exports_advisory(scope, joined):
@@ -219,12 +218,12 @@ def launch_advisories(
 def advisory_lines(
     intent: Mapping[str, object] | None,
     repo_dir: Path | None,
-    bean_id: str | None = None,
+    issue: str | None = None,
     root: Path = HARNESS_ROOT,
 ) -> list[str]:
     if intent is None:
         return []
-    lines = launch_advisories(intent, repo_dir, bean_id, root)
+    lines = launch_advisories(intent, repo_dir, issue, root)
     for line in lines:
         print(line)
     return lines
@@ -239,9 +238,7 @@ def is_static_only(args: argparse.Namespace, environ: Mapping[str, str] | None =
     return env.get(STATIC_ONLY_ENV, "").strip().lower() in TRUTHY_ENV
 
 
-def bean_refusals(
-    intent_path: Path, bean_id: str, root: Path = HARNESS_ROOT, *, static_only: bool = False
-) -> list[str]:
+def issue_refusals(intent_path: Path, issue: str, root: Path = HARNESS_ROOT, *, static_only: bool = False) -> list[str]:
     intent = json.loads(intent_path.read_text(encoding="utf-8"))
     checks = [
         ("intent-coverage", intent_coverage.coverage_refusal),
@@ -252,7 +249,7 @@ def bean_refusals(
     return [
         r if r.startswith("Refused (") else f"Refused ({name}): {r}"
         for name, check in checks
-        if (r := check(intent, bean_id, root))
+        if (r := check(intent, issue, root))
     ]
 
 
@@ -316,7 +313,7 @@ def extra_readiness_lines(
     repo_dir: Path | None,
     root: Path = HARNESS_ROOT,
 ) -> list[str]:
-    advisory_lines(intent, repo_dir, args.bean, root)
+    advisory_lines(intent, repo_dir, args.issue, root)
     refusals = resume_refusal_lines(
         repo_dir, intent, args.from_stage, args.confirm_adopt_plan, args.retire_plan, args.check_prettier
     )

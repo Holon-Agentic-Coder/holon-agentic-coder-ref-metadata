@@ -6,6 +6,7 @@ from typing import Any, Protocol, cast
 
 import main_ci_check
 import pytest
+from fake_project_gh import FakeProjectGh
 
 REPO = "Holon-Agentic-Coder/holon-coherence"
 BASE, SHA_111, SHA_115, SHA_116 = "b" * 40, "1" * 40, "5" * 40, "6" * 40
@@ -47,138 +48,161 @@ def fake_api(runs_by_sha: Mapping[str, Sequence[Mapping[str, str | None]]]) -> R
 @pytest.fixture
 def harness(tmp_path: Path) -> Path:
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-    (tmp_path / ".beans").mkdir()
-    (tmp_path / ".beans" / "holon-agentic-coder-ref-metadata-0727--x.md").write_text("---\nstatus: todo\n---\n")
     return tmp_path
 
 
+@pytest.fixture
+def gh() -> FakeProjectGh:
+    return FakeProjectGh()
+
+
 def _run(
-    api: FakeApi, harness: Path, prs: Iterable[int] = (116, 111, 115), extra: Iterable[str] = (), **kwargs: Any
+    api: FakeApi,
+    harness: Path,
+    gh: FakeProjectGh,
+    prs: Iterable[int] = (116, 111, 115),
+    extra: Iterable[str] = (),
+    **kwargs: Any,
 ) -> int:
     argv = ["--repo", REPO, *[arg for pr in prs for arg in ("--pr", str(pr))], *extra]
-    return main_ci_check.main(argv, api=api, repo_root=harness, sleep=lambda s: None, **kwargs)
+    return main_ci_check.main(argv, api=api, repo_root=harness, gh=gh, sleep=lambda s: None, **kwargs)
 
 
-def test_a_red_merged_head_bisects_to_the_first_red_pr_and_logs_one_critical_bean(
-    harness: Path, capsys: pytest.CaptureFixture[str]
+def _filed_issue(gh: FakeProjectGh) -> dict[str, Any]:
+    assert len(gh.created) == 1
+    return gh.created[0]
+
+
+def test_a_red_merged_head_bisects_to_the_first_red_pr_and_files_one_p0_issue_on_the_ready_board(
+    harness: Path, gh: FakeProjectGh, capsys: pytest.CaptureFixture[str]
 ) -> None:
     api = fake_api({BASE: GREEN_UNIT, SHA_111: GREEN_UNIT, SHA_115: RED_UNIT, SHA_116: RED_UNIT})
-    assert _run(api, harness) == 1
+    assert _run(api, harness, gh) == 1
     out = capsys.readouterr().out
     assert "first red at PR #115" in out
     assert "HOLD LAUNCHES: Holon-Agentic-Coder/holon-coherence" in out
-    beans = sorted((harness / ".beans").glob("*-0728--*.md"))
-    assert len(beans) == 1
-    text = beans[0].read_text()
-    assert "priority: critical" in text
-    assert "type: bug" in text
-    assert f"Breaking commit: {SHA_115}" in text
-    assert "https://github.com/Holon-Agentic-Coder/holon-coherence/pull/115" in text
-    assert _run(api, harness) == 1
-    assert len(list((harness / ".beans").glob("*.md"))) == 2
+    assert "issue holon-coherence#900" in out
+    issue = _filed_issue(gh)
+    assert issue["repo"] == REPO
+    assert issue["labels"] == ["bug", "priority:P0"]
+    assert f"Breaking commit: {SHA_115}" in issue["body"]
+    assert "https://github.com/Holon-Agentic-Coder/holon-coherence/pull/115" in issue["body"]
+    card = "ITEM_NODE_holon-coherence_900"
+    assert gh.field_values[card] == {"Status": "Ready", "Priority": "P0"}
+    gh.open_lists[REPO] = [
+        {"number": 900, "title": issue["title"], "body": issue["body"], "labels": [], "comments": []}
+    ]
+    assert _run(api, harness, gh) == 1
+    assert len(gh.created) == 1
+    assert gh.comments == []
 
 
-def test_a_green_merged_head_logs_nothing_and_checks_only_the_last_merge(
-    harness: Path, capsys: pytest.CaptureFixture[str]
+def test_a_green_merged_head_files_nothing_and_checks_only_the_last_merge(
+    harness: Path, gh: FakeProjectGh, capsys: pytest.CaptureFixture[str]
 ) -> None:
     api = fake_api({SHA_116: GREEN_UNIT})
-    assert _run(api, harness) == 0
+    assert _run(api, harness, gh) == 0
     assert capsys.readouterr().out.startswith("MAIN GREEN")
     assert [path for path in api.calls if "check-runs" in path] == [
         f"repos/{REPO}/commits/{SHA_116}/check-runs?per_page=100"
     ]
-    assert len(list((harness / ".beans").glob("*.md"))) == 1
+    assert gh.calls == []
 
 
 def test_a_head_still_pending_at_the_deadline_is_not_reported_green(
-    harness: Path, capsys: pytest.CaptureFixture[str]
+    harness: Path, gh: FakeProjectGh, capsys: pytest.CaptureFixture[str]
 ) -> None:
     ticks = iter(range(0, 10_000, 600))
     api = fake_api({SHA_116: PENDING_UNIT})
-    assert _run(api, harness, clock=lambda: next(ticks)) == 2
+    assert _run(api, harness, gh, clock=lambda: next(ticks)) == 2
     assert "not confirmed" in capsys.readouterr().out
+    assert gh.calls == []
 
 
-def test_a_base_already_red_is_not_blamed_on_the_sweep(harness: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_base_already_red_is_not_blamed_on_the_sweep(
+    harness: Path, gh: FakeProjectGh, capsys: pytest.CaptureFixture[str]
+) -> None:
     api = fake_api({BASE: RED_UNIT, SHA_111: RED_UNIT, SHA_115: RED_UNIT, SHA_116: RED_UNIT})
-    assert _run(api, harness) == 1
+    assert _run(api, harness, gh) == 1
     assert "origin/main was already red" in capsys.readouterr().out
 
 
-def write_bean(
-    harness: Path,
-    number: str,
+def open_issue(
+    number: int,
     body: str,
-    status: str = "in-progress",
-    priority: str = "critical",
-    tags: Iterable[str] = ("holon-coherence",),
-) -> Path:
-    tag_lines = "".join(f"  - {tag}\n" for tag in tags)
-    path = harness / ".beans" / f"holon-agentic-coder-ref-metadata-{number}--known.md"
-    path.write_text(
-        f'---\n# holon-agentic-coder-ref-metadata-{number}\ntitle: "known"\nstatus: {status}\ntype: bug\n'
-        f"priority: {priority}\ntags:\n{tag_lines}created_at: 2026-12-05T09:00:00Z\nupdated_at: 2026-12-05T09:00:00Z\n"
-        f"---\n\n## Notes\n\n{body}\n\n## Acceptance\n\n- green\n\n## Resolution\n"
-    )
-    return path
+    *,
+    labels: Iterable[str] = ("priority:P0",),
+    title: str = "known",
+    comments: Iterable[str] = (),
+) -> dict[str, Any]:
+    return {
+        "number": number,
+        "title": title,
+        "body": body,
+        "labels": [{"name": name} for name in labels],
+        "comments": [{"body": text} for text in comments],
+    }
 
 
 RED_HEAD = {BASE: RED_UNIT, SHA_111: RED_UNIT, SHA_115: RED_UNIT, SHA_116: RED_UNIT}
 
 
-def test_an_open_critical_bean_with_the_same_failing_jobs_gets_the_evidence_instead_of_a_duplicate(
-    harness: Path, capsys: pytest.CaptureFixture[str]
+def test_an_open_p0_issue_with_the_same_failing_jobs_gets_the_evidence_instead_of_a_duplicate(
+    harness: Path, gh: FakeProjectGh, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    known = write_bean(harness, "0700", "- Canary `unit (ubuntu-latest)` fails on main.")
-    assert _run(fake_api(RED_HEAD), harness) == 1
-    assert len(list((harness / ".beans").glob("*.md"))) == 2
-    text = known.read_text()
-    notes = text.split("## Notes", 1)[1].split("## Acceptance", 1)[0]
-    assert SHA_116 in notes
-    assert "updated_at: 2026-12-05T09:00:00Z" not in text
-    assert known.name in capsys.readouterr().out
+    gh.open_lists[REPO] = [open_issue(700, "- Canary `unit (ubuntu-latest)` fails on main in holon-coherence.")]
+    assert _run(fake_api(RED_HEAD), harness, gh) == 1
+    assert gh.created == []
+    [(number, evidence)] = gh.comments
+    assert number == 700
+    assert SHA_116 in evidence
+    assert "issue holon-coherence#700" in capsys.readouterr().out
 
 
-def test_a_rerun_does_not_append_the_same_evidence_twice(harness: Path) -> None:
-    known = write_bean(harness, "0700", "- `unit (ubuntu-latest)` red.")
-    _run(fake_api(RED_HEAD), harness)
-    once = known.read_text()
-    _run(fake_api(RED_HEAD), harness)
-    assert known.read_text().count(SHA_116) == once.count(SHA_116) == 1
+def test_a_rerun_does_not_append_the_same_evidence_twice(harness: Path, gh: FakeProjectGh) -> None:
+    gh.open_lists[REPO] = [open_issue(700, "- `unit (ubuntu-latest)` red in holon-coherence.")]
+    _run(fake_api(RED_HEAD), harness, gh)
+    [(_, evidence)] = gh.comments
+    gh.open_lists[REPO] = [open_issue(700, "- `unit (ubuntu-latest)` red in holon-coherence.", comments=[evidence])]
+    _run(fake_api(RED_HEAD), harness, gh)
+    assert len(gh.comments) == 1
 
 
-def test_a_bean_whose_signature_differs_or_that_is_closed_or_not_critical_does_not_absorb_the_failure(
-    harness: Path,
+def test_an_issue_whose_signature_differs_or_that_is_not_p0_does_not_absorb_the_failure(
+    harness: Path, gh: FakeProjectGh
 ) -> None:
-    write_bean(harness, "0700", "- `lint (ubuntu-latest)` red.")
-    write_bean(harness, "0701", "- `unit (ubuntu-latest)` red.", status="scrapped")
-    write_bean(harness, "0702", "- `unit (ubuntu-latest)` red.", priority="high")
-    write_bean(harness, "0703", "- `unit (ubuntu-latest)` red.", tags=("holon-coherence-ref-metadata",))
-    assert _run(fake_api(RED_HEAD), harness) == 1
-    assert len(list((harness / ".beans").glob("*-0728--*.md"))) == 1
+    gh.open_lists[REPO] = [
+        open_issue(700, "- `lint (ubuntu-latest)` red in holon-coherence."),
+        open_issue(702, "- `unit (ubuntu-latest)` red in holon-coherence.", labels=("priority:P1",)),
+        open_issue(703, "- `unit (ubuntu-latest)` red in holon-coherence-ref-metadata."),
+    ]
+    assert _run(fake_api(RED_HEAD), harness, gh) == 1
+    assert len(gh.created) == 1
+    assert gh.comments == []
 
 
-def test_the_harness_prefix_does_not_count_as_naming_the_target_repository(harness: Path) -> None:
-    write_bean(harness, "0700", "- `unit (ubuntu-latest)` red.", tags=("tests",))
-    api = fake_api(RED_HEAD)
-    argv = ["--repo", "Holon-Agentic-Coder/holon-agentic-coder", "--pr", "116"]
-    assert main_ci_check.main(argv, api=api, repo_root=harness, sleep=lambda s: None) == 1
-    assert len(list((harness / ".beans").glob("*-0728--*.md"))) == 1
+def test_the_harness_prefix_does_not_count_as_naming_the_target_repository(harness: Path, gh: FakeProjectGh) -> None:
+    target = "Holon-Agentic-Coder/holon-agentic-coder"
+    gh.open_lists[target] = [open_issue(700, "- `unit (ubuntu-latest)` red in holon-agentic-coder-ref-metadata.")]
+    argv = ["--repo", target, "--pr", "116"]
+    assert main_ci_check.main(argv, api=fake_api(RED_HEAD), repo_root=harness, gh=gh, sleep=lambda s: None) == 1
+    assert len(gh.created) == 1
 
 
-def test_an_explicit_known_bean_gets_the_evidence_even_without_a_matching_signature(
-    harness: Path, capsys: pytest.CaptureFixture[str]
+def test_an_explicit_known_issue_gets_the_evidence_even_without_a_matching_signature(
+    harness: Path, gh: FakeProjectGh, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    known = write_bean(harness, "0700", "- flaky canary.", priority="high", tags=())
-    assert _run(fake_api(RED_HEAD), harness, extra=("--known-bean", "0700")) == 1
-    assert len(list((harness / ".beans").glob("*.md"))) == 2
-    assert SHA_116 in known.read_text()
-    assert known.name in capsys.readouterr().out
+    gh.open_lists[REPO] = [open_issue(700, "- flaky canary.", labels=("priority:P1",))]
+    assert _run(fake_api(RED_HEAD), harness, gh, extra=("--known-issue", "holon-coherence#700")) == 1
+    assert gh.created == []
+    assert [number for number, _ in gh.comments] == [700]
+    assert "issue holon-coherence#700" in capsys.readouterr().out
 
 
-def test_an_unknown_known_bean_is_refused(harness: Path) -> None:
-    with pytest.raises(SystemExit, match="0799"):
-        _run(fake_api(RED_HEAD), harness, extra=("--known-bean", "0799"))
+def test_an_unknown_known_issue_is_refused(harness: Path, gh: FakeProjectGh) -> None:
+    gh.open_lists[REPO] = [open_issue(700, "- flaky canary.")]
+    with pytest.raises(SystemExit, match="799"):
+        _run(fake_api(RED_HEAD), harness, gh, extra=("--known-issue", "799"))
 
 
 def test_classify_treats_any_failing_run_as_red_even_while_others_run() -> None:
@@ -202,7 +226,7 @@ def test_the_post_merge_skill_runs_the_check() -> None:
 
 
 def test_shared_merged_at_orders_by_commit_topology_regardless_of_cli_order(
-    harness: Path, capsys: pytest.CaptureFixture[str]
+    harness: Path, gh: FakeProjectGh, capsys: pytest.CaptureFixture[str]
 ) -> None:
     sha_661, sha_658 = "791ef018" + "0" * 32, "9d933e61" + "0" * 32
     shared_ts = "2026-12-07T11:32:04Z"
@@ -240,7 +264,7 @@ def test_shared_merged_at_orders_by_commit_topology_regardless_of_cli_order(
 
 
 def test_bisect_skips_superseded_intermediate_commit_with_zero_check_runs(
-    harness: Path, capsys: pytest.CaptureFixture[str]
+    harness: Path, gh: FakeProjectGh, capsys: pytest.CaptureFixture[str]
 ) -> None:
     sha_661, sha_658 = "791ef018" + "0" * 32, "9d933e61" + "0" * 32
     shared_ts = "2026-12-07T11:32:04Z"
@@ -263,6 +287,7 @@ def test_bisect_skips_superseded_intermediate_commit_with_zero_check_runs(
         ["--repo", REPO, "--pr", "658", "--pr", "661"],
         api=api,
         repo_root=harness,
+        gh=gh,
         sleep=lambda s: sleeps.append(s),
     )
     assert rc == 1
@@ -271,7 +296,7 @@ def test_bisect_skips_superseded_intermediate_commit_with_zero_check_runs(
 
 
 def test_e5ee26ef_replay_ignores_schedule_runs_and_treats_capacity_cancel_as_pending(
-    harness: Path, capsys: pytest.CaptureFixture[str]
+    harness: Path, gh: FakeProjectGh, capsys: pytest.CaptureFixture[str]
 ) -> None:
     sha = "e5ee26ef" + "0" * 32
 
@@ -312,13 +337,13 @@ def test_e5ee26ef_replay_ignores_schedule_runs_and_treats_capacity_cancel_as_pen
             return {"event": "schedule" if parts[5] == "47835136401" else "push"}
         return {"parents": [{"sha": BASE}]}
 
-    assert main_ci_check.main(["--repo", REPO, "--pr", "667"], api=api, repo_root=harness) == 0
+    assert main_ci_check.main(["--repo", REPO, "--pr", "667"], api=api, repo_root=harness, gh=gh) == 0
     assert "MAIN GREEN" in capsys.readouterr().out
-    assert len(list((harness / ".beans").glob("*.md"))) == 1
+    assert gh.created == []
 
 
 def test_pre_step_capacity_cancel_is_reported_at_once_while_post_step_cancel_is_red(
-    harness: Path, capsys: pytest.CaptureFixture[str]
+    harness: Path, gh: FakeProjectGh, capsys: pytest.CaptureFixture[str]
 ) -> None:
     sha_cap = "c" * 40
     sha_real = "d" * 40
@@ -350,6 +375,7 @@ def test_pre_step_capacity_cancel_is_reported_at_once_while_post_step_cancel_is_
         ["--repo", REPO, "--pr", "667"],
         api=cap_api,
         repo_root=harness,
+        gh=gh,
         sleep=sleeps.append,
     )
     assert rc_cap == 2
@@ -361,7 +387,7 @@ def test_pre_step_capacity_cancel_is_reported_at_once_while_post_step_cancel_is_
     assert "still pending" not in out
     assert "MAIN GREEN" not in out
     assert "HOLD LAUNCHES" not in out
-    assert len(list((harness / ".beans").glob("*.md"))) == 1
+    assert gh.created == []
 
     ticks = iter(range(0, 10_000, 600))
     waited: list[float] = []
@@ -392,7 +418,7 @@ def test_pre_step_capacity_cancel_is_reported_at_once_while_post_step_cancel_is_
             return {"runner_name": "GitHub Actions 4", "steps": [{"name": "pytest"}]}
         return {"parents": [{"sha": BASE}]}
 
-    assert main_ci_check.main(["--repo", REPO, "--pr", "667"], api=real_api, repo_root=harness) == 1
+    assert main_ci_check.main(["--repo", REPO, "--pr", "667"], api=real_api, repo_root=harness, gh=gh) == 1
     assert "MAIN RED" in capsys.readouterr().out
 
 
@@ -422,7 +448,7 @@ def test_action_metadata_errors_fail_closed_and_pagination_fetches_all_pages() -
 
 
 def test_a_real_failure_beside_a_capacity_cancel_is_red_and_a_rerun_that_passes_is_green(
-    harness: Path, capsys: pytest.CaptureFixture[str]
+    harness: Path, gh: FakeProjectGh, capsys: pytest.CaptureFixture[str]
 ) -> None:
     sha = "f" * 40
     cancelled = {
@@ -457,8 +483,12 @@ def test_a_real_failure_beside_a_capacity_cancel_is_red_and_a_rerun_that_passes_
         return api
 
     argv = ["--repo", REPO, "--pr", "693"]
-    assert main_ci_check.main(argv, api=api_for([cancelled, failed]), repo_root=harness, sleep=lambda s: None) == 1
+    assert (
+        main_ci_check.main(argv, api=api_for([cancelled, failed]), repo_root=harness, gh=gh, sleep=lambda s: None) == 1
+    )
     red = capsys.readouterr().out
     assert "MAIN RED" in red and "unit (ubuntu-latest)" in red and "CAPACITY-CANCELLED" not in red
-    assert main_ci_check.main(argv, api=api_for([cancelled, rerun]), repo_root=harness, sleep=lambda s: None) == 0
+    assert (
+        main_ci_check.main(argv, api=api_for([cancelled, rerun]), repo_root=harness, gh=gh, sleep=lambda s: None) == 0
+    )
     assert "MAIN GREEN" in capsys.readouterr().out

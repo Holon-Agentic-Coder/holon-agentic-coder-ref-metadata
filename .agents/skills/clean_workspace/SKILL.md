@@ -49,8 +49,8 @@ scratchpad files across the Holon Agentic Coder ecosystem.
      or its linked GitHub Issue (`gh issue view <N> --repo <owner>/<repo> --json state`) is `CLOSED` with all necessary
      code integrated (no open PR or live/parked flow remaining).
    - **Remote Ref Gone**: Tracking ref deleted upstream on `origin` (`[gone]` in `git branch -vv`).
-   - **Post-merge trigger (Bean 0182)**: when this skill runs as a recorded post-merge step, the merge confirmation is a
-     `pr_merged` event in `.subagent/events.jsonl` or exit 0 of
+   - **Post-merge trigger (holon-agentic-coder-ref-metadata#148)**: when this skill runs as a recorded post-merge step,
+     the merge confirmation is a `pr_merged` event in `.subagent/events.jsonl` or exit 0 of
      `uv run python .agents/scripts/wait_for.py merged <owner/repo> <N>`, never a hand-written polling loop. That
      confirmation replaces waiting for the human to say the merge is done; it relaxes none of the protections here (kept
      audit branches stay, unmerged work is saved as patches first, `apps/*/main` is never touched). See
@@ -95,7 +95,7 @@ scratchpad files across the Holon Agentic Coder ecosystem.
      - **Recent, live and foreign files**: anything modified within `--todo-recent-hours` (default 24), referenced by a
        live or parked flow, checkpoint or held run lock, held with `--keep-pr <repo>#<N>` / `--keep-slug <slug>`, or
        named `local-llm-eval_*` (a separate project) stays.
-   - **PRUNABLE ARTIFACTS** (maintainer, 2026-12-05; bean 0756):
+   - **PRUNABLE ARTIFACTS** (maintainer, 2026-12-05; holon-agentic-coder-ref-metadata#262):
      - Every `<repo>_pr<N>_*` artifact (state, coordination, loop history, posted review, consensus and resolver
        iterations, diffs) once PR `<N>` is verified `MERGED` or `CLOSED`.
      - `flow_<slug>_state.json` once the PR its `pr_url` names is `MERGED` or `CLOSED` and the flow is not parked.

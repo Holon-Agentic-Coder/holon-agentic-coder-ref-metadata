@@ -5,10 +5,12 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
+import issue_ref
 import launch_readiness
 import launch_readiness_reserved
 import pytest
 import run_holon_flow
+from github_issue_fakes import fake_issue_bodies
 
 REPO = "owner/target"
 PLAN_MARKDOWN = """# Plan
@@ -453,7 +455,8 @@ def test_every_config_the_engine_parser_rejects_fails_closed(
     assert named in capsys.readouterr().err
 
 
-BEAN_TWO_ITEMS = """# 0876
+ISSUE_876 = "holon-agentic-coder#876"
+ISSUE_TWO_ITEMS = """# Mutants
 
 ## Acceptance
 
@@ -467,37 +470,36 @@ COVERED_CRITERIA = [
 PASSING_SUITE = {"base_sha": "0123abcd", "exit_code": 0, "passed": 812, "failed": 0}
 
 
-def bean_harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, coverage: dict[str, Any]) -> Path:
+def issue_harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, coverage: dict[str, Any]) -> Path:
     root = tmp_path / "harness"
-    (root / ".beans").mkdir(parents=True)
-    (root / ".beans" / "proj-0876--mutants.md").write_text(BEAN_TWO_ITEMS)
-    (root / "todo").mkdir()
-    (root / "todo" / "intent-coverage-0876.json").write_text(json.dumps(coverage))
+    fake_issue_bodies(monkeypatch, {ISSUE_876: ISSUE_TWO_ITEMS})
+    (root / "todo").mkdir(parents=True)
+    (root / "todo" / "intent-coverage-holon-agentic-coder-876.json").write_text(json.dumps(coverage))
     monkeypatch.setattr(launch_readiness, "HARNESS_ROOT", root)
     intent = tmp_path / "intent.json"
     intent.write_text(json.dumps({"slug": "mutants", "scope": ["src/a.py"], "acceptance_criteria": COVERED_CRITERIA}))
     return intent
 
 
-def test_cf_0180_bean_runs_the_wrappers_coverage_check_and_exits_one(
+def test_cf_0180_issue_runs_the_wrappers_coverage_check_and_exits_one(
     tmp_path: Path, fake_gh: Callable[..., None], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    intent = bean_harness(
+    intent = issue_harness(
         tmp_path,
         monkeypatch,
         {"excluded": {COVERED_CRITERIA[0]: {"reason": "already done"}}, "full_suite": PASSING_SUITE},
     )
     repo = make_repo(tmp_path / "apps" / "target" / "main").parent
-    assert launch_readiness.main(["--repo", str(repo), "--intent", str(intent), "--bean", "0876"]) == 1
+    assert launch_readiness.main(["--repo", str(repo), "--intent", str(intent), "--issue", ISSUE_876]) == 1
     assert "Refused (intent-coverage): Invalid exclusions" in capsys.readouterr().out
 
 
-def test_cf_0175_bean_refuses_an_intent_with_no_full_suite_result(
+def test_cf_0175_issue_refuses_an_intent_with_no_full_suite_result(
     tmp_path: Path, fake_gh: Callable[..., None], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    intent = bean_harness(tmp_path, monkeypatch, {})
+    intent = issue_harness(tmp_path, monkeypatch, {})
     repo = make_repo(tmp_path / "apps" / "target" / "main").parent
-    assert launch_readiness.main(["--repo", str(repo), "--intent", str(intent), "--bean", "0876"]) == 1
+    assert launch_readiness.main(["--repo", str(repo), "--intent", str(intent), "--issue", ISSUE_876]) == 1
     assert "Refused (full-suite)" in capsys.readouterr().out
 
 
@@ -516,27 +518,28 @@ PRIVATE_USE_PATCH = NEW_FILE_PATCH.replace("+from pkg import core", "+from pkg i
 def test_a_covered_intent_with_a_passing_full_suite_and_no_overlap_exits_zero(
     tmp_path: Path, fake_gh: Callable[..., None], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    intent = bean_harness(tmp_path, monkeypatch, {"full_suite": PASSING_SUITE})
+    intent = issue_harness(tmp_path, monkeypatch, {"full_suite": PASSING_SUITE})
     (tmp_path / "harness" / "todo" / "prototype-mutants.patch").write_text(NEW_FILE_PATCH)
     repo = make_repo(tmp_path / "apps" / "target" / "main").parent
     assert (
-        launch_readiness.main(["--repo", str(repo), "--intent", str(intent), "--bean", "0876", "--base", "HEAD"]) == 0
+        launch_readiness.main(["--repo", str(repo), "--intent", str(intent), "--issue", ISSUE_876, "--base", "HEAD"])
+        == 0
     )
 
 
-def test_cf_0192_bean_refuses_an_intent_without_its_prototype_patch(
+def test_cf_0192_issue_refuses_an_intent_without_its_prototype_patch(
     tmp_path: Path, fake_gh: Callable[..., None], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    intent = bean_harness(tmp_path, monkeypatch, {"full_suite": PASSING_SUITE})
+    intent = issue_harness(tmp_path, monkeypatch, {"full_suite": PASSING_SUITE})
     repo = make_repo(tmp_path / "apps" / "target" / "main").parent
-    assert launch_readiness.main(["--repo", str(repo), "--intent", str(intent), "--bean", "0876"]) == 1
+    assert launch_readiness.main(["--repo", str(repo), "--intent", str(intent), "--issue", ISSUE_876]) == 1
     assert "Refused (prototype): no prototype patch" in capsys.readouterr().out
 
 
 def test_cf_0192_the_prototype_patch_is_checked_against_the_intent_scope(
     tmp_path: Path, fake_gh: Callable[..., None], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    intent = bean_harness(tmp_path, monkeypatch, {"full_suite": PASSING_SUITE})
+    intent = issue_harness(tmp_path, monkeypatch, {"full_suite": PASSING_SUITE})
     main = make_repo(tmp_path / "apps" / "target" / "main")
     commit_file(main, "pkg/core.py", "def _helper():\n    return 1\n")
     patch = tmp_path / "proto.patch"
@@ -546,16 +549,17 @@ def test_cf_0192_the_prototype_patch_is_checked_against_the_intent_scope(
     assert "Refused (prototype private-names): pkg/core.py is out of scope" in capsys.readouterr().out
 
 
-def test_bean_without_an_intent_is_a_usage_error() -> None:
+def test_issue_without_an_intent_is_a_usage_error() -> None:
     with pytest.raises(SystemExit) as stopped:
-        launch_readiness.main(["--repo", "owner/name", "--files", "src/a.py", "--bean", "0876"])
+        launch_readiness.main(["--repo", "owner/name", "--files", "src/a.py", "--issue", ISSUE_876])
     assert stopped.value.code == 2
 
 
-RESERVED_ENTRIES = {REPO: [{"path": "src/held/*.py", "beans": ["0881"]}]}
+RESERVED_ENTRIES = {REPO: [{"path": "src/held/*.py", "issues": ["holon-coherence#881"]}]}
 RESERVED_PATCH = NEW_FILE_PATCH.replace("src/a.py", "src/held/cache.py")
 RESERVED_REFUSAL = (
-    "Refused (reserved path): src/held/cache.py in the {where} is reserved by the maintainer for bean(s) 0881"
+    "Refused (reserved path): src/held/cache.py in the {where} is reserved by the maintainer "
+    "for issue(s) holon-coherence#881"
 )
 
 
@@ -568,14 +572,14 @@ def reserved_list(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def reserved_launch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scope: list[str], patch: str) -> list[str]:
-    intent = bean_harness(tmp_path, monkeypatch, {"full_suite": PASSING_SUITE})
+    intent = issue_harness(tmp_path, monkeypatch, {"full_suite": PASSING_SUITE})
     intent.write_text(json.dumps({"slug": "mutants", "scope": scope, "acceptance_criteria": COVERED_CRITERIA}))
     (tmp_path / "harness" / "todo" / "prototype-mutants.patch").write_text(patch)
     repo = make_repo(tmp_path / "apps" / "target" / "main").parent
-    return ["--repo", str(repo), "--intent", str(intent), "--bean", "0876", "--base", "HEAD"]
+    return ["--repo", str(repo), "--intent", str(intent), "--issue", ISSUE_876, "--base", "HEAD"]
 
 
-def test_cf_0206_bean_refuses_a_reserved_path_in_the_intent_scope_naming_its_bean(
+def test_cf_0206_issue_refuses_a_reserved_path_in_the_intent_scope_naming_its_issue(
     tmp_path: Path,
     fake_gh: Callable[..., None],
     monkeypatch: pytest.MonkeyPatch,
@@ -587,7 +591,7 @@ def test_cf_0206_bean_refuses_a_reserved_path_in_the_intent_scope_naming_its_bea
     assert RESERVED_REFUSAL.format(where="intent scope") in capsys.readouterr().out
 
 
-def test_cf_0206_bean_refuses_a_reserved_path_in_the_prototype_patch(
+def test_cf_0206_issue_refuses_a_reserved_path_in_the_prototype_patch(
     tmp_path: Path,
     fake_gh: Callable[..., None],
     monkeypatch: pytest.MonkeyPatch,
@@ -642,7 +646,12 @@ def test_the_wrapper_preflight_reads_the_prototype_patch_named_by_the_slug(
 
 @pytest.mark.parametrize(
     "text",
-    ["[]", "not json", json.dumps({REPO: [{"path": "src/held.py"}]}), json.dumps({REPO: [{"beans": ["0881"]}]})],
+    [
+        "[]",
+        "not json",
+        json.dumps({REPO: [{"path": "src/held.py"}]}),
+        json.dumps({REPO: [{"issues": ["holon-coherence#881"]}]}),
+    ],
 )
 def test_an_unreadable_reserved_list_fails_closed(tmp_path: Path, text: str) -> None:
     source = tmp_path / "reserved_paths.json"
@@ -656,8 +665,7 @@ def test_a_renamed_file_counts_both_its_old_and_new_path() -> None:
     assert launch_readiness_reserved.patch_paths(patch) == {"src/held/cache.py", "src/moved.py"}
 
 
-def test_the_checked_in_reserved_list_parses_and_names_existing_beans() -> None:
-    root = Path(__file__).resolve().parent.parent
+def test_the_checked_in_reserved_list_parses_and_names_issue_references() -> None:
     reservations = launch_readiness_reserved.load_reservations()
     coherence = reservations["holon-agentic-coder/holon-coherence"]
     hits = launch_readiness_reserved.reserved_hits(
@@ -670,9 +678,9 @@ def test_the_checked_in_reserved_list_parses_and_names_existing_beans() -> None:
         reservations,
     )
     assert len(hits) == 3
-    named = {bean for entries in reservations.values() for entry in entries for bean in entry.beans}
+    named = {issue for entries in reservations.values() for entry in entries for issue in entry.issues}
     assert coherence and named
-    assert [bean for bean in sorted(named) if not list((root / ".beans").glob(f"*-{bean}--*.md"))] == []
+    assert [issue for issue in sorted(named) if not issue_ref.is_issue_ref(issue)] == []
 
 
 def install_fake_holon(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, report: dict[str, object]) -> None:

@@ -5,7 +5,7 @@ import clean_workspace_cli
 import harness_root_guard
 from clean_workspace_common import (
     ATTEMPT_LOG,
-    CLOSED_BEAN_STATUSES,
+    CLOSED_ISSUE_STATE,
     DEFAULT_ARCHIVE_RETENTION_DAYS,
     DEFAULT_TODO_RECENT_HOURS,
     FINISHED_PR_STATES,
@@ -41,15 +41,15 @@ from clean_workspace_subagent import (
 )
 from clean_workspace_todo import (
     TodoProtection,
-    bean_status,
     clean_flow_todo_files,
     clean_todo_files,
+    issue_state_for_number,
 )
 from harness_shell import run_cmd
 
 __all__ = [
     "ATTEMPT_LOG",
-    "CLOSED_BEAN_STATUSES",
+    "CLOSED_ISSUE_STATE",
     "DEFAULT_ARCHIVE_RETENTION_DAYS",
     "DEFAULT_TODO_RECENT_HOURS",
     "FINISHED_PR_STATES",
@@ -68,7 +68,6 @@ __all__ = [
     "_has_held_run_lock",
     "_names_slug_in_flow_command",
     "_names_worktree_in_command",
-    "bean_status",
     "clean_flow_todo_files",
     "clean_orphaned_dirs",
     "clean_remotes",
@@ -78,6 +77,7 @@ __all__ = [
     "format_rel",
     "get_merged_intent_trees",
     "is_permanent_subagent_file",
+    "issue_state_for_number",
     "prune_archived_subagent_bundles",
     "prune_stale_run_locks",
 ]

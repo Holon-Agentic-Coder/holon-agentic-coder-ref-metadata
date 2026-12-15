@@ -5,7 +5,6 @@ import re
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TypedDict
 
 from harness_shell import utc_now as utc_now
 
@@ -14,14 +13,6 @@ SKEW = timedelta(minutes=5)
 MAX_BEFORE_WRITE = timedelta(hours=24)
 STRICT_FROM = datetime(2026, 11, 26, tzinfo=UTC)
 STAMP_HELPER = "run 'uv run python .agents/scripts/stamp.py' instead of typing times"
-
-
-class LineTimes(TypedDict):
-    times: list[datetime] | None
-    introduced: datetime | None
-
-
-BeanEntry = tuple[Path, str, LineTimes | None]
 
 
 def parse_strict(value: object) -> datetime | None:

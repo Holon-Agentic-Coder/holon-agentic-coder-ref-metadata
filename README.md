@@ -9,13 +9,13 @@
 
 `holon-agentic-coder-ref-metadata` is the central control plane, task ledger, and multi-agent orchestration harness for
 the **Holon Agentic Coder** ecosystem. It provides autonomous AI agents with canonical operating rules, reusable skills,
-and sequential task tracking (`.beans/`) to drive development across
+and GitHub Issues task tracking (Project #2) to drive development across
 [`holon-agentic-coder`](https://github.com/Holon-Agentic-Coder/holon-agentic-coder) and
 [`holon-coherence`](https://github.com/Holon-Agentic-Coder/holon-coherence) via the 5-stage Holon flow.
 
-> [!IMPORTANT] **Agent Entrypoint**: Before performing any action, run `beans prime` (if installed) and read
-> [**AGENTS.md**](AGENTS.md) in its entirety. All changes to `holon-agentic-coder` and `holon-coherence` MUST be
-> produced through the 5-stage Holon flow (`intent -> plan -> execute -> pr-review-loop -> calibrate`).
+> [!IMPORTANT] **Agent Entrypoint**: Before performing any action, read [**AGENTS.md**](AGENTS.md) in its entirety. All
+> changes to `holon-agentic-coder` and `holon-coherence` MUST be produced through the 5-stage Holon flow
+> (`intent -> plan -> execute -> pr-review-loop -> calibrate`).
 
 ---
 
@@ -26,7 +26,7 @@ and sequential task tracking (`.beans/`) to drive development across
 | **5-Stage Holon Flow Governance**  | Enforces end-to-end provenance (`I-.../P-.../E-.../calibrated`) and proactive conflict resolution across target repos | [AGENTS.md](AGENTS.md#-sole-change-path-the-holon-flow)                            |
 | **Autonomous Flow Driver**         | End-to-end execution of `holon flow` in background subagents with model fallback ladders and checkpoint resumption    | [.agents/skills/holon_flow/SKILL.md](.agents/skills/holon_flow/SKILL.md)           |
 | **3-Agent Ensemble Review Loop**   | Autonomous multi-agent PR review (`pr-reviewer`), validation/fixing (`pr-review-resolver`), and iterative convergence | [.agents/skills/pr_review_loop/SKILL.md](.agents/skills/pr_review_loop/SKILL.md)   |
-| **Sequential Bean Task Ledger**    | File-based task tracking in `.beans/` with automated triage and priority matrix generation (`prioritise-beans`)       | [.beans/bean-triage-prioritisation.md](.beans/bean-triage-prioritisation.md)       |
+| **GitHub Issues Task Tracking**    | Issues with acceptance checklists on Project #2 (`Ready`, `In progress`, `In review`, `Blocked`, `Done`)              | [.agents/workflows.md](.agents/workflows.md)                                       |
 | **Workspace & Branch Hygiene**     | Automated cleanup of merged worktrees, provenance trees, orphaned folders, and 30-day `.subagent/` archives           | [.agents/skills/clean_workspace/SKILL.md](.agents/skills/clean_workspace/SKILL.md) |
 | **Pre-Commit Security Guardrails** | Blocks leaked credentials (`AIza...`, `ghp_...`, `sk-...`) and ephemeral scratch files (`tmp/*`, `.index/*`)          | [.agents/scripts/pre_commit_check.py](.agents/scripts/pre_commit_check.py)         |
 | **Buildx Bake & CLI Installers**   | One-command container builds and global `uv tool install` for `holon` and `holon-coherence`                           | [.agents/skills/install_holon/SKILL.md](.agents/skills/install_holon/SKILL.md)     |
@@ -74,9 +74,8 @@ node .agents/scripts/validate-links.js
   (`en-AU`) orthography standard.
 - [**.agents/rules.md**](.agents/rules.md) — Coding standards, toolbelt constraints, and permanent engineering
   invariants.
-- [**.agents/workflows.md**](.agents/workflows.md) — Bean lifecycle, git branch conventions, and PR review procedures.
-- [**.beans/bean-triage-prioritisation.md**](.beans/bean-triage-prioritisation.md) — Live ecosystem bean triage and
-  prioritisation matrix.
+- [**.agents/workflows.md**](.agents/workflows.md) — GitHub issue lifecycle, git branch conventions, and PR review
+  procedures.
 
 ---
 

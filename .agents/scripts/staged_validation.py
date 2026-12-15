@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import re
 import subprocess
 import sys
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 
 import harness_bootstrap
 import check_audit_log
-import check_beans
 import check_code_shape
 import check_failure_ledger
 import check_hac_home
@@ -18,14 +16,12 @@ import check_self_explaining
 import check_test_commands
 import invariant_registry
 import timestamps
-from timestamps import BeanEntry, LineTimes
 
 HARNESS_ROOT = harness_bootstrap.ROOT
 
 LEDGER_PATH = ".agents/ledger/coordinator-failures.jsonl"
-AUDITS_PATH = ".beans/self-improvement-audits.md"
+AUDITS_PATH = "docs/self-improvement-audits.md"
 REGISTRY_PATH = ".agents/invariants.yml"
-BEAN_NUMBER = re.compile(r"-(\d{4})--")
 
 
 def git_output(repo: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
@@ -108,63 +104,12 @@ def indexed_paths(repo: Path, prefix: str, rev: str | None = None) -> list[str]:
     return [line for line in listing.stdout.splitlines() if line]
 
 
-def line_times_for_revision(text: str, now: datetime, previous: str | None) -> LineTimes | None:
-    if previous == text:
-        return None
-    count = len(text.splitlines())
-    introduced = now if previous is None else None
-    return {"times": [now] * count, "introduced": introduced}
-
-
-def changed_bean_names(repo: Path, rev: str | None = None) -> set[str]:
-    if rev is None:
-        listing = git_output(repo, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "--", ".beans")
-        lines = listing.stdout.splitlines()
-    else:
-        lines = commit_paths(repo, rev, ".beans", "ACMR")
-    return {Path(line).name for line in lines if line}
-
-
-def staged_bean_entries(
-    repo: Path, now: datetime, changed: Collection[str], rev: str | None = None, parent: str | None = "HEAD"
-) -> list[BeanEntry]:
-    entries = []
-    spec = "" if rev is None else rev
-    paths = [path for path in indexed_paths(repo, ".beans", rev) if Path(path).name.startswith(check_beans.PREFIX)]
-    blobs = blobs_at(repo, spec, paths)
-    changed_paths = [path for path in paths if Path(path).name in changed]
-    parent_blobs = blobs_at(repo, parent, changed_paths) if parent and changed_paths else {}
-    for path in paths:
-        # why: commit refuses unmerged paths before its hooks run, so every indexed bean has a stage-0 blob
-        text = blobs[path]
-        line_times = line_times_for_revision(text, now, parent_blobs.get(path)) if Path(path).name in changed else None
-        entries.append((Path(path), text, line_times))
-    return entries
-
-
-def working_tree_only_beans(repo: Path, entries: Sequence[BeanEntry]) -> list[str]:
-    indexed = {path.name for path, _, _ in entries}
-    return sorted(path.name for path in check_beans.bean_files(repo / ".beans") if path.name not in indexed)
-
-
-def staged_bean_problems(
-    repo: Path, now: datetime, rev: str | None = None, parent: str | None = "HEAD", check_audits: bool = True
-) -> list[str]:
-    changed = changed_bean_names(repo, rev)
-    entries = staged_bean_entries(repo, now, changed, rev, parent)
-    # why: an untracked bean is an id another agent allocated with new_bean.py; it holds its place, not ours to check
-    reserved = working_tree_only_beans(repo, entries) if rev is None else ()
-    problems = check_beans.check_collection(entries, now, changed=changed, reserved=reserved)
-    for path, text, _ in entries:
-        if path.name in changed:
-            problems += check_hac_home.bean_hac_home_problems(path, text)
-    if check_audits:
-        audits = blob_at(repo, "" if rev is None else rev, AUDITS_PATH)
-        if audits is not None:
-            written = timestamps.blame_times(repo, AUDITS_PATH, rev) if rev else None
-            problems += check_beans.check_audits(audits, now, written)
-            problems += check_audit_log.check_audit_log(audits)
-    return problems
+def staged_audit_log_problems(repo: Path, now: datetime, rev: str | None = None) -> list[str]:
+    audits = blob_at(repo, "" if rev is None else rev, AUDITS_PATH)
+    if audits is None:
+        return []
+    written = timestamps.blame_times(repo, AUDITS_PATH, rev) if rev else None
+    return check_audit_log.audit_timestamp_problems(audits, now, written) + check_audit_log.check_audit_log(audits)
 
 
 def staged_ledger_problems(repo: Path, now: datetime, rev: str | None = None, parent: str | None = "HEAD") -> list[str]:
@@ -194,19 +139,6 @@ def staged_audit_hac_home_problems(repo: Path, paths: Sequence[str], rev: str | 
     return problems
 
 
-def staged_bean_statuses(repo: Path, rev: str | None = None) -> dict[str, str | None]:
-    statuses = {}
-    spec = "" if rev is None else rev
-    paths = indexed_paths(repo, ".beans", rev)
-    blobs = blobs_at(repo, spec, paths)
-    for path in paths:
-        number = BEAN_NUMBER.search(Path(path).name)
-        text = blobs.get(path)
-        if number and text is not None:
-            statuses[number.group(1)] = invariant_registry.status_in_bean_text(text)
-    return statuses
-
-
 def staged_registry_problems(repo: Path, rev: str | None = None) -> list[str]:
     text = blob_at(repo, "" if rev is None else rev, REGISTRY_PATH)
     if text is None:
@@ -215,8 +147,7 @@ def staged_registry_problems(repo: Path, rev: str | None = None) -> list[str]:
         entries = invariant_registry.parse_registry(text)
     except ValueError as error:
         return [str(error)]
-    statuses = staged_bean_statuses(repo, rev)
-    return [problem for entry in entries for problem in invariant_registry.open_bean_problems_by(entry, statuses.get)]
+    return [problem for entry in entries for problem in invariant_registry.issue_problems(entry)]
 
 
 def staged_self_explaining_problems(repo: Path, paths: Sequence[str], rev: str | None = None) -> list[str]:
@@ -243,11 +174,7 @@ def staged_test_command_problems(repo: Path, paths: Sequence[str], rev: str | No
     problems = []
     spec = "" if rev is None else rev
     for path in paths:
-        if (
-            path.endswith((".py", ".sh", ".md", ".yml", ".yaml"))
-            and not path.startswith(".beans/")
-            and (text := blob_at(repo, spec, path)) is not None
-        ):
+        if path.endswith((".py", ".sh", ".md", ".yml", ".yaml")) and (text := blob_at(repo, spec, path)) is not None:
             problems += check_test_commands.file_problems(path, text)
     return problems
 
@@ -292,17 +219,12 @@ def staged_type_problems(repo: Path, paths: Sequence[str], runner: TypeRunner = 
     return checker_problems(repo, python, "[tool.ty.", runner)
 
 
-def touches_beans(paths: Sequence[str]) -> bool:
-    return any(path.startswith(".beans/") for path in paths)
-
-
 def revision_problems(repo: Path, paths: Sequence[str], now: datetime, rev: str | None = None) -> list[str]:
     parent = parent_ref(repo, rev)
     problems = []
-    if touches_beans(paths):
-        check_audits = rev is None or AUDITS_PATH in paths
-        problems += staged_bean_problems(repo, now, rev, parent, check_audits=check_audits)
-    if touches_beans(paths) or REGISTRY_PATH in paths:
+    if AUDITS_PATH in paths:
+        problems += staged_audit_log_problems(repo, now, rev)
+    if REGISTRY_PATH in paths:
         problems += staged_registry_problems(repo, rev)
     if LEDGER_PATH in paths:
         problems += staged_ledger_problems(repo, now, rev, parent)

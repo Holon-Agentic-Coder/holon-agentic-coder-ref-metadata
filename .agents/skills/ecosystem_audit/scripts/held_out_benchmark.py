@@ -115,8 +115,8 @@ def load_open_task_floors(path: Path | None) -> dict[str, dict[str, Any]]:
         raise ValueError(f"{path} is not a JSON object of repo name to floor entry")
     for name, entry in document.items():
         floor = entry.get("open_task_floor") if isinstance(entry, dict) else None
-        if not isinstance(floor, int) or isinstance(floor, bool) or not str(entry.get("bean", "")).strip():
-            raise ValueError(f"{path}: entry {name!r} needs an integer open_task_floor and a bean")
+        if not isinstance(floor, int) or isinstance(floor, bool) or not str(entry.get("issue", "")).strip():
+            raise ValueError(f"{path}: entry {name!r} needs an integer open_task_floor and an issue")
     return document
 
 
@@ -126,7 +126,7 @@ def saturation_verdict(held_out: dict[str, Any], floor_entry: dict[str, Any] | N
     floor = floor_entry["open_task_floor"]
     return {
         "open_task_floor": floor,
-        "floor_bean": str(floor_entry["bean"]),
+        "floor_issue": str(floor_entry["issue"]),
         "saturated": held_out["open_tasks"] < floor,
     }
 
@@ -136,7 +136,7 @@ def saturation_note(held_out: dict[str, Any]) -> str:
         return ""
     return (
         f"{SATURATED}: {held_out['open_tasks']} open tasks, below the floor of {held_out['open_task_floor']}; "
-        f"see bean {held_out['floor_bean']}"
+        f"see issue {held_out['floor_issue']}"
     )
 
 

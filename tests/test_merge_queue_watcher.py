@@ -9,6 +9,7 @@ from typing import Any
 import merge_queue_watcher
 import merge_queue_watcher_post as watcher_post
 import pytest
+from fake_project_gh import FakeProjectGh
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_DIR = ROOT / ".agents" / "scripts"
@@ -105,41 +106,11 @@ def _assert_read_only_gh_calls(calls: Sequence[Sequence[str]]) -> None:
             assert not query.lstrip().startswith("mutation")
 
 
-def _write_bean(beans_dir: Path, bean_id: str, slug: str, *, status: str, acceptance_lines: list[str]) -> Path:
-    beans_dir.mkdir(parents=True, exist_ok=True)
-    path = beans_dir / f"holon-agentic-coder-ref-metadata-{bean_id}--{slug}.md"
-    body = "\n".join(
-        [
-            "---",
-            f"# holon-agentic-coder-ref-metadata-{bean_id}",
-            f'title: "{slug}"',
-            f"status: {status}",
-            "type: task",
-            "priority: high",
-            "created_at: 2026-12-10T06:00:00Z",
-            "updated_at: 2026-12-10T06:00:00Z",
-            "---",
-            "",
-            "## Notes",
-            "",
-            "- 2026-12-10T06:00:00Z: initial note.",
-            "",
-            "## Acceptance",
-            "",
-            *acceptance_lines,
-            "",
-            "## Resolution",
-            "",
-        ]
-    )
-    path.write_text(body, encoding="utf-8")
-    return path
-
-
-def _write_intent(todo_dir: Path, bean_id: str, slug: str) -> Path:
+def _write_intent(todo_dir: Path, issue_number: int, slug: str) -> Path:
     todo_dir.mkdir(parents=True, exist_ok=True)
-    path = todo_dir / f"intent-{bean_id}-{slug}.json"
-    path.write_text(json.dumps({"slug": slug, "goal": "test"}) + "\n", encoding="utf-8")
+    path = todo_dir / f"intent-{issue_number}-{slug}.json"
+    payload = {"slug": slug, "goal": "test", "issue_number": issue_number}
+    path.write_text(json.dumps(payload) + "\n", encoding="utf-8")
     return path
 
 
@@ -360,43 +331,55 @@ def test_gh_calls_are_strictly_read_only(tmp_path: Path) -> None:
     _assert_read_only_gh_calls(fake_gh.calls)
 
 
-def test_bean_with_unticked_acceptance_is_noted_not_closed(tmp_path: Path) -> None:
-    partial_bean = _write_bean(
-        tmp_path / ".beans",
-        "0950",
-        "multi-slice",
-        status="in-progress",
-        acceptance_lines=["- [x] First slice delivered", "- [ ] Second slice remaining"],
+def test_issue_with_unticked_acceptance_is_noted_and_returned_to_ready_not_closed(tmp_path: Path) -> None:
+    gh = FakeProjectGh()
+    partial_item = gh.add_issue(
+        "holon-agentic-coder", 950, body="## Acceptance\n\n- [x] First slice delivered\n- [ ] Second slice remaining\n"
     )
-    complete_bean = _write_bean(
-        tmp_path / ".beans",
-        "0951",
-        "single-slice",
-        status="in-progress",
-        acceptance_lines=["- [x] Everything implemented", "- [x] Tests passing"],
+    complete_item = gh.add_issue(
+        "holon-agentic-coder", 951, body="## Acceptance\n\n- [x] Everything implemented\n- [x] Tests passing\n"
     )
-    _write_intent(tmp_path / "todo", "0950", "multi-slice")
-    _write_intent(tmp_path / "todo", "0951", "single-slice")
+    _write_intent(tmp_path / "todo", 950, "multi-slice")
 
     pr_partial = watcher_post.MergedPull(801, "2026-12-10T11:10:00Z", "abcdef123456", "I-100-multi-slice/_")
-    pr_complete = watcher_post.MergedPull(802, "2026-12-10T11:20:00Z", "fedcba654321", "I-101-single-slice/_")
+    pr_complete = watcher_post.MergedPull(
+        802, "2026-12-10T11:20:00Z", "fedcba654321", "I-101-single-slice/_", body="Delivers it.\n\nCloses #951"
+    )
 
     result = watcher_post.apply_repo_batch(
-        tmp_path,
-        "Holon-Agentic-Coder/holon-agentic-coder",
-        [pr_partial, pr_complete],
-        stamp_fn=lambda: "2026-12-10T12:00:00Z",
+        tmp_path, "Holon-Agentic-Coder/holon-agentic-coder", [pr_partial, pr_complete], issue_gh=gh
     )
-    assert [(u.bean_id, u.action) for u in result.bean_updates] == [("0950", "noted"), ("0951", "closed")]
+    assert [(u.issue, u.action) for u in result.issue_updates] == [
+        ("holon-agentic-coder#950", "noted"),
+        ("holon-agentic-coder#951", "closed"),
+    ]
+    assert gh.closed == [951]
+    assert (950, "PR #801 merged (abcdef1); 1 acceptance item(s) remain open.") in gh.comments
+    assert gh.field_values[partial_item]["Status"] == "Ready"
+    assert gh.field_values[complete_item]["Status"] == "Done"
+    assert {(complete_item, "Host"), (complete_item, "Lease Until")} <= set(gh.cleared)
+    [(_, delivered)] = [c for c in gh.comments if c[0] == 951]
+    assert "Delivered via PR #802 (`fedcba6`, `I-101-single-slice/_`)" in delivered
 
-    partial_text = partial_bean.read_text(encoding="utf-8")
-    assert "status: in-progress" in partial_text
-    assert "PR #801 merged (abcdef1); 1 acceptance item(s) remain open." in partial_text
 
-    complete_text = complete_bean.read_text(encoding="utf-8")
-    assert "status: completed" in complete_text
-    assert "updated_at: 2026-12-10T12:00:00Z" in complete_text
-    assert "Delivered via PR #802 (`fedcba6`, `I-101-single-slice/_`)." in complete_text
+def test_a_closed_issue_with_unticked_acceptance_is_reopened_and_a_closed_complete_one_only_moves_to_done(
+    tmp_path: Path,
+) -> None:
+    gh = FakeProjectGh()
+    gh.add_issue("holon-coherence", 60, state="CLOSED", body="## Acceptance\n\n- [ ] Still open\n")
+    done_item = gh.add_issue("holon-coherence", 61, state="CLOSED", body="## Acceptance\n\n- [x] Done\n")
+    pr = watcher_post.MergedPull(
+        5, "2026-12-10T11:10:00Z", "1234567890", "x/_", title="fix", body="Fixes #60, closes #61"
+    )
+
+    result = watcher_post.apply_repo_batch(tmp_path, "Holon-Agentic-Coder/holon-coherence", [pr], issue_gh=gh)
+    assert [(u.issue, u.action) for u in result.issue_updates] == [
+        ("holon-coherence#60", "reopened"),
+        ("holon-coherence#61", "already-closed"),
+    ]
+    assert gh.reopened == [60]
+    assert gh.closed == []
+    assert gh.field_values[done_item]["Status"] == "Done"
 
 
 def test_pruning_removes_merged_worktree_and_leaves_unrelated_worktree(tmp_path: Path) -> None:
@@ -421,9 +404,10 @@ def test_pruning_removes_merged_worktree_and_leaves_unrelated_worktree(tmp_path:
     _git("worktree", "add", "-q", str(merged_wt), merged_head, cwd=repo)
     _git("worktree", "add", "-q", str(unrelated_wt), unrelated_head, cwd=repo)
 
-    _write_bean(tmp_path / ".beans", "0952", "feat-a", status="in-progress", acceptance_lines=["- [x] Done"])
-    _write_intent(tmp_path / "todo", "0952", "feat-a")
-    unrelated_intent = _write_intent(tmp_path / "todo", "0953", "unrelated")
+    gh_issues = FakeProjectGh()
+    gh_issues.add_issue("holon-coherence", 952, body="## Acceptance\n\n- [x] Done\n")
+    _write_intent(tmp_path / "todo", 952, "feat-a")
+    unrelated_intent = _write_intent(tmp_path / "todo", 953, "unrelated")
     (tmp_path / ".subagent").mkdir(parents=True, exist_ok=True)
     unrelated_subagent = tmp_path / ".subagent" / "holon-coherence_pr99_state.json"
     unrelated_subagent.write_text("{}\n", encoding="utf-8")
@@ -452,9 +436,10 @@ def test_pruning_removes_merged_worktree_and_leaves_unrelated_worktree(tmp_path:
         now_fn=lambda: NOW,
         github=fake_prune_gh,
         processes=[],
-        stamp_fn=lambda: "2026-12-10T12:00:00Z",
+        issue_gh=gh_issues,
     )
     assert rc == 0
+    assert gh_issues.closed == [952]
     _assert_read_only_gh_calls(fake_gh.calls)
     assert not merged_wt.exists()
     assert unrelated_wt.exists()

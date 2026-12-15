@@ -13,11 +13,11 @@ ROOT = harness_bootstrap.ROOT
 
 MAX_SOURCE_LINES = 350
 MAX_TEST_LINES = 900
-# why: run_holon_flow is being ported into holon-agentic-coder (bean 0887); what stays behind is a thin launcher
+# why: run_holon_flow is being ported into holon-agentic-coder (holon-agentic-coder#1372); a thin launcher stays
 SIZE_EXEMPT = frozenset({".agents/skills/holon_flow/scripts/run_holon_flow.py"})
 MAX_COMPLEXITY = 15
 MAX_NESTING = 4
-# why: run_holon_flow is being ported into holon-agentic-coder (bean 0887), so it is not refactored in place meanwhile
+# why: run_holon_flow is being ported into holon-agentic-coder (holon-agentic-coder#1372), not refactored in place
 COMPLEXITY_EXEMPT = {".agents/skills/holon_flow/scripts/run_holon_flow.py": frozenset({"run_flow"})}
 SHARED_SHELL_MODULE = ".agents/scripts/harness_shell.py"
 SHARED_SHELL_HELPERS = frozenset(

@@ -157,7 +157,7 @@ def _flow_entry_from_sources(
         "phase": claim_map.get("phase"),
         "runtime": claim_map.get("runtime"),
         "session": claim_map.get("session"),
-        "bean": claim_map.get("bean"),
+        "issue": claim_map.get("issue"),
         "stage": state_map.get("current_stage") or state_map.get("stage_reached"),
         "pr_number": state_map.get("pr_number"),
         "worktree": claim_map.get("worktree") or state_map.get("worktree"),

@@ -6,12 +6,19 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import issue_ref
 import pytest
 import slot_keeper
 import slot_keeper_lifecycle
 import slot_keeper_queue
+from github_issue_fakes import fake_issue_states
 
 NOW = datetime(2026, 12, 13, 22, 30, 0, tzinfo=UTC)
+
+
+@pytest.fixture(autouse=True)
+def offline_github_issues(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_issue_states(monkeypatch, {})
 
 
 @pytest.fixture(autouse=True)
@@ -30,8 +37,8 @@ class FakeRunner:
         return self.handler(cmd, cwd)
 
 
-def _write_intent(root: Path, bean_id: str, slug: str, scope: list[str]) -> str:
-    rel = f"todo/intent-{bean_id}-{slug}.json"
+def _write_intent(root: Path, issue: str, slug: str, scope: list[str]) -> str:
+    rel = f"todo/intent-{issue_ref.issue_key(issue)}-{slug}.json"
     path = root / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"slug": slug, "scope": scope}) + "\n", encoding="utf-8")
@@ -63,12 +70,12 @@ def _env(
     return env, launches
 
 
-def test_completed_exit_runs_readiness_stamps_bean_and_refills_slot_at_cap_3(tmp_path: Path) -> None:
-    done_intent = _write_intent(tmp_path, "0950", "done-flow", ["src/done.py"])
-    live1 = _write_intent(tmp_path, "0951", "live-one", ["src/l1.py"])
-    live2 = _write_intent(tmp_path, "0952", "live-two", ["src/l2.py"])
-    next1 = _write_intent(tmp_path, "0953", "next-one", ["src/n1.py"])
-    next2 = _write_intent(tmp_path, "0954", "next-two", ["src/n2.py"])
+def test_completed_exit_runs_readiness_stamps_issue_and_refills_slot_at_cap_3(tmp_path: Path) -> None:
+    done_intent = _write_intent(tmp_path, "holon-agentic-coder#950", "done-flow", ["src/done.py"])
+    live1 = _write_intent(tmp_path, "holon-agentic-coder#951", "live-one", ["src/l1.py"])
+    live2 = _write_intent(tmp_path, "holon-agentic-coder#952", "live-two", ["src/l2.py"])
+    next1 = _write_intent(tmp_path, "holon-agentic-coder#953", "next-one", ["src/n1.py"])
+    next2 = _write_intent(tmp_path, "holon-agentic-coder#954", "next-two", ["src/n2.py"])
 
     state_path = _write_flow_state(
         tmp_path,
@@ -88,8 +95,8 @@ def test_completed_exit_runs_readiness_stamps_bean_and_refills_slot_at_cap_3(tmp
     slot_keeper.write_queue(
         queue_path,
         [
-            slot_keeper.Entry(bean="0953", intent_path=next1),
-            slot_keeper.Entry(bean="0954", intent_path=next2),
+            slot_keeper.Entry(issue="holon-agentic-coder#953", intent_path=next1),
+            slot_keeper.Entry(issue="holon-agentic-coder#954", intent_path=next2),
         ],
     )
 
@@ -110,20 +117,20 @@ def test_completed_exit_runs_readiness_stamps_bean_and_refills_slot_at_cap_3(tmp
 
     runner = FakeRunner(handle)
     live = [
-        f"python .agents/skills/holon_flow/scripts/run_holon_flow.py {live1} --bean 0951",
-        f"python .agents/skills/holon_flow/scripts/run_holon_flow.py {live2} --bean 0952",
+        f"python .agents/skills/holon_flow/scripts/run_holon_flow.py {live1} --issue holon-agentic-coder#951",
+        f"python .agents/skills/holon_flow/scripts/run_holon_flow.py {live2} --issue holon-agentic-coder#952",
     ]
     env, launches = _env(tmp_path, runner, cap=3, live=live)
 
     result = slot_keeper.pass_once(env, queue_path, log_path)
-    assert result.launched == ["0953"]
-    assert result.held == [("0954", "cap")]
+    assert result.launched == ["holon-agentic-coder#953"]
+    assert result.held == [("holon-agentic-coder#954", "cap")]
     assert len(launches) == 1
 
     cmds = [" ".join(c) for c in runner.calls]
     assert any("pr_readiness.py 805 --repo Holon-Agentic-Coder/holon-agentic-coder --record --json" in c for c in cmds)
     assert any("pr_readiness.py 805 --repo Holon-Agentic-Coder/holon-agentic-coder --all-ready" in c for c in cmds)
-    assert any("stamp.py note 0950" in c and "PR #805" in c for c in cmds)
+    assert any("gh issue comment 950" in c and "PR #805" in c for c in cmds)
     assert not any("gh pr comment" in c for c in cmds)
 
     saved_state = json.loads(state_path.read_text(encoding="utf-8"))
@@ -136,8 +143,8 @@ def test_completed_exit_runs_readiness_stamps_bean_and_refills_slot_at_cap_3(tmp
 
 
 def test_halted_exit_reverts_open_pr_to_draft_posts_on_hold_stamps_and_backfills(tmp_path: Path) -> None:
-    halted_intent = _write_intent(tmp_path, "0960", "halted-flow", ["src/halted.py"])
-    queued_intent = _write_intent(tmp_path, "0961", "queued-flow", ["src/queued.py"])
+    halted_intent = _write_intent(tmp_path, "holon-agentic-coder#960", "halted-flow", ["src/halted.py"])
+    queued_intent = _write_intent(tmp_path, "holon-agentic-coder#961", "queued-flow", ["src/queued.py"])
     _write_flow_state(
         tmp_path,
         "halted-flow",
@@ -154,7 +161,7 @@ def test_halted_exit_reverts_open_pr_to_draft_posts_on_hold_stamps_and_backfills
     )
     queue_path = tmp_path / "todo" / "slot-queue.json"
     log_path = tmp_path / "todo" / "slot-keeper.log"
-    slot_keeper.write_queue(queue_path, [slot_keeper.Entry(bean="0961", intent_path=queued_intent)])
+    slot_keeper.write_queue(queue_path, [slot_keeper.Entry(issue="holon-agentic-coder#961", intent_path=queued_intent)])
 
     def handle(cmd: list[str], _cwd: Path) -> tuple[int, str, str]:
         if cmd[:3] == ["gh", "pr", "view"]:
@@ -177,7 +184,7 @@ def test_halted_exit_reverts_open_pr_to_draft_posts_on_hold_stamps_and_backfills
     env, launches = _env(tmp_path, runner, cap=8)
 
     result = slot_keeper.pass_once(env, queue_path, log_path)
-    assert result.launched == ["0961"]
+    assert result.launched == ["holon-agentic-coder#961"]
     assert len(launches) == 1
 
     cmds = [" ".join(c) for c in runner.calls]
@@ -187,11 +194,11 @@ def test_halted_exit_reverts_open_pr_to_draft_posts_on_hold_stamps_and_backfills
     assert "On Hold" in body
     assert "Stage 4 resolver tests failed" in body
     assert "<!-- holon-pr-on-hold:flow-halted -->" in body
-    assert any("stamp.py note 0960" in c and "PR #190 on hold" in c for c in cmds)
+    assert any("gh issue comment 960" in c and "PR #190 on hold" in c for c in cmds)
 
 
 def test_completed_exit_posts_superseding_ready_comment_naming_head_sha_when_on_hold_present(tmp_path: Path) -> None:
-    intent = _write_intent(tmp_path, "0970", "resumed-flow", ["src/r.py"])
+    intent = _write_intent(tmp_path, "holon-agentic-coder#970", "resumed-flow", ["src/r.py"])
     _write_flow_state(
         tmp_path,
         "resumed-flow",
@@ -244,7 +251,7 @@ def test_completed_exit_posts_superseding_ready_comment_naming_head_sha_when_on_
 
 
 def test_parked_flows_are_not_handled_as_halted_exits(tmp_path: Path) -> None:
-    intent = _write_intent(tmp_path, "0980", "parked-flow", ["src/p.py"])
+    intent = _write_intent(tmp_path, "holon-agentic-coder#980", "parked-flow", ["src/p.py"])
     _write_flow_state(
         tmp_path,
         "parked-flow",

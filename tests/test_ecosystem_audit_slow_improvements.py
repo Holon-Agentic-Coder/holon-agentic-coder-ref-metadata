@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import ecosystem_audit
+import pytest
 import slow_improvements
 
 REPO_URL = "https://github.com/Org/sample-service"
@@ -35,15 +37,11 @@ def _init_repo(repo: Path, calibrations: list[dict[str, object]] | None = None) 
     return repo
 
 
-def _write_bean(harness: Path, bean_id: str, status: str) -> None:
-    beans_dir = harness / ".beans"
-    beans_dir.mkdir(parents=True, exist_ok=True)
-    (beans_dir / f"sample-{bean_id}--task.md").write_text(
-        f"---\n# sample-{bean_id}\nstatus: {status}\n---\n", encoding="utf-8"
-    )
+def _issue_state(states: dict[str, str]) -> Callable[[str], str | None]:
+    return lambda ref: states.get(ref, "OPEN")
 
 
-def _write_flow_log(harness: Path, slug: str, bean_id: str, blocks: list[tuple[int, str, str, int]]) -> None:
+def _write_flow_log(harness: Path, slug: str, issue_number: str, blocks: list[tuple[int, str, str, int]]) -> None:
     todo_dir = harness / "todo"
     todo_dir.mkdir(parents=True, exist_ok=True)
     lines: list[str] = []
@@ -52,7 +50,7 @@ def _write_flow_log(harness: Path, slug: str, bean_id: str, blocks: list[tuple[i
         lines.extend(
             [
                 f"[{start}] ===== {kind} run_holon_flow.py pid={pid} "
-                f"todo/intent-{bean_id}-{slug}.json --bean {bean_id} =====",
+                f"todo/intent-{issue_number}-{slug}.json --issue sample-service#{issue_number} =====",
                 f"[{start}] INFO: Resolved target repository: sample-service (/apps/sample-service/main)",
                 f"[{start}] INFO: step start: stage:intent",
                 f"[{end}] INFO: step end: holon-run:agent:model (exit {exit_code}, 100.0 s, wall 100 s)",
@@ -61,7 +59,7 @@ def _write_flow_log(harness: Path, slug: str, bean_id: str, blocks: list[tuple[i
     (todo_dir / f"flow-{slug}.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def test_audit_flags_bean_with_more_than_two_attempts_and_no_large_increment(tmp_path: Path) -> None:
+def test_audit_flags_issue_with_more_than_two_attempts_and_no_large_increment(tmp_path: Path) -> None:
     repo = _init_repo(
         tmp_path / "sample-service",
         calibrations=[
@@ -75,15 +73,11 @@ def test_audit_flags_bean_with_more_than_two_attempts_and_no_large_increment(tmp
     )
     harness = tmp_path / "harness"
     (harness / ".subagent").mkdir(parents=True)
-    _write_bean(harness, "0409", "in-progress")
-    _write_bean(harness, "0700", "completed")
-    _write_bean(harness, "0701", "in-progress")
-    _write_bean(harness, "0702", "in-progress")
 
     _write_flow_log(
         harness,
         "recheck-v1",
-        "0409",
+        "409",
         [
             (101, "2026-12-10T00:00:00Z", "2026-12-10T01:00:00Z", 1),
             (102, "2026-12-10T01:10:00Z", "2026-12-10T02:10:00Z", 1),
@@ -92,13 +86,13 @@ def test_audit_flags_bean_with_more_than_two_attempts_and_no_large_increment(tmp
     _write_flow_log(
         harness,
         "recheck-v2",
-        "0409",
+        "409",
         [(103, "2026-12-10T02:20:00Z", "2026-12-10T03:20:00Z", 1)],
     )
     _write_flow_log(
         harness,
         "closed-three-attempts",
-        "0700",
+        "700",
         [
             (201, "2026-12-10T00:00:00Z", "2026-12-10T00:10:00Z", 1),
             (202, "2026-12-10T00:20:00Z", "2026-12-10T00:30:00Z", 1),
@@ -108,7 +102,7 @@ def test_audit_flags_bean_with_more_than_two_attempts_and_no_large_increment(tmp
     _write_flow_log(
         harness,
         "two-attempts-only",
-        "0701",
+        "701",
         [
             (301, "2026-12-10T00:00:00Z", "2026-12-10T00:30:00Z", 1),
             (302, "2026-12-10T00:40:00Z", "2026-12-10T01:10:00Z", 1),
@@ -117,7 +111,7 @@ def test_audit_flags_bean_with_more_than_two_attempts_and_no_large_increment(tmp
     _write_flow_log(
         harness,
         "large-merged-cut",
-        "0702",
+        "702",
         [
             (401, "2026-12-10T00:00:00Z", "2026-12-10T00:30:00Z", 1),
             (402, "2026-12-10T00:40:00Z", "2026-12-10T01:10:00Z", 1),
@@ -131,8 +125,10 @@ def test_audit_flags_bean_with_more_than_two_attempts_and_no_large_increment(tmp
         encoding="utf-8",
     )
 
-    flagged = slow_improvements.flag_slow_beans(repo, repo / ".git", harness, lambda _pid: False)
-    assert [item["bean"] for item in flagged] == ["0409"]
+    flagged = slow_improvements.flag_slow_issues(
+        repo, repo / ".git", harness, lambda _pid: False, _issue_state({"sample-service#700": "CLOSED"})
+    )
+    assert [item["issue"] for item in flagged] == ["sample-service#409"]
     assert flagged[0]["attempts"] == 3
     assert flagged[0]["cuts"] == 2
     assert flagged[0]["merged_flows"] == 0
@@ -187,7 +183,10 @@ def test_audit_flags_tracked_metric_after_more_than_two_small_increments_not_lar
     assert slow_improvements.flag_slow_metrics(large_snaps, "sample-service") == []
 
 
-def test_ecosystem_audit_emits_slow_improvement_flags_in_json_and_markdown(tmp_path: Path) -> None:
+def test_ecosystem_audit_emits_slow_improvement_flags_in_json_and_markdown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(slow_improvements, "issue_state_via_gh", _issue_state({}))
     repo = _init_repo(tmp_path / "sample-service")
     wrappers = "\n".join(f"def w_{i}(x: int) -> int:\n    return ok()\n" for i in range(22))
     (repo / "src" / "app.py").write_text("def ok() -> int:\n    return 1\n\n" + wrappers, encoding="utf-8")
@@ -200,11 +199,10 @@ def test_ecosystem_audit_emits_slow_improvement_flags_in_json_and_markdown(tmp_p
     )
     harness = tmp_path / "harness"
     (harness / ".subagent").mkdir(parents=True)
-    _write_bean(harness, "0409", "in-progress")
     _write_flow_log(
         harness,
         "recheck",
-        "0409",
+        "409",
         [
             (101, "2026-12-10T00:00:00Z", "2026-12-10T01:00:00Z", 1),
             (102, "2026-12-10T01:05:00Z", "2026-12-10T02:05:00Z", 1),
@@ -243,12 +241,12 @@ def test_ecosystem_audit_emits_slow_improvement_flags_in_json_and_markdown(tmp_p
     slow = payload["repos"][0]["agent_loop"]["slow_improvement_flags"]
     assert slow["status"] == "MEASURED"
     assert slow["flagged_count"] == 2
-    assert [item["bean"] for item in slow["flagged_beans"]] == ["0409"]
+    assert [item["issue"] for item in slow["flagged_issues"]] == ["sample-service#409"]
     assert [item["metric"] for item in slow["flagged_metrics"]] == ["src.shallow_wrappers"]
 
     [md_path] = list(out_dir.glob("*.md"))
     markdown = md_path.read_text(encoding="utf-8")
     assert "## Slow Improvement Flags (>2 Attempts Without Large Increments)" in markdown
-    assert "`sample-service` `bean:0409`:" in markdown
+    assert "`sample-service` `issue:sample-service#409`:" in markdown
     assert "`sample-service` `metric:src.shallow_wrappers`:" in markdown
-    assert "slow_improvements=2 (bean:0409, src.shallow_wrappers)" in markdown
+    assert "slow_improvements=2 (issue:sample-service#409, src.shallow_wrappers)" in markdown

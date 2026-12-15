@@ -1,24 +1,24 @@
 # Slot Keeper
 
-`.agents/scripts/slot_keeper.py` refills flow slots without a model turn (bean 0592). Each invocation is one pass; a
-timer or loop wrapper drives it every 60 s.
+`.agents/scripts/slot_keeper.py` refills flow slots without a model turn (holon-agentic-coder-ref-metadata#230). Each
+invocation is one pass; a timer or loop wrapper drives it every 60 s.
 
 ## Pass
 
 1. Count live flows: distinct intents (or checkpoints) on `run_holon_flow.py` command lines in `ps`.
 2. Read `todo/slot-queue.json`: an ordered list of
-   `{bean, intent_path, kind: "new" | "resume", checkpoint?, blocked_by?, target_worktree?, own_pr?}`. Resume entries
+   `{issue, intent_path, kind: "new" | "resume", checkpoint?, blocked_by?, target_worktree?, own_pr?}`. Resume entries
    are evaluated before new ones.
-3. For each entry, in order, hold it with a reason or launch it. Reasons: `already-live`, `cap`, `blocked_by:<bean>`,
+3. For each entry, in order, hold it with a reason or launch it. Reasons: `already-live`, `cap`, `blocked_by:<issue>`,
    `check:<failure>` (intent missing or unreadable, empty scope, directory in scope, missing checkpoint) and
-   `overlap:<file>:<holder>`, where the holder is `live:<intent>`, `parked:<bean>`, `launched:<bean>` or `pr:<number>`.
-   Touch sets are the intent scope plus the Touch Set of the flow worktree's plan files; open pull request files come
-   from `gh pr list`. A held new entry reserves nothing, so a disjoint entry is never held behind an overlapping one; a
-   held resume entry (a parked flow) does reserve its files.
+   `overlap:<file>:<holder>`, where the holder is `live:<intent>`, `parked:<issue>`, `launched:<issue>` or
+   `pr:<number>`. Touch sets are the intent scope plus the Touch Set of the flow worktree's plan files; open pull
+   request files come from `gh pr list`. A held new entry reserves nothing, so a disjoint entry is never held behind an
+   overlapping one; a held resume entry (a parked flow) does reserve its files.
 4. Launch in the background (`uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent> ...` with
-   `--no-wait-on-overlap`, plus `--bean` for a new flow or `--checkpoint` for a resume) until the cap (8) is reached,
+   `--no-wait-on-overlap`, plus `--issue` for a new flow or `--checkpoint` for a resume) until the cap (8) is reached,
    with output in `todo/flow-<slug>.log`. Launched entries are removed from the queue file.
-5. Append one line to `todo/slot-keeper.log`: `<ts> live=<n> cap=<n> launched=<this pass only> held=<bean:reason ...>`.
+5. Append one line to `todo/slot-keeper.log`: `<ts> live=<n> cap=<n> launched=<this pass only> held=<issue:reason ...>`.
 
 Run `uv run python .agents/scripts/slot_keeper.py --dry-run` to see the decisions without launching.
 

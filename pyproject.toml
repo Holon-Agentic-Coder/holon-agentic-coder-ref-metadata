@@ -72,5 +72,5 @@ max-complexity = 15
 
 [tool.ruff.lint.per-file-ignores]
 # why: data-heavy generator; its narrative strings are long prose, not code, and Prettier owns the generated Markdown
-# why: run_flow is being ported into holon-agentic-coder (bean 0887) rather than refactored in place
+# why: run_flow is being ported into holon-agentic-coder (holon-agentic-coder#1372) rather than refactored in place
 ".agents/skills/holon_flow/scripts/run_holon_flow.py" = ["C901"]

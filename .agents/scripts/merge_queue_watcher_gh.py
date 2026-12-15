@@ -32,6 +32,7 @@ query($owner: String!, $name: String!, $searchQuery: String!, $cursor: String) {
         headRefName
         title
         url
+        body
       }
     }
   }
@@ -95,6 +96,7 @@ def parse_pull_node(node: object) -> MergedPull | None:
         head_ref=str(node.get("headRefName") or ""),
         title=str(node.get("title") or ""),
         url=str(node.get("url") or ""),
+        body=str(node.get("body") or ""),
     )
 
 

@@ -2,14 +2,32 @@ import contextlib
 import fcntl
 import json
 import os
+import re
 import time
 from collections.abc import Callable, Generator
 from pathlib import Path
 
 import clean_workspace
+import pytest
 from call_stub import stub_attribute
 
 THREE_DAYS = 3 * 24 * 3600
+ISSUE_STATES: dict[int, str] = {}
+
+
+@pytest.fixture(autouse=True)
+def issue_states(monkeypatch: pytest.MonkeyPatch) -> None:
+    ISSUE_STATES.clear()
+    monkeypatch.setattr("clean_workspace_todo.issue_state_via_gh", lambda ref: ISSUE_STATES.get(ref.number, "OPEN"))
+
+
+def _intent_text(name: str) -> str:
+    match = re.match(r"^intent-([0-9]+)-", name)
+    if match is None:
+        return "{}"
+    number = int(match.group(1))
+    url = f"https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/{number}"
+    return json.dumps({"issue_number": number, "issue_url": url})
 
 
 def _age(path: Path, seconds: float = THREE_DAYS) -> None:
@@ -31,7 +49,7 @@ def _aged_todo_files(root: Path, *names: str) -> dict[str, Path]:
     paths = {}
     for name in names:
         path = todo_dir / name
-        path.write_text("{}", encoding="utf-8")
+        path.write_text(_intent_text(name), encoding="utf-8")
         _age(path)
         paths[name] = path
     return paths
@@ -286,8 +304,6 @@ class TestTodoCleaning:
 
         gitkeep = todo_dir / ".gitkeep"
         gitkeep.touch()
-        triage = todo_dir / "bean-triage-prioritisation-2026-10-03.md"
-        triage.touch()
         user_spec = todo_dir / "my_feature_design.md"
         user_spec.touch()
 
@@ -313,10 +329,8 @@ class TestTodoCleaning:
         assert not temp_file.exists()
 
         assert gitkeep.exists()
-        assert triage.exists()
         assert user_spec.exists()
         assert ".gitkeep" in preserved
-        assert "bean-triage-prioritisation-2026-10-03.md" in preserved
         assert "my_feature_design.md" in preserved
 
 
@@ -682,7 +696,7 @@ class TestWorktreeAndDirCleaning:
 
 
 class TestLiveFlowTodoAndRunLocks:
-    def test_todo_cleanup_spares_logs_and_bean_side_files_of_an_active_checkpoint(self, tmp_path, monkeypatch) -> None:
+    def test_todo_cleanup_spares_logs_and_issue_side_files_of_an_active_checkpoint(self, tmp_path, monkeypatch) -> None:
         _mock_ps = stub_attribute(monkeypatch, clean_workspace, "_list_process_commands", return_value=[])
         _write_checkpoint(
             tmp_path,
@@ -729,7 +743,7 @@ class TestLiveFlowTodoAndRunLocks:
         )
         runner = (
             f"python .agents/skills/holon_flow/scripts/run_holon_flow.py {tmp_path}/todo/intent-0800-hac-running.json "
-            f"--bean 0800 --target-worktree {tmp_path}/apps/holon-agentic-coder/flow-hac-running"
+            f"--issue holon-agentic-coder#800 --target-worktree {tmp_path}/apps/holon-agentic-coder/flow-hac-running"
         )
 
         stub_attribute(monkeypatch, clean_workspace, "_list_process_commands", return_value=[runner])
@@ -813,17 +827,13 @@ class TestCliMain:
         assert mock_todo.call_args[0][1] is True
 
 
-def _bean(root: Path, bean_id: str, status: str) -> None:
-    beans = root / ".beans"
-    beans.mkdir(exist_ok=True)
-    (beans / f"holon-agentic-coder-ref-metadata-{bean_id}--x.md").write_text(
-        f"---\ntitle: x\nstatus: {status}\n---\n", encoding="utf-8"
-    )
+def _issue(number: int, state: str) -> None:
+    ISSUE_STATES[number] = state
 
 
 class TestFlowTodoCleaning:
-    def test_a_merged_flow_of_a_completed_bean_loses_its_intent_coverage_logs_and_attempts(self, tmp_path) -> None:
-        _bean(tmp_path, "0800", "completed")
+    def test_a_merged_flow_of_a_closed_issue_loses_its_intent_coverage_logs_and_attempts(self, tmp_path) -> None:
+        _issue(800, "CLOSED")
         files = _aged_todo_files(
             tmp_path,
             "intent-0800-hac-merged.json",
@@ -852,8 +862,8 @@ class TestFlowTodoCleaning:
         assert (tmp_path / "todo" / "post-merge-backups").is_dir()
         assert kept == []
 
-    def test_a_bean_with_more_slices_keeps_its_intent_and_coverage_but_loses_the_flow_log(self, tmp_path) -> None:
-        _bean(tmp_path, "0801", "in-progress")
+    def test_an_issue_with_more_slices_keeps_its_intent_and_coverage_but_loses_the_flow_log(self, tmp_path) -> None:
+        _issue(801, "OPEN")
         files = _aged_todo_files(
             tmp_path, "intent-0801-coh-slice-a.json", "intent-coverage-0801.json", "flow-coh-slice-a.log"
         )
@@ -863,10 +873,10 @@ class TestFlowTodoCleaning:
         assert removed == ["flow-coh-slice-a.log"]
         assert files["intent-0801-coh-slice-a.json"].exists()
         assert files["intent-coverage-0801.json"].exists()
-        assert any("bean 0801 is in-progress" in line for line in kept)
+        assert any("issue 801 is open" in line for line in kept)
 
     def test_recent_or_live_flow_files_stay(self, tmp_path) -> None:
-        _bean(tmp_path, "0802", "completed")
+        _issue(802, "CLOSED")
         files = _aged_todo_files(tmp_path, "intent-0802-hac-live.json", "flow-hac-live.log", "flow-hac-fresh.log")
         _age(files["flow-hac-fresh.log"], 60)
         command = "python .agents/skills/holon_flow/scripts/run_holon_flow.py todo/intent-0802-hac-live.json"
@@ -879,9 +889,9 @@ class TestFlowTodoCleaning:
         assert all(path.exists() for path in files.values())
         assert len(kept) == 3
 
-    def test_the_guarded_sweep_keeps_intents_of_open_beans(self, tmp_path) -> None:
-        _bean(tmp_path, "0803", "todo")
-        _bean(tmp_path, "0804", "completed")
+    def test_the_guarded_sweep_keeps_intents_of_open_issues(self, tmp_path) -> None:
+        _issue(803, "OPEN")
+        _issue(804, "CLOSED")
         files = _aged_todo_files(tmp_path, "intent-0803-hac-next.json", "intent-0804-hac-done.json")
 
         purged, _ = clean_workspace.clean_todo_files(tmp_path, dry_run=False, commands=[])

@@ -21,7 +21,7 @@ REPO_NAME_BY_GITHUB = {
 
 INTENT_FILE_RE = re.compile(r"^intent-((?:\d+-)+)(.+)\.json$")
 
-WORKTREE_ISSUE_RE = re.compile(r"(?:^|-)(?:issue|gh|bean|intent)-(\d+)(?:-|$)")
+WORKTREE_ISSUE_RE = re.compile(r"(?:^|-)(?:issue|gh|intent)-(\d+)(?:-|$)")
 
 GOAL_ISSUE_RE = re.compile(r"\bissue\s*#(\d+)\b", re.IGNORECASE)
 

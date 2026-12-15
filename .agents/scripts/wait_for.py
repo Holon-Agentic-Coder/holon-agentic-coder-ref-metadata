@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 from typing import TextIO
 
 CLI_DESCRIPTION = """\
-Shared wait primitive for the harness (Bean 0182).
+Shared wait primitive for the harness.
 
 Replaces the hand-written polling loops that sessions used to re-type for every wait. Waiting costs zero model
 tokens: the caller runs this as one blocking (or background) command and branches on its exit status.
