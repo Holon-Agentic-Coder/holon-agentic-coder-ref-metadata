@@ -30,6 +30,18 @@ system safety, and clean documentation. Follow these core guidelines in every se
    every repository, and mypy retires only once ty is clean and blocking (bean 0933). Every intent that introduces
    something new states its compatibility plan in its assumptions or constraints
    ([coordination.md](coordination.md#7a-merges-never-hold-flow-slots-maintainer-2026-12-10)).
+8. **Definition of Done**: `Done` means **all acceptance criteria are ticked off** (each one verified against the merged
+   diff), the change is **merged to `main`**, **and** it is **verified** (CI green on the merged head). Never mark a
+   Project #2 card `Done` or close the linked GitHub Issue while any acceptance checkbox remains unticked; return the
+   card to `Ready` and queue follow-up slices.
+9. **Issue State ↔ Board Column Sync**: The GitHub Issue state (`OPEN`/`CLOSED`) must agree with the Project #2 column.
+   A `CLOSED` issue with unticked acceptance criteria (auto-closed by `Closes #NNN` in a merged PR) belongs in **In
+   progress**, not `Done`. Only move a card to `Done` when all acceptance boxes are ticked **and** verified against the
+   merged diff. If an issue is `CLOSED` but acceptance is unverified, reopen it or tick the boxes with a resolution
+   comment citing the PR and merge commit before moving the card.
+10. **No Status Labels**: Never use `in-progress`, `done`, `ready`, `blocked`, or any other Project #2 column name as a
+    GitHub Issue label. The board column is the single source of truth for workflow status; labels are for metadata
+    (priority, type, area, component). Remove any stale status label when moving a card between columns.
 
 ---
 

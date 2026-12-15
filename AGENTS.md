@@ -64,6 +64,18 @@ These apply to every task. Each links to the file that holds the full rule.
   never rewrite or force-push a flow branch. See [worktrees-and-git.md](.agents/worktrees-and-git.md).
 - **Tests**: only `uv run pytest`; never `unittest`, bare `pytest` or a `PYTHONPATH` override. See
   [engineering-rules.md](.agents/engineering-rules.md).
+- **Definition of done**: `Done` means **all acceptance criteria are ticked off** (each one verified against the merged
+  diff), the change is **merged to `main`**, **and** it is **verified** (CI green on the merged head). Never move a
+  Project #2 card to `Done` or close the linked GitHub Issue while any acceptance checkbox is unticked; return the card
+  to `Ready` and queue follow-up slices. See [pr-merging.md](.agents/pr-merging.md).
+- **Issue state ↔ board column sync**: The GitHub Issue state (`OPEN`/`CLOSED`) must agree with the Project #2 column. A
+  `CLOSED` issue with unticked acceptance criteria (auto-closed by `Closes #NNN` in a merged PR) belongs in **In
+  progress**, not `Done`. Only move a card to `Done` when all acceptance boxes are ticked **and** verified against the
+  merged diff. If an issue is `CLOSED` but acceptance is unverified, reopen it or tick the boxes with a resolution
+  comment citing the PR and merge commit before moving the card.
+- **No status labels**: Never use `in-progress`, `done`, `ready`, `blocked`, or any other Project #2 column name as a
+  GitHub Issue label. The board column is the single source of truth for workflow status; labels are for metadata
+  (priority, type, area, component). Remove any stale status label when moving a card between columns.
 - **Target repositories** never reference harness paths (`.beans/`, `todo/`, `.agents/`); keep exactly three append-only
   ledgers (`intents`, `plans`, `executions`); no synthetic data for benchmarks; keep updates dense and token-cheap. See
   [engineering-rules.md](.agents/engineering-rules.md).
