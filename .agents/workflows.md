@@ -9,9 +9,13 @@ This document describes the workflow protocols you must follow when executing a 
 All work is tracked as GitHub Issues on [Project #2](https://github.com/orgs/Holon-Agentic-Coder/projects/2). The board
 column is the single source of truth for workflow status: `Ready`, `In progress`, `In review`, `Blocked`, `Done`.
 
-- **Issue refs** are written `<repo>#<N>` (for example `holon-agentic-coder#880`) everywhere an issue is named: briefs,
-  intents' harness-side notes, launch flags (`--issue <repo>#<N>`), subagent names and harness commit messages. Never
-  put an issue ref into a target repository's files, commits or PR text beyond the `Closes #N` link GitHub needs.
+- **Issue refs** are written `hac#<N>`, `coh#<N>` or `meta#<N>` (for example `hac#880`; maintainer, 2026-12-17)
+  everywhere an issue is named: briefs, intents' harness-side notes, subagent names and harness commit messages. Short
+  forms: `hac` = Holon-Agentic-Coder/holon-agentic-coder, `coh` = Holon-Agentic-Coder/holon-coherence, `meta` =
+  Holon-Agentic-Coder/holon-agentic-coder-ref-metadata (this harness repo). Tools and scripts that parse refs (for
+  example `--issue holon-agentic-coder#N` for `run_holon_flow.py`, `gh --repo` arguments) keep the full form until they
+  accept the short one. Launch flags stay `--issue <repo>#<N>` in the full form. Never put an issue ref into a target
+  repository's files, commits or PR text beyond the `Closes #N` link GitHub needs.
 - **Creating an issue**: `gh issue create --repo Holon-Agentic-Coder/<repo> --title "<title>" --body-file <file>`, then
   add it to Project #2 (`gh project item-add 2 --owner Holon-Agentic-Coder --url <issue-url>`) and set its column. The
   body carries the evidence, the proposed change and a `## Acceptance` checklist of `- [ ]` items; the issue labels hold
