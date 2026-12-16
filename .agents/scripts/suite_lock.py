@@ -20,6 +20,8 @@ from pathlib import Path
 from types import FrameType
 from typing import TextIO
 
+from harness_shell import run_captured, without_guard
+
 SLOTS_ENV = "HOLON_TEST_SLOTS"
 WAIT_ENV = "HOLON_TEST_SLOT_WAIT_SECONDS"
 DEFAULT_SLOTS = 2
@@ -113,12 +115,8 @@ class Holder:
 
 def slot_root(workspace: Path) -> Path | None:
     try:
-        done = subprocess.run(
-            ["git", "-C", str(workspace), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=30,
+        done = run_captured(
+            ["git", "-C", str(workspace), "rev-parse", "--path-format=absolute", "--git-common-dir"], timeout=30
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -303,7 +301,7 @@ def run_command(
 ) -> int:
     previous = {signum: signal.signal(signum, raise_interrupted) for signum in FORWARDED_SIGNALS}
     # why: its own session lets a timeout or an interrupt stop the whole suite, pytest-xdist workers included
-    child = subprocess.Popen(list(command), start_new_session=True, cwd=cwd)
+    child = subprocess.Popen(list(command), start_new_session=True, cwd=cwd, env=without_guard(os.environ))
     try:
         on_start(child.pid)
         return child.wait(timeout_seconds)

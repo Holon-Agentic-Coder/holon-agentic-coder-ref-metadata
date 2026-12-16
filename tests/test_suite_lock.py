@@ -8,6 +8,7 @@ import sys
 import time
 from pathlib import Path
 
+import harness_shell
 import pytest
 import suite_lock
 
@@ -157,6 +158,41 @@ def test_a_waiter_gets_the_slot_once_the_holder_releases(repo: Path) -> None:
     chosen = dataclasses.replace(settings(), count=1, wait_seconds=60.0, poll_seconds=2.0, sleep=holder_finishes)
     assert suite_lock.acquire(root, lease(chosen)) == held
     assert sleeps == [2.0]
+
+
+GUARD_DIR = Path(suite_lock.__file__).resolve().parent.parent / "bin"
+STAGE_ALL = "import subprocess, sys; sys.exit(subprocess.run(['git', 'add', '-A']).returncode)"
+
+
+def test_without_guard_drops_the_guard_dir_and_the_bypass_variable_only() -> None:
+    other_checkout_guard = "/elsewhere/checkout/.agents/bin"
+    environment = {
+        "PATH": os.pathsep.join(["/a", str(GUARD_DIR), other_checkout_guard, "", "/b"]),
+        "HOLON_GIT_GUARD_BYPASS": "1",
+        "KEEP": "x",
+    }
+    clean = suite_lock.without_guard(environment)
+    assert clean["PATH"] == os.pathsep.join(["/a", "", "/b"])
+    assert clean["KEEP"] == "x"
+    assert "HOLON_GIT_GUARD_BYPASS" not in clean
+
+
+def test_harness_launchers_start_git_with_the_guard_removed(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (repo / "f.txt").write_text("x")
+    monkeypatch.setenv("PATH", os.pathsep.join([str(GUARD_DIR), os.environ["PATH"]]))
+    assert harness_shell.git(repo, "add", "-A").returncode == 0
+
+
+def test_a_fixture_git_add_all_passes_under_run_while_agent_typed_git_stays_refused(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (repo / "f.txt").write_text("x")
+    monkeypatch.delenv("HOLON_GIT_GUARD_BYPASS", raising=False)
+    monkeypatch.setenv("PATH", os.pathsep.join([str(GUARD_DIR), os.environ["PATH"]]))
+    typed = subprocess.run([sys.executable, "-c", STAGE_ALL], cwd=repo, capture_output=True)
+    assert typed.returncode != 0
+    assert suite_lock.run_locked([sys.executable, "-c", STAGE_ALL], repo, 60.0, settings()) == 0
+    assert os.environ["PATH"].startswith(str(GUARD_DIR))
 
 
 def test_run_hands_the_lease_to_the_suite_pid_passes_its_exit_code_and_releases(repo: Path) -> None:
