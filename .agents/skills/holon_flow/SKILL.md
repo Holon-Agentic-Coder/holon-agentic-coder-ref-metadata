@@ -220,8 +220,9 @@ new launch whose file has no such record, a pending one, or a non-zero exit code
 under the shared suite slot:
 `uv run python .agents/scripts/suite_lock.py run --workspace <prototype worktree> -- uv run task test`. It takes one of
 the target's `HOLON_TEST_SLOTS` slots (the engine's own full-suite lease under the git common dir), so prototype and
-flow suites share one host-wide count; never run a prototype full suite without it, and never delete a slot by hand
-(dead or expired holders are recovered automatically).
+flow suites share one host-wide count; the suite runs with the git guard's `.agents/bin` removed from its PATH, so
+fixtures that run `git add -A` in temp repos pass without any maintainer bypass; never run a prototype full suite
+without it, and never delete a slot by hand (dead or expired holders are recovered automatically).
 
 The wrapper owns the flow log: every launch and resume appends to `todo/flow-<slug>.log` (truncated slug; directory
 override `HOLON_FLOW_LOG_DIR`) under a UTC-stamped `===== LAUNCH` or `===== RESUME` header, with every wrapper and

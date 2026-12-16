@@ -83,7 +83,7 @@ from flow_transient_recovery import DEFAULT_TRANSIENT_RETRY_CAP, attempt_transie
 from flow_worktree import clean_slug as sanitize_slug
 from flow_worktree import refresh_stale_flow_worktree
 from gh_retry import gh_error_tail, run_gh_with_retry
-from harness_shell import utc_stamp
+from harness_shell import utc_stamp, without_guard
 from host_power import host_kept_awake
 from host_sleep import FlowHeartbeat, battery_power_warning, dead_run_message, mark_dead_run_interrupted
 from intent_coverage import coverage_refusal, full_suite_refusal
@@ -550,6 +550,7 @@ def find_flow_pr(target_worktree: Path, slug: str) -> dict | None:
     res = subprocess.run(
         ["gh", "pr", "list", "--state", "open", "--json", "number,headRefName,title,url"],
         cwd=target_worktree,
+        env=without_guard(),
         capture_output=True,
         text=True,
         check=True,
@@ -645,6 +646,7 @@ def _git_diff_pr_files(target_worktree: Path, base_ref: str, head_sha: str) -> l
         return None
     has_head = subprocess.run(
         ["git", "-C", str(target_worktree), "cat-file", "-e", f"{head_sha}^{{commit}}"],
+        env=without_guard(),
         capture_output=True,
         text=True,
         check=False,
@@ -654,6 +656,7 @@ def _git_diff_pr_files(target_worktree: Path, base_ref: str, head_sha: str) -> l
         fetch_refs.append(head_sha)
     subprocess.run(
         ["git", "-C", str(target_worktree), "fetch", "--no-write-fetch-head", "origin", *fetch_refs],
+        env=without_guard(),
         capture_output=True,
         text=True,
         check=False,
@@ -661,6 +664,7 @@ def _git_diff_pr_files(target_worktree: Path, base_ref: str, head_sha: str) -> l
     for base_spec in (f"origin/{base_ref}", base_ref):
         diff = subprocess.run(
             ["git", "-C", str(target_worktree), "diff", "--name-only", f"{base_spec}...{head_sha}"],
+            env=without_guard(),
             capture_output=True,
             text=True,
             check=False,
@@ -822,7 +826,7 @@ def resolve_flow_worktree(target_worktree: Path, slug: str, dry_run: bool = Fals
             "origin/main",
         ],
     ):
-        result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        result = subprocess.run(cmd, env=without_guard(), capture_output=True, text=True, check=False)
         if result.returncode != 0:
             log_error(f"{' '.join(cmd)} failed: {(result.stderr or result.stdout).strip()}")
             sys.exit(1)

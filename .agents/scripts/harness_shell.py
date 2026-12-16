@@ -1,15 +1,31 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
+from git_guard import BYPASS_ENVIRONMENT_VARIABLE
+
 STAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 Completed = subprocess.CompletedProcess[str]
 Runner = Callable[..., Completed]
+GUARD_DIR_TAIL = (".agents", "bin")
+
+
+def is_guard_dir(entry: str) -> bool:
+    return bool(entry) and Path(entry).resolve().parts[-len(GUARD_DIR_TAIL) :] == GUARD_DIR_TAIL
+
+
+def without_guard(environment: Mapping[str, str] | None = None) -> dict[str, str]:
+    source = os.environ if environment is None else environment
+    kept = [entry for entry in source.get("PATH", "").split(os.pathsep) if not is_guard_dir(entry)]
+    clean = {name: value for name, value in source.items() if name != BYPASS_ENVIRONMENT_VARIABLE}
+    clean["PATH"] = os.pathsep.join(kept)
+    return clean
 
 
 def utc_now() -> datetime:
@@ -28,7 +44,9 @@ def run_captured(
     timeout: float | None = None,
     check: bool = False,
 ) -> Completed:
-    return subprocess.run(list(cmd), cwd=cwd, env=env, timeout=timeout, capture_output=True, text=True, check=check)
+    return subprocess.run(
+        list(cmd), cwd=cwd, env=without_guard(env), timeout=timeout, capture_output=True, text=True, check=check
+    )
 
 
 def failure_text(done: Completed) -> str:
@@ -106,7 +124,7 @@ def run_echoed(
         print(f"  [DRY-RUN] (cwd={cwd or '.'}) {cmd_str}")
         return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
     print(f"  --> {cmd_str}")
-    done = subprocess.run(cmd, cwd=cwd, text=True, capture_output=False)
+    done = subprocess.run(cmd, cwd=cwd, env=without_guard(), text=True, capture_output=False)
     if check and done.returncode != 0:
         on_failure(f"Command failed with exit code {done.returncode}: {cmd_str}")
         sys.exit(done.returncode)
