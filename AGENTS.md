@@ -203,5 +203,7 @@ These apply to every task. Each links to the file that holds the full rule.
 
 GitHub Issues track one task or request each, and [Project #2](https://github.com/orgs/Holon-Agentic-Coder/projects/2)
 holds their workflow status in the columns `Ready`, `In progress`, `In review`, `Blocked` and `Done`. Issue refs are
-written `<repo>#<N>` (for example `holon-agentic-coder#880`). Move a card to `In progress` when you start; it reaches
-`Done` only under the definition of done above. Full rules: [.agents/workflows.md](.agents/workflows.md).
+written `hac#<N>`, `coh#<N>` or `meta#<N>` (for example `hac#880`; maintainer, 2026-12-17): `hac` = holon-agentic-coder,
+`coh` = holon-coherence, `meta` = this harness repo. Tools that parse refs (`run_holon_flow.py --issue`, `gh --repo`)
+keep the full form until they accept the short one. Move a card to `In progress` when you start; it reaches `Done` only
+under the definition of done above. Full rules: [.agents/workflows.md](.agents/workflows.md).
