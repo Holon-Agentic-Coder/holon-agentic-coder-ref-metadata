@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import harness_shell
@@ -119,18 +120,18 @@ def test_release_frees_the_holders_own_slot_and_never_a_lease_it_does_not_own(re
 @pytest.mark.parametrize(
     ("planted", "reclaimed"),
     [
-        (owner(DEAD_PID), True),
-        (owner(LIVE_PID, expires_in=-1.0), True),
-        (owner(LIVE_PID), False),
-        (owner(DEAD_PID, hostname="another-host"), False),
+        (lambda: owner(DEAD_PID), True),
+        (lambda: owner(LIVE_PID, expires_in=-1.0), True),
+        (lambda: owner(LIVE_PID), False),
+        (lambda: owner(DEAD_PID, hostname="another-host"), False),
     ],
     ids=["dead-pid-same-host", "expired-lease", "live-holder", "dead-pid-other-host"],
 )
 def test_a_stale_lease_is_recovered_by_pid_liveness_or_expiry(
-    repo: Path, planted: dict[str, object], reclaimed: bool
+    repo: Path, planted: Callable[[], dict[str, object]], reclaimed: bool
 ) -> None:
     root = slots_root(repo)
-    plant(root, "slot-0", planted)
+    plant(root, "slot-0", planted())
     slot = suite_lock.acquire(root, lease(dataclasses.replace(settings(), count=1), "mine"))
     assert (slot == root / "slot-0") is reclaimed
     current = json.loads((root / "slot-0" / suite_lock.OWNER_FILE).read_text())
