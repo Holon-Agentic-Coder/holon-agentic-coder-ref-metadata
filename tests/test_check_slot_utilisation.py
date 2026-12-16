@@ -4,16 +4,22 @@ from pathlib import Path
 
 import check_slot_utilisation
 import pytest
+from github_issue_fakes import fake_issue_states
 
 
-def _write_bean(root: Path, bean_id: str, status: str = "todo") -> None:
-    beans = root / ".beans"
-    beans.mkdir(parents=True, exist_ok=True)
-    path = beans / f"holon-agentic-coder-ref-metadata-{bean_id}--test.md"
-    path.write_text(
-        f"---\n# holon-agentic-coder-ref-metadata-{bean_id}\ntitle: t\nstatus: {status}\n"
-        "created_at: 2026-12-10T00:00:00Z\nupdated_at: 2026-12-10T00:00:00Z\n---\n"
-    )
+@pytest.fixture(autouse=True)
+def issue_states(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    states: dict[str, str] = {}
+    fake_issue_states(monkeypatch, states)
+    return states
+
+
+def _ref(number: str) -> str:
+    return f"holon-agentic-coder#{int(number)}"
+
+
+def _write_issue(states: dict[str, str], number: str, state: str = "open") -> None:
+    states[_ref(number)] = state
 
 
 def _write_intent(root: Path, name: str, scope: list[str]) -> str:
@@ -25,15 +31,16 @@ def _write_intent(root: Path, name: str, scope: list[str]) -> str:
 
 
 def _flow_cmd(intent_path: str) -> str:
-    return f"uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py {intent_path} --bean 0900"
+    script = ".agents/skills/holon_flow/scripts/run_holon_flow.py"
+    return f"uv run python {script} {intent_path} --issue holon-agentic-coder#900"
 
 
 def test_flagged_when_fewer_than_8_live_no_drafter_and_fewer_than_3_waiting(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, issue_states: dict[str, str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _write_bean(tmp_path, "0901", "todo")
-    waiting = _write_intent(tmp_path, "0901-one", ["src/a.py"])
-    live_intent = _write_intent(tmp_path, "0900-live", ["src/live.py"])
+    _write_issue(issue_states, "0901")
+    waiting = _write_intent(tmp_path, "holon-agentic-coder-901-one", ["src/a.py"])
+    live_intent = _write_intent(tmp_path, "holon-agentic-coder-900-live", ["src/live.py"])
     monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: [_flow_cmd(live_intent)])
 
     rc = check_slot_utilisation.main(["--root", str(tmp_path), "--json"])
@@ -48,24 +55,28 @@ def test_flagged_when_fewer_than_8_live_no_drafter_and_fewer_than_3_waiting(
 
 
 def test_clean_when_drafter_running_or_3_waiting_or_at_cap(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, issue_states: dict[str, str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     for idx in range(3):
-        bean_id = f"090{idx + 1}"
-        _write_bean(tmp_path, bean_id, "todo")
-        _write_intent(tmp_path, f"{bean_id}-draft", [f"src/{bean_id}.py"])
-    monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: [_flow_cmd("todo/intent-0900-live.json")])
+        issue = f"090{idx + 1}"
+        _write_issue(issue_states, issue)
+        _write_intent(tmp_path, f"holon-agentic-coder-{int(issue)}-draft", [f"src/{issue}.py"])
+    monkeypatch.setattr(
+        check_slot_utilisation,
+        "list_process_lines",
+        lambda: [_flow_cmd("todo/intent-holon-agentic-coder-900-live.json")],
+    )
 
     rc = check_slot_utilisation.main(["--root", str(tmp_path)])
     out = capsys.readouterr().out
     assert rc == 0
     assert "[CLEAN] live=1/8 drafter_running=False waiting_drafted=3" in out
 
-    (tmp_path / "todo" / "intent-0903-draft.json").unlink()
+    (tmp_path / "todo" / "intent-holon-agentic-coder-903-draft.json").unlink()
     monkeypatch.setattr(
         check_slot_utilisation,
         "list_process_lines",
-        lambda: [_flow_cmd("todo/intent-0900-live.json"), "python draft_intent.py"],
+        lambda: [_flow_cmd("todo/intent-holon-agentic-coder-900-live.json"), "python draft_intent.py"],
     )
     assert check_slot_utilisation.main(["--root", str(tmp_path)]) == 0
 
@@ -108,24 +119,26 @@ def test_launch_cap_refuses_ninth_and_admits_eighth(
     assert "Admitted launch: 7/8 live flows running (next slot 8/8)" in admitted_out
 
 
-def test_queued_intents_record_hold_reasons_and_ignore_closed_beans(tmp_path: Path) -> None:
-    _write_bean(tmp_path, "0901", "todo")
-    _write_bean(tmp_path, "0902", "todo")
-    _write_bean(tmp_path, "0903", "completed")
-    i2 = _write_intent(tmp_path, "0902-blocked", ["src/b.py"])
-    i3 = _write_intent(tmp_path, "0903-done", ["src/c.py"])
+def test_queued_intents_record_hold_reasons_and_ignore_closed_issues(
+    tmp_path: Path, issue_states: dict[str, str]
+) -> None:
+    _write_issue(issue_states, "0901")
+    _write_issue(issue_states, "0902")
+    _write_issue(issue_states, "0903", "closed")
+    i2 = _write_intent(tmp_path, "holon-agentic-coder-902-blocked", ["src/b.py"])
+    i3 = _write_intent(tmp_path, "holon-agentic-coder-903-done", ["src/c.py"])
     queue = tmp_path / "todo" / "slot-queue.json"
     queue.write_text(
         json.dumps(
             [
-                {"bean": "0902", "intent_path": i2, "blocked_by": ["0901"]},
-                {"bean": "0903", "intent_path": i3},
+                {"issue": _ref("0902"), "intent_path": i2, "blocked_by": [_ref("0901")]},
+                {"issue": _ref("0903"), "intent_path": i3},
             ]
         )
     )
     waiting, held = check_slot_utilisation.collect_waiting_intents(tmp_path, set(), queue_path=queue)
     assert waiting == (i2,)
-    assert held == {i2: "blocked_by:0901"}
+    assert held == {i2: f"blocked_by:{_ref('0901')}"}
 
 
 def test_measure_idle_slot_hours_from_flow_logs(tmp_path: Path) -> None:

@@ -22,7 +22,7 @@ its stages:
 | 2   | Plan           | `holon plan <intent_branch>`                                                                  | `I-.../P-{ts}-{agent}-{model}/_` + `plans/P-*.md` + `plans.jsonl`                  |
 | 3   | Execute        | `holon execute <plan_branch>`                                                                 | `I-.../P-.../E-{ts}-{agent}-{model}/_` + `holon-knowledge/ledger/executions.jsonl` |
 | 4   | PR review loop | `holon review <execution_branch>` (+ `pr-review-loop` ensemble/resolver when fixing findings) | Consensus approval posted to the PR + `executions.jsonl` (`ACT-REV`/`ACT-POST`)    |
-| 5   | Calibration    | `holon calibrate <execution_branch>` (Bean 0038)                                              | `/calibrated` branch + `plans/P-*_calibration.md` (also included in PR diff)       |
+| 5   | Calibration    | `holon calibrate <execution_branch>` (holon-agentic-coder#923)                                | `/calibrated` branch + `plans/P-*_calibration.md` (also included in PR diff)       |
 
 **Ordering of the merge boundary**: stage 5 (Calibration) is a **pre-merge** stage, matching `STAGE_ORDER` in
 `sandbox_executor/flow.py` (intent -> plan -> execute -> review -> calibrate). Run the review loop to consensus
@@ -77,11 +77,11 @@ stepping down model tiers, always resume through `holon flow <intent.json> --fro
     and ask the maintainer before switching `--agent` between `claude-agent` and `antigravity-agent`. Never switch on
     your own; report the exhausted ladder and wait for the go-ahead.
 - The only permitted exception is an explicit, unambiguous user instruction to make a specific edit outside the flow,
-  and that exception must be named in the commit message and in the bean summary.
+  and that exception must be named in the commit message and in the issue summary.
 
 ## Flow principles (maintainer, 2026-11-24)
 
-These rules are partly implemented in the engine; the rest is tracked in the harness beans.
+These rules are partly implemented in the engine; the rest is tracked in the harness issues.
 
 - **Fail early** (hard rule): "failures should be recognised as soon as possible and actions should be taken as soon as
   possible. this is a hard rule. fail early". A failure is acted on the moment it can be known, in every stage; nothing
@@ -98,12 +98,12 @@ These rules are partly implemented in the engine; the rest is tracked in the har
   all.
 
 **Harness exception & operational branches (control plane only).** The `holon-agentic-coder-ref-metadata` control plane
-itself (`.beans/`, `.agents/`, `AGENTS.md`) is the coordination harness rather than a flow-managed target repository.
-Those harness files stay directly editable. Furthermore, **harness branches (such as `docs/harness-YYYYMMDD` or task
-tracking branches) exist for day-to-day operations and do not need to be merged into `main` frequently**. They serve as
-the continuous operational record and living logbook of work done across sessions (tracking bean states, updating triage
-matrices, refining agent guidelines, and logging task history). Agents must not feel pressured to raise PRs or request
-merges for regular harness updates; merging harness branches into `main` is an infrequent maintainer checkpoint.
+itself (`.agents/`, `AGENTS.md`) is the coordination harness rather than a flow-managed target repository. Those harness
+files stay directly editable. Furthermore, **harness branches (such as `docs/harness-YYYYMMDD` or task tracking
+branches) exist for day-to-day operations and do not need to be merged into `main` frequently**. They serve as the
+continuous operational record and living logbook of work done across sessions (tracking issue states, refining agent
+guidelines, and logging task history). Agents must not feel pressured to raise PRs or request merges for regular harness
+updates; merging harness branches into `main` is an infrequent maintainer checkpoint.
 
 ---
 
@@ -123,10 +123,10 @@ Maintainer rules that every session follows when writing or running a flow:
 - **Intent `scope` lists files, never directories** (maintainer, 2026-11-20): name each source and test file, plus new
   files by name or their exact parent package file. A directory becomes planner touch-set globs, and Stage 3 admission
   then refuses every unrelated concurrent flow. `run_holon_flow.py` refuses an intent whose scope has such an entry.
-- **Intent text names no harness paths, bean ids or review ids** (maintainer, 2026-10-29), not even in a "never
+- **Intent text names no harness paths, issue refs or review ids** (maintainer, 2026-10-29), not even in a "never
   reference X" constraint: `holon intent` copies it verbatim into the target's append-only `intents.jsonl`. Say
-  "harness-specific directories and task-tracker ids". Grep the JSON for `.beans`, `todo/`, `.agents` and bean ids
-  before launching.
+  "harness-specific directories and task-tracker ids". Grep the JSON for `todo/`, `.agents` and issue refs before
+  launching.
 - **Slugs are descriptive and at most 32 characters** (maintainer, 2026-11-20; see the ref-length rule in
   [rules.md](rules.md)).
 - **Never stop a running flow on your own judgment** (maintainer, 2026-10-28), even when the plan splits into
@@ -139,9 +139,9 @@ Maintainer rules that every session follows when writing or running a flow:
   to look. Separate confirmed from suspected.
 - **Halted PRs revert to draft with a takeover comment** (maintainer, 2026-12-07): whenever a flow halts with an open
   PR, immediately revert it to draft (`gh pr ready --undo <pr>`) and post a comment stating it is on hold, referencing
-  the superseding PR once opened (tracked for engine automation in bean `0795`). Once such a PR is ready to merge
-  (approved, calibrated, CI green, MERGEABLE/CLEAN, not draft), whoever reports it ready also posts a "Ready to merge"
-  comment naming the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold comment for
+  the superseding PR once opened (tracked for engine automation in `holon-agentic-coder#1337`). Once such a PR is ready
+  to merge (approved, calibrated, CI green, MERGEABLE/CLEAN, not draft), whoever reports it ready also posts a "Ready to
+  merge" comment naming the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold comment for
   history (maintainer, 2026-12-09).
 - **Auto-continue on resourcing failures & clear stale holds on resume** (maintainer, 2026-12-08): when tests or CI fail
   during a flow, inspect the root cause instead of halting — resource/capacity/queue limits (`PENDING_CI`, pre-step

@@ -141,12 +141,12 @@ uv run python .agents/skills/holon_flow/scripts/notify_ntfy.py \
 - Never rewrite, squash, rebase or force-push a flow-driven branch.
 - Never edit, stage or reset anything in a `main` worktree.
 - Never create a ledger other than `intents.jsonl`, `plans.jsonl` and `executions.jsonl`.
-- Never name harness paths or bean ids in anything written into a target repository.
+- Never name harness paths or issue refs in anything written into a target repository.
 - Report outcomes faithfully: if a file was escalated or a check failed, say so.
 
 ---
 
-## After the merge: no re-review for a mechanical merge (maintainer, 2026-11-23; Bean 0372)
+## After the merge: no re-review for a mechanical merge (maintainer, 2026-11-23; holon-agentic-coder#1143)
 
 When every conflict was a ledger/KB file under `holon-knowledge/` resolved mechanically and the PR's own diff
 (merge-base with the target to head, excluding `holon-knowledge/**` and calibration reports) is unchanged by the merge,

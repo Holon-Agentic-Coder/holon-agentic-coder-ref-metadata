@@ -31,7 +31,7 @@ CATEGORIES = {
     "wall-clock",
     "git-safety",
 }
-# why: bean 0606; row 38 reuses CF-0028, committed before the duplicate-id check
+# why: holon-agentic-coder-ref-metadata#235; row 38 reuses CF-0028, committed before the duplicate-id check
 # why: existed, and the append-only ledger cannot be renumbered
 KNOWN_LEGACY_DUPLICATES = {(38, "CF-0028")}
 

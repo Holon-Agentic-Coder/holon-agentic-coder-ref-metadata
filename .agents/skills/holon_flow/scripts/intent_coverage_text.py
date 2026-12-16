@@ -6,9 +6,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import TypeGuard
 
+import issue_ref
+
 HARNESS_ROOT = Path(__file__).resolve().parents[4]
 RESERVED_COVERAGE_KEYS = frozenset({"excluded", "full_suite", "scores", "ledger", "pr", "merged_pr", "intent"})
-BEAN_SECTIONS = ("acceptance", "check", "common acceptance", "gaps to close", "next step", "done when")
+ACCEPTANCE_SECTIONS = ("acceptance", "check", "common acceptance", "gaps to close", "next step", "done when")
 SECTION_LIST = "Acceptance, Check, Common acceptance, Gaps to close, Next step or Done when"
 INTENT_ACCEPTANCE_FIELDS = ("acceptance_criteria", "acceptance")
 MATCH_THRESHOLD = 0.6
@@ -63,13 +65,12 @@ TABLE_SEPARATOR = re.compile(r"^\s*\|?\s*:?-{2,}")
 SECTION_HEADING = re.compile(r"^(#{2,4})\s+(.*?)\s*$")
 
 
-def bean_file(bean_id: str, root: Path = HARNESS_ROOT) -> Path | None:
-    matches = sorted((root / ".beans").glob(f"*-{bean_id}--*.md"))
-    return matches[0] if matches else None
+def issue_acceptance_markdown(issue: str) -> str | None:
+    return issue_ref.gh_issue_body(issue)
 
 
 def is_section_heading(heading: str) -> bool:
-    return heading.strip().lower().startswith(BEAN_SECTIONS)
+    return heading.strip().lower().startswith(ACCEPTANCE_SECTIONS)
 
 
 def has_acceptance_section(markdown: str) -> bool:
@@ -110,7 +111,7 @@ def _collect_section_line(line: str, items: list[str]) -> None:
         items[-1] = f"{items[-1]} {line.strip()}"
 
 
-def bean_items(markdown: str) -> list[str]:
+def acceptance_items(markdown: str) -> list[str]:
     items: list[str] = []
     section_level: int | None = None
     for line in markdown.splitlines():
@@ -145,19 +146,19 @@ def tokens(text: str) -> set[str]:
     return {stem(word) for word in words if word not in STOPWORDS and len(word) > 1}
 
 
-def code_spans_present(bean_item: str, intent_item: str) -> bool:
-    return all(span.lower() in intent_item.lower() for span in re.findall(r"`([^`]+)`", bean_item))
+def code_spans_present(acceptance_item: str, intent_item: str) -> bool:
+    return all(span.lower() in intent_item.lower() for span in re.findall(r"`([^`]+)`", acceptance_item))
 
 
-def similarity(bean_item: str, intent_item: str) -> float:
-    wanted = tokens(bean_item)
+def similarity(acceptance_item: str, intent_item: str) -> float:
+    wanted = tokens(acceptance_item)
     if not wanted:
         return 1.0
     return len(wanted & tokens(intent_item)) / len(wanted)
 
 
-def explicit_match_score(bean_item: str, intent_item: str) -> float | None:
-    wanted = tokens(bean_item)
+def explicit_match_score(acceptance_item: str, intent_item: str) -> float | None:
+    wanted = tokens(acceptance_item)
     if not wanted:
         return 1.0
     shared = wanted & tokens(intent_item)
@@ -196,20 +197,21 @@ def full_suite_problems(record: Mapping[str, object]) -> list[str]:
     return problems
 
 
-def coverage_file_pattern(bean_id: str) -> re.Pattern[str]:
-    return re.compile(rf"^intent-coverage-{re.escape(bean_id)}(?![0-9])")
+def coverage_file_pattern(issue: str) -> re.Pattern[str]:
+    return re.compile(rf"^intent-coverage-{re.escape(issue_ref.issue_key(issue))}(?![0-9])")
 
 
-def all_coverage_paths(bean_id: str, root: Path) -> list[Path]:
+def all_coverage_paths(issue: str, root: Path) -> list[Path]:
     todo = root / "todo"
     if not todo.is_dir():
         return []
-    pattern = coverage_file_pattern(bean_id)
-    return sorted(path for path in todo.glob(f"intent-coverage-{bean_id}*.json") if pattern.match(path.name))
+    pattern = coverage_file_pattern(issue)
+    key = issue_ref.issue_key(issue)
+    return sorted(path for path in todo.glob(f"intent-coverage-{key}*.json") if pattern.match(path.name))
 
 
-def has_coverage_files(bean_id: str, root: Path) -> bool:
-    return bool(all_coverage_paths(bean_id, root))
+def has_coverage_files(issue: str, root: Path) -> bool:
+    return bool(all_coverage_paths(issue, root))
 
 
 def read_json_dict(path: Path) -> dict[str, object]:
@@ -222,28 +224,29 @@ def read_json_dict(path: Path) -> dict[str, object]:
     return data if isinstance(data, dict) else {}
 
 
-def coverage_path(bean_id: str, root: Path = HARNESS_ROOT, slug: str = "") -> Path:
+def coverage_path(issue: str, root: Path = HARNESS_ROOT, slug: str = "") -> Path:
     todo = root / "todo"
-    per_slug = todo / f"intent-coverage-{bean_id}-{slug}.json"
+    per_slug = todo / f"intent-coverage-{issue_ref.issue_key(issue)}-{slug}.json"
     if slug and per_slug.is_file():
         return per_slug
-    return todo / f"intent-coverage-{bean_id}.json"
+    return todo / f"intent-coverage-{issue_ref.issue_key(issue)}.json"
 
 
-def target_coverage_path(bean_id: str, root: Path = HARNESS_ROOT, slug: str = "") -> Path:
+def target_coverage_path(issue: str, root: Path = HARNESS_ROOT, slug: str = "") -> Path:
     todo = root / "todo"
-    return todo / (f"intent-coverage-{bean_id}-{slug}.json" if slug else f"intent-coverage-{bean_id}.json")
+    stem_name = f"intent-coverage-{issue_ref.issue_key(issue)}"
+    return todo / (f"{stem_name}-{slug}.json" if slug else f"{stem_name}.json")
 
 
-def coverage_file(bean_id: str, root: Path = HARNESS_ROOT, slug: str = "") -> dict[str, object]:
-    path = coverage_path(bean_id, root, slug)
+def coverage_file(issue: str, root: Path = HARNESS_ROOT, slug: str = "") -> dict[str, object]:
+    path = coverage_path(issue, root, slug)
     if not path.is_file():
         return {}
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def explicit_mapping(bean_id: str, root: Path = HARNESS_ROOT, slug: str = "") -> dict[str, str]:
-    data = coverage_file(bean_id, root, slug)
+def explicit_mapping(issue: str, root: Path = HARNESS_ROOT, slug: str = "") -> dict[str, str]:
+    data = coverage_file(issue, root, slug)
     return {
         str(key): str(value)
         for key, value in data.items()
@@ -251,20 +254,20 @@ def explicit_mapping(bean_id: str, root: Path = HARNESS_ROOT, slug: str = "") ->
     }
 
 
-def exclusions(bean_id: str, root: Path = HARNESS_ROOT, slug: str = "") -> dict[str, dict[str, object]]:
-    raw = coverage_file(bean_id, root, slug).get("excluded")
+def exclusions(issue: str, root: Path = HARNESS_ROOT, slug: str = "") -> dict[str, dict[str, object]]:
+    raw = coverage_file(issue, root, slug).get("excluded")
     if not isinstance(raw, dict):
         return {}
     return {str(item): entry for item, entry in raw.items() if isinstance(entry, dict)}
 
 
-def full_suite_refusal(intent: Mapping[str, object], bean_id: str, root: Path = HARNESS_ROOT) -> str | None:
+def full_suite_refusal(intent: Mapping[str, object], issue: str, root: Path = HARNESS_ROOT) -> str | None:
     slug = str(intent.get("slug") or "")
-    coverage_name = f"todo/{coverage_path(bean_id, root, slug).name}"
-    record = coverage_file(bean_id, root, slug).get(FULL_SUITE_KEY)
+    coverage_name = f"todo/{coverage_path(issue, root, slug).name}"
+    record = coverage_file(issue, root, slug).get(FULL_SUITE_KEY)
     if not isinstance(record, dict):
         return (
-            f"Bean {bean_id}: {coverage_name} records no full-suite result for the intent's prototype; a pending "
+            f"Issue {issue}: {coverage_name} records no full-suite result for the intent's prototype; a pending "
             "suite means wait. The drafter runs the target's full suite on the prototype and records "
             f"{FULL_SUITE_SHAPE}."
         )
@@ -272,6 +275,6 @@ def full_suite_refusal(intent: Mapping[str, object], bean_id: str, root: Path = 
     if not problems:
         return None
     return (
-        f"Bean {bean_id}: the full-suite result in {coverage_name} is not a pass ({'; '.join(problems)}); launch only "
+        f"Issue {issue}: the full-suite result in {coverage_name} is not a pass ({'; '.join(problems)}); launch only "
         "on a passing full suite."
     )

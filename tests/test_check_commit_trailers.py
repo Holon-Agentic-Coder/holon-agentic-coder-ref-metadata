@@ -18,7 +18,7 @@ ATTRIBUTION_MESSAGES = [
 
 CLEAN_MESSAGES = [
     "feat: x",
-    "docs(beans): bean 0567 no co-author trailer hook",
+    "docs(issues): no co-author trailer hook",
     "fix: reject Co-Authored-By trailers in commit messages",
     "feat: x\n\nSigned-off-by: Someone <someone@example.com>",
     "feat: x\n\n# Co-Authored-By: comment line git strips",

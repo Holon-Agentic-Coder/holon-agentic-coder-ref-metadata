@@ -10,6 +10,7 @@ import check_flow_states
 import post_merge_next
 import pytest
 import run_holon_flow as rhf
+from fake_project_gh import FakeProjectGh
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -129,61 +130,28 @@ def test_0654_check_flow_states_fails_when_pr_number_null_and_open_pr_exists(
     assert "FLOW STATES OK" in capsys.readouterr().out
 
 
-def test_0654_post_merge_next_never_recommends_merged_pr_despite_stale_bean_note(tmp_path: Path) -> None:
-    beans_dir = tmp_path / ".beans"
-    beans_dir.mkdir()
-    (beans_dir / "proj-0650--stale-parked.md").write_text(
-        "---\n"
-        "# proj-0650\n"
-        'title: "Wire log rotation"\n'
-        "status: in-progress\n"
-        "priority: high\n"
-        "created_at: 2026-12-01T00:00:00Z\n"
-        "updated_at: 2026-12-01T01:00:00Z\n"
-        "---\n\n"
-        "## Notes\n\n"
-        "- parked 2026-12-01 on flow-coherence-wire-log-rotation (PR #101)\n"
-    )
-    (beans_dir / "proj-0651--unblocked-parked.md").write_text(
-        "---\n"
-        "# proj-0651\n"
-        'title: "Resume me"\n'
-        "status: in-progress\n"
-        "priority: high\n"
-        "created_at: 2026-12-01T00:00:00Z\n"
-        "updated_at: 2026-12-01T01:00:00Z\n"
-        "---\n\n"
-        "## Notes\n\n"
-        "- parked 2026-12-01\n"
-    )
-    (beans_dir / "proj-0652--running-container.md").write_text(
-        "---\n"
-        "# proj-0652\n"
-        'title: "Already running"\n'
-        "status: todo\n"
-        "priority: critical\n"
-        "created_at: 2026-12-01T00:00:00Z\n"
-        "updated_at: 2026-12-01T01:00:00Z\n"
-        "---\n"
-    )
-    (beans_dir / "proj-0653--ready-todo.md").write_text(
-        "---\n"
-        "# proj-0653\n"
-        'title: "Ready todo"\n'
-        "status: todo\n"
-        "priority: medium\n"
-        "created_at: 2026-12-01T00:00:00Z\n"
-        "updated_at: 2026-12-01T01:00:00Z\n"
-        "---\n"
-    )
+def _card(number: int, title: str, status: str, priority: str, *, repo: str = "holon-coherence", **extra: Any) -> dict:
+    fields = [{"name": status, "field": {"name": "Status"}}, {"name": priority, "field": {"name": "Priority"}}]
+    return {
+        "id": f"ITEM_{number}",
+        "number": number,
+        "title": title,
+        "body": "",
+        "state": "OPEN",
+        "repo": f"Holon-Agentic-Coder/{repo}",
+        "fieldValues": {"nodes": fields},
+        **extra,
+    }
 
+
+def test_post_merge_next_never_recommends_merged_pr_despite_a_stale_card(tmp_path: Path) -> None:
     todo = tmp_path / "todo"
     todo.mkdir()
-    (todo / "intent-0650-coherence-wire-log-rotation.json").write_text(
-        json.dumps({"slug": "coherence-wire-log-rotation"})
+    (todo / "intent-650-coherence-wire-log-rotation.json").write_text(
+        json.dumps({"slug": "coherence-wire-log-rotation", "issue_number": 650})
     )
-    (todo / "intent-0651-resume-me.json").write_text(json.dumps({"slug": "resume-me"}))
-    (todo / "intent-0652-active-slug.json").write_text(json.dumps({"slug": "active-slug"}))
+    (todo / "intent-651-resume-me.json").write_text(json.dumps({"slug": "resume-me", "issue_number": 651}))
+    (todo / "intent-652-active-slug.json").write_text(json.dumps({"slug": "active-slug", "issue_number": 652}))
 
     for slug, blocked_by in [
         ("coherence-wire-log-rotation", []),
@@ -193,12 +161,21 @@ def test_0654_post_merge_next_never_recommends_merged_pr_despite_stale_bean_note
         cp.parent.mkdir(parents=True)
         cp.write_text(json.dumps({"intent_slug": slug, "admission": {"state": "blocked", "blocked_by": blocked_by}}))
 
+    cards = [
+        _card(650, "Wire log rotation", "In progress", "P1"),
+        _card(651, "Resume me", "In progress", "P1"),
+        _card(652, "Already running", "Ready", "P0"),
+        _card(653, "Ready todo", "Ready", "P2"),
+        _card(654, "Blocked by an unfinished card", "Ready", "P0", blocked_by=[653]),
+        _card(655, "In review elsewhere", "In review", "P0"),
+    ]
     merged = {
         "Holon-Agentic-Coder/holon-coherence": [
             {
                 "number": 101,
                 "headRefName": "I-1796000000-coherence-wire-log-rotation/P-1-X/E-1-X/_",
                 "title": "Wire log rotation",
+                "body": "Closes #650",
                 "url": "https://github.com/Holon-Agentic-Coder/holon-coherence/pull/101",
                 "mergedAt": "2026-12-01T03:00:00Z",
             }
@@ -210,14 +187,43 @@ def test_0654_post_merge_next_never_recommends_merged_pr_despite_stale_bean_note
         tmp_path,
         pr_fetcher=lambda repo, state: merged[repo] if state == "merged" else [],
         container_lister=lambda: ["holon-executor-active-slug"],
+        card_fetcher=lambda: cards,
     )
-    recommended_ids = [rec["bean_id"] for rec in report["recommendations"]]
-    assert "0650" not in recommended_ids
-    assert "0652" not in recommended_ids
-    assert recommended_ids == ["0651", "0653"]
-    assert [row["bean_id"] for row in report["skipped_merged"]] == ["0650"]
+    recommended = [rec["issue"] for rec in report["recommendations"]]
+    assert recommended == ["holon-coherence#651", "holon-coherence#653"]
+    assert [row["issue"] for row in report["skipped_merged"]] == ["holon-coherence#650"]
+    assert [row["issue"] for row in report["running"]] == ["holon-coherence#652"]
     assert all(rec["evidence"] for rec in report["recommendations"])
     formatted = post_merge_next.format_recommendations(report)
-    assert "RESUME bean 0651" in formatted and "evidence:" in formatted
-    assert "NEXT bean 0653" in formatted
-    assert "SKIPPED (merged) bean 0650" in formatted
+    assert "RESUME issue holon-coherence#651" in formatted and "evidence:" in formatted
+    assert "NEXT issue holon-coherence#653" in formatted
+    assert "SKIPPED (merged) issue holon-coherence#650" in formatted
+
+
+def test_post_merge_next_finish_closes_a_delivered_issue_and_moves_its_card_to_done(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    gh = FakeProjectGh()
+    item = gh.add_issue("holon-coherence", 70, body="## Acceptance\n\n- [x] Done\n")
+    pull = {
+        "number": 9,
+        "mergedAt": "2026-12-01T03:00:00Z",
+        "mergeCommit": {"oid": "abcdef123456"},
+        "headRefName": "I-1-x/_",
+        "title": "x",
+        "url": "u",
+        "body": "",
+        "state": "MERGED",
+    }
+
+    def routed(args: Any) -> str:
+        return json.dumps(pull) if list(args)[:2] == ["pr", "view"] else gh(args)
+
+    assert post_merge_next.main(["--finish", "holon-coherence#70", "--pr", "9"], gh=routed) == 0
+    assert "issue holon-coherence#70: closed" in capsys.readouterr().out
+    assert gh.closed == [70]
+    assert gh.field_values[item]["Status"] == "Done"
+    assert {(item, "Host"), (item, "Lease Until")} <= set(gh.cleared)
+    pull["state"] = "OPEN"
+    with pytest.raises(RuntimeError, match="not merged"):
+        post_merge_next.main(["--finish", "holon-coherence#70", "--pr", "9"], gh=routed)

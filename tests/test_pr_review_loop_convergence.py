@@ -31,14 +31,14 @@ class TestPrReviewLoopConvergenceAndDelegation:
     def test_pr_review_loop_defines_principle_12_convergence_rules(self) -> None:
         text = PR_REVIEW_LOOP_SKILL.read_text(encoding="utf-8")
 
-        assert "12. **Convergence Rules (Bean 0170)**:" in text
+        assert "12. **Convergence Rules (holon-agentic-coder#1001)**:" in text
         assert "Increment-scoped review after the first full ensemble." in text
         assert "Bounded mutation work." in text
         assert "Scope freeze." in text
         assert "Single source for behaviour docs." in text
         assert "Convergence report." in text
         assert "voted_head" in text
-        assert "deferral_bean" in text
+        assert "deferral_issue" in text
         assert "mutation_sweeps" in text
         assert "<repo>_pr<N>_convergence_report.md" in text
 

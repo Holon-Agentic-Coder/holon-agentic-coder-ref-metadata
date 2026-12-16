@@ -133,7 +133,7 @@ def _render_slow_improvement_flags(repos: list[dict[str, Any]]) -> list[str]:
     for repo in repos:
         slow = repo["agent_loop"].get("slow_improvement_flags") or {}
         for item in slow.get("flags") or []:
-            tag = f"bean:{item['bean']}" if item.get("kind") == "bean" else f"metric:{item.get('metric')}"
+            tag = f"issue:{item['issue']}" if item.get("kind") == "issue" else f"metric:{item.get('metric')}"
             entries.append(f"- `{repo['name']}` `{tag}`: {item.get('reason')}")
     if not entries:
         return []

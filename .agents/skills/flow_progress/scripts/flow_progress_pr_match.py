@@ -19,7 +19,7 @@ def _match_pr_by_issue(issue_nums: list[str], scoped: list[PullRequestInfo]) -> 
     for inum in issue_nums:
         esc = re.escape(inum)
         num_re = re.compile(rf"(?<!\d){esc}(?!\d)")
-        title_re = re.compile(rf"(?:#|issue\s+#?|bean\s+){esc}(?!\d)", re.IGNORECASE)
+        title_re = re.compile(rf"(?:#|issue\s+#?){esc}(?!\d)", re.IGNORECASE)
         for pr in scoped:
             if num_re.search(pr.head_ref_name) or title_re.search(pr.title):
                 return pr

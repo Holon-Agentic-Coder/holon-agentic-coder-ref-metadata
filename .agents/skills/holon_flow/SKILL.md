@@ -3,8 +3,8 @@ name: holon-flow
 description:
   Automates executing the full 5-stage Holon flow (intent -> plan -> execute -> review -> calibrate) inside an
   autonomous background subagent with automatic model fallback, checkpoint resumption, PR verification, and calibration
-  inclusion. Activate this skill whenever the user asks to run holon flow, execute a GitHub issue (or legacy bean)
-  through the flow, run a flow in the background, or invoke `/holon-flow`.
+  inclusion. Activate this skill whenever the user asks to run holon flow, execute a GitHub issue through the flow, run
+  a flow in the background, or invoke `/holon-flow`.
 ---
 
 # Autonomous Holon Flow Driver Skill (`holon-flow`)
@@ -43,16 +43,17 @@ multi-hour containerised lifecycle, **the flow is executed inside a dedicated ba
 3. **Canonical `holon flow` Runner**: Changes to target codebases MUST always be executed using the unified
    `holon flow <intent.json>` runner directly (or with `--from-stage` / `--checkpoint` when resuming). Never use ad-hoc
    wrapper scripts (such as `holon-stage.sh`) and never run disconnected manual stage commands.
-4. **Canonical `--target-worktree` Flag**: Following Bean 0249, the CLI accepts strictly `--target-worktree <path>`
-   (defaulting to `apps/holon-agentic-coder/main` or `apps/holon-coherence/main`). Naming the `main` worktree is valid
-   and selects the repository and base branch, but **the flow never runs in the `main` worktree**: stages 4 and 5 check
-   out the execution branch and commit calibration and ledger rows in the target worktree, and `main` must stay on
-   `main`, identical to `origin/main`. The flow runs in a dedicated `flow-<slug>` worktree cut from `origin/main`.
-   `scripts/run_holon_flow.py` creates it (`git worktree add --no-track -b flow-<slug> ../flow-<slug> origin/main`) and
-   passes it as `--target-worktree`; when invoking `holon flow` directly, do the same. Remove the worktree after the PR
-   merges. Legacy `--repo-dir` is completely removed and must never be passed. The wrapper prints the resolved target
-   repository at launch and refuses before Stage 1 when none of the intent's existing scope files (entries not marked
-   `(new)`) is present there; pass `--target-worktree apps/holon-coherence/main` for a Coherence intent.
+4. **Canonical `--target-worktree` Flag**: Following holon-agentic-coder#1062, the CLI accepts strictly
+   `--target-worktree <path>` (defaulting to `apps/holon-agentic-coder/main` or `apps/holon-coherence/main`). Naming the
+   `main` worktree is valid and selects the repository and base branch, but **the flow never runs in the `main`
+   worktree**: stages 4 and 5 check out the execution branch and commit calibration and ledger rows in the target
+   worktree, and `main` must stay on `main`, identical to `origin/main`. The flow runs in a dedicated `flow-<slug>`
+   worktree cut from `origin/main`. `scripts/run_holon_flow.py` creates it
+   (`git worktree add --no-track -b flow-<slug> ../flow-<slug> origin/main`) and passes it as `--target-worktree`; when
+   invoking `holon flow` directly, do the same. Remove the worktree after the PR merges. Legacy `--repo-dir` is
+   completely removed and must never be passed. The wrapper prints the resolved target repository at launch and refuses
+   before Stage 1 when none of the intent's existing scope files (entries not marked `(new)`) is present there; pass
+   `--target-worktree apps/holon-coherence/main` for a Coherence intent.
 5. **Wait Out a Named Reset, Then the Fallback Ladder (maintainer rule, 2026-11-11)**: If any stage or subagent
    encounters model credit exhaustion, session limits, rate limits, or HTTP 429 errors (`You've hit your session limit`,
    `insufficient_quota`, `RESOURCE_EXHAUSTED`), **do not stop or block**:
@@ -83,9 +84,9 @@ multi-hour containerised lifecycle, **the flow is executed inside a dedicated ba
    ledger conflicts against `origin/main`, do not run test suites: keep main's ledger file exactly as on main, in main's
    order, append only the branch's own rows (ordered by `created_at` among themselves), never move or re-sort a row
    already on main, then commit and push.
-8. **Human-Only Merge Boundary (Bean 0034 / Rule 8)**: Agents MUST NEVER merge a PR that targets `main` (`gh pr merge`
-   is strictly forbidden). The subagent completes when Stage 5 calibration is included in the PR, confirms the PR is
-   clean and mergeable, and notifies the parent agent that the PR is ready for human merge.
+8. **Human-Only Merge Boundary (holon-agentic-coder-ref-metadata#130 / Rule 8)**: Agents MUST NEVER merge a PR that
+   targets `main` (`gh pr merge` is strictly forbidden). The subagent completes when Stage 5 calibration is included in
+   the PR, confirms the PR is clean and mergeable, and notifies the parent agent that the PR is ready for human merge.
 
 ---
 
@@ -100,8 +101,8 @@ Before executing any flow commands, evaluate the **Re-Entrancy Guard**:
   [Step 1: Validate Prerequisites & Parameters](#step-1-validate-prerequisites--parameters).
 - **Main Interactive Agent Delegation**: When the user (or parent session) requests running a flow (e.g.
   `/holon-flow <intent.json>`):
-  1. Parse the GitHub issue (`--issue <repo>#<N>` or legacy `--bean <NNNN>`), intent file path, target worktree, and
-     optional `--agent` and `--model`.
+  1. Parse the GitHub issue (`--issue <repo>#<N>`), intent file path, target worktree, and optional `--agent` and
+     `--model`.
   2. Immediately spawn a single background **Holon Flow Subagent** via `invoke_subagent` and return control to the user
      in the same turn:
 
@@ -131,20 +132,19 @@ Inside the background subagent, perform pre-flight verification:
    and the PR body. Give the intent a descriptive `slug` of up to 32 characters (lowercase, hyphen-separated); the
    wrapper and engine reject longer root slugs (`CF-0104`), and since the short branch names of PR #206 two levels of
    nested child intents with 32-character slugs fit GitHub's 255-character ref limit (see `.agents/rules.md`, "Git ref
-   names are limited to 255 characters"). Never write harness bean IDs (`bean NNNN`) or harness paths (`.beans/`,
-   `todo/`, `.agents/`) anywhere in the intent (`CF-0100`). When editing a `.py` file with `< 40` lines of headroom
-   against `holon-config/hygiene/module_budgets.json` (or `< 120` lines against `900` for `tests/`), declare a `(new)`
-   sibling helper module in `scope` (`CF-0101`, `CF-0150`). Before putting any numeric ratchet threshold in an intent
-   goal, compute and record the exact post-expansion baseline on `origin/main` in `assumptions` or `constraints`
-   (`CF-0102`).
+   names are limited to 255 characters"). Never write harness issue refs (`<repo>#<N>`) or harness paths (`todo/`,
+   `.agents/`) anywhere in the intent (`CF-0100`). When editing a `.py` file with `< 40` lines of headroom against
+   `holon-config/hygiene/module_budgets.json` (or `< 120` lines against `900` for `tests/`), declare a `(new)` sibling
+   helper module in `scope` (`CF-0101`, `CF-0150`). Before putting any numeric ratchet threshold in an intent goal,
+   compute and record the exact post-expansion baseline on `origin/main` in `assumptions` or `constraints` (`CF-0102`).
 4. **Verify Target Worktree**: Ensure `--target-worktree` is a dedicated `flow-<slug>` worktree (never the `main`
    worktree itself) that exists and is a clean git repository. Create it from `origin/main` first if it does not exist.
    **Never edit, copy, or rewrite `todo/intent-*.json` files** inside a `holon-flow` driver subagent (never create
    `todo/intent-modified-*` or `todo/intent-truncated-*` copies or alter `"slug"`), and **never add `intent-<id>-`
-   prefixes to `flow-<slug>` worktree names** (bean 0426).
-5. **Intent check (bean 0508, PR #348)**: with the target worktree at current `origin/main`, run
+   prefixes to `flow-<slug>` worktree names** (holon-agentic-coder-ref-metadata#194).
+5. **Intent check (holon-agentic-coder#1206, PR #348)**: with the target worktree at current `origin/main`, run
    `holon intent-check <intent_path> --target-worktree <target_worktree>`. Add each companion file it lists as missing
-   to the intent's scope (files only, never directories), or record in the bean why not. Proposed companions and
+   to the intent's scope (files only, never directories), or record in the issue why not. Proposed companions and
    warnings are advisory.
 6. **Determine Runner & Model**:
    - Default agent: `antigravity-agent` per the canonical default runner rule in
@@ -169,20 +169,12 @@ holon flow <intent_path> \
   --model <model>
 ```
 
-Or using the automated companion orchestrator (GitHub Issue + Project #2 workflow, with `--bean <NNNN>` retained as
-legacy fallback until `.beans/` is retired in `#337`):
+Or using the automated companion orchestrator (GitHub Issue + Project #2 workflow):
 
 ```bash
 # Target GitHub Issues + Project #2 workflow (`Ready -> In progress -> In review`):
 uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> \
-  --issue <owner/repo>#<N> \
-  --target-worktree <target_worktree> \
-  --agent <agent> \
-  --model <model>
-
-# Legacy bean fallback (while .beans/ cutover in #337 is in progress):
-uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> \
-  --bean <NNNN> \
+  --issue <repo>#<N> \
   --target-worktree <target_worktree> \
   --agent <agent> \
   --model <model>
@@ -202,28 +194,27 @@ uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> 
 
 Build the driver's launch or resume brief with `uv run python .agents/scripts/make_brief.py launch|resume` (see
 [coordination.md](../../coordination.md)); it lists the checks below so a brief never repeats them as preconditions. On
-a fresh launch, verify coverage of every acceptance checkbox from the linked GitHub issue (or pass `--bean <NNNN>` on
-the legacy fallback). `scripts/intent_coverage.py` extracts Acceptance, Check, Common acceptance, Gaps to close, Next
-step and Done when items (headings match case-insensitively by prefix at any level from `##` to `####`, so
-`### Acceptance Criteria` counts, and a section ends at the next heading of the same or higher level) and requires each
-to be covered by an intent `acceptance_criteria` item (normalised fuzzy match, code spans verbatim), mapped in
-`todo/intent-coverage-<id>-<slug>.json` (or legacy `todo/intent-coverage-<NNNN>-<slug>.json`, so slices of one issue
-keep separate files) (`{issue_item: intent_item}` with match scores recorded in `"scores"` and per-item `"ledger"` rows
-via `intent_coverage.py --write`; the intent item must exist verbatim and share at least two content tokens at or above
-`EXPLICIT_MATCH_THRESHOLD` on multi-token items — a one-token match is refused), or explicitly excluded in the same
-file:
+a fresh launch, verify coverage of every acceptance checkbox from the linked GitHub issue (pass `--issue <repo>#<N>`).
+`scripts/intent_coverage.py` extracts Acceptance, Check, Common acceptance, Gaps to close, Next step and Done when items
+(headings match case-insensitively by prefix at any level from `##` to `####`, so `### Acceptance Criteria` counts, and
+a section ends at the next heading of the same or higher level) and requires each to be covered by an intent
+`acceptance_criteria` item (normalised fuzzy match, code spans verbatim), mapped in
+`todo/intent-coverage-<id>-<slug>.json` (so slices of one issue keep separate files) (`{issue_item: intent_item}` with
+match scores recorded in `"scores"` and per-item `"ledger"` rows via `intent_coverage.py --write`; the intent item must
+exist verbatim and share at least two content tokens at or above `EXPLICIT_MATCH_THRESHOLD` on multi-token items — a
+one-token match is refused), or explicitly excluded in the same file:
 `{"excluded": {issue_item: {"reason": "delivered by PR #N" | "out of scope: <why>", "pr": N, "intent": "todo/intent-..."}}}`.
 An exclusion must name an existing sibling intent file, a verified merged PR (`delivered by PR #N`), or (legacy)
 `out of scope: <why>`; a "delivered by PR #N" claim is checked merged via `gh` (skipped with a warning when offline), a
 named sibling intent must exist in `todo/`, and every exclusion is listed in the launch log. An intent covering fewer
 than half of the issue's acceptance items is refused unless every remaining sibling intent is queued in
 `todo/slot-queue.json`. Never map an already-delivered or out-of-scope item to an unrelated criterion; exclude it. An
-uncovered item exits 2 and lists it; fix the intent or the file, never bypass. On legacy bean launches,
-`intent_coverage.py` requires `--bean` on both launch and `--resume`, and `post-pr-merge` blocks closing the issue or
-bean until every acceptance item has a merged PR. Never write harness `.beans/` paths into any target-repo intent.
+uncovered item exits 2 and lists it; fix the intent or the file, never bypass. `intent_coverage.py` requires `--issue`
+on both launch and `--resume`, and `post-pr-merge` blocks closing the issue until every acceptance item has a merged PR.
+Never write harness paths into any target-repo intent.
 
 The same coverage file must record the drafter's full-suite run on the intent's prototype (ledger CF-0175):
-`{"full_suite": {"base_sha": "<origin/main sha>", "exit_code": 0, "passed": <count>, "failed": 0}}`. With `--bean`, a
+`{"full_suite": {"base_sha": "<origin/main sha>", "exit_code": 0, "passed": <count>, "failed": 0}}`. With `--issue`, a
 new launch whose file has no such record, a pending one, or a non-zero exit code or failure count is refused (exit 2,
 `intent_coverage.full_suite_refusal`); a pending full suite means wait, never launch. Run that prototype full suite
 under the shared suite slot:
@@ -380,38 +371,40 @@ Once the flow finishes:
 
 When Stage 3 admission refuses a plan because its touch set overlaps another flow in flight (or the flow otherwise waits
 on another flow's PR), the flow does not hold a slot. Never add `--allow-overlap`. Run the wrapper with
-`--no-wait-on-overlap` so it stops on the refusal, then park the flow: keep its worktree, branches and checkpoint, note
-on its bean `parked <date>: blocked by <PR/flow> on <files>; resume from checkpoint when <condition>`, stop only this
-flow's own processes, and end the subagent. Report the parked flow to the parent at once so the slot is reused. Resume
-only from the checkpoint (`--checkpoint`) once the blocker merges or releases the files; never relaunch without
-`--checkpoint`, which re-runs intent and plan and leaves duplicate `I-*` branches. Any other refusal (no touch set
-declared, discovery unavailable) also stops and is reported.
+`--no-wait-on-overlap` so it stops on the refusal, then park the flow: keep its worktree, branches and checkpoint,
+comment on its issue `parked <date>: blocked by <PR/flow> on <files>; resume from checkpoint when <condition>`, stop
+only this flow's own processes, and end the subagent. Report the parked flow to the parent at once so the slot is
+reused. Resume only from the checkpoint (`--checkpoint`) once the blocker merges or releases the files; never relaunch
+without `--checkpoint`, which re-runs intent and plan and leaves duplicate `I-*` branches. Any other refusal (no touch
+set declared, discovery unavailable) also stops and is reported.
 
 A re-cut that replaces a halted flow's still-open PR passes `--supersedes <PR>` to `run_holon_flow.py` (forwarded to
 `holon flow --supersedes`) so admission ignores only that PR's overlap; see the re-cut rule in
 [coordination.md](../../coordination.md). Immediately on halt, revert that halted PR to draft
 (`gh pr ready --undo <PR>`) and post an on-hold comment referencing the superseding PR once opened (maintainer,
-2026-12-07; engine automation tracked in bean `0795`). Once such a PR is ready to merge (approved, calibrated, CI green,
-MERGEABLE/CLEAN, not draft), whoever reports it ready also posts a "Ready to merge" comment naming the head SHA and
-stating it supersedes the earlier on-hold comment; keep the on-hold comment for history (maintainer, 2026-12-09).
+2026-12-07; engine automation tracked in `holon-agentic-coder#1337`). Once such a PR is ready to merge (approved,
+calibrated, CI green, MERGEABLE/CLEAN, not draft), whoever reports it ready also posts a "Ready to merge" comment naming
+the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold comment for history (maintainer,
+2026-12-09).
 
-Pre-flight (step `preflight:overlap`, bean 0775) refuses (exit 2, before any worktree is made) a new launch whose intent
-scope (or `touch_set`) shares a file with an open pull request in the target repository or with a local
-`apps/<repo>/flow-*` worktree (its latest plan branch Touch Set, else its diff against `origin/main`), naming the PR
-number or flow slug per file. Ledger, `plans/`, `executions/` and `holon-knowledge/` files are ignored; the flow's own
-slug and PRs, PRs passed with `--supersedes`, and flows whose PRs are all merged or closed are skipped. A `gh` failure
-fails closed. Resumes (`--checkpoint`, `--from-stage`) and an authorised `--allow-overlap` skip it. Run the same check
-by hand with `uv run python .agents/scripts/launch_readiness.py --repo apps/<repo> --intent <intent.json> --bean <NNNN>`
-(exit 1 on overlap or when the wrapper's coverage or full-suite check refuses, or when the prototype patch
+Pre-flight (step `preflight:overlap`, holon-agentic-coder-ref-metadata#270) refuses (exit 2, before any worktree is
+made) a new launch whose intent scope (or `touch_set`) shares a file with an open pull request in the target repository
+or with a local `apps/<repo>/flow-*` worktree (its latest plan branch Touch Set, else its diff against `origin/main`),
+naming the PR number or flow slug per file. Ledger, `plans/`, `executions/` and `holon-knowledge/` files are ignored;
+the flow's own slug and PRs, PRs passed with `--supersedes`, and flows whose PRs are all merged or closed are skipped. A
+`gh` failure fails closed. Resumes (`--checkpoint`, `--from-stage`) and an authorised `--allow-overlap` skip it. Run the
+same check by hand with
+`uv run python .agents/scripts/launch_readiness.py --repo apps/<repo> --intent <intent.json> --issue <repo>#<N>` (exit 1
+on overlap or when the wrapper's coverage or full-suite check refuses, or when the prototype patch
 `todo/prototype-<slug>.patch` reaches outside the scope, each line naming the check; 0 clear; 2 when `gh` fails). The
-prototype checks are described in [coordination.md](../../coordination.md) (bean 0884).
+prototype checks are described in [coordination.md](../../coordination.md) (holon-agentic-coder-ref-metadata#301).
 
 Pre-flight (step `preflight:base-ci`) refuses (exit 2, before any worktree is made) to launch or resume a flow,
 including `--checkpoint` and `--from-stage`, while the latest CI of the flow's base branch is red, naming the failing
 jobs; a base still pending after 1200 s (override: `HOLON_BASE_CI_PENDING_SECONDS`) is refused too, and CI it cannot
 read fails closed. The base is the intent's `target_branch` (a decomposed child's parent plan branch), else `main`; a
-`--target-worktree` alone does not change it. Only the repair flow starts on a red base: pass `--repairs-base <bean>`
-naming the open `critical` bean for the red base (`--main-red-fix` is a hidden deprecated alias kept for resumes of
+`--target-worktree` alone does not change it. Only the repair flow starts on a red base: pass `--repairs-base <issue>`
+naming the open `critical` issue for the red base (`--main-red-fix` is a hidden deprecated alias kept for resumes of
 flows launched before the rename). Park refused flows; resume them once the base is green.
 
 Pre-flight also runs `preflight:launch-cap` (refusing exit 2 when 8 live flows are already running, CF-0187) and

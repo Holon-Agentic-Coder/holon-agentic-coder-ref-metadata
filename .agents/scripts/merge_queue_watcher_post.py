@@ -3,27 +3,26 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import harness_bootstrap
-import check_beans
 import harness_root_guard
-import intent_coverage
 import post_merge_prune
-import stamp
+import project_cards
+from project_cards import GhRunner, IssueRef
 
 HARNESS_ROOT = harness_bootstrap.ROOT
 
 FLOW_HEAD_RE = re.compile(r"^I-\d+-(?P<slug>[^/]+)/")
 ATTEMPT_SUFFIX_RE = re.compile(r"-v\d+$")
-INTENT_FILE_RE = re.compile(r"^intent-(\d{4})-(.+)\.json$")
-UNTICKED_RE = re.compile(r"^(?:[-*]|\d+[.)])\s+\[\s\]\s+\S")
-TICKED_RE = re.compile(r"^(?:[-*]|\d+[.)])\s+\[[xX]\]\s+\S")
-BEAN_ID_FILE_RE = re.compile(r"-(\d{4})--")
-TITLE_BEAN_RE = re.compile(r"(?:\bbean\s+|#)(\d{4})(?!\d)", re.IGNORECASE)
-SLUG_BEAN_RE = re.compile(r"(?<!\d)(\d{4})(?!\d)")
+INTENT_FILE_RE = re.compile(r"^intent-(?:\d+-)?(?P<slug>.+)\.json$")
+CLOSING_REF_RE = re.compile(
+    r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:(?P<owner>[\w.-]+)/)?(?P<repo>[\w.-]+)?#(?P<number>\d+)",
+    re.IGNORECASE,
+)
+TITLE_REF_RE = re.compile(r"(?<![\w/])#(?P<number>\d+)(?!\d)")
 
 
 @dataclass(frozen=True)
@@ -34,19 +33,19 @@ class MergedPull:
     head_ref: str
     title: str = ""
     url: str = ""
+    body: str = ""
 
 
 @dataclass(frozen=True)
-class BeanUpdate:
-    bean_id: str
+class IssueUpdate:
+    issue: str
     action: str
-    path: Path
 
 
 @dataclass(frozen=True)
 class RepoApplyResult:
     repo: str
-    bean_updates: list[BeanUpdate]
+    issue_updates: list[IssueUpdate]
     pruned: bool
     prune_exit_code: int
     alerts: list[str] = field(default_factory=list)
@@ -63,130 +62,102 @@ def base_slug(slug: str) -> str:
     return ATTEMPT_SUFFIX_RE.sub("", slug)
 
 
-def _intent_matches_slug(intent_path: Path, file_slug: str, slug: str) -> bool:
-    target_base = base_slug(slug)
-    if file_slug == slug or base_slug(file_slug) == target_base:
-        return True
-    try:
-        payload = json.loads(intent_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return False
-    raw_slug = str(payload.get("slug") or "")
-    return bool(raw_slug) and (raw_slug == slug or base_slug(raw_slug) == target_base)
+def _repo_parts(repo: str) -> tuple[str, str]:
+    owner, _, name = repo.rpartition("/")
+    return owner or project_cards.DEFAULT_OWNER, name
 
 
-def _bean_ids_from_intents(root: Path, slug: str) -> list[str]:
+def _intent_issue_ref(payload: dict[str, object], repo: str) -> IssueRef | None:
+    number = payload.get("issue_number")
+    if isinstance(number, bool) or not isinstance(number, int):
+        return None
+    owner, name = _repo_parts(repo)
+    url = str(payload.get("issue_url") or "")
+    url_match = re.search(r"github\.com/([\w.-]+)/([\w.-]+)/issues/\d+", url)
+    if url_match:
+        owner, name = url_match.group(1), url_match.group(2)
+    return IssueRef(name, number, owner)
+
+
+def _issue_refs_from_intents(root: Path, slug: str, repo: str) -> list[IssueRef]:
     todo_dir = root / "todo"
     if not todo_dir.is_dir():
         return []
-    found: list[str] = []
-    for path in sorted(todo_dir.glob("intent-[0-9][0-9][0-9][0-9]-*.json")):
-        match = INTENT_FILE_RE.match(path.name)
-        if match and _intent_matches_slug(path, match.group(2), slug):
-            found.append(match.group(1))
+    target_base = base_slug(slug)
+    found: list[IssueRef] = []
+    for path in sorted(todo_dir.glob("intent-*.json")):
+        name_match = INTENT_FILE_RE.match(path.name)
+        if name_match is None or path.name.startswith("intent-coverage-"):
+            continue
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        slugs = {str(payload.get("slug") or ""), name_match.group("slug")} - {""}
+        if any(candidate == slug or base_slug(candidate) == target_base for candidate in slugs):
+            ref = _intent_issue_ref(payload, repo)
+            if ref is not None:
+                found.append(ref)
     return found
 
 
-def find_beans_for_pr(root: Path, pr: MergedPull) -> list[Path]:
-    beans_dir = root / ".beans"
-    if not beans_dir.is_dir():
-        return []
+def _issue_refs_from_text(text: str, repo: str, *, closing_only: bool) -> list[IssueRef]:
+    owner, name = _repo_parts(repo)
+    refs = [
+        IssueRef(m.group("repo") or name, int(m.group("number")), m.group("owner") or owner)
+        for m in CLOSING_REF_RE.finditer(text)
+    ]
+    if not closing_only:
+        refs.extend(IssueRef(name, int(m.group("number")), owner) for m in TITLE_REF_RE.finditer(text))
+    return refs
+
+
+def find_issues_for_pr(root: Path, pr: MergedPull, repo: str) -> list[IssueRef]:
     slug = flow_slug(pr.head_ref)
-    candidate_ids = _bean_ids_from_intents(root, slug) if slug else []
-    if not candidate_ids and slug:
-        candidate_ids = SLUG_BEAN_RE.findall(slug)
-    if not candidate_ids and pr.title:
-        candidate_ids = TITLE_BEAN_RE.findall(pr.title)
-    paths: list[Path] = []
-    seen: set[Path] = set()
-    for raw_id in candidate_ids:
-        matches = sorted(beans_dir.glob(f"*-{raw_id.zfill(4)}--*.md"))
-        for match in matches:
-            if match not in seen:
-                seen.add(match)
-                paths.append(match)
-    return paths
+    candidates = _issue_refs_from_intents(root, slug, repo) if slug else []
+    candidates += _issue_refs_from_text(f"{pr.title}\n{pr.body}", repo, closing_only=True)
+    if not candidates:
+        candidates = _issue_refs_from_text(pr.title, repo, closing_only=False)
+    return list(dict.fromkeys(candidates))
 
 
-def acceptance_checkbox_counts(text: str) -> tuple[int, int]:
-    unticked = 0
-    ticked = 0
-    for section in check_beans.sections(text):
-        if section["level"] != 2 or not check_beans.is_acceptance(section["title"]):
-            continue
-        for _, line in section["body"]:
-            if UNTICKED_RE.match(line):
-                unticked += 1
-            elif TICKED_RE.match(line):
-                ticked += 1
-    return unticked, ticked
-
-
-def set_resolution(path: Path, resolution_line: str) -> None:
-    text = path.read_text(encoding="utf-8")
-    entry = f"- {resolution_line}"
-    if entry in text:
-        return
-    lines = text.split("\n")
-    heading = next((i for i, line in enumerate(lines) if line.strip() == "## Resolution"), None)
-    if heading is None:
-        if lines and lines[-1].strip():
-            lines.append("")
-        lines.extend(["## Resolution", "", entry, ""])
-        path.write_text("\n".join(lines), encoding="utf-8")
-        return
-    insert_at = heading + 1
-    while insert_at < len(lines) and not lines[insert_at].startswith("## "):
-        insert_at += 1
-    while insert_at > heading + 1 and not lines[insert_at - 1].strip():
-        insert_at -= 1
-    block = [entry] if insert_at > heading + 1 else ["", entry]
-    lines[insert_at:insert_at] = block
-    path.write_text("\n".join(lines), encoding="utf-8")
-
-
-def update_bean_for_pr(
-    root: Path,
-    bean_path: Path,
+def update_issue_for_pr(
+    gh: GhRunner,
+    ref: IssueRef,
     pr: MergedPull,
-    stamp_fn: Callable[[], str] = stamp.current_stamp,
-) -> BeanUpdate:
-    refusal = harness_root_guard.real_workspace_refusal("merge_queue_watcher", "--root", root)
-    if refusal:
-        raise RuntimeError(refusal)
-    match = BEAN_ID_FILE_RE.search(bean_path.name)
-    bean_id = match.group(1) if match else bean_path.stem
-    text = bean_path.read_text(encoding="utf-8")
-    parsed = check_beans.parse_frontmatter(text)
-    status = parsed["fields"].get("status") if parsed else None
-    if status in ("completed", "scrapped"):
-        return BeanUpdate(bean_id, "already-closed", bean_path)
-    unticked, _ = acceptance_checkbox_counts(text)
-    ts = stamp_fn()
+    *,
+    ci_green: bool = True,
+    ci_status: str = "",
+) -> IssueUpdate:
+    snapshot = project_cards.issue_snapshot(gh, ref)
+    if snapshot is None:
+        return IssueUpdate(str(ref), "missing")
+    unticked, _ = project_cards.acceptance_checkbox_counts(snapshot.body)
     short_sha = pr.merge_commit[:7] if pr.merge_commit else "unknown"
-    slug = flow_slug(pr.head_ref) or ""
-    closure_err = None
-    if intent_coverage.has_coverage_files(bean_id, root):
-        intent_coverage.record_pr_merge(bean_id, pr.number, root, slug=slug)
-        closure_err = intent_coverage.bean_closure_refusal(bean_id, root)
-    if unticked > 0:
-        stamp.append_note(
-            bean_path,
-            f"PR #{pr.number} merged ({short_sha}); {unticked} acceptance item(s) remain open.",
-            ts,
-        )
-        return BeanUpdate(bean_id, "noted", bean_path)
-    if closure_err is not None:
-        stamp.append_note(
-            bean_path,
-            f"PR #{pr.number} merged ({short_sha}); coverage ledger keeps bean open: {closure_err}",
-            ts,
-        )
-        return BeanUpdate(bean_id, "noted", bean_path)
-    suffix = "; coverage ledger verified." if intent_coverage.has_coverage_files(bean_id, root) else "."
-    set_resolution(bean_path, f"Delivered via PR #{pr.number} (`{short_sha}`, `{pr.head_ref}`){suffix}")
-    stamp.set_status(bean_path, "completed", ts)
-    return BeanUpdate(bean_id, "closed", bean_path)
+    closed = snapshot.state.upper() == "CLOSED"
+    if not ci_green:
+        note = f"PR #{pr.number} merged ({short_sha}); {ci_status}; issue kept open."
+    elif unticked > 0:
+        note = f"PR #{pr.number} merged ({short_sha}); {unticked} acceptance item(s) remain open."
+    else:
+        note = ""
+    if note:
+        if closed:
+            gh(["issue", "reopen", str(ref.number), "--repo", ref.full_repo, "--comment", note])
+            if unticked > 0:
+                project_cards.release_card(gh, snapshot)
+            return IssueUpdate(str(ref), "reopened")
+        project_cards.comment_on_issue(gh, ref, note)
+        if unticked > 0:
+            project_cards.release_card(gh, snapshot)
+        return IssueUpdate(str(ref), "noted")
+    delivered = f"Delivered via PR #{pr.number} (`{short_sha}`, `{pr.head_ref}`); all acceptance items ticked."
+    if not closed:
+        project_cards.close_issue(gh, ref, delivered)
+    project_cards.move_card_done(gh, snapshot)
+    return IssueUpdate(str(ref), "already-closed" if closed else "closed")
 
 
 def prune_merged_prs(
@@ -230,14 +201,14 @@ def apply_repo_batch(
     dry_run: bool = False,
     github: post_merge_prune.PullSource | None = None,
     processes: list[str] | None = None,
-    stamp_fn: Callable[[], str] = stamp.current_stamp,
+    issue_gh: GhRunner = project_cards.run_gh,
 ) -> RepoApplyResult:
-    updates: list[BeanUpdate] = []
+    updates: list[IssueUpdate] = []
     if not dry_run:
         for pr in prs:
-            for bean_path in find_beans_for_pr(root, pr):
-                updates.append(update_bean_for_pr(root, bean_path, pr, stamp_fn=stamp_fn))
+            for ref in find_issues_for_pr(root, pr, repo):
+                updates.append(update_issue_for_pr(issue_gh, ref, pr))
     repo_dir = root / "apps" / repo.rsplit("/", 1)[-1]
     pruned = bool(prs and repo_dir.is_dir())
     exit_code = prune_merged_prs(root, repo, prs, dry_run=dry_run, github=github, processes=processes)
-    return RepoApplyResult(repo=repo, bean_updates=updates, pruned=pruned, prune_exit_code=exit_code)
+    return RepoApplyResult(repo=repo, issue_updates=updates, pruned=pruned, prune_exit_code=exit_code)

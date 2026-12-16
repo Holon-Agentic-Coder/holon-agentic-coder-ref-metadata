@@ -7,11 +7,14 @@ from pathlib import Path
 import clean_workspace
 from clean_workspace_common import (
     ATTEMPT_LOG,
-    CLOSED_BEAN_STATUSES,
+    CLOSED_ISSUE_STATE,
     DEFAULT_TODO_RECENT_HOURS,
     RUN_LOCK_PREFIX,
+    IssueStateLookup,
     _read_checkpoint_json,
     _read_text_or_empty,
+    issue_ref_from_intent,
+    issue_state_via_gh,
 )
 from clean_workspace_flows import (
     _expand_slugs,
@@ -27,11 +30,11 @@ from clean_workspace_flows import (
 @dataclass(frozen=True)
 class TodoProtection:
     slugs: set[str]
-    bean_ids: set[str]
+    issue_numbers: set[int]
     referencing_texts: list[str]
     commands: list[str]
     recent_after: float
-    live_bean_ids: frozenset[str] = frozenset()
+    live_issue_numbers: frozenset[int] = frozenset()
 
 
 def _flow_commands(commands: list[str]) -> list[str]:
@@ -43,12 +46,12 @@ def _flow_commands(commands: list[str]) -> list[str]:
     ]
 
 
-def _bean_ids_in_flow_commands(commands: list[str]) -> set[str]:
-    bean_ids: set[str] = set()
+def _issue_numbers_in_flow_commands(commands: list[str]) -> set[int]:
+    numbers: set[int] = set()
     for command in _flow_commands(commands):
-        bean_ids.update(re.findall(r"--bean[= ]+([0-9]{4})(?![0-9])", command))
-        bean_ids.update(re.findall(r"intent-([0-9]{4})-", command))
-    return bean_ids
+        numbers.update(int(n) for n in re.findall(r"--issue[= ]+(?:[\w.-]+/)?[\w.-]+#([0-9]+)(?![0-9])", command))
+        numbers.update(int(n) for n in re.findall(r"intent-([0-9]+)-", command))
+    return numbers
 
 
 def _checkpoint_texts(wt_path: Path) -> list[str]:
@@ -74,19 +77,57 @@ def _protect_repo_flows(repo_dir: Path, commands: list[str], raw_slugs: set[str]
             referencing_texts.extend(_checkpoint_texts(wt_dir))
 
 
-def _intent_bean_ids_for_slugs(root: Path, slugs: set[str]) -> set[str]:
+def _intent_files(todo_dir: Path) -> list[Path]:
+    return [p for p in sorted(todo_dir.glob("intent-*.json")) if not p.name.startswith("intent-coverage-")]
+
+
+def _intent_issue_number(intent_path: Path) -> int | None:
+    ref = issue_ref_from_intent(intent_path)
+    if ref is not None:
+        return ref.number
+    data = _read_checkpoint_json(intent_path)
+    raw = data.get("issue_number") if data else None
+    if isinstance(raw, int) and not isinstance(raw, bool):
+        return raw
+    match = re.match(r"^intent-([0-9]+)-", intent_path.name)
+    return int(match.group(1)) if match else None
+
+
+def _intent_issue_numbers_for_slugs(root: Path, slugs: set[str]) -> set[int]:
     todo_dir = root / "todo"
     if not todo_dir.is_dir():
         return set()
-    return {
-        intent_path.name.removeprefix("intent-")[:4]
-        for intent_path in todo_dir.glob("intent-[0-9][0-9][0-9][0-9]-*")
-        if _todo_candidate_slugs(intent_path) & slugs
-    }
+    numbers = {_intent_issue_number(p) for p in _intent_files(todo_dir) if _todo_candidate_slugs(p) & slugs}
+    return {n for n in numbers if n is not None}
 
 
-def _todo_protection(root: Path, recent_hours: float, commands: list[str] | None = None) -> TodoProtection:
+def _open_issue_numbers(root: Path, lookup: IssueStateLookup) -> set[int]:
+    todo_dir = root / "todo"
+    if not todo_dir.is_dir():
+        return set()
+    open_numbers: set[int] = set()
+    for intent_path in _intent_files(todo_dir):
+        ref = issue_ref_from_intent(intent_path)
+        if ref is not None and lookup(ref) != CLOSED_ISSUE_STATE:
+            open_numbers.add(ref.number)
+    return open_numbers
+
+
+def issue_state_for_number(root: Path, number: int, lookup: IssueStateLookup | None = None) -> str | None:
+    lookup = lookup or issue_state_via_gh
+    todo_dir = root / "todo"
+    refs = [issue_ref_from_intent(p) for p in _intent_files(todo_dir)] if todo_dir.is_dir() else []
+    return next((lookup(ref) for ref in refs if ref is not None and ref.number == number), None)
+
+
+def _todo_protection(
+    root: Path,
+    recent_hours: float,
+    commands: list[str] | None = None,
+    lookup: IssueStateLookup | None = None,
+) -> TodoProtection:
     commands = clean_workspace._list_process_commands() if commands is None else commands
+    lookup = lookup or issue_state_via_gh
     raw_slugs: set[str] = set()
     referencing_texts: list[str] = []
     if _has_active_or_parked_checkpoint(root):
@@ -98,36 +139,15 @@ def _todo_protection(root: Path, recent_hours: float, commands: list[str] | None
             if repo_dir.is_dir():
                 _protect_repo_flows(repo_dir, commands, raw_slugs, referencing_texts)
     slugs = _expand_slugs(raw_slugs)
-    bean_ids = _bean_ids_in_flow_commands(commands) | _intent_bean_ids_for_slugs(root, slugs)
+    live_numbers = _issue_numbers_in_flow_commands(commands) | _intent_issue_numbers_for_slugs(root, slugs)
     return TodoProtection(
         slugs=slugs,
-        bean_ids=bean_ids | _open_bean_ids(root),
-        live_bean_ids=frozenset(bean_ids),
+        issue_numbers=live_numbers | _open_issue_numbers(root, lookup),
+        live_issue_numbers=frozenset(live_numbers),
         referencing_texts=referencing_texts,
         commands=commands,
         recent_after=time.time() - recent_hours * 3600,
     )
-
-
-def bean_status(root: Path, bean_id: str) -> str | None:
-    for bean_path in sorted((root / ".beans").glob(f"*-{bean_id}--*.md")):
-        match = re.search(r"^status:\s*(\S+)", _read_text_or_empty(bean_path), re.MULTILINE)
-        if match:
-            return match.group(1).strip("'\"")
-    return None
-
-
-def _open_bean_ids(root: Path) -> set[str]:
-    open_ids: set[str] = set()
-    beans_dir = root / ".beans"
-    if not beans_dir.is_dir():
-        return open_ids
-    for bean_path in beans_dir.glob("*-[0-9][0-9][0-9][0-9]--*.md"):
-        match = re.search(r"-([0-9]{4})--", bean_path.name)
-        status = re.search(r"^status:\s*(\S+)", _read_text_or_empty(bean_path), re.MULTILINE)
-        if match and (not status or status.group(1).strip("'\"") not in CLOSED_BEAN_STATUSES):
-            open_ids.add(match.group(1))
-    return open_ids
 
 
 def _todo_candidate_slugs(todo_path: Path) -> set[str]:
@@ -140,9 +160,9 @@ def _todo_candidate_slugs(todo_path: Path) -> set[str]:
         raw.add(stem)
         if stem.startswith("modified-"):
             raw.add(stem.removeprefix("modified-"))
-        without_bean = re.sub(r"^\d+-", "", stem)
-        if without_bean:
-            raw.add(without_bean)
+        without_number = re.sub(r"^\d+-", "", stem)
+        if without_number:
+            raw.add(without_number)
     if todo_path.suffix == ".json":
         data = _read_checkpoint_json(todo_path)
         if data and isinstance(data.get("slug"), str) and data["slug"].strip():
@@ -162,7 +182,7 @@ def _is_protected_todo_file(todo_path: Path, protection: TodoProtection) -> bool
         return True
     if any(todo_path.name in text for text in protection.referencing_texts):
         return True
-    if set(re.findall(r"(?<![0-9])[0-9]{4}(?![0-9])", todo_path.name)) & protection.bean_ids:
+    if {int(n) for n in re.findall(r"(?<![0-9])[0-9]{1,6}(?![0-9])", todo_path.name)} & protection.issue_numbers:
         return True
     candidates = _todo_candidate_slugs(todo_path)
     if candidates & protection.slugs:
@@ -186,7 +206,11 @@ def _is_transient_todo_file(item: Path) -> bool:
 
 
 def clean_todo_files(
-    root: Path, dry_run: bool, recent_hours: float = DEFAULT_TODO_RECENT_HOURS, commands: list[str] | None = None
+    root: Path,
+    dry_run: bool,
+    recent_hours: float = DEFAULT_TODO_RECENT_HOURS,
+    commands: list[str] | None = None,
+    lookup: IssueStateLookup | None = None,
 ) -> tuple[list[str], list[str]]:
     todo_dir = root / "todo"
     purged: list[str] = []
@@ -195,9 +219,9 @@ def clean_todo_files(
     if not todo_dir.exists() or not todo_dir.is_dir():
         return purged, preserved
 
-    protection = _todo_protection(root, recent_hours, commands=commands)
+    protection = _todo_protection(root, recent_hours, commands=commands, lookup=lookup)
     for item in sorted(todo_dir.iterdir()):
-        if item.name == ".gitkeep" or item.name.startswith("bean-triage-"):
+        if item.name == ".gitkeep":
             preserved.append(item.name)
             continue
 
@@ -215,20 +239,21 @@ def clean_todo_files(
     return purged, preserved
 
 
-def _flow_todo_candidates(todo_dir: Path, slugs: set[str]) -> tuple[list[Path], set[str]]:
+def _flow_todo_candidates(todo_dir: Path, slugs: set[str]) -> tuple[list[Path], set[int]]:
     expanded = _expand_slugs(slugs)
     flow_files: list[Path] = []
-    bean_ids: set[str] = set()
+    numbers: set[int] = set()
     for item in sorted(todo_dir.iterdir()):
         if not item.is_file():
             continue
         is_log = item.name.startswith("flow-") and (item.suffix == ".log" or ATTEMPT_LOG.search(item.name))
-        is_intent = re.match(r"^intent-([0-9]{4})-", item.name) and item.suffix == ".json"
+        is_intent = re.match(r"^intent-(?!coverage-)", item.name) and item.suffix == ".json"
         if (is_log or is_intent) and _todo_candidate_slugs(item) & expanded:
             flow_files.append(item)
-            if is_intent:
-                bean_ids.add(item.name[len("intent-") : len("intent-") + 4])
-    return flow_files, bean_ids
+            number = _intent_issue_number(item) if is_intent else None
+            if number is not None:
+                numbers.add(number)
+    return flow_files, numbers
 
 
 def clean_flow_todo_files(
@@ -237,52 +262,64 @@ def clean_flow_todo_files(
     dry_run: bool,
     recent_hours: float = DEFAULT_TODO_RECENT_HOURS,
     commands: list[str] | None = None,
+    lookup: IssueStateLookup | None = None,
 ) -> tuple[list[str], list[str]]:
     removed: list[str] = []
     kept: list[str] = []
     todo_dir = root / "todo"
     if not slugs or not todo_dir.is_dir():
         return removed, kept
-    protection = _todo_protection(root, recent_hours, commands=commands)
+    protection = _todo_protection(root, recent_hours, commands=commands, lookup=lookup)
     for slug in sorted(slugs):
-        slug_removed, slug_kept = _clean_one_flow_todo(root, todo_dir, slug, dry_run, recent_hours, protection)
+        slug_removed, slug_kept = _clean_one_flow_todo(todo_dir, slug, dry_run, recent_hours, protection, lookup)
         removed += slug_removed
         kept += slug_kept
     return removed, kept
 
 
-def _bean_coverage_files(todo_dir: Path, bean_ids: set[str]) -> list[Path]:
-    return [
-        item
-        for bean_id in sorted(bean_ids)
-        for item in sorted(todo_dir.glob(f"intent-coverage-{bean_id}*.json"))
-        if re.match(rf"^intent-coverage-{bean_id}(?![0-9])", item.name)
+def _issue_coverage_files(todo_dir: Path, numbers: set[int]) -> list[Path]:
+    matched = [
+        (item, re.match(r"^intent-coverage-0*([0-9]+)(?![0-9])", item.name))
+        for item in todo_dir.glob("intent-coverage-*.json")
     ]
+    return sorted(item for item, match in matched if match and int(match.group(1)) in numbers)
 
 
 def _flow_todo_keep_reason(
-    root: Path, item: Path, recent_hours: float, protection: TodoProtection, live_bean: set[str]
+    item: Path,
+    recent_hours: float,
+    protection: TodoProtection,
+    live_issue: bool,
+    states: dict[int, str | None],
 ) -> str | None:
-    bean_match = re.match(r"^intent-(?:coverage-)?([0-9]{4})", item.name)
-    status = bean_status(root, bean_match.group(1)) if bean_match else None
-    if bean_match and status not in CLOSED_BEAN_STATUSES:
-        return f"bean {bean_match.group(1)} is {status or 'missing'}"
+    number_match = re.match(r"^intent-(?:coverage-)?([0-9]+)", item.name)
+    number = int(number_match.group(1)) if number_match else _intent_issue_number(item)
+    state = states.get(number) if number is not None else None
+    if number is not None and state != CLOSED_ISSUE_STATE:
+        return f"issue {number} is {state.lower() if state else 'unresolved'}"
     if _is_recently_modified(item, protection.recent_after):
         return f"modified within {recent_hours:g}h"
-    if live_bean or _is_protected_todo_file(item, protection):
+    if live_issue or _is_protected_todo_file(item, protection):
         return "referenced by a live or parked flow or held lock"
     return None
 
 
 def _clean_one_flow_todo(
-    root: Path, todo_dir: Path, slug: str, dry_run: bool, recent_hours: float, protection: TodoProtection
+    todo_dir: Path,
+    slug: str,
+    dry_run: bool,
+    recent_hours: float,
+    protection: TodoProtection,
+    lookup: IssueStateLookup | None,
 ) -> tuple[list[str], list[str]]:
     removed: list[str] = []
     kept: list[str] = []
-    flow_files, bean_ids = _flow_todo_candidates(todo_dir, {slug})
-    live_bean = bean_ids & protection.live_bean_ids
-    for item in flow_files + _bean_coverage_files(todo_dir, bean_ids):
-        reason = _flow_todo_keep_reason(root, item, recent_hours, protection, live_bean)
+    flow_files, numbers = _flow_todo_candidates(todo_dir, {slug})
+    lookup = lookup or issue_state_via_gh
+    states = {number: issue_state_for_number(todo_dir.parent, number, lookup) for number in numbers}
+    live_issue = bool(numbers & protection.live_issue_numbers)
+    for item in flow_files + _issue_coverage_files(todo_dir, numbers):
+        reason = _flow_todo_keep_reason(item, recent_hours, protection, live_issue, states)
         if reason:
             kept.append(f"{item.name} ({reason})")
         elif dry_run:

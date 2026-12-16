@@ -8,6 +8,7 @@ import check_audit_log
 import ecosystem_audit_render
 import ecosystem_audit_thresholds
 import pytest
+from fake_project_gh import FakeProjectGh
 
 
 def _repo_snapshot(
@@ -170,9 +171,7 @@ def test_deterministic_score_and_delta_against_previous_report(tmp_path: Path) -
     )
     snap_path = tmp_path / "snap.json"
     snap_path.write_text(json.dumps(snap), encoding="utf-8")
-    beans_dir = tmp_path / ".beans"
-    beans_dir.mkdir()
-    audits_file = beans_dir / "self-improvement-audits.md"
+    audits_file = docs_dir / "self-improvement-audits.md"
     audits_file.write_text("# Self-Improvement Audit Log\n\n## Entries\n", encoding="utf-8")
 
     rc = ecosystem_audit_render.main(
@@ -218,21 +217,16 @@ def test_threshold_extraction_covers_all_five_triggers() -> None:
     ]
 
 
-def test_deduplicate_and_file_beans_respects_open_vs_closed_and_dry_run(
+def test_deduplicate_and_file_issues_respects_open_issues_and_dry_run(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    beans_dir = tmp_path / ".beans"
-    beans_dir.mkdir()
-    (beans_dir / "holon-agentic-coder-ref-metadata-0100--hac-350.md").write_text(
-        "---\n# holon-agentic-coder-ref-metadata-0100\n"
-        'title: "HAC files_over_350 cleanup"\nstatus: todo\ntags:\n  - holon-agentic-coder\n---\n',
-        encoding="utf-8",
-    )
-    (beans_dir / "holon-agentic-coder-ref-metadata-0101--coh-stale.md").write_text(
-        "---\n# holon-agentic-coder-ref-metadata-0101\n"
-        'title: "Prune stale module_budgets in holon-coherence"\nstatus: completed\ntags:\n  - holon-coherence\n---\n',
-        encoding="utf-8",
-    )
+    gh = FakeProjectGh()
+    gh.open_lists["Holon-Agentic-Coder/holon-agentic-coder"] = [
+        {"number": 100, "title": "HAC files_over_350 cleanup", "labels": [{"name": "holon-agentic-coder"}]}
+    ]
+    gh.open_lists["Holon-Agentic-Coder/holon-coherence"] = [
+        {"number": 101, "title": "Unrelated work", "labels": [{"name": "enhancement"}]}
+    ]
     snap = _snapshot(
         "2026-12-13T22:00:00Z",
         _repo_snapshot("holon-agentic-coder", files_over_350=2),
@@ -241,43 +235,33 @@ def test_deduplicate_and_file_beans_respects_open_vs_closed_and_dry_run(
     snap_path = tmp_path / "snap.json"
     snap_path.write_text(json.dumps(snap), encoding="utf-8")
 
-    filed_calls: list[str] = []
-
-    def fake_filer(root: Path, finding: ecosystem_audit_thresholds.ThresholdFinding) -> Path:
-        filed_calls.append(finding.title)
-        idx = 200 + len(filed_calls)
-        path = root / ".beans" / f"holon-agentic-coder-ref-metadata-{idx:04d}--auto.md"
-        path.write_text(
-            f'---\n# holon-agentic-coder-ref-metadata-{idx:04d}\ntitle: "{finding.title}"\nstatus: todo\n---\n',
-            encoding="utf-8",
-        )
-        return path
-
     assert (
         ecosystem_audit_render.main(
-            ["--snapshot", str(snap_path), "--root", str(tmp_path), "--write-report", "--file-beans", "--dry-run"],
-            bean_filer=fake_filer,
+            ["--snapshot", str(snap_path), "--root", str(tmp_path), "--write-report", "--file-issues", "--dry-run"],
+            gh=gh,
         )
         == 0
     )
-    assert filed_calls == []
+    assert gh.created == []
     assert not (tmp_path / "docs" / "ecosystem-audit-report-2026-12-13T22-00-00Z.md").exists()
     dry_out = capsys.readouterr().out
-    assert "Deduplicated against open bean `0100`" in dry_out
+    assert "Deduplicated against open issue `holon-agentic-coder#100`" in dry_out
     assert "Filed `DRY-RUN`: `holon-coherence`" in dry_out
 
     assert (
-        ecosystem_audit_render.main(
-            ["--snapshot", str(snap_path), "--root", str(tmp_path), "--file-beans"],
-            bean_filer=fake_filer,
-        )
+        ecosystem_audit_render.main(["--snapshot", str(snap_path), "--root", str(tmp_path), "--file-issues"], gh=gh)
         == 0
     )
-    assert filed_calls == [
+    assert [created["title"] for created in gh.created] == [
         "Prune 3 stale module_budgets.json override(s) in holon-coherence",
         "Investigate CI flake_rate spike (10.0%) in holon-coherence",
     ]
+    assert {created["repo"] for created in gh.created} == {"Holon-Agentic-Coder/holon-coherence"}
+    assert all(created["labels"][1].startswith("priority:P") for created in gh.created)
+    for number in (900, 901):
+        card = f"ITEM_NODE_holon-coherence_{number}"
+        assert gh.field_values[card]["Status"] == "Ready"
     out = capsys.readouterr().out
-    assert "Deduplicated against open bean `0100`" in out
-    assert "holon-agentic-coder-ref-metadata-0201--auto.md" in out
-    assert "holon-agentic-coder-ref-metadata-0202--auto.md" in out
+    assert "Deduplicated against open issue `holon-agentic-coder#100`" in out
+    assert "Filed `holon-coherence#900`" in out
+    assert "Filed `holon-coherence#901`" in out

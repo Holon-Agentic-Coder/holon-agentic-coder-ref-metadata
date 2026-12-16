@@ -10,12 +10,12 @@ from pathlib import Path
 from typing import Any
 
 import flow_recovery
+import issue_ref
 from harness_shell import utc_stamp
 from slot_keeper_queue import DEFAULT_CAP
 
 FLOWS_SUBDIR = "flows"
 RELEASED_SLOTS_SUBDIR = "released_slots"
-BEAN_NAME_RE = re.compile(r"intent-(\d{4})-")
 TIMING_MEASURE_RE = re.compile(
     r"\b(?:timing\s+measurement|measure\s+(?:wall[- ]clock|runtime|elapsed|latency|execution\s+time)"
     r"|wall[- ]clock\s+benchmark|suite\s+timing)\b",
@@ -65,13 +65,12 @@ def detect_session(environ: Mapping[str, str] | None = None) -> str:
     return f"ppid:{os.getppid()}"
 
 
-def extract_bean_id(bean: str | None, intent_path: Path | str | None) -> str | None:
-    if bean:
-        return str(bean).strip()
+def extract_issue(issue: str | None, intent_path: Path | str | None) -> str | None:
+    if issue:
+        return str(issue).strip()
     if intent_path is None:
         return None
-    match = BEAN_NAME_RE.search(Path(intent_path).name)
-    return match.group(1) if match else None
+    return issue_ref.issue_ref_from_intent_name(Path(intent_path).name)
 
 
 def is_timing_measurement_intent(intent_data: Mapping[str, Any], *, exclusive_flag: bool = False) -> bool:
@@ -116,7 +115,7 @@ def _claim_is_live(
 def _format_claim(claim: Mapping[str, Any]) -> str:
     return (
         f"slug={claim.get('slug')} pid={claim.get('pid')} session={claim.get('session')} "
-        f"runtime={claim.get('runtime')} bean={claim.get('bean')} worktree={claim.get('worktree')} "
+        f"runtime={claim.get('runtime')} issue={claim.get('issue')} worktree={claim.get('worktree')} "
         f"log={claim.get('log_path')}"
     )
 
@@ -143,7 +142,7 @@ def claim_flow(
     slug: str,
     *,
     pid: int | None = None,
-    bean: str | None = None,
+    issue: str | None = None,
     worktree: Path | str | None = None,
     intent_path: Path | str | None = None,
     log_path: Path | str | None = None,
@@ -160,7 +159,7 @@ def claim_flow(
     host = socket.gethostname()
     payload: dict[str, Any] = {
         "slug": slug,
-        "bean": extract_bean_id(bean, intent_path),
+        "issue": extract_issue(issue, intent_path),
         "session": detect_session(environ),
         "runtime": detect_runtime(environ),
         "pid": owner_pid,

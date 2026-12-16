@@ -12,7 +12,6 @@ import flow_registry
 import slot_keeper_lifecycle
 from harness_shell import utc_now
 from slot_keeper_holds import (
-    bean_status,
     branch_matches_slug,
     checkpoint_path,
     disk_parked_holders,
@@ -24,6 +23,7 @@ from slot_keeper_holds import (
     fulfilled_reason,
     hold_reason,
     intent_failure,
+    issue_state,
     live_holders,
     matching_own_prs,
     open_blocker,
@@ -41,7 +41,7 @@ from slot_keeper_holds import (
     touch_set_in_plan,
 )
 from slot_keeper_queue import (
-    CLOSED_BEAN_STATUSES,
+    CLOSED_ISSUE_STATES,
     DEFAULT_AGENT,
     DEFAULT_CAP,
     DEFAULT_TARGET_WORKTREE,
@@ -82,7 +82,7 @@ from slot_keeper_queue import (
 from slot_keeper_wake import mark_wake_resumed, stale_wake_resume_entries
 
 __all__ = [
-    "CLOSED_BEAN_STATUSES",
+    "CLOSED_ISSUE_STATES",
     "DEFAULT_AGENT",
     "DEFAULT_CAP",
     "DEFAULT_REPOS",
@@ -102,7 +102,7 @@ __all__ = [
     "TOUCH_SET_HEADING",
     "TRIGGER_POLL_SECONDS",
     "append_log",
-    "bean_status",
+    "issue_state",
     "branch_matches_slug",
     "build_parser",
     "check_heartbeat",
@@ -206,7 +206,7 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
     for entry in ordered(entries):
         dropped = fulfilled_reason(environment.root, entry, merged_heads)
         if dropped:
-            result.dropped.append((entry.bean, dropped))
+            result.dropped.append((entry.issue, dropped))
             continue
         active.append(entry)
     work_list, wake_pids = _with_wake_resumes(environment, active, live_keys, pr_heads, pr_files, merged_heads)
@@ -227,8 +227,8 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
         if reason:
             if "disk-parked:" in reason and chain_head:
                 reason = f"{reason} ({chain_head})"
-                print(f"{entry.bean}: {reason}", file=sys.stderr)
-            result.held.append((entry.bean, reason))
+                print(f"{entry.issue}: {reason}", file=sys.stderr)
+            result.held.append((entry.issue, reason))
             if not is_wake:
                 remaining.append(entry)
             continue
@@ -241,9 +241,9 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
             slug_name, dead_pid = wake_pids[entry.intent_path]
             mark_wake_resumed(environment.root / ".subagent", slug_name, dead_pid, environment.now())
         launched_count += 1
-        result.launched.append(entry.bean)
+        result.launched.append(entry.issue)
         reserved.append(
-            Holder(f"launched:{entry.bean}", frozenset(flow_files(environment.root, Path(entry.intent_path))))
+            Holder(f"launched:{entry.issue}", frozenset(flow_files(environment.root, Path(entry.intent_path))))
         )
     return result, remaining
 

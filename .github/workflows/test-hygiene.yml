@@ -42,9 +42,8 @@ jobs:
       - name: Run Prettier Check
         run: npx prettier --check "**/*.md"
 
-      - name: Validate bean files, audit entries and failure ledger (ids, status, timestamps)
+      - name: Validate audit entries and failure ledger (ids, status, timestamps)
         run: |
-          python3 .agents/scripts/check_beans.py
           python3 .agents/scripts/check_audit_log.py
           python3 .agents/scripts/check_failure_ledger.py
           python3 .agents/scripts/check_hac_home.py

@@ -37,12 +37,12 @@ WRAPPER_CHECKS = {
     "(preserving non-TTY/background launches and --dry-run)",
     "target_mismatch_refusal": "the intent scope belongs to the --target-worktree repository",
     "budget_change_refusal": "an intent touching the module budget file carries the maintainer's instruction",
-    "coverage_refusal": "every bean acceptance item is covered, mapped or excluded in todo/intent-coverage-<bean>"
-    "[-<slug>].json (new launches with --bean)",
+    "coverage_refusal": "every issue acceptance item is covered, mapped or excluded in todo/intent-coverage-<issue>"
+    "[-<slug>].json (new launches with --issue)",
     "full_suite_refusal": "the coverage file records a passing full-suite run on the prototype (new launches with "
-    "--bean)",
+    "--issue)",
     "maintainer_only_acceptance_refusal": "no unchecked acceptance item names module_budgets.json without a "
-    "recorded maintainer instruction (new launches with --bean)",
+    "recorded maintainer instruction (new launches with --issue)",
     "assumption_schema_refusal": "every declared assumption has validation and risk entries matching the schema "
     "(new launches)",
     "compatibility_refusal": "new tools, gates, workflows, pins, tasks or steps state a compatibility plan and "
@@ -73,8 +73,8 @@ WRAPPER_CHECKS = {
     "resume_preflight_refusal": "on resume, checks plan-tip ancestry against origin/main before Stage 3 and checks "
     "ruff and Prettier on branch-changed files outside scope and touch set",
     "slug_length_refusal": "refuses new intents whose slug exceeds 32 characters (CF-0104)",
-    "harness_reference_refusal": "refuses new intents whose fields mention harness bean IDs or harness paths "
-    "(.beans/, todo/, .agents/)",
+    "harness_reference_refusal": "refuses new intents whose fields mention harness issue references or harness paths "
+    "(todo/, .agents/)",
     "budget_headroom_refusal": "checks scoped .py files against module_budgets.json (40L source / 120L test headroom) "
     "when no (new) sibling module is declared",
     "unverified_ratchet_refusal": "refuses intents naming numeric ratchet thresholds without a verified origin/main "
@@ -177,14 +177,14 @@ def kind_lines(kind: str, args: argparse.Namespace, source: str) -> list[str]:
         return ["Run the pr-review-loop skill on this pull request."]
     if kind == "audit":
         return [
-            "This is a self-improvement audit: follow .agents/self-improvement-audit.md and log one bean per "
+            "This is a self-improvement audit: follow .agents/self-improvement-audit.md and log one issue per "
             "suggestion."
         ]
     lines = []
     if kind == "launch":
         lines += [
             "Launch command:",
-            f"  {WRAPPER_COMMAND} {args.intent} --bean {args.bean} --target-worktree apps/"
+            f"  {WRAPPER_COMMAND} {args.intent} --issue {args.issue} --target-worktree apps/"
             f"{args.repo.split('/')[-1]}/main --agent {args.agent} --model {args.model}",
         ]
     else:
@@ -207,7 +207,7 @@ def build_brief(
     wrapper: Path = WRAPPER,
 ) -> str:
     preamble = standing_preamble(preamble_doc)
-    header = [f"Brief: {args.kind}" + (f" for bean {args.bean}" if args.bean else ""), f"Built at: {clock_read()}"]
+    header = [f"Brief: {args.kind}" + (f" for issue {args.issue}" if args.issue else ""), f"Built at: {clock_read()}"]
     if args.kind in PR_KINDS:
         pr = view(args.repo, str(args.pr))
         refusal = pr_state_refusal(args.kind, pr)
@@ -226,7 +226,7 @@ def parser() -> argparse.ArgumentParser:
     built.add_argument("kind", choices=KINDS)
     built.add_argument("--pr", type=int, help="Pull request number (post-merge, resume, review).")
     built.add_argument("--repo", default=DEFAULT_REPO, help=f"owner/name (default {DEFAULT_REPO}).")
-    built.add_argument("--bean", help="Bean id (required for launch).")
+    built.add_argument("--issue", help="Issue reference <repo>#<number> (required for launch).")
     built.add_argument("--intent", help="Intent JSON path (launch).")
     built.add_argument("--agent", default="claude-agent", help="Runner for the launch command.")
     built.add_argument("--model", help="Model for the launch command (launch).")
@@ -238,8 +238,8 @@ def main(argv: list[str] | None = None, view: View = gh_pr_view) -> int:
     args = built.parse_args(argv)
     if args.kind in PR_KINDS and args.pr is None:
         built.error(f"{args.kind} needs --pr")
-    if args.kind == "launch" and not (args.bean and args.intent and args.model):
-        built.error("launch needs --bean, --intent and --model")
+    if args.kind == "launch" and not (args.issue and args.intent and args.model):
+        built.error("launch needs --issue, --intent and --model")
     try:
         sys.stdout.write(build_brief(args, view))
     except BriefRefused as error:

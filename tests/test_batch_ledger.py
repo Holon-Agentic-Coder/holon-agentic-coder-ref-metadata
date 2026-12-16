@@ -83,7 +83,6 @@ def sweep_api(heads: dict[int, str]) -> Callable[[str], dict[str, Any]]:
 @pytest.fixture
 def harness(tmp_path: Path) -> Path:
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-    (tmp_path / ".beans").mkdir()
     return tmp_path
 
 

@@ -5,33 +5,39 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+import issue_ref
 import launch_readiness
 import local_proto_runner
 import pytest
+from github_issue_fakes import fake_issue_bodies
 from test_launch_readiness import commit_file, fake_gh, git, install_fake_holon, isolated_git, make_repo, open_pr
 
 __all__ = ["fake_gh", "isolated_git"]
 
+ISSUE_956 = "holon-agentic-coder#956"
 
-def _seed_bean_and_coverage(
-    root: Path, bean_id: str, slug: str, acceptance: str, *, include_full_suite: bool = False
+
+def _seed_issue_and_coverage(
+    root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    issue: str,
+    slug: str,
+    acceptance: str,
+    *,
+    include_full_suite: bool = False,
 ) -> None:
-    beans_dir = root / ".beans"
-    beans_dir.mkdir(parents=True, exist_ok=True)
-    (beans_dir / f"holon-agentic-coder-ref-metadata-{bean_id}--static-test.md").write_text(
-        (
-            f"---\n# holon-agentic-coder-ref-metadata-{bean_id}\ntitle: Static test\nstatus: todo\n"
-            f"created_at: 2026-12-13T10:00:00Z\nupdated_at: 2026-12-13T10:00:00Z\n---\n\n"
-            f"## Notes\n\n## Acceptance\n\n- [ ] {acceptance}\n\n## Resolution\n"
-        ),
-        encoding="utf-8",
+    fake_issue_bodies(
+        monkeypatch,
+        {issue: f"# Static test\n\n## Notes\n\n## Acceptance\n\n- [ ] {acceptance}\n\n## Resolution\n"},
     )
     todo_dir = root / "todo"
     todo_dir.mkdir(parents=True, exist_ok=True)
     coverage: dict[str, object] = {acceptance: acceptance}
     if include_full_suite:
         coverage["full_suite"] = {"base_sha": "abcdef1", "exit_code": 0, "passed": 10, "failed": 0}
-    (todo_dir / f"intent-coverage-{bean_id}-{slug}.json").write_text(json.dumps(coverage), encoding="utf-8")
+    (todo_dir / f"intent-coverage-{issue_ref.issue_key(issue)}-{slug}.json").write_text(
+        json.dumps(coverage), encoding="utf-8"
+    )
 
 
 def test_static_only_skips_prototype_and_full_suite_while_enforcing_static_checks(
@@ -47,7 +53,9 @@ def test_static_only_skips_prototype_and_full_suite_while_enforcing_static_check
     commit_file(main, "src/pkg/helper.py", "from pkg.core import compute\n")
     git(main, "update-ref", "refs/remotes/origin/main", "HEAD")
 
-    _seed_bean_and_coverage(tmp_path, "0956", "static-ok", "Update compute behaviour in core", include_full_suite=False)
+    _seed_issue_and_coverage(
+        tmp_path, monkeypatch, ISSUE_956, "static-ok", "Update compute behaviour in core", include_full_suite=False
+    )
     intent_path = tmp_path / "intent.json"
     intent_path.write_text(
         json.dumps(
@@ -62,14 +70,14 @@ def test_static_only_skips_prototype_and_full_suite_while_enforcing_static_check
         encoding="utf-8",
     )
 
-    assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path), "--bean", "0956"]) == 1
+    assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path), "--issue", ISSUE_956]) == 1
     out = capsys.readouterr().out
     assert "full-suite" in out
     assert "no prototype patch" in out
 
     assert (
         launch_readiness.main(
-            ["--repo", str(main.parent), "--intent", str(intent_path), "--bean", "0956", "--static-only"]
+            ["--repo", str(main.parent), "--intent", str(intent_path), "--issue", ISSUE_956, "--static-only"]
         )
         == 0
     )
@@ -93,7 +101,7 @@ def test_static_only_still_refuses_budget_compatibility_coverage_and_overlap(
     )
     git(main, "update-ref", "refs/remotes/origin/main", "HEAD")
 
-    _seed_bean_and_coverage(tmp_path, "0956", "static-bad", "Covered item")
+    _seed_issue_and_coverage(tmp_path, monkeypatch, ISSUE_956, "static-bad", "Covered item")
     intent_path = tmp_path / "intent.json"
     intent_path.write_text(
         json.dumps(
@@ -108,7 +116,7 @@ def test_static_only_still_refuses_budget_compatibility_coverage_and_overlap(
     )
     assert (
         launch_readiness.main(
-            ["--repo", str(main.parent), "--intent", str(intent_path), "--bean", "0956", "--static-only"]
+            ["--repo", str(main.parent), "--intent", str(intent_path), "--issue", ISSUE_956, "--static-only"]
         )
         == 1
     )
@@ -120,7 +128,7 @@ def test_static_only_still_refuses_budget_compatibility_coverage_and_overlap(
     fake_gh(prs=[open_pr(42, "feat-big")], files={"42": ["src/big.py"]})
     assert (
         launch_readiness.main(
-            ["--repo", str(main.parent), "--intent", str(intent_path), "--bean", "0956", "--static-only"]
+            ["--repo", str(main.parent), "--intent", str(intent_path), "--issue", ISSUE_956, "--static-only"]
         )
         == 1
     )
@@ -141,7 +149,7 @@ def test_env_var_auto_enables_static_only_while_preserving_explicit_prototype(
     commit_file(main, "src/other.py", "def caller() -> int:\n    return 1\n")
     git(main, "update-ref", "refs/remotes/origin/main", "HEAD")
 
-    _seed_bean_and_coverage(tmp_path, "0956", "env-static", "Refactor mod")
+    _seed_issue_and_coverage(tmp_path, monkeypatch, ISSUE_956, "env-static", "Refactor mod")
     intent_path = tmp_path / "intent.json"
     intent_path.write_text(
         json.dumps(
@@ -154,7 +162,7 @@ def test_env_var_auto_enables_static_only_while_preserving_explicit_prototype(
         ),
         encoding="utf-8",
     )
-    assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path), "--bean", "0956"]) == 0
+    assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path), "--issue", ISSUE_956]) == 0
     assert "Static-only launch readiness active" in capsys.readouterr().out
 
     patch = tmp_path / "explicit.patch"
@@ -175,8 +183,8 @@ def test_env_var_auto_enables_static_only_while_preserving_explicit_prototype(
                 str(main.parent),
                 "--intent",
                 str(intent_path),
-                "--bean",
-                "0956",
+                "--issue",
+                ISSUE_956,
                 "--prototype",
                 str(patch),
             ]

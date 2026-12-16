@@ -8,9 +8,6 @@ import sys
 from fnmatch import fnmatch
 from pathlib import Path
 
-import check_beans
-import timestamps
-
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("Google AI API Key", re.compile(r"AIza[0-9A-Za-z\-_]{30,40}")),
     ("GitHub Personal Access Token", re.compile(r"(?:ghp|gho)_[0-9A-Za-z]{30,50}")),
@@ -69,39 +66,6 @@ def scan_file_for_secrets(file_path: Path, display_path: str | None = None) -> l
     return findings
 
 
-def is_bean_path(rel_path: str) -> bool:
-    normalized = rel_path.replace("\\", "/").removeprefix("./")
-    return normalized.startswith(".beans/") and Path(normalized).name.startswith(check_beans.PREFIX)
-
-
-def audit_bean_paths(paths: list[str], repo_root: Path | None = None) -> list[str]:
-    base = repo_root or Path.cwd()
-    bean_paths = [rel for rel in paths if is_bean_path(rel)]
-    if not bean_paths:
-        return []
-    now = timestamps.utc_now()
-    by_name: dict[str, tuple[Path, str]] = {}
-    beans_dir = base / ".beans"
-    if beans_dir.is_dir():
-        for existing in check_beans.bean_files(beans_dir):
-            by_name[existing.name] = (existing, existing.read_text(encoding="utf-8", errors="ignore"))
-    checked: list[tuple[Path, str]] = []
-    for rel in bean_paths:
-        full_path = Path(rel) if Path(rel).is_absolute() else (base / rel)
-        if not full_path.is_file():
-            continue
-        text = full_path.read_text(encoding="utf-8", errors="ignore")
-        by_name[full_path.name] = (full_path, text)
-        checked.append((full_path, text))
-    if not checked:
-        return []
-    problems: list[str] = []
-    for full_path, text in checked:
-        problems.extend(check_beans.check_bean(full_path, text, now, None))
-    problems.extend(check_beans.duplicate_title_problems(list(by_name.values()), changed={p.name for p, _ in checked}))
-    return problems
-
-
 def audit_paths(paths: list[str], repo_root: Path | None = None) -> tuple[list[str], list[str]]:
     base = repo_root or Path.cwd()
     path_violations: list[str] = []
@@ -140,8 +104,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     path_violations, secret_violations = audit_paths(target_files, repo_root=args.repo_root)
-    bean_violations = audit_bean_paths(target_files, repo_root=args.repo_root)
-    if not path_violations and not secret_violations and not bean_violations:
+    if not path_violations and not secret_violations:
         return 0
 
     print("❌ Pre-commit security and hygiene check failed:", file=sys.stderr)
@@ -149,8 +112,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  [SCRATCH FILE] {violation}", file=sys.stderr)
     for violation in secret_violations:
         print(f"  [CREDENTIAL]   {violation}", file=sys.stderr)
-    for violation in bean_violations:
-        print(f"  [BEAN]         {violation}", file=sys.stderr)
     return 1
 
 

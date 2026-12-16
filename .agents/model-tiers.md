@@ -16,7 +16,7 @@ applies to one harness only and goes stale; do not use either.
 | Role                                                                   | Tier   |
 | ---------------------------------------------------------------------- | ------ |
 | Flow drivers and resumes, merge-queue watcher, post-merge, readiness   | lowest |
-| Intent drafting, re-cuts, prototypes, harness bean delivery, audits    | middle |
+| Intent drafting, re-cuts, prototypes, harness issue delivery, audits   | middle |
 | The same roles after a middle-tier attempt failed or its intent halted | top    |
 
 Every `general-purpose` spawn names its tier's model explicitly; a spawn without one inherits the session model (the top

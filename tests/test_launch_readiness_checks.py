@@ -10,8 +10,10 @@ import launch_readiness_checks
 import launch_readiness_resume
 import pytest
 import run_holon_flow
+from github_issue_fakes import fake_issue_bodies
 
 REPO = "owner/target"
+ISSUE_637 = "holon-agentic-coder#637"
 
 FAKE_GH = """#!/usr/bin/env python3
 import json, os, sys
@@ -139,14 +141,19 @@ def test_cf_0137_maintainer_only_unchecked_acceptance_is_refused_unless_authoris
     tmp_path: Path, fake_gh: Callable[..., None], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = tmp_path / "harness"
-    (root / ".beans").mkdir(parents=True)
-    (root / ".beans" / "proj-0637--budgets.md").write_text(
-        "# 0637\n\n## Acceptance Criteria\n\n"
-        "- [x] scripts/check_module_budgets.py fails on missing path.\n"
-        "- [ ] Prune stale overrides from `holon-config/hygiene/module_budgets.json`.\n"
+    root.mkdir(parents=True)
+    fake_issue_bodies(
+        monkeypatch,
+        {
+            ISSUE_637: (
+                "# Budgets\n\n## Acceptance Criteria\n\n"
+                "- [x] scripts/check_module_budgets.py fails on missing path.\n"
+                "- [ ] Prune stale overrides from `holon-config/hygiene/module_budgets.json`.\n"
+            )
+        },
     )
     (root / "todo").mkdir()
-    (root / "todo" / "intent-coverage-0637.json").write_text(
+    (root / "todo" / "intent-coverage-holon-agentic-coder-637.json").write_text(
         json.dumps(
             {
                 "full_suite": {"base_sha": "0123abcd", "exit_code": 0, "passed": 10, "failed": 0},
@@ -172,7 +179,7 @@ def test_cf_0137_maintainer_only_unchecked_acceptance_is_refused_unless_authoris
     (root / "todo" / "prototype-budgets.patch").write_text(
         "diff --git a/src/a.py b/src/a.py\nnew file mode 100644\n--- /dev/null\n+++ b/src/a.py\n@@ -0,0 +1 @@\n+x = 1\n"
     )
-    args = ["--repo", str(main.parent), "--intent", str(intent_path), "--bean", "0637", "--base", "HEAD"]
+    args = ["--repo", str(main.parent), "--intent", str(intent_path), "--issue", ISSUE_637, "--base", "HEAD"]
     assert launch_readiness.main(args) == 1
     assert "Refused (maintainer-only acceptance)" in capsys.readouterr().out
 
@@ -279,7 +286,7 @@ def test_cf_0136_cf_0138_cf_0141_and_stale_base_advisories(tmp_path: Path, monke
     new_sha = commit_file(main, "README.md", "updated\n")
     assert old_sha != new_sha
     git(main, "update-ref", "refs/remotes/origin/main", new_sha)
-    (root / "todo" / "intent-coverage-0754.json").write_text(
+    (root / "todo" / "intent-coverage-holon-agentic-coder-754.json").write_text(
         json.dumps({"full_suite": {"base_sha": old_sha[:8], "exit_code": 0, "passed": 10, "failed": 0}})
     )
 
@@ -288,7 +295,7 @@ def test_cf_0136_cf_0138_cf_0141_and_stale_base_advisories(tmp_path: Path, monke
         "goal": "Add a new public function in flow/stage.py and run git fetch on origin.",
         "scope": ["src/pkg/__init__.py", "apps/sandbox-executor/src/sandbox_executor/flow/stage.py"],
     }
-    advisories = launch_readiness_checks.launch_advisories(intent, main, bean_id="0754", root=root)
+    advisories = launch_readiness_checks.launch_advisories(intent, main, issue="holon-agentic-coder#754", root=root)
     joined = "\n".join(advisories)
     assert "Advisory (file-shape-tests)" in joined and "tests/test_init_no_logic.py" in joined
     assert "Advisory (lazy-exports)" in joined and "flow_export_map --write" in joined

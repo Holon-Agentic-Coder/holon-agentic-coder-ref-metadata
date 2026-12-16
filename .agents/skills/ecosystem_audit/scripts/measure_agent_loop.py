@@ -22,7 +22,7 @@ from measure_agent_loop_ledger import measure_tool_call_telemetry as measure_too
 from measure_agent_loop_ledger import read_jsonl
 from measure_slice_economics import measure_slice_economics, origin_repo
 from orchestrator_tokens import measure_orchestrator_tokens
-from slow_improvements import build_slow_improvement_flags, flag_slow_beans
+from slow_improvements import build_slow_improvement_flags, flag_slow_issues
 
 _GUARDRAIL_KEYWORDS = ("module_budgets.json", ".github/workflows/", "scripts/check_")
 
@@ -171,7 +171,7 @@ def measure_agent_loop(
     orchestrator_tokens = _orchestrator_tokens_for_slice(slice_economics, brain_dir, window_since)
     has_harness = harness_root is not None and (harness_root / ".subagent").is_dir()
     slow_flags = build_slow_improvement_flags(
-        flag_slow_beans(worktree, git_dir, harness_root), [], measured=has_harness
+        flag_slow_issues(worktree, git_dir, harness_root), [], measured=has_harness
     )
 
     not_measured: dict[str, str] = {

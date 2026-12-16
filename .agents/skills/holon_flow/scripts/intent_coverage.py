@@ -10,17 +10,17 @@ from pathlib import Path
 from intent_coverage_ledger import (
     DEFAULT_PR_REPO,
     PR_REASON,
-    bean_ledger,
     half_coverage_refusal,
+    issue_ledger,
     pr_number_for_exclusion,
     record_pr_merge,
     sibling_intent_exists,
     sibling_intent_ref,
     write_coverage_record,
 )
-from intent_coverage_ledger import bean_closure_refusal as _ledger_closure_refusal
+from intent_coverage_ledger import issue_closure_refusal as _ledger_closure_refusal
 from intent_coverage_text import (
-    BEAN_SECTIONS,
+    ACCEPTANCE_SECTIONS,
     COMMIT_SHA,
     EXPLICIT_MATCH_THRESHOLD,
     FULL_SUITE_KEY,
@@ -35,9 +35,8 @@ from intent_coverage_text import (
     SECTION_LIST,
     STOPWORDS,
     TABLE_SEPARATOR,
+    acceptance_items,
     all_coverage_paths,
-    bean_file,
-    bean_items,
     code_spans_present,
     coverage_file,
     coverage_path,
@@ -51,6 +50,7 @@ from intent_coverage_text import (
     intent_items,
     is_count,
     is_section_heading,
+    issue_acceptance_markdown,
     similarity,
     stem,
     target_coverage_path,
@@ -112,11 +112,11 @@ def excluded_refusals(
 
 
 def match_details(
-    bean_list: list[str], intent_list: list[str], mapping: Mapping[str, str], excluded: Collection[str] = ()
+    acceptance_list: list[str], intent_list: list[str], mapping: Mapping[str, str], excluded: Collection[str] = ()
 ) -> tuple[dict[str, tuple[str, float]], list[str]]:
     matched: dict[str, tuple[str, float]] = {}
     missing: list[str] = []
-    for item in bean_list:
+    for item in acceptance_list:
         if item in excluded:
             continue
         mapped = mapping.get(item)
@@ -137,30 +137,27 @@ def match_details(
 
 
 def uncovered_items(
-    bean_list: list[str], intent_list: list[str], mapping: Mapping[str, str], excluded: Collection[str] = ()
+    acceptance_list: list[str], intent_list: list[str], mapping: Mapping[str, str], excluded: Collection[str] = ()
 ) -> list[str]:
-    return match_details(bean_list, intent_list, mapping, excluded)[1]
+    return match_details(acceptance_list, intent_list, mapping, excluded)[1]
 
 
 def coverage_refusal(
-    intent: Mapping[str, object], bean_id: str | None, root: Path = HARNESS_ROOT, *, strict_exclusions: bool = False
+    intent: Mapping[str, object], issue: str | None, root: Path = HARNESS_ROOT, *, strict_exclusions: bool = False
 ) -> str | None:
-    if not bean_id or not str(bean_id).strip():
-        return "--bean is required on launch and resume."
-    path = bean_file(bean_id, root)
-    if path is None:
-        return (
-            f"Bean {bean_id} has no file under .beans/, so its acceptance items cannot be checked against the intent."
-        )
-    markdown = path.read_text(encoding="utf-8")
+    if not issue or not str(issue).strip():
+        return "--issue is required on launch and resume."
+    markdown = issue_acceptance_markdown(issue)
+    if markdown is None:
+        return f"Issue {issue} could not be read from GitHub, so its acceptance items cannot be checked."
     if not has_acceptance_section(markdown):
-        return f"Bean {bean_id}: bean has no acceptance section ({SECTION_LIST})."
-    bean_list = bean_items(markdown)
-    if not bean_list:
-        return f"Bean {bean_id} lists no acceptance items in its acceptance section."
+        return f"Issue {issue}: issue has no acceptance section ({SECTION_LIST})."
+    acceptance_list = acceptance_items(markdown)
+    if not acceptance_list:
+        return f"Issue {issue} lists no acceptance items in its acceptance section."
     slug = str(intent.get("slug") or "")
-    coverage_name = f"todo/{coverage_path(bean_id, root, slug).name}"
-    raw_exclusions = exclusions(bean_id, root, slug)
+    coverage_name = f"todo/{coverage_path(issue, root, slug).name}"
+    raw_exclusions = exclusions(issue, root, slug)
     invalid, notes = excluded_refusals(raw_exclusions, root=root, strict=strict_exclusions)
     for note in notes:
         print(note, file=sys.stderr)
@@ -168,71 +165,78 @@ def coverage_refusal(
         bad = [f"  - {item}: {why}" for item, why in invalid.items()]
         return f"Invalid exclusions in {coverage_name}:\n" + "\n".join(bad)
     matched, missing = match_details(
-        bean_list, intent_items(intent), explicit_mapping(bean_id, root, slug), raw_exclusions
+        acceptance_list, intent_items(intent), explicit_mapping(issue, root, slug), raw_exclusions
     )
     if missing:
         listing = "\n".join(f"  - {item}" for item in missing)
         return (
-            f"Intent does not cover {len(missing)} of {len(bean_list)} acceptance items of bean {bean_id}; add each to "
-            f"the intent acceptance_criteria or map or exclude it in {coverage_name}:\n{listing}"
+            f"Intent does not cover {len(missing)} of {len(acceptance_list)} acceptance items of issue {issue}; "
+            f"add each to the intent acceptance_criteria or map or exclude it in {coverage_name}:\n{listing}"
         )
-    return half_coverage_refusal(bean_id, bean_list, len(matched), raw_exclusions, root)
+    return half_coverage_refusal(issue, acceptance_list, len(matched), raw_exclusions, root)
 
 
 def record_coverage(
     intent: Mapping[str, object],
-    bean_id: str,
+    issue: str,
     root: Path = HARNESS_ROOT,
     *,
     intent_ref: str | None = None,
     pr_number: int | None = None,
 ) -> Path:
-    path = bean_file(bean_id, root)
-    if path is None:
-        raise FileNotFoundError(f"Bean {bean_id} has no file under .beans/")
+    markdown = issue_acceptance_markdown(issue)
+    if markdown is None:
+        raise FileNotFoundError(f"Issue {issue} could not be read from GitHub")
     slug = str(intent.get("slug") or "")
-    bean_list = bean_items(path.read_text(encoding="utf-8"))
-    raw_exclusions = exclusions(bean_id, root, slug)
-    matched, _ = match_details(bean_list, intent_items(intent), explicit_mapping(bean_id, root, slug), raw_exclusions)
-    dest = coverage_path(bean_id, root, slug)
+    acceptance_list = acceptance_items(markdown)
+    raw_exclusions = exclusions(issue, root, slug)
+    matched, _ = match_details(
+        acceptance_list, intent_items(intent), explicit_mapping(issue, root, slug), raw_exclusions
+    )
+    dest = coverage_path(issue, root, slug)
     if not dest.is_file():
-        dest = target_coverage_path(bean_id, root, slug)
+        dest = target_coverage_path(issue, root, slug)
     write_coverage_record(
-        dest, matched, intent_ref=intent_ref, pr_number=pr_number, bean_list=bean_list, valid_excluded=raw_exclusions
+        dest,
+        matched,
+        intent_ref=intent_ref,
+        pr_number=pr_number,
+        acceptance_list=acceptance_list,
+        valid_excluded=raw_exclusions,
     )
     return dest
 
 
-def bean_closure_refusal(bean_id: str, root: Path = HARNESS_ROOT, *, verify_gh: bool = False) -> str | None:
-    path = bean_file(bean_id, root)
-    if path is None:
-        return f"Bean {bean_id} has no file under .beans/."
-    bean_list = bean_items(path.read_text(encoding="utf-8"))
-    return _ledger_closure_refusal(bean_id, bean_list, root, pr_check=pr_merged if verify_gh else None)
+def issue_closure_refusal(issue: str, root: Path = HARNESS_ROOT, *, verify_gh: bool = False) -> str | None:
+    markdown = issue_acceptance_markdown(issue)
+    if markdown is None:
+        return f"Issue {issue} could not be read from GitHub."
+    acceptance_list = acceptance_items(markdown)
+    return _ledger_closure_refusal(issue, acceptance_list, root, pr_check=pr_merged if verify_gh else None)
 
 
-def recheck_bean_against_diff(bean_id: str, diff_text: str, root: Path = HARNESS_ROOT) -> tuple[list[str], list[str]]:
-    path = bean_file(bean_id, root)
-    if path is None:
+def recheck_issue_against_diff(issue: str, diff_text: str, root: Path = HARNESS_ROOT) -> tuple[list[str], list[str]]:
+    markdown = issue_acceptance_markdown(issue)
+    if markdown is None:
         return [], []
-    bean_list = bean_items(path.read_text(encoding="utf-8"))
+    acceptance_list = acceptance_items(markdown)
     passed = [
         item
-        for item in bean_list
+        for item in acceptance_list
         if code_spans_present(item, diff_text) and explicit_match_score(item, diff_text) is not None
     ]
-    gaps = [item for item in bean_list if item not in passed]
+    gaps = [item for item in acceptance_list if item not in passed]
     return passed, gaps
 
 
 def _cli_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Verify and record bean acceptance coverage.")
-    parser.add_argument("--bean", help="Bean id (required on launch and resume).")
+    parser = argparse.ArgumentParser(description="Verify and record issue acceptance coverage.")
+    parser.add_argument("--issue", help="Issue reference <repo>#<number> (required on launch and resume).")
     parser.add_argument("--intent", type=Path, help="Intent JSON path.")
     parser.add_argument("--resume", action="store_true", help="Validate coverage on resume as well as launch.")
     parser.add_argument("--write", action="store_true", help="Write/update coverage scores and ledger in todo/.")
     parser.add_argument("--strict-exclusions", action="store_true", help="Refuse exclusions without sibling or PR.")
-    parser.add_argument("--check-closure", action="store_true", help="Verify every bean item has a merged PR.")
+    parser.add_argument("--check-closure", action="store_true", help="Verify every issue item has a merged PR.")
     parser.add_argument("--pr", type=int, help="Merged PR number to record on covered items.")
     parser.add_argument("--slug", default="", help="Flow slug for PR merge ledger updates.")
     parser.add_argument("--root", type=Path, default=HARNESS_ROOT)
@@ -241,14 +245,14 @@ def _cli_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _cli_parser().parse_args(argv)
-    if not args.bean or not str(args.bean).strip():
-        print("--bean is required on launch and resume.", file=sys.stderr)
+    if not args.issue or not str(args.issue).strip():
+        print("--issue is required on launch and resume.", file=sys.stderr)
         return 2
     root = args.root.resolve()
     if args.check_closure:
         if args.pr is not None:
-            record_pr_merge(args.bean, args.pr, root, slug=args.slug)
-        if refusal := bean_closure_refusal(args.bean, root):
+            record_pr_merge(args.issue, args.pr, root, slug=args.slug)
+        if refusal := issue_closure_refusal(args.issue, root):
             print(refusal, file=sys.stderr)
             return 2
         return 0
@@ -256,16 +260,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("--intent is required unless --check-closure is set.", file=sys.stderr)
         return 2
     intent = json.loads(args.intent.read_text(encoding="utf-8"))
-    if refusal := coverage_refusal(intent, args.bean, root, strict_exclusions=args.strict_exclusions):
+    if refusal := coverage_refusal(intent, args.issue, root, strict_exclusions=args.strict_exclusions):
         print(refusal, file=sys.stderr)
         return 2
     if args.write:
-        record_coverage(intent, args.bean, root, intent_ref=str(args.intent))
+        record_coverage(intent, args.issue, root, intent_ref=str(args.intent))
     return 0
 
 
 __all__ = [
-    "BEAN_SECTIONS",
+    "ACCEPTANCE_SECTIONS",
     "COMMIT_SHA",
     "DEFAULT_PR_REPO",
     "EXPLICIT_MATCH_THRESHOLD",
@@ -283,10 +287,10 @@ __all__ = [
     "STOPWORDS",
     "TABLE_SEPARATOR",
     "all_coverage_paths",
-    "bean_closure_refusal",
-    "bean_file",
-    "bean_items",
-    "bean_ledger",
+    "issue_closure_refusal",
+    "issue_acceptance_markdown",
+    "acceptance_items",
+    "issue_ledger",
     "code_spans_present",
     "coverage_file",
     "coverage_path",
@@ -305,7 +309,7 @@ __all__ = [
     "main",
     "match_details",
     "pr_merged",
-    "recheck_bean_against_diff",
+    "recheck_issue_against_diff",
     "record_coverage",
     "record_pr_merge",
     "similarity",

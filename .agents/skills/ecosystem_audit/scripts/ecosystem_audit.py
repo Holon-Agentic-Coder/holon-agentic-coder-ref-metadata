@@ -140,9 +140,9 @@ def _attach_comparisons(report: dict[str, Any], args: argparse.Namespace) -> Non
         for repo in report.get("repos", []):
             metric_flags = flag_slow_metrics(snapshots, repo["name"])
             existing = repo["agent_loop"].get("slow_improvement_flags") or {}
-            bean_flags = existing.get("flagged_beans") or []
+            issue_flags = existing.get("flagged_issues") or []
             repo["agent_loop"]["slow_improvement_flags"] = build_slow_improvement_flags(
-                bean_flags, metric_flags, measured=True
+                issue_flags, metric_flags, measured=True
             )
             repo["aspects"] = build_aspect_summary(repo)
 

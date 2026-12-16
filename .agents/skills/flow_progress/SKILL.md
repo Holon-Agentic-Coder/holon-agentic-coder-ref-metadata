@@ -16,19 +16,18 @@ description: >-
 
 Provides an instant, read-only Markdown table of every Holon flow currently in flight across GitHub Project #2
 (`In progress` and `In review`), local `flow-*` worktrees, open Pull Requests, and active runner sessions — without
-scanning `.beans/`.
+scanning any repository-local task files.
 
 ---
 
 ## Core Invariants & Rules
 
-1. **GitHub Project #2 Source of Truth (No `.beans/` Scan)**:
+1. **GitHub Project #2 Source of Truth (No Local Task-File Scan)**:
    - Active cards are sourced from GitHub Project #2 (`Holon Ecosystem`, `PVT_kwDOD5xIM84Bvutc`, statuses `In progress`
      and `In review`). `Ready`, `Backlog`, `Done`, and `Scrapped` cards never emit noisy `Not started` rows, and any
      leftover worktree or `todo/intent-*.json` for a `Done` / `Scrapped` card is excluded.
 2. **Strictly Read-Only**:
-   - Never modify GitHub Issues, Project #2 fields, `.beans/`, commit changes, kill processes, or mutate git branches or
-     PRs.
+   - Never modify GitHub Issues, Project #2 fields, commit changes, kill processes, or mutate git branches or PRs.
 3. **Cross-Session Visibility**:
    - Inspects live `run_holon_flow.py`, `holon flow`, Docker role containers, and quota/merge waiters across all
      sessions (Antigravity, Claude Code, Codex, and standalone terminal processes) using strict ancestor inspection.

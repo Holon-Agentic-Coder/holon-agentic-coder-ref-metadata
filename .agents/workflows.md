@@ -4,57 +4,39 @@ This document describes the workflow protocols you must follow when executing a 
 
 ---
 
-## 🔄 Task Lifecycle (The Bean System)
+## 🔄 Task Lifecycle (GitHub Issues + Project #2)
 
-All work should be tracked under the `.beans/` directory. Bean files are **Markdown with YAML front matter** (`.md`
-only). The `beans` CLI ignores any other extension, because `ParseFilename` strips only `.md`, so a `.yml` bean is
-invisible to it.
+All work is tracked as GitHub Issues on [Project #2](https://github.com/orgs/Holon-Agentic-Coder/projects/2). The board
+column is the single source of truth for workflow status: `Ready`, `In progress`, `In review`, `Blocked`, `Done`.
 
-Filename pattern: `.beans/<prefix><id>--<slug>.md` e.g.
-`.beans/holon-agentic-coder-ref-metadata-0033--remove-the-native-host-mitmproxy-flag.md`
-
-- `<id>` is a strictly sequential 4-digit zero-padded integer (`0001` through `9999`), prefixed by `prefix`. Never use
-  random base36 IDs (e.g. `k4t7`, `1lh8`). To determine the next ID, inspect existing files in `.beans/`, find the
-  highest integer ID, increment by 1, and zero-pad to 4 digits (e.g. `0034`). Agents never pick the ID by hand: run
-  `uv run python .agents/scripts/new_bean.py "<title>" [--type bug] [--priority high] [--tag x]`, which takes the
-  harness lock, allocates the next ID, writes the skeleton with a clock-read timestamp and prints the path. Commit each
-  new bean on creation with `harness_commit.py`, staging and committing only its own new files, never with other paths.
-- **Bean layout**: a `todo` or `in-progress` bean keeps its acceptance under one top-level `## Acceptance` heading that
-  holds list items only (no sub-headings, prose, or dated launch/progress notes). Beans from `0761` on also carry
-  `## Notes`, `## Acceptance` and `## Resolution` in that order, with at least one acceptance item. `check_beans.py`
-  enforces this at commit (`harness_commit.py`) and in CI.
-- **Bean notes**: add a launch, progress or status note with
-  `uv run python .agents/scripts/stamp.py note <bean-id> "<text>"`. It appends `- <clock-read UTC stamp>: <text>` at the
-  end of `## Notes` and sets `updated_at`; never anchor a hand edit on `## Resolution` or `## Acceptance`. Bean ids are
-  accepted short (`0760`) or full (`holon-agentic-coder-ref-metadata-0760`, with or without the slug). Change a bean's
-  status with `uv run python .agents/scripts/stamp.py status <bean-id> <todo|in-progress|completed|scrapped>`, which
-  sets `status` and a clock-read `updated_at`; never hand-edit either field.
-- **Committing harness files**: on the shared harness branch commit only through
+- **Issue refs** are written `<repo>#<N>` (for example `holon-agentic-coder#880`) everywhere an issue is named: briefs,
+  intents' harness-side notes, launch flags (`--issue <repo>#<N>`), subagent names and harness commit messages. Never
+  put an issue ref into a target repository's files, commits or PR text beyond the `Closes #N` link GitHub needs.
+- **Creating an issue**: `gh issue create --repo Holon-Agentic-Coder/<repo> --title "<title>" --body-file <file>`, then
+  add it to Project #2 (`gh project item-add 2 --owner Holon-Agentic-Coder --url <issue-url>`) and set its column. The
+  body carries the evidence, the proposed change and a `## Acceptance` checklist of `- [ ]` items; the issue labels hold
+  metadata only (priority, type, area, component), never a status.
+- **Reading an issue**: `gh issue view <N> --repo Holon-Agentic-Coder/<repo> --json title,body,state,labels`. The
+  helpers `.agents/scripts/gh_card_intent.py`, `gh_card_parse.py` and `gh_cross_host_checkpoint.py` parse the card and
+  acceptance checklist and carry a flow's checkpoint between hosts.
+- **Notes**: launch, progress and parked notes are issue comments (`gh issue comment <N> --repo ... --body "<text>"`);
+  GitHub stamps them, so no timestamp is typed.
+- **Status**: move the card between Project #2 columns with `gh project item-edit`; `In progress` when work starts,
+  `In review` while a PR is open, `Done` only when every acceptance box is ticked, the change is merged and CI is green
+  on the merged head. The issue state (`OPEN`/`CLOSED`) must agree with the column.
+- **Timestamps**: when a harness file needs one, run `uv run python .agents/scripts/stamp.py now`; ledger rows are added
+  with `uv run python .agents/scripts/stamp.py ledger-append <category> ...`. Never type a time.
+- **Committing harness files**: commit only through
   `uv run python .agents/scripts/harness_commit.py "<message>" <paths...>`. It takes an exclusive lock
   (`.git/harness-commit.lock`), waits for an empty index, formats Markdown with prettier, stages only the named files,
-  validates the staged blobs (beans, audits, failure ledger; never the working tree), commits, and pushes (pull --rebase
-  on rejection). Only the beans being committed are content-checked (fields, timestamps, layout); id sequencing and
-  duplicates run over every indexed bean, and an untracked bean file (another agent's in-flight id) holds its id without
-  being validated, so it never blocks your commit. It refuses `main`, directories and an empty path list, and unstages
-  on every failure.
-- `<slug>` is the lowercased, hyphenated title, truncated to 50 characters with no trailing hyphen.
-- The ID comes from the **filename**; it is not a front matter field. The `# <full id>` line at the top of the front
-  matter is a cosmetic comment.
-- Only the fields documented in [`.beans/template.md`](../.beans/template.md) may appear in front matter. The CLI
-  persists exactly those and silently discards any other key on its next write, so task description, notes, assignee and
-  resolution summary belong in the Markdown body, never in YAML block scalars.
-- Timestamps are unquoted RFC3339 UTC (`2026-09-22T13:10:00Z`). Quoting them turns the value into a string that the CLI
-  cannot decode into a timestamp.
-- Statuses are fixed by the CLI and are `draft`, `todo`, `in-progress`, `completed` and `scrapped`. Do not use `done` or
-  `in_progress`: the CLI rejects them, and `beans archive` only moves `completed` and `scrapped` beans out of the active
-  directory.
+  validates the staged blobs (audits, failure ledger; never the working tree), commits, and pushes (pull --rebase on
+  rejection). It refuses `main`, directories and an empty path list, and unstages on every failure.
 
 ### 1. Task Acquisition
 
-- Look at the `.beans/` folder. Select a task with status `todo`.
-- If no task matches the user's request, create a new bean with `.agents/scripts/new_bean.py` (see above), never by
-  copying the template and picking an ID by hand. Do not use `beans create` if it generates random base36 IDs.
-- Update the status field of the task file to `in-progress`.
+- Look at the `Ready` column of Project #2. Select a card, honouring `unmet-acceptance` first.
+- If no card matches the user's request, create a new issue (see above) and add it to the board.
+- Move the card to `In progress`.
 
 ## ❓ Questions Upfront, Then Unattended
 
@@ -79,8 +61,8 @@ mid-task is a defect, not courtesy: the operator has already authorised the work
 5. **Local-runtime serial dispatch is not a blocker to ask about.** On a local model runtime, run delegable children one
    at a time and keep going; do not stop and ask whether to relaunch a child.
 
-Bean `0085` ports the same contract into the flow itself, so the sandboxed role agents inherit it: the Intent stage asks
-everything once, and an intent with unresolved questions is not executable.
+`holon-agentic-coder#952` ports the same contract into the flow itself, so the sandboxed role agents inherit it: the
+Intent stage asks everything once, and an intent with unresolved questions is not executable.
 
 ---
 
@@ -103,15 +85,15 @@ branch and ledger record the next one consumes (see invariant 8 in [rules.md](ru
 - **Review**: Run the `pr-review-loop` skill until the ensemble reaches consensus approval. Never merge (see the
   Human-Only rule below).
 - **Calibrate**: Run `holon calibrate <execution_branch>` to commit predicted-versus-actual deltas. This is a
-  **pre-merge** stage: merging consumes the `E-...` branch it reads (Bean 0054). Push the dedicated `/calibrated`
-  branch, and for Pull Requests, also merge/fast-forward the calibration commit into the PR head branch and push so that
-  the calibration report is included in the PR diff and lands on `main` when merged.
-- **Document**: Add notes inside the task file (`stamp.py note`) explaining how the task was resolved, including the
-  intent, plan, and execution branch names.
+  **pre-merge** stage: merging consumes the `E-...` branch it reads (holon-agentic-coder#933). Push the dedicated
+  `/calibrated` branch, and for Pull Requests, also merge/fast-forward the calibration commit into the PR head branch
+  and push so that the calibration report is included in the PR diff and lands on `main` when merged.
+- **Document**: Add a comment on the GitHub issue explaining how the task was resolved, including the intent, plan, and
+  execution branch names.
 - **Post-merge** (on detecting the human's merge of a target repository PR; harness PRs are exempt): close the delivered
-  bean(s) with a summary, refresh the triage generator and regenerate the matrix, and recommend the next set of
-  concurrently runnable beans (disjoint touch sets, dependencies honoured) to the maintainer. See the Post-Merge
-  Protocol in [pr-merging.md](pr-merging.md).
+  issue(s) with a summary, move their cards to `Done`, and recommend the next set of concurrently runnable issues
+  (disjoint touch sets, dependencies honoured) to the maintainer. See the Post-Merge Protocol in
+  [pr-merging.md](pr-merging.md).
 
 **Always drive changes with `holon flow <intent.json>` directly.** `holon flow` is the mandatory orchestrator for the
 entire 5-stage lifecycle. Never use ad-hoc wrapper scripts (such as `holon-stage.sh`) or disconnected manual stage
@@ -220,20 +202,20 @@ To maintain clean repository history, follow this Git workflow:
 
 1. **Branching & Worktree Isolation (One Worktree Per Agent)**:
    - **Every agent works in its own worktree, and works exclusively there.** Give the worktree and branch your agent or
-     bean identifier so concurrent agents never share a directory or a branch (e.g.
-     `apps/holon-coherence/fix-0027-host-local-llm-routing` for branch `fix/0027-host-local-llm-routing`). Never edit,
+     issue identifier so concurrent agents never share a directory or a branch (e.g.
+     `apps/holon-coherence/fix-27-host-local-llm-routing` for branch `fix/27-host-local-llm-routing`). Never edit,
      commit to, or reuse another agent's worktree or branch. Name it by whichever of these applies:
      - The checkout tracks a **Holon flow (`holon flow`)**: The worktree is named `apps/<project>/flow-<slug>`. It is
-       provisioned at the start of the flow (Bean 0259) and **persists across all 5 stages** (Intent $\rightarrow$ Plan
-       $\rightarrow$ Execute $\rightarrow$ PR Review Loop $\rightarrow$ Calibrate). Opening a PR does NOT rename or
-       recreate the worktree; the review loop and calibration reuse `flow-<slug>` directly.
+       provisioned at the start of the flow (holon-agentic-coder#1071) and **persists across all 5 stages** (Intent
+       $\rightarrow$ Plan $\rightarrow$ Execute $\rightarrow$ PR Review Loop $\rightarrow$ Calibrate). Opening a PR does
+       NOT rename or recreate the worktree; the review loop and calibration reuse `flow-<slug>` directly.
      - A **standalone PR review** is triggered where **no local worktree exists**: If an ad-hoc review (`/pr-reviewer`,
        `/pr-review-loop`) targets an existing remote PR and no local worktree is checked out for that branch, provision
        `apps/<project>/pr<N>-<slug>`. If a local worktree (`flow-<slug>`) is already checked out, reuse it directly
        instead of creating a redundant checkout.
-     - **No Holon flow branch** is involved: the directory carries the **bean number**,
-       `apps/<project>/<type>-<bean-id>-<slug>` for branch `<type>/<bean-id>-<slug>`. Log the bean first if the work is
-       not tracked yet.
+     - **No Holon flow branch** is involved: the directory carries the **GitHub issue number**,
+       `apps/<project>/<type>-<N>-<slug>` for branch `<type>/<N>-<slug>`. Open the issue first if the work is not
+       tracked yet.
      - The worktree is **temporary**: make the name state its purpose in full,
        `apps/<project>/<purpose>-<subject>-<qualifier>` (e.g. `verify-pr61-agent-output-redaction`,
        `repro-0028-proxy-port-conflict`). Opaque names (`tmp`, `wip`, `scratch`, `test1`, or letter suffixes such as
@@ -268,8 +250,8 @@ To maintain clean repository history, follow this Git workflow:
      one after moving the repository (recreate it instead).
    - In this metadata repository (`holon-agentic-coder-ref-metadata`), work on the active checked-out branch.
    - Branch naming convention:
-     `git worktree add --no-track -b <type>/<bean-id>-<short-description> ../<branch-dir> origin/main` (e.g.,
-     `feat/0001-add-agent-rules`). Run this from the bare repository directory (`<project>/.git`): `../` resolves
+     `git worktree add --no-track -b <type>/<N>-<short-description> ../<branch-dir> origin/main` (e.g.,
+     `feat/337-add-agent-rules`). Run this from the bare repository directory (`<project>/.git`): `../` resolves
      relative to that directory, which is what places the checkout at `<project>/<branch-dir>`. When the checkout is
      raised for an existing Pull Request where no local worktree is checked out on the host, name the directory
      `pr<N>-<slug>` (e.g. `pr61-agent-output-capture`) while checking the flow ref out under its own exact name (for
@@ -320,7 +302,7 @@ To maintain clean repository history, follow this Git workflow:
 
    - Stage the branch's own paths explicitly; **never `git add -A` or `git add .`**. A parallel agent session can hold
      unrelated in-flight edits in the same worktree, and a blanket add swallows them into your commit under your message
-     (the hazard recorded in bean 0056).
+     (the hazard recorded in holon-agentic-coder-ref-metadata#133).
 
 5. **Pull Requests & Pushing (Push Your Own Worktree Branch Freely)**:
    - Pushing **your own** feature branch is autonomous -- no user instruction needed, once it is squashed to a single
@@ -336,9 +318,9 @@ To maintain clean repository history, follow this Git workflow:
      still requires explicit instruction from the human maintainer.
    - **Harness Branches Are Operational Workspaces (No Frequent Merging Needed)**: Branches in this metadata repository
      (`holon-agentic-coder-ref-metadata`) serve as day-to-day operational branches and persistent records of work
-     completed (task tracking in `.beans/`, triage updates, rules refinement, and tooling). They do not need to be
-     merged into `main` frequently. Raising a Pull Request or merging to `main` is an infrequent maintainer checkpoint,
-     not a daily requirement.
+     completed (task tracking on GitHub, triage updates, rules refinement, and tooling). They do not need to be merged
+     into `main` frequently. Raising a Pull Request or merging to `main` is an infrequent maintainer checkpoint, not a
+     daily requirement.
 
 > [!CAUTION] **Agents MUST NEVER merge a Pull Request that targets `main`.** (A PR into any other branch may be merged
 > autonomously under the maintainer ruling in [pr-merging.md](pr-merging.md).) Merging is exclusively the human
@@ -362,10 +344,12 @@ To maintain clean repository history, follow this Git workflow:
 > Branch and worktree cleanup may only be performed **after** the human confirms the merge has completed, or when the
 > user explicitly requests it.
 
-### Beans: bugs and location (maintainer rules)
+### Issues: bugs and location (maintainer rules)
 
-- **Log a bean for every bug at once** (maintainer, 2026-11-23): any bug hit anywhere (flow engine, wrapper, logs,
-  tests, CI, harness scripts, skills) gets its own bean immediately, with the evidence (PR, log line, timestamps,
-  confirmed cause). Do not ask first and do not leave it as a remark; a bug you also fix on the spot still gets a bean.
-- **Beans live in the main checkout's `.beans/`** (maintainer, 2026-10-25), never in `todo/` or a side worktree (those
-  were lost or hidden before). Write the file there and never stage or commit another agent's edits.
+- **Open an issue for every bug at once** (maintainer, 2026-11-23): any bug hit anywhere (flow engine, wrapper, logs,
+  tests, CI, harness scripts, skills) gets its own issue immediately, with the evidence (PR, log line, timestamps,
+  confirmed cause). Do not ask first and do not leave it as a remark; a bug you also fix on the spot still gets an
+  issue.
+- **Issues live on GitHub** (maintainer, 2026-12-16): the repository-local task files are gone, so an issue is created
+  with `gh issue create` in the repository that owns the work and added to Project #2, never kept in `todo/` or a side
+  worktree.

@@ -67,7 +67,7 @@ def test_aggregates_tree_filters_window_and_splits_categories_and_models(tmp_pat
         brain,
         "drafter-1",
         [
-            _subagent_msg("2026-12-13T12:15:00Z", "coord-1", "You are the Drafter for Bean 0951."),
+            _subagent_msg("2026-12-13T12:15:00Z", "coord-1", "You are the Drafter for Issue 0951."),
             _planner("2026-12-13T12:16:00Z", "gemini-4-hydrogen", 400, 2000, 40),
         ],
     )
@@ -75,7 +75,7 @@ def test_aggregates_tree_filters_window_and_splits_categories_and_models(tmp_pat
         brain,
         "worker-1",
         [
-            _subagent_msg("2026-12-13T12:20:00Z", "coord-1", "Implement, test, and close beans 0951 and 0954."),
+            _subagent_msg("2026-12-13T12:20:00Z", "coord-1", "Implement, test, and close issues 0951 and 0954."),
             _planner("2026-12-13T12:21:00Z", "gemini-4-neon", 500, 3000, 50),
         ],
     )
@@ -99,7 +99,7 @@ def test_aggregates_tree_filters_window_and_splits_categories_and_models(tmp_pat
         brain,
         "driver-1",
         [
-            _subagent_msg("2026-12-13T12:35:00Z", "coord-1", "Brief: launch for bean 0945\nrun_holon_flow.py"),
+            _subagent_msg("2026-12-13T12:35:00Z", "coord-1", "Brief: launch for issue 0945\nrun_holon_flow.py"),
             _planner("2026-12-13T12:36:00Z", "gemini-3.5-flash-lite", 100, 400, 10),
         ],
     )
@@ -163,16 +163,16 @@ def test_aggregates_tree_filters_window_and_splits_categories_and_models(tmp_pat
     assert res["by_model"]["gemini-4-hydrogen"]["input_tokens"] == 1400
 
 
-def test_worker_mentioning_watcher_or_audit_bean_stays_harness_worker(tmp_path: Path) -> None:
+def test_worker_mentioning_watcher_or_audit_issue_stays_harness_worker(tmp_path: Path) -> None:
     brain = tmp_path / "brain"
     _write_transcript(
         brain,
-        "worker-watcher-bean",
+        "worker-watcher-issue",
         [
             _subagent_msg(
                 "2026-12-13T13:00:00Z",
                 "coord-1",
-                "You are delivering bean 0952 (0-LLM merge-queue-watcher and slot_keeper daemon).",
+                "You are delivering issue 0952 (0-LLM merge-queue-watcher and slot_keeper daemon).",
             ),
             _planner("2026-12-13T13:01:00Z", "gemini-4-neon", 100, 200, 10),
         ],

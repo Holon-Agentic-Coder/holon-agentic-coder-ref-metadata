@@ -185,8 +185,9 @@ or its PR URL does.
   gh-timeline audits); `resume_rate` (more than one attempt that reached a stage); `recut_rate`. They are reported
   separately, with their Pearson correlation (calibration error vs halts + resumes + re-cuts) once 3 or more calibrated
   flows exist.
-- Audit window (bean 0924): from the `generated_at` of the latest snapshot in `--snapshot-dir` (else `--out-dir`), or
-  the last 24 h when there is none; the snapshot records it as `audit_window` and each windowed figure says so.
+- Audit window (harness issue #322): from the `generated_at` of the latest snapshot in `--snapshot-dir` (else
+  `--out-dir`), or the last 24 h when there is none; the snapshot records it as `audit_window` and each windowed figure
+  says so.
 - `pr_timeline` (one `gh api graphql` read of the latest 150 PRs per repository, cached for the audit run):
   `slice_merge_queue_wait_median` (first enqueue to merge, minutes, over merged flow PRs that went through the queue in
   the window; `window_queued_prs` counts them, `slice_merge_queue_wait_longest` is the window maximum) beside
@@ -218,11 +219,11 @@ fails, is `NOT_MEASURED` with the reason. Quote this figure from the latest snap
 
 The snapshot row also gives the open-task count (`open N`: tasks failing on the measured commit, read from the report's
 `open_tasks` or derived as `total - passed`). A repository with a recorded floor in
-`.agents/held_out_open_task_floors.json` (`{"<repo>": {"open_task_floor": N, "bean": "<id>"}}`, or `--open-task-floors`)
-whose open-task count is below it is reported as `SATURATED` with that bean, in the snapshot row, the Aspect 11 signals
-and on stderr: log new real open-defect tasks (reproduced on `main`, never synthetic) before launching more fixes. A
-defect bean for a repository with a held-out benchmark adds its failing case to the held-out tasks before its fix flow
-is launched, so the supply of open tasks follows the defects found.
+`.agents/held_out_open_task_floors.json` (`{"<repo>": {"open_task_floor": N, "issue": "<repo>#<N>"}}`, or
+`--open-task-floors`) whose open-task count is below it is reported as `SATURATED` with that issue, in the snapshot row,
+the Aspect 11 signals and on stderr: log new real open-defect tasks (reproduced on `main`, never synthetic) before
+launching more fixes. A defect issue for a repository with a held-out benchmark adds its failing case to the held-out
+tasks before its fix flow is launched, so the supply of open tasks follows the defects found.
 
 ### 3. Qualitative Review & GitHub Issue Filing (When Called from Audits)
 
@@ -239,6 +240,5 @@ When invoked directly or via [`self-improvement-audit.md`](../../self-improvemen
    `## Acceptance` (`- [ ]` checkboxes), `Priority`, and `Predicted EV` (or comment on an existing open issue after
    deduplicating against open issues), and add it to GitHub Project #2 (`Holon Ecosystem`, `PVT_kwDOD5xIM84Bvutc`,
    `gh project item-add 2 --owner Holon-Agentic-Coder --url <issue_url>`) with `Status = Ready` (actionable now) or
-   `Backlog` (deferred/parent). Do not call `new_bean.py` or create `.beans/` files for new findings; record completed
-   audit log entries in `docs/self-improvement-audits.md` (with `.beans/self-improvement-audits.md` only as legacy
-   pointer until `#337` completes) and keep every unmeasured signal marked `NOT_MEASURED`.
+   `Backlog` (deferred/parent). Record completed audit log entries in `docs/self-improvement-audits.md` and keep every
+   unmeasured signal marked `NOT_MEASURED`.

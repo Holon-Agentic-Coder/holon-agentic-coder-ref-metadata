@@ -257,7 +257,7 @@ def test_0605_detach_returns_quickly_prints_pid_and_log_and_child_survives_paren
         "import pathlib, sys\n"
         "import flow_process\n"
         f"pid = flow_process.detach_flow_process(pathlib.Path({str(fake_wrapper)!r}), "
-        f"['intent.json', '--detach', '--bean', '0605'], pathlib.Path({str(log_path)!r}))\n"
+        f"['intent.json', '--detach', '--issue', '0605'], pathlib.Path({str(log_path)!r}))\n"
         "print(f'pid={pid}', flush=True)\n"
     )
     start = time.monotonic()
@@ -277,7 +277,7 @@ def test_0605_detach_returns_quickly_prints_pid_and_log_and_child_survives_paren
         while time.monotonic() < deadline and not marker.is_file():
             time.sleep(0.05)
         assert marker.is_file()
-        assert marker.read_text(encoding="utf-8") == "1:intent.json --bean 0605"
+        assert marker.read_text(encoding="utf-8") == "1:intent.json --issue 0605"
     finally:
         if not flow_recovery.is_pid_dead(child_pid):
             os.kill(child_pid, signal.SIGKILL)

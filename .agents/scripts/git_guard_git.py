@@ -52,9 +52,7 @@ def is_harness_repo(directory: str) -> bool:
     if not os.path.isdir(current):
         return False
     for _ in range(10):
-        if os.path.isfile(os.path.join(current, ".agents", "scripts", "harness_commit.py")) and os.path.isdir(
-            os.path.join(current, ".beans")
-        ):
+        if os.path.isfile(os.path.join(current, ".agents", "scripts", "harness_commit.py")):
             return True
         if os.path.exists(os.path.join(current, ".git")):
             return False

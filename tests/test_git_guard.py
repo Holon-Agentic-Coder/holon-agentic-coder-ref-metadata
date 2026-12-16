@@ -212,7 +212,7 @@ def test_the_post_merge_skill_commands_pass_from_the_harness_root() -> None:
     assert refused == []
 
 
-def test_the_post_merge_skill_names_the_sources_of_a_bean_note_figure() -> None:
+def test_the_post_merge_skill_names_the_sources_of_an_issue_note_figure() -> None:
     skill = (REPO_ROOT / ".agents" / "skills" / "post_pr_merge" / "SKILL.md").read_text()
     assert "execution or calibration record" in " ".join(skill.split())
     assert "audit snapshot" in skill
@@ -459,7 +459,6 @@ def test_direct_git_commit_on_harness_repo_is_refused_unless_via_harness_commit(
     repo = tmp_path / "harness"
     (repo / ".agents" / "scripts").mkdir(parents=True)
     (repo / ".agents" / "scripts" / "harness_commit.py").write_text("#!/usr/bin/env python3\n")
-    (repo / ".beans").mkdir()
     subprocess.run(["git", "init", "-q", "-b", "docs/harness-test", str(repo)], check=True)
     flow_wt = repo / "apps" / "holon-agentic-coder" / "flow-demo"
     flow_wt.mkdir(parents=True)

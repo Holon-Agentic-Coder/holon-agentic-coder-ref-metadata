@@ -9,8 +9,9 @@ or concurrent workflows.
 
 When multiple agents run in the same workspace, they must avoid conflicting changes:
 
-1. **Task Locking**: Before starting a task, assign the task file in `.beans/` to your current `conversation_id` or
-   unique agent name. Do not modify files related to tasks assigned to other active agents.
+1. **Task Locking**: Before starting a task, assign the GitHub issue to yourself (or comment your `conversation_id` or
+   unique agent name on it) and move its card to `In progress`. Do not modify files related to issues assigned to other
+   active agents.
 2. **Communication**: Use structured messages to pass state or report completion to other agents.
 
 ---
@@ -32,7 +33,7 @@ external docs). Follow these rules:
 ### 2. Review Loop Delegation
 
 When `/pr-review-loop <PR_URL_OR_NUMBER>` is invoked, the harness uses a **2-tier subagent delegation architecture**
-(Bean 0212; see
+(holon-agentic-coder-ref-metadata#149; see
 [`pr-review-loop` Step 0](skills/pr_review_loop/SKILL.md#step-0-entrypoint-delegation--spawn-the-background-loop-orchestrator-subagent))
 so that long-running multi-iteration review loops never hijack the user's primary conversation thread:
 
@@ -61,7 +62,7 @@ interactive session remains responsive:
 
 - **Interactive Agent Delegation**: The main interactive agent MUST NOT execute `holon flow` inline. Instead, it
   immediately spawns 1 background **Holon Flow Subagent** via `invoke_subagent` (`TypeName: "self"`,
-  `Role: "bean <id> - holon flow <slug>"`, `Model: "inherit"`) and returns control to the user immediately (see
+  `Role: "issue <N> - holon flow <slug>"`, `Model: "inherit"`) and returns control to the user immediately (see
   [holon-flow Step 0](skills/holon_flow/SKILL.md#step-0-entrypoint-delegation--spawn-the-background-flow-subagent)).
 - **Subagent Flow Ownership**: The background subagent executes `holon flow` directly, watches checkpoints
   (`.holon/flow/checkpoint-<slug>.json`), applies the automatic model fallback ladder on quota/session exhaustion,
@@ -72,22 +73,22 @@ interactive session remains responsive:
 - **8-Flow Concurrency Cap & Merge Backfill (maintainer, 2026-11-24; 8 since 2026-11-27)**: On hosted runtimes, up to
   **8 concurrent `holon-flow` background subagents** may run at once, each in its own dedicated `flow-<slug>` worktree
   and honouring dependencies, solo-sweep rules, and disjoint touch sets. Once a target-repo PR merges, backfill open
-  slots up to 8 by launching the next highest-priority ready bean via `holon-flow`.
+  slots up to 8 by launching the next highest-priority ready issue via `holon-flow`.
   - **Slots must always be doing work (maintainer, 2026-11-26)**: only flows that are executing, reviewing or
     calibrating count toward the 8-slot cap (`DEFAULT_CAP`); check this on every progress report and after every merge.
     Multiple sessions share the workspace-wide exclusive-create claim registry under `.subagent/flows/` (each claim
-    records session, PID, runtime, bean, slug, worktree, log path, and phase, is removed on exit, and is taken over when
-    its PID is dead). Waiting wrappers (`phase: waiting`) do not count toward the cap, and timing-measurement flows
+    records session, PID, runtime, issue, slug, worktree, log path, and phase, is removed on exit, and is taken over
+    when its PID is dead). Waiting wrappers (`phase: waiting`) do not count toward the cap, and timing-measurement flows
     (`--exclusive-host-slot` or timing acceptance) take an exclusive host slot with no other live engine. Use
     `run_holon_flow.py --list`, `--attach <slug>`, and `--stop <slug>` to inspect, tail, or cleanly stop any supervised
     flow across sessions.
   - **Park blocked flows**: a flow refused at Stage 3 admission on a touch-set overlap, or otherwise waiting on another
     flow's PR, does not hold a slot. Stop only that flow's own wrapper/poll loop, keep its worktree, branches and
-    checkpoint, note on its bean
+    checkpoint, comment on its issue
     `parked <date>: blocked by <PR/flow> on <files>; resume from checkpoint when <condition>`, and end its subagent.
-  - **Backfill at once** with the next highest-priority ready bean whose touch set is disjoint from every live and
-    parked flow — only when no resumable or recoverable existing bean can take the slot. Backfill launches select
-    strictly from prioritised ecosystem-audit self-improvement beans (`P0`–`P2`), never from `OUT_OF_AUDIT_SCOPE` (`P3`
+  - **Backfill at once** with the next highest-priority ready issue whose touch set is disjoint from every live and
+    parked flow — only when no resumable or recoverable existing issue can take the slot. Backfill launches select
+    strictly from prioritised ecosystem-audit self-improvement issues (`P0`–`P2`), never from `OUT_OF_AUDIT_SCOPE` (`P3`
     deferred; maintainer, 2026-12-07).
   - **Unmet-acceptance cards top of column and picked up first (maintainer, 2026-12-15; decision `#1406`)**: any GitHub
     Project #2 card labelled `unmet-acceptance` MUST be placed at the very top of its column and picked up first ahead
@@ -95,49 +96,52 @@ interactive session remains responsive:
     `slot_keeper_holds.ordered` sorts `unmet-acceptance` entries ahead of both `resume` and `new` entries. HAC home:
     `sandbox_executor/orchestration/slot_keeper.py` (`#1159`).
   - **Finish more than you start (maintainer, 2026-11-27)**: always prioritise resuming and finishing existing
-    in-flight, parked, or halted beans and PRs ahead of starting new beans. Never start a new bean while any existing
+    in-flight, parked, or halted issues and PRs ahead of starting new issues. Never start a new issue while any existing
     in-flight, parked, or halted flow can be resumed, unblocked, or re-scoped into an open slot. When a Holon flow
     breaks mid-lifecycle, manually kick off its resume (or re-cut/re-scope when blocked by a touch-set omission or stale
-    branch) until all 5 stages complete, until Bean `0630` makes the flow engine self-recover automatically.
-  - **Untouched critical/high harness beans (bean 0604)**: monitor the `Untouched critical/high harness beans` age line
-    in `.beans/bean-triage-prioritisation.md`; launch any untouched critical harness bean older than 2 hours ahead of
-    `0153` slices, and cap `0153` slices at 2 of 8 slots while a critical or high flow or harness bean is ready.
+    branch) until all 5 stages complete, until `holon-agentic-coder#886` makes the flow engine self-recover
+    automatically.
+  - **Untouched critical/high harness issues (holon-agentic-coder-ref-metadata#233)**: monitor the age of untouched
+    critical/high harness cards on Project #2 (cards untouched in `Ready`); launch any untouched critical harness issue
+    older than 2 hours ahead of `holon-agentic-coder#813` slices, and cap `holon-agentic-coder#813` slices at 2 of 8
+    slots while a critical or high flow or harness issue is ready.
   - **Resume from checkpoint**: once the blocker merges or releases the files, resume the parked flow with
     `--checkpoint` (never a fresh launch, which re-runs intent and plan and leaves duplicate `I-*` branches). Resuming
-    takes the next free slot ahead of new beans.
-  - **Run the launch-readiness overlap check before writing an intent (bean 0775; CF-0133, CF-0140, CF-0142)**: every
-    launch brief starts with
-    `uv run python .agents/scripts/launch_readiness.py --repo apps/<repo> --files <files the bean cannot avoid>` (or
+    takes the next free slot ahead of new issues.
+  - **Run the launch-readiness overlap check before writing an intent (holon-agentic-coder-ref-metadata#270; CF-0133,
+    CF-0140, CF-0142)**: every launch brief starts with
+    `uv run python .agents/scripts/launch_readiness.py --repo apps/<repo> --files <files the issue cannot avoid>` (or
     `--intent <intent.json>` once drafted). Exit 1 lists each overlapping file with the open PR number or local flow
-    slug holding it: queue the bean behind that PR or flow instead of briefing a launch. Exit 2 means `gh` failed; never
-    brief on it. `run_holon_flow.py` repeats the check as `preflight:overlap` on every new launch. Once the intent is
-    drafted, run it with `--intent <intent.json> --bean <NNNN>`: it also runs the wrapper's coverage check and refuses
-    an intent whose coverage file records no passing full-suite run on the prototype (CF-0175, CF-0180).
-  - **The drafter gate reads the prototype patch (bean 0884; CF-0178, CF-0192, CF-0196, CF-0202)**: save the prototype
-    diff as `todo/prototype-<slug>.patch` (`git diff <base> > ...` in the prototype worktree); with `--bean` a missing
-    patch is refused. `launch_readiness` applies it in memory at `--base` (default the coverage file's
-    `full_suite.base_sha`, else `origin/main`; `--prototype <patch>` overrides the path) and refuses the launch, naming
-    each file, when the patch (a) imports or reads a private (`_`-prefixed) name of a module outside the scope (0901:
-    `delta_review._pull_request_base`), (b) adds a type-checker workaround (`vars(x)[...]`, `getattr`/`setattr` with a
-    literal name, `cast`, `# type: ignore`) aimed at a module outside the scope (0919: `vars(checker)["scan_text"]`
-    names `scripts/check_no_harness_references.py`), (c) changes a function (beyond its annotations) whose callers,
-    direct or through a caller in the same file, sit outside the scope in a file that imports the changed module (0871:
-    `calibration_follow_up.py`), or (d) leaves a file out of scope in an `out_of_scope` note saying a flow or pull
-    request holds it (0910: `loop_iteration.py`); the holder is named. Fix (a)-(c) by scoping the file in, or by an
+    slug holding it: queue the issue behind that PR or flow instead of briefing a launch. Exit 2 means `gh` failed;
+    never brief on it. `run_holon_flow.py` repeats the check as `preflight:overlap` on every new launch. Once the intent
+    is drafted, run it with `--intent <intent.json> --issue <repo>#<N>`: it also runs the wrapper's coverage check and
+    refuses an intent whose coverage file records no passing full-suite run on the prototype (CF-0175, CF-0180).
+  - **The drafter gate reads the prototype patch (holon-agentic-coder-ref-metadata#301; CF-0178, CF-0192, CF-0196,
+    CF-0202)**: save the prototype diff as `todo/prototype-<slug>.patch` (`git diff <base> > ...` in the prototype
+    worktree); with `--issue` a missing patch is refused. `launch_readiness` applies it in memory at `--base` (default
+    the coverage file's `full_suite.base_sha`, else `origin/main`; `--prototype <patch>` overrides the path) and refuses
+    the launch, naming each file, when the patch (a) imports or reads a private (`_`-prefixed) name of a module outside
+    the scope (holon-agentic-coder#1376: `delta_review._pull_request_base`), (b) adds a type-checker workaround
+    (`vars(x)[...]`, `getattr`/`setattr` with a literal name, `cast`, `# type: ignore`) aimed at a module outside the
+    scope (holon-coherence#315: `vars(checker)["scan_text"]` names `scripts/check_no_harness_references.py`), (c)
+    changes a function (beyond its annotations) whose callers, direct or through a caller in the same file, sit outside
+    the scope in a file that imports the changed module (holon-agentic-coder#1369: `calibration_follow_up.py`), or (d)
+    leaves a file out of scope in an `out_of_scope` note saying a flow or pull request holds it
+    (holon-agentic-coder#1379: `loop_iteration.py`); the holder is named. Fix (a)-(c) by scoping the file in, or by an
     intent assumption whose statement names the file's full path (for (c) also the changed file's full path with the
     helper name) and why it is unaffected. Never design around (d): wait for the holder, then scope the file in.
     Excluded files that are direct import neighbours of a changed file print as `Warning (prototype import neighbours)`:
-    confirm each in an assumption before launch. HAC home: `holon intent-check` (ported with bean 0887).
-  - **Maintainer-reserved paths are refused automatically (bean 0929; CF-0206)**: the paths the maintainer keeps for
-    named beans live in one file, [reserved_paths.json](reserved_paths.json) (per `owner/name` repository, path globs
-    with the bean ids that hold them; today the Coherence `scrubbing.py`, `hybrid_cache.py`, the `benchmark/` modules
-    and their tests, for beans 0877-0881). `launch_readiness.py` (with or without `--bean`) and the wrapper's
-    `preflight:reserved-paths` step refuse an intent whose scope or prototype patch touches one, naming the path and its
-    beans; `--allow-overlap` does not lift it. Drafter briefs point at the file instead of copying the list, and only
-    the maintainer adds or releases an entry. HAC home: `holon intent-check` (bean 0887), reading the list from each
-    target's own configuration.
-  - **Prototype full suites hold a shared suite slot (bean 0914; CF-0199)**: a drafter or prototype brief runs every
-    full suite through
+    confirm each in an assumption before launch. HAC home: `holon intent-check` (ported with holon-agentic-coder#1372).
+  - **Maintainer-reserved paths are refused automatically (holon-coherence#319; CF-0206)**: the paths the maintainer
+    keeps for named issues live in one file, [reserved_paths.json](reserved_paths.json) (per `owner/name` repository,
+    path globs with the issue refs that hold them; today the Coherence `scrubbing.py`, `hybrid_cache.py`, the
+    `benchmark/` modules and their tests, for issues `holon-agentic-coder-ref-metadata#105` to `#109`).
+    `launch_readiness.py` (with or without `--issue`) and the wrapper's `preflight:reserved-paths` step refuse an intent
+    whose scope or prototype patch touches one, naming the path and its issues; `--allow-overlap` does not lift it.
+    Drafter briefs point at the file instead of copying the list, and only the maintainer adds or releases an entry. HAC
+    home: `holon intent-check` (holon-agentic-coder#1372), reading the list from each target's own configuration.
+  - **Prototype full suites hold a shared suite slot (holon-agentic-coder-ref-metadata#319; CF-0199)**: a drafter or
+    prototype brief runs every full suite through
     `uv run python .agents/scripts/suite_lock.py run --workspace <prototype worktree> -- uv run task test` (any
     full-suite command goes after `--`). It takes one of the `HOLON_TEST_SLOTS` slots (default 2) under the target's git
     common dir, the same lease the engine's own full-suite runs take, so prototypes and flows share one host-wide count
@@ -146,27 +150,29 @@ interactive session remains responsive:
     this host or whose lease has expired is recovered automatically, so never delete a slot directory by hand; the old
     scratchpad `suite.lock` is retired. HAC home: the engine's test-slot lease (`entrypoint/test_slots.py`), which the
     harness script mirrors until the drafter work moves into the target.
-  - **Build briefs with the brief builder (bean 0580; CF-0019, CF-0021, CF-0176, CF-0179)**: launch, resume, post-merge,
-    review and audit briefs start from
-    `uv run python .agents/scripts/make_brief.py <kind> [--pr N] [--repo owner/name] [--bean NNNN]` (launch also takes
-    `--intent` and `--model`). It reads the PR state, head slug and flow worktree from `gh`, refuses a resume of a
+  - **Build briefs with the brief builder (holon-agentic-coder-ref-metadata#226; CF-0019, CF-0021, CF-0176, CF-0179)**:
+    launch, resume, post-merge, review and audit briefs start from
+    `uv run python .agents/scripts/make_brief.py <kind> [--pr N] [--repo owner/name] [--issue <repo>#<N>]` (launch also
+    takes `--intent` and `--model`). It reads the PR state, head slug and flow worktree from `gh`, refuses a resume of a
     merged or queued PR and a post-merge brief for an unmerged one, lists the checks the wrapper runs itself (so a brief
     never repeats them as preconditions), states the runner-capacity rule, embeds the standing preamble verbatim and
     prints a clock-read time. Add only task-specific text below its output.
-  - **Re-cut over a superseded open PR (bean 0723, CF-0115; maintainer 2026-12-07 draft rule)**: before launching a
-    re-cut, list the open flow PRs whose files overlap the new intent's scope. Whenever a flow halts with an open PR,
-    immediately revert it to draft (`gh pr ready --undo <PR>`) and comment that it is on hold, adding a reference to the
-    superseding PR once opened (until the `holon` engine automates it in bean `0795`). The halted attempt's own PR is
-    passed to the wrapper as `run_holon_flow.py --supersedes <PR>` (repeatable; forwarded to `holon flow --supersedes`,
-    which Stage 3 admission logs and exempts from overlap) once the installed `holon` has that option; until then the
-    maintainer decides whether to close the old PR first, and the re-cut is not launched while it holds the files. Any
-    other overlapping PR is a real blocker: park as usual. Never supersede a PR another flow owns.
+  - **Re-cut over a superseded open PR (holon-agentic-coder#1316, CF-0115; maintainer 2026-12-07 draft rule)**: before
+    launching a re-cut, list the open flow PRs whose files overlap the new intent's scope. Whenever a flow halts with an
+    open PR, immediately revert it to draft (`gh pr ready --undo <PR>`) and comment that it is on hold, adding a
+    reference to the superseding PR once opened (until the `holon` engine automates it in `holon-agentic-coder#1337`).
+    The halted attempt's own PR is passed to the wrapper as `run_holon_flow.py --supersedes <PR>` (repeatable; forwarded
+    to `holon flow --supersedes`, which Stage 3 admission logs and exempts from overlap) once the installed `holon` has
+    that option; until then the maintainer decides whether to close the old PR first, and the re-cut is not launched
+    while it holds the files. Any other overlapping PR is a real blocker: park as usual. Never supersede a PR another
+    flow owns.
   - **Intent goal carries the invariant (maintainer, 2026-11-27)**: every intent written for a backfilled or new flow
     includes this sentence in its `goal`: "Code is self-explaining: no docstrings and no comments except '# why:'
     comments that record a reason the code cannot show." Before reporting a PR ready, scan its diff for docstrings and
     non-`# why:` comments.
-  - **Flow-engine readiness (bean 0583 item 2, from bean 0557)**: a change to the flow engine runs the affected suite
-    inside the review environment (CF-0006 rule) as a recorded command, and its result goes in the readiness note.
+  - **Flow-engine readiness (holon-agentic-coder#1235 item 2, from holon-agentic-coder#1227)**: a change to the flow
+    engine runs the affected suite inside the review environment (CF-0006 rule) as a recorded command, and its result
+    goes in the readiness note.
 
 ### 4. Generic Subagent Protocol (Any Coding Agent)
 
@@ -179,7 +185,7 @@ For any coding agent runner operating in this workspace (Antigravity/AGY, Claude
   artifacts.
 - **Context Isolation**: Always spin off each iteration in a clean, fresh child context to prevent prompt degradation.
 - **Worktree Ownership**: A delegated agent that mutates files must be given its own worktree and branch (named after
-  that agent or its bean) and must work exclusively inside it. Never delegate two writers onto the same worktree, and
+  that agent or its issue) and must work exclusively inside it. Never delegate two writers onto the same worktree, and
   never delegate work into a `main` worktree. Read-only reviewers and searchers need no worktree of their own.
 
 ### 5. Antigravity (AGY) Runtime Instructions
@@ -220,7 +226,7 @@ The rule:
 
 - **Hosted runtime** -- dispatch independent children concurrently (the default in `pr-reviewer` and `pr-review-loop`);
   for target-repo `holon-flow` executions, up to **8 concurrent background flow subagents** are permitted (with
-  automatic highest-priority bean backfill upon PR merge).
+  automatic highest-priority issue backfill upon PR merge).
 - **Local runtime** -- dispatch LLM-inference children **serially**: launch one child, wait for it to finish, then
   launch the next. Concurrency for LLM work is capped at 1. Serialising changes **only the launch schedule**:
   - Each pass still runs in its **own fresh child context**, with its own prompt, its own report file and its own vote.
@@ -248,8 +254,8 @@ The rule:
   (`holon-flow`), conflict resolution (`resolve-conflict`), review loops and calibration (`pr-review-loop`). A quick
   manual check does not excuse skipping the skill. When a resolve-conflict subagent escalates a code conflict, spawn a
   new one a tier up with the decision in its prompt; the main session only decides and delegates.
-- **Name every subagent**: description `#<PR> - <what>` (or `bean <id> - <what>` before a PR exists), and set its name
-  field too (`pr<PR>-<what>` or `bean<id>-<what>`, letters, digits, `_` and `-` only).
+- **Name every subagent**: description `#<PR> - <what>` (or `issue <N> - <what>` before a PR exists), and set its name
+  field too (`pr<PR>-<what>` or `issue<N>-<what>`, letters, digits, `_` and `-` only).
 - **Keep the main thread for coordination** (maintainer, 2026-11-24): diagnosing failures, measuring, reading across
   several files and editing or testing harness code go to subagents on the lowest tier that fits. Inline only: status
   checks, briefing subagents, single small edits and replies.
@@ -258,15 +264,15 @@ The rule:
 
 Waiting on merges is never a reason to hold flow slots (CF-0182).
 
-- An open or merge-queued PR matters only when its files overlap the touch set of a particular bean; that bean alone
-  waits. Every other bean is drafted and launched straight away.
-- A big bean is split into the largest separately mergeable slice with the highest risk-adjusted EV per slot-hour
+- An open or merge-queued PR matters only when its files overlap the touch set of a particular issue; that issue alone
+  waits. Every other issue is drafted and launched straight away.
+- A big issue is split into the largest separately mergeable slice with the highest risk-adjusted EV per slot-hour
   (sweeps per 7c for uniform mechanical work) and that slice is launched; it is never skipped.
 - Watching the merge queue and running post-merge are side jobs and never hold a launch.
 - Start the merge-queue watcher at session start and restart it whenever it stops; it runs post-merge per batch as PRs
   merge ([pr-merging.md](pr-merging.md#merge-queue-watcher-maintainer-2026-12-10)).
 - Keep a drafter running whenever fewer than 8 flows run and fewer than 3 drafted intents wait. Start the next drafter
-  as soon as one finishes, and tell it to split big beans rather than skip them.
+  as soon as one finishes, and tell it to split big issues rather than skip them.
 - Drafters and re-cut drafters run on the middle tier ([model-tiers.md](model-tiers.md#harness-roles)); a re-cut of an
   intent that halted on scope runs one tier up. Brief each drafter for one intent, so its context stays small; run
   several drafters side by side when more intents are needed.
@@ -275,21 +281,24 @@ Waiting on merges is never a reason to hold flow slots (CF-0182).
   new workflow, `check_*` script or hook, states its compatibility plan in its assumptions or constraints: what runs
   side by side with what it replaces, how both are checked, and the condition that retires the old one in a later slice
   ("retires nothing" when nothing is replaced). `launch_readiness.py --intent` refuses an intent without one
-  (`Refused (compatibility)`); the wrapper preflight step is bean 0934. See [instructions.md](instructions.md).
-- Automatic check: tracked by bean 0886 (flag fewer than 8 live flows with no drafter running).
+  (`Refused (compatibility)`); the wrapper preflight step is holon-agentic-coder-ref-metadata#324. See
+  [instructions.md](instructions.md).
+- Automatic check: tracked by holon-agentic-coder-ref-metadata#303 (flag fewer than 8 live flows with no drafter
+  running).
 
 ### 7b. How drafters slice self-improvement work (maintainer, 2026-12-10)
 
 Drafters maximise risk-adjusted expected value per slot-hour; entropy and risk are constraints to keep low, not the
 objective (maintainer, 2026-12-10). Metric and signal definitions are in
-[self-improvement-audit.md](self-improvement-audit.md#how-beans-are-sized): `risk_adjusted_ev_per_slot_hour` = sum over
+[self-improvement-audit.md](self-improvement-audit.md#how-issues-are-sized): `risk_adjusted_ev_per_slot_hour` = sum over
 merged flows of actual EV x 1[merged without re-cut] / total slot-hours (wrapper start to PR ready, including halted,
 resumed and re-cut attempts and merge-queue wait). Entropy (outcome spread) and risk (P x cost of a bad outcome) are
 tracked separately; neither is assumed to imply the other.
 
 - Self-improvement work is ambitious: on finding a specific improvement (e.g. the shallow-wrapper count), think big and
   complete it in at most 2 turns using large increments (e.g. 256 -> under 100, then -> 0). Fall back to multiple
-  smaller turns only if large increments prove too hard. Size each bean to one such improvement, not to an aspect score.
+  smaller turns only if large increments prove too hard. Size each issue to one such improvement, not to an aspect
+  score.
 - Pick the largest slice whose risk-adjusted EV per slot-hour is highest, bounded only by file overlap with running
   flows and open PRs, hard budgets (module budgets, file-size and complexity gates) and the ratchet-file solo rule. The
   old "at most 3 files per slice" drafting habit does not apply.
@@ -298,9 +307,9 @@ tracked separately; neither is assumed to imply the other.
   h per PR, independent of size) plus queue CI time; GitHub queue wait itself is about zero. On 2026-12-10 slices of
   8-14 files landed 1-3 EV below prediction while flows of 20-43 files landed 2-5 above, and one improvement became
   about 13 PRs.
-- Sizing policy (audit of 718 flow PRs, `docs/ev-entropy-risk-audit-2026-12-10T06-49-26Z.md`, bean 0908): spread and
-  concerns predict risk more than file count; delivered change per slot-hour rises with size; actual EV per PR does not
-  vary with size.
+- Sizing policy (audit of 718 flow PRs, `docs/ev-entropy-risk-audit-2026-12-10T06-49-26Z.md`, holon-agentic-coder#899):
+  spread and concerns predict risk more than file count; delivered change per slot-hour rises with size; actual EV per
+  PR does not vary with size.
   - **Cap concerns, not files.** A concern is one kind of change: one improvement applied uniformly (inlining wrappers,
     adding types, one bug fix). One concern per slice.
   - **A uniform mechanical change is one concern however many directories it spans**: never split it by directory or
@@ -310,10 +319,10 @@ tracked separately; neither is assumed to imply the other.
     fewer lines, or split by concern.
   - **Never split a uniform mechanical improvement just to raise EV per slot-hour.** The calibrator scores EV per PR on
     a capped scale, so splitting inflates EV per slot-hour (Goodhart); this holds until EV is scored in proportion to
-    the improvement delivered (bean 0909).
+    the improvement delivered (holon-agentic-coder#900).
   - **Review stop rule:** a PR past 4 total review iterations halts and is re-scoped instead of iterating (EV per
     slot-hour falls from 14.7 to 6.1 at 4 or more iterations; review-loop non-convergence is the top halt cause; engine
-    cap tracked by bean 0910).
+    cap tracked by holon-agentic-coder#1379).
   - **Halt-rate ceiling:** watch a rolling 20-PR halt rate per size band (small <15, medium 15-30, large >30 files);
     above 0.25 in a band, shrink that band's concern cap.
   - **Tokens are a budget to use fully**, not a cost to save: no scoring formula may prefer a slice for using less
@@ -322,13 +331,14 @@ tracked separately; neither is assumed to imply the other.
   grouped, files no running flow or open PR touches.
 - Whole-tree ratchet files go in a final solo slice.
 - Each intent records its predicted EV, file count, concerns and estimated P(clean finish), so the audit can calibrate
-  them against the outcome (bean 0908 fits the size -> EV/risk curve and replaces these estimates with a planner rule).
+  them against the outcome (holon-agentic-coder#899 fits the size -> EV/risk curve and replaces these estimates with a
+  planner rule).
 - **Forward test F3 vs F4:** drafters record both scores per intent before launch: F3 = (E[V] - lambda x RISK - mu x
   ENTROPY) / (slot-hours + queue hours), lambda = mean slot-hours lost per bad outcome x portfolio EV per slot-hour
   (about 95), mu = 1; F4 = E[V] x P(clean) / (slot-hours + queue hours + w_m x maintainer merges), w_m = 1. They tie in
   the backtest; judge on paired regret over at least 30 flows.
-- Automatic check: tracked by bean 0888 (flag an improvement that has taken more than 2 attempts without large
-  increments).
+- Automatic check: tracked by holon-agentic-coder-ref-metadata#304 (flag an improvement that has taken more than 2
+  attempts without large increments).
 
 ### 7c. Sweep windows for uniform mechanical improvements (maintainer, 2026-12-10)
 
@@ -348,8 +358,8 @@ size.
   body states the rule applied so reviewers check a pattern, not every line. Otherwise fall back to 7b limits.
 - **Behavioural changes stay small:** one concern; when mixed, 14 or fewer files and 1,000 or fewer lines.
 - **Module splits:** 2-3 modules per PR, since each split needs its own design.
-- **Record:** each sweep records predicted EV, file count, P(clean) and slot-hours (including the drain wait), so bean
-  0908 can compare sweeps with slices.
+- **Record:** each sweep records predicted EV, file count, P(clean) and slot-hours (including the drain wait), so
+  holon-agentic-coder#899 can compare sweeps with slices.
 
 ### 8. Coordinator failure ledger
 

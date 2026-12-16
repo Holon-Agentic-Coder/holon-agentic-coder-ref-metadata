@@ -15,7 +15,7 @@ import timestamps
 from harness_shell import STAMP_FORMAT
 
 REPO = Path(__file__).resolve().parents[2]
-AUDITS = REPO / ".beans" / "self-improvement-audits.md"
+AUDITS = REPO / "docs" / "self-improvement-audits.md"
 AUDIT_HEADING = re.compile(r"^### (\d{4}-\d{2}-\d{2}T[0-9:]+Z)\b")
 NOT_COMPLETED = re.compile(r"\bnot completed\b", re.IGNORECASE)
 SUPERSEDED_BY = re.compile(r"\bsuperseded\s+by\s+\S+", re.IGNORECASE)
@@ -69,6 +69,28 @@ def check_audit_log(text: str) -> list[str]:
             f"self-improvement-audits.md line {line_no}: entry {stamp} contains 'not completed' "
             "without a 'Superseded by' link or a newer supersede entry"
         )
+    return problems
+
+
+def audit_timestamp_problems(text: str, now: datetime, written_at: list[datetime] | None = None) -> list[str]:
+    problems: list[str] = []
+    previous = None
+    for line_no, line in enumerate(text.splitlines(), 1):
+        match = AUDIT_HEADING.match(line)
+        if not match:
+            continue
+        value = timestamps.parse_strict(match.group(1))
+        strict = value is None or value >= timestamps.STRICT_FROM
+        written = written_at[line_no - 1] if written_at and line_no - 1 < len(written_at) else None
+        problems += [
+            f"self-improvement-audits.md line {line_no}: {problem}"
+            for problem in timestamps.stamp_problems("entry", match.group(1), now, written_at=written, strict=strict)
+        ]
+        if strict and value and previous and value > previous:
+            problems.append(
+                f"self-improvement-audits.md line {line_no}: entry {match.group(1)} is newer than the entry above it"
+            )
+        previous = value or previous
     return problems
 
 
@@ -162,7 +184,9 @@ def main(argv: Sequence[str] | None = None, *, pr_fetcher: PrFetcher = fetch_mer
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     text = args.path.read_text(encoding="utf-8")
-    problems = check_audit_log(text)
+    in_repo = args.path.resolve() == AUDITS.resolve() and not timestamps.is_shallow(REPO)
+    written = timestamps.blame_times(REPO, "docs/self-improvement-audits.md") if in_repo else None
+    problems = check_audit_log(text) + audit_timestamp_problems(text, timestamps.utc_now(), written)
     if args.check_due:
         session_dt = timestamps.parse_strict(args.session_start) if args.session_start else None
         if args.session_start and session_dt is None:

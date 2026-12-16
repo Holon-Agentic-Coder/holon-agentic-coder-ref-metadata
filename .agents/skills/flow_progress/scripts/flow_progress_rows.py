@@ -43,7 +43,7 @@ from flow_progress_row_index import (
 from flow_progress_stages import _derive_stage
 from flow_progress_timing import _truncate, branch_started, format_duration, root_slug_of, slug_aliases
 
-PR_TITLE_ISSUE_RE = re.compile(r"(?:#|issue\s+#?|bean\s+)(\d+)", re.IGNORECASE)
+PR_TITLE_ISSUE_RE = re.compile(r"(?:#|issue\s+#?)(\d+)", re.IGNORECASE)
 
 
 def _worktree_row(index: _RowIndex, wt: WorktreeFlow) -> InFlightRow | None:

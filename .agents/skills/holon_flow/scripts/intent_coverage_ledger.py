@@ -5,6 +5,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
+import issue_ref
 from intent_coverage_text import (
     RESERVED_COVERAGE_KEYS,
     all_coverage_paths,
@@ -78,13 +79,13 @@ def pr_number_for_exclusion(entry: Mapping[str, object]) -> int | None:
 
 
 def half_coverage_refusal(
-    bean_id: str,
-    bean_list: list[str],
+    issue: str,
+    acceptance_list: list[str],
     covered_count: int,
     valid_excluded: Mapping[str, Mapping[str, object]],
     root: Path,
 ) -> str | None:
-    if not bean_list or 2 * covered_count >= len(bean_list):
+    if not acceptance_list or 2 * covered_count >= len(acceptance_list):
         return None
     queued = queued_intent_paths(root)
     unqueued: list[str] = []
@@ -99,8 +100,9 @@ def half_coverage_refusal(
     listed = "\n".join(f"  - {item}" for item in unqueued)
     suffix = f":\n{listed}" if listed else "."
     return (
-        f"Bean {bean_id}: intent covers only {covered_count} of {len(bean_list)} acceptance items (fewer than half); "
-        f"every remaining sibling item must reference a queued sibling intent in todo/slot-queue.json{suffix}"
+        f"Issue {issue}: intent covers only {covered_count} of {len(acceptance_list)} acceptance items "
+        f"(fewer than half); every remaining sibling item must "
+        f"reference a queued sibling intent in todo/slot-queue.json{suffix}"
     )
 
 
@@ -172,12 +174,12 @@ def _item_open_ref(item: str, files: list[dict[str, object]]) -> str:
     return "no merged PR"
 
 
-def bean_ledger(
-    bean_id: str, bean_list: list[str], root: Path, pr_check: Callable[[int, str], bool | None] | None = None
+def issue_ledger(
+    issue: str, acceptance_list: list[str], root: Path, pr_check: Callable[[int, str], bool | None] | None = None
 ) -> dict[str, dict[str, object]]:
-    files = [read_json_dict(path) for path in all_coverage_paths(bean_id, root)]
+    files = [read_json_dict(path) for path in all_coverage_paths(issue, root)]
     rows: dict[str, dict[str, object]] = {}
-    for item in bean_list:
+    for item in acceptance_list:
         merged_pr = _item_merged_pr(item, files, pr_check=pr_check)
         rows[item] = (
             {"pr": merged_pr, "status": "merged"}
@@ -187,18 +189,18 @@ def bean_ledger(
     return rows
 
 
-def bean_closure_refusal(
-    bean_id: str, bean_list: list[str], root: Path, pr_check: Callable[[int, str], bool | None] | None = None
+def issue_closure_refusal(
+    issue: str, acceptance_list: list[str], root: Path, pr_check: Callable[[int, str], bool | None] | None = None
 ) -> str | None:
-    if not bean_list:
-        return f"Bean {bean_id} lists no acceptance items in its acceptance section."
-    ledger = bean_ledger(bean_id, bean_list, root, pr_check=pr_check)
+    if not acceptance_list:
+        return f"Issue {issue} lists no acceptance items in its acceptance section."
+    ledger = issue_ledger(issue, acceptance_list, root, pr_check=pr_check)
     open_items = [(item, row["detail"]) for item, row in ledger.items() if row.get("pr") is None]
     if not open_items:
         return None
     listing = "\n".join(f"  - {item} ({detail})" for item, detail in open_items)
     return (
-        f"Bean {bean_id} cannot close: {len(open_items)} of {len(bean_list)} acceptance item(s) "
+        f"Issue {issue} cannot close: {len(open_items)} of {len(acceptance_list)} acceptance item(s) "
         f"have no merged PR in the coverage ledger:\n{listing}"
     )
 
@@ -225,32 +227,32 @@ def _apply_matched_rows(
     intent_ref: str | None,
     pr_number: int | None,
 ) -> None:
-    for bean_item, (intent_item, score) in matched.items():
-        data[bean_item] = intent_item
+    for acceptance_item, (intent_item, score) in matched.items():
+        data[acceptance_item] = intent_item
         rounded = round(score, 4)
-        scores[bean_item] = rounded
-        row = dict(ledger.get(bean_item, {}))
+        scores[acceptance_item] = rounded
+        row = dict(ledger.get(acceptance_item, {}))
         row.update({"intent_item": intent_item, "score": rounded})
         if intent_ref:
             row["intent"] = intent_ref
         if pr_number is not None:
             row["pr"] = pr_number
-        ledger[bean_item] = row
+        ledger[acceptance_item] = row
 
 
 def _apply_excluded_rows(
     ledger: dict[str, dict[str, object]],
     valid_excluded: Mapping[str, Mapping[str, object]],
 ) -> None:
-    for bean_item, entry in valid_excluded.items():
-        if bean_item in ledger:
+    for acceptance_item, entry in valid_excluded.items():
+        if acceptance_item in ledger:
             continue
         row: dict[str, object] = {}
         if sibling := sibling_intent_ref(entry):
             row["intent"] = sibling
         if exc_pr := pr_number_for_exclusion(entry):
             row["pr"] = exc_pr
-        ledger[bean_item] = row
+        ledger[acceptance_item] = row
 
 
 def write_coverage_record(
@@ -259,7 +261,7 @@ def write_coverage_record(
     *,
     intent_ref: str | None = None,
     pr_number: int | None = None,
-    bean_list: Iterable[str] = (),
+    acceptance_list: Iterable[str] = (),
     valid_excluded: Mapping[str, Mapping[str, object]] = EMPTY_MAPPING,
 ) -> dict[str, object]:
     data = read_json_dict(path)
@@ -267,10 +269,10 @@ def write_coverage_record(
     ledger = _existing_ledger(data)
     _apply_matched_rows(data, scores, ledger, matched, intent_ref, pr_number)
     _apply_excluded_rows(ledger, valid_excluded)
-    for bean_item in bean_list:
-        val = data.get(bean_item)
-        if isinstance(val, str) and val and bean_item not in ledger and pr_number is not None:
-            ledger[bean_item] = {"intent_item": val, "pr": pr_number}
+    for acceptance_item in acceptance_list:
+        val = data.get(acceptance_item)
+        if isinstance(val, str) and val and acceptance_item not in ledger and pr_number is not None:
+            ledger[acceptance_item] = {"intent_item": val, "pr": pr_number}
     if scores:
         data["scores"] = scores
     if ledger:
@@ -282,13 +284,14 @@ def write_coverage_record(
     return data
 
 
-def _merge_targets(bean_id: str, root: Path, slug: str) -> list[Path]:
-    paths = all_coverage_paths(bean_id, root)
+def _merge_targets(issue: str, root: Path, slug: str) -> list[Path]:
+    paths = all_coverage_paths(issue, root)
+    key = issue_ref.issue_key(issue)
     if slug:
-        slug_path = root / "todo" / f"intent-coverage-{bean_id}-{slug}.json"
+        slug_path = root / "todo" / f"intent-coverage-{key}-{slug}.json"
         if slug_path.is_file():
             return [slug_path]
-    generic = root / "todo" / f"intent-coverage-{bean_id}.json"
+    generic = root / "todo" / f"intent-coverage-{key}.json"
     if generic.is_file():
         return [generic]
     return paths if len(paths) == 1 else []
@@ -305,7 +308,7 @@ def _row_matches_slug(row: Mapping[str, object], slug: str) -> bool:
 
 
 def record_pr_merge(
-    bean_id: str,
+    issue: str,
     pr_number: int,
     root: Path,
     *,
@@ -313,7 +316,7 @@ def record_pr_merge(
     matched_items: Mapping[str, tuple[str, float]] = EMPTY_MATCHES,
 ) -> list[Path]:
     updated: list[Path] = []
-    for path in _merge_targets(bean_id, root, slug):
+    for path in _merge_targets(issue, root, slug):
         data = read_json_dict(path)
         ledger = _existing_ledger(data)
         for item, value in list(data.items()):

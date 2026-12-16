@@ -11,9 +11,9 @@ import harness_bootstrap
 import intent_coverage
 from launch_readiness_assumptions import assumption_schema_refusal
 from launch_readiness_checks import (
-    bean_refusals,
     extra_readiness_lines,
     is_static_only,
+    issue_refusals,
     launch_admission_refusal,
     maintainer_only_acceptance_refusal,
 )
@@ -124,7 +124,7 @@ def launch_refusal(target_worktree: Path, intent: dict, skip_prs: Iterable[int] 
     return (
         "Refusing to launch: the intent scope overlaps an open pull request or a local flow:\n"
         + "\n".join(lines)
-        + "\nQueue the bean behind them, or rerun with --allow-overlap if the maintainer accepts the overlap."
+        + "\nQueue the issue behind them, or rerun with --allow-overlap if the maintainer accepts the overlap."
     )
 
 
@@ -211,7 +211,9 @@ def _argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--intent", type=Path, help="Intent JSON whose scope (and touch_set) to check.")
     parser.add_argument("--exclude-slug", action="append", default=[], help="Flow slug to skip (repeatable).")
     parser.add_argument("--skip-pr", type=int, action="append", default=[], help="Pull request to skip (repeatable).")
-    parser.add_argument("--bean", help="Bean id: run intent-coverage, full-suite and maintainer-only checks.")
+    parser.add_argument(
+        "--issue", help="Issue <repo>#<number>: run intent-coverage, full-suite and maintainer-only checks."
+    )
     parser.add_argument("--prototype", type=Path, help="Prototype patch (default todo/prototype-<slug>.patch).")
     parser.add_argument("--base", help="Commit the prototype applies to (default full-suite base_sha).")
     parser.add_argument("--ack-excluded-companions", help="Justification for leaving flagged companions out of scope.")
@@ -233,7 +235,7 @@ def _argument_parser() -> argparse.ArgumentParser:
 def _prototype_base(args: argparse.Namespace, slug: str) -> str:
     if args.base:
         return str(args.base)
-    coverage = intent_coverage.coverage_file(args.bean, HARNESS_ROOT, slug) if args.bean else {}
+    coverage = intent_coverage.coverage_file(args.issue, HARNESS_ROOT, slug) if args.issue else {}
     record = coverage.get(intent_coverage.FULL_SUITE_KEY)
     sha = record.get("base_sha") if isinstance(record, dict) else None
     return str(sha) if sha else "origin/main"
@@ -247,7 +249,9 @@ def prototype_refusals(args: argparse.Namespace, slug: str, local: Path | None, 
         return refusals
     if not patch.is_file():
         refusals = (
-            [f"Refused (prototype): no prototype patch at {patch}; save the prototype diff there."] if args.bean else []
+            [f"Refused (prototype): no prototype patch at {patch}; save the prototype diff there."]
+            if args.issue
+            else []
         )
     elif local is None:
         refusals = ["Refused (prototype): no local checkout of the target to read the prototype base from."]
@@ -288,7 +292,7 @@ def _report_overlap(
 
 def _initial_refusals(args: argparse.Namespace) -> list[str]:
     refusals = (
-        bean_refusals(args.intent, args.bean, HARNESS_ROOT, static_only=is_static_only(args)) if args.bean else []
+        issue_refusals(args.intent, args.issue, HARNESS_ROOT, static_only=is_static_only(args)) if args.issue else []
     )
     for refusal in refusals:
         print(refusal)
@@ -300,8 +304,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.intent is None and not args.files and not args.check_prettier and not args.check_launch_cap:
         parser.error("give --files, --intent, --check-prettier or --check-launch-cap")
-    if args.bean and args.intent is None:
-        parser.error("--bean needs --intent")
+    if args.issue and args.intent is None:
+        parser.error("--issue needs --intent")
     refusals = _initial_refusals(args)
     files, intent_slug = requested_files(args)
     local, repo = resolve_repo(args.repo)

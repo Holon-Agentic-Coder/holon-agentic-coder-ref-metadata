@@ -96,14 +96,13 @@ Every subagent brief includes this block verbatim. It overrides any conflicting 
   only; if the hook still fails, stop and report.
 - Stage by explicit path only (`git add <path> ...`). Never `git add -A`, `git add .`, or a directory path that holds
   other agents' files. On the shared harness branch do not stage or commit by hand: commit through
-  `uv run python .agents/scripts/harness_commit.py "<message>" <paths...>` and create beans through
-  `uv run python .agents/scripts/new_bean.py "<title>"`.
+  `uv run python .agents/scripts/harness_commit.py "<message>" <paths...>`.
 - Never check out, edit, build or measure in a `main` worktree.
 - Never force-push or rebase a flow branch, and never push to `main`.
 - No co-author or attribution trailers on commits unless the user's own instructions require them.
 - Clock-read UTC timestamps only: read every timestamp you write from `date -u +%Y-%m-%dT%H:%M:%SZ` at write time; never
   type, estimate, round or copy one, and never label a local time `Z`. Use `uv run python .agents/scripts/stamp.py`
-  (`now`, `touch <bean-id>`, `created <bean-id>`, `ledger-append`) instead of typing a time.
+  (`now`, `ledger-append`) instead of typing a time.
 - Never restart, quit, update or prune Docker (engine, Desktop, or other flows' containers/images). The engine is shared
   by every running flow; on a daemon failure stop your own flow and report.
 
@@ -114,13 +113,13 @@ Every subagent brief includes this block verbatim. It overrides any conflicting 
 Every subagent a skill spawns is named `#<PR> - <what it is doing>`. This applies to the AGY `Role`, Claude Code's Agent
 `description`, or whatever your runtime uses. Claude Code's agent list shows the Agent `name` field, not `description`,
 and `name` allows only `[A-Za-z0-9_-]` (max 64): set it too, as `pr<PR>-<what>` (`pr248-review-loop`) or
-`bean<id>-<what>` (`bean0369-holon-flow`). The operator can then tell at a glance which pull request each running
+`issue<N>-<what>` (`issue369-holon-flow`). The operator can then tell at a glance which pull request each running
 subagent belongs to (maintainer, 2026-11-23).
 
 - **With a PR:** `#244 - resolve conflicts`, `#244 - review loop orchestrator`, `#244 - iter 15 dry-run reviewer`,
   `#244 - iter 15 ensemble reviewer 2`, `#244 - iter 15 resolver`, `#244 - post-merge`.
-- **Before a PR exists** (a flow in Stages 1–3): `bean <id> - <what it is doing>`, for example
-  `bean 0363 - holon flow ci-gate-after-main-merge`. Use the PR number once the PR opens.
+- **Before a PR exists** (a flow in Stages 1–3): `issue <repo>#<N> - <what it is doing>`, for example
+  `holon-agentic-coder#1138 - holon flow ci-gate-after-main-merge`. Use the PR number once the PR opens.
 - The PR number comes from the target repository. When the repository is not obvious from context, add it after the
   number: `#38 dev-env - review loop orchestrator`.
 

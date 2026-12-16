@@ -59,7 +59,7 @@ __all__ = [
 
 
 CLI_DESCRIPTION = """\
-Persistent GitHub event watcher for the harness (Bean 0182).
+Persistent GitHub event watcher for the harness.
 
 The watcher only detects and records; it never acts. It polls the open pull requests of the managed repositories with
 conditional requests (``If-None-Match`` / ETag, which GitHub does not count against the rate limit when nothing

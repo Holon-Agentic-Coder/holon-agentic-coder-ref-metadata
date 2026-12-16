@@ -292,7 +292,7 @@ def test_report_open_tasks_is_read_or_derived_from_the_counts(tmp_path: Path) ->
 
 
 def test_a_report_at_the_floor_is_not_saturated_and_one_below_it_is() -> None:
-    floor = {"open_task_floor": 5, "bean": "0831"}
+    floor = {"open_task_floor": 5, "issue": "holon-agentic-coder#831"}
     at_floor = _measured(44, 49, open_tasks=5)
     at_floor.update(held_out_benchmark.saturation_verdict(at_floor, floor))
     assert at_floor["saturated"] is False
@@ -302,7 +302,7 @@ def test_a_report_at_the_floor_is_not_saturated_and_one_below_it_is() -> None:
     below.update(held_out_benchmark.saturation_verdict(below, floor))
     assert below["saturated"] is True
     assert held_out_benchmark.held_out_summary(below) == (
-        "0.918367 (45/49), open 4, SATURATED: 4 open tasks, below the floor of 5; see bean 0831"
+        "0.918367 (45/49), open 4, SATURATED: 4 open tasks, below the floor of 5; see issue holon-agentic-coder#831"
     )
 
     assert held_out_benchmark.saturation_verdict(_measured(1, 1, open_tasks=0), None) == {}
@@ -315,9 +315,9 @@ def test_open_task_floors_file_is_validated_and_the_recorded_floor_loads(tmp_pat
     assert held_out_benchmark.load_open_task_floors(None) == {}
     recorded = held_out_benchmark.load_open_task_floors(ROOT / held_out_benchmark.OPEN_TASK_FLOORS_RELATIVE_PATH)
     assert recorded["holon-coherence"]["open_task_floor"] >= 1
-    assert recorded["holon-coherence"]["bean"]
+    assert recorded["holon-coherence"]["issue"]
     broken = tmp_path / "floors.json"
-    for content in ('{"svc": {"open_task_floor": "5", "bean": "1"}}', '{"svc": {"open_task_floor": 5}}', "[]"):
+    for content in ('{"svc": {"open_task_floor": "5", "issue": "1"}}', '{"svc": {"open_task_floor": 5}}', "[]"):
         broken.write_text(content, encoding="utf-8")
         with pytest.raises(ValueError):
             held_out_benchmark.load_open_task_floors(broken)
@@ -329,7 +329,7 @@ def test_the_audit_prints_saturated_for_a_repo_below_its_floor(
     repo = tmp_path / "svc"
     sha = _init_repo(repo, {"pyproject.toml": "", ROOT_BENCHMARK: ""})
     floors = tmp_path / "floors.json"
-    floors.write_text(json.dumps({"svc": {"open_task_floor": 5, "bean": "0831"}}), encoding="utf-8")
+    floors.write_text(json.dumps({"svc": {"open_task_floor": 5, "issue": "holon-agentic-coder#831"}}), encoding="utf-8")
     arguments = ["--repo", str(repo), "--ref", "HEAD", "--open-task-floors", str(floors)]
 
     def run_with(passed: int) -> tuple[str, str]:
@@ -349,6 +349,6 @@ def test_the_audit_prints_saturated_for_a_repo_below_its_floor(
     assert "SATURATED" not in at_floor_out + at_floor_err
 
     below_out, below_err = run_with(6)
-    assert "open 4, SATURATED: 4 open tasks, below the floor of 5; see bean 0831 |" in below_out
+    assert "open 4, SATURATED: 4 open tasks, below the floor of 5; see issue holon-agentic-coder#831 |" in below_out
     assert "pass@1=0.6 (6/10) SATURATED" in below_out
     assert "svc held-out benchmark SATURATED" in below_err

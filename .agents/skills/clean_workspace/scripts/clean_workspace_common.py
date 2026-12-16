@@ -1,6 +1,10 @@
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
+
+import harness_shell
+from project_cards import IssueRef
 
 REPO_MAP: dict[str, str] = {
     "holon-coherence": "Holon-Agentic-Coder/holon-coherence",
@@ -18,8 +22,11 @@ SUBAGENT_PR_FILE = re.compile(r"^([a-zA-Z0-9-]+)_pr(\d+)_")
 SUBAGENT_ARCHIVE_DIR = re.compile(r"^[a-zA-Z0-9-]+_pr\d+_archive$")
 FLOW_STATE_FILE = re.compile(r"^flow_(.+)_state\.json$")
 PR_URL = re.compile(r"github\.com/[^/]+/([^/]+)/pull/(\d+)")
-CLOSED_BEAN_STATUSES = ("completed", "scrapped")
+CLOSED_ISSUE_STATE = "CLOSED"
+ISSUE_URL = re.compile(r"github\.com/([\w.-]+)/([\w.-]+)/issues/(\d+)")
 ATTEMPT_LOG = re.compile(r"\.log\.attempt\d+$")
+
+IssueStateLookup = Callable[[IssueRef], str | None]
 
 
 def format_rel(path: Path, root: Path | None) -> str:
@@ -44,3 +51,15 @@ def _read_text_or_empty(path: Path) -> str:
         return path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
+
+
+def issue_ref_from_intent(path: Path) -> IssueRef | None:
+    data = _read_checkpoint_json(path)
+    match = ISSUE_URL.search(str(data.get("issue_url") or "")) if data else None
+    return IssueRef(match.group(2), int(match.group(3)), match.group(1)) if match else None
+
+
+def issue_state_via_gh(ref: IssueRef) -> str | None:
+    cmd = ["gh", "issue", "view", str(ref.number), "--repo", ref.full_repo, "--json", "state", "--jq", ".state"]
+    code, stdout, _ = harness_shell.run_cmd(cmd)
+    return stdout.strip() or None if code == 0 else None

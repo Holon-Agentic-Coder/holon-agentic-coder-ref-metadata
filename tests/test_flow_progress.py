@@ -36,12 +36,12 @@ def _gql_item(
     }
 
 
-class TestProjectCardsAndNoBeansScan:
-    def test_collect_progress_ignores_beans_directory(self, tmp_path: Path) -> None:
-        beans_dir = tmp_path / ".beans"
-        beans_dir.mkdir()
-        (beans_dir / "holon-agentic-coder-ref-metadata-0999--noisy.md").write_text(
-            "---\ntitle: Noisy bean\nstatus: in-progress\n---\n",
+class TestProjectCardsAndNoIssuesScan:
+    def test_collect_progress_ignores_issues_directory(self, tmp_path: Path) -> None:
+        issues_dir = tmp_path / ".issues"
+        issues_dir.mkdir()
+        (issues_dir / "holon-agentic-coder-ref-metadata-0999--noisy.md").write_text(
+            "---\ntitle: Noisy issue\nstatus: in-progress\n---\n",
             encoding="utf-8",
         )
         rows = flow_progress.collect_progress(tmp_path, project_cards=[], no_gh=True, no_ps=True)

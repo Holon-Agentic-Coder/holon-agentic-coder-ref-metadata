@@ -55,7 +55,7 @@ def test_older_entry_cannot_supersede_a_newer_incomplete_entry() -> None:
 
 
 def test_real_audit_log_passes() -> None:
-    assert check_audit_log.main([str(ROOT / ".beans" / "self-improvement-audits.md")]) == 0
+    assert check_audit_log.main([str(ROOT / "docs" / "self-improvement-audits.md")]) == 0
 
 
 def test_hygiene_workflow_and_audit_doc_reference_write_once_last_rule() -> None:
@@ -80,7 +80,7 @@ def test_staged_validation_rejects_incomplete_staged_audit_entry(tmp_path: Path)
     _git(tmp_path, "init", "-q", "-b", "main")
     _git(tmp_path, "config", "user.email", "t@example.com")
     _git(tmp_path, "config", "user.name", "t")
-    audits = tmp_path / ".beans" / "self-improvement-audits.md"
+    audits = tmp_path / "docs" / "self-improvement-audits.md"
     audits.parent.mkdir(parents=True)
     audits.write_text(
         "# Self-Improvement Audit Log\n\n## Entries\n\n"
@@ -88,7 +88,7 @@ def test_staged_validation_rejects_incomplete_staged_audit_entry(tmp_path: Path)
         "- **Per-step timing table:** **not completed**.\n",
         encoding="utf-8",
     )
-    _git(tmp_path, "add", ".beans/self-improvement-audits.md")
+    _git(tmp_path, "add", "docs/self-improvement-audits.md")
     problems = staged_validation.staged_problems(tmp_path, datetime(2026, 12, 1, 0, 5, 0, tzinfo=UTC))
     assert any("not completed" in problem for problem in problems)
 

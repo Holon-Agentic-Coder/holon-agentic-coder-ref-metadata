@@ -12,11 +12,11 @@ harness for the Holon ecosystem:
 
 - **Agent Instructions & Governance (`.agents/`)**: Canonical rules, coding standards, toolbelt invariants, and workflow
   playbooks.
-- **Task Tracking (`.beans/`)**: Sequential 4-digit zero-padded task tracking database (`0001`–`0121+`) with automated
-  triage and prioritisation (`prioritise-beans`).
+- **Task Tracking (GitHub Issues + Project #2)**: Issues with acceptance checklists, refs written `<repo>#<N>`, and
+  board columns `Ready`, `In progress`, `In review`, `Blocked` and `Done` as the single source of workflow status.
 - **Multi-Agent Skills (`.agents/skills/`)**: Reusable autonomous capabilities including the 3-agent ensemble
   `pr-reviewer`, `pr-review-resolver`, `pr-review-loop`, `clean-workspace`, `clean-branches`, `install-holon`,
-  `install-coherence`, `prioritise-beans`, and `answer`.
+  `install-coherence`, and `answer`.
 
 ---
 
@@ -35,10 +35,10 @@ Holon flow:
 
 - **Dynamic Repository Resolution**: Invoking `holon` inside either `apps/holon-agentic-coder/<worktree>` or
   `apps/holon-coherence/<worktree>` dynamically resolves `remote.origin.url` via `resolve_target_repo_url()`.
-- **Proactive Conflict Detection (Bean 0121)**: Each stage boundary checks for upstream divergence against `origin/main`
-  and reconciles append-only JSONL ledgers deterministically.
-- **Human-Only Merge Boundary (Bean 0034)**: Stage 5 calibration runs _before_ merging. Final PR merging is reserved
-  exclusively for the human maintainer.
+- **Proactive Conflict Detection (holon-agentic-coder-ref-metadata#146)**: Each stage boundary checks for upstream
+  divergence against `origin/main` and reconciles append-only JSONL ledgers deterministically.
+- **Human-Only Merge Boundary (holon-agentic-coder-ref-metadata#130)**: Stage 5 calibration runs _before_ merging. Final
+  PR merging is reserved exclusively for the human maintainer.
 
 ---
 
@@ -69,7 +69,7 @@ git worktree add ../main main
 ### 3.3 Per-Agent Worktree Naming Conventions
 
 - **Flow PR Worktrees**: `apps/<project>/pr<N>-<slug>` (e.g. `apps/holon-agentic-coder/pr82-flow-review-enhancements`).
-- **Harness / Non-Flow Worktrees**: `apps/<project>/<type>-<bean-id>-<slug>`.
+- **Harness / Non-Flow Worktrees**: `apps/<project>/<type>-<N>-<slug>`.
 - **Temporary Verification Worktrees**: `<purpose>-<subject>-<qualifier>`, unmounted immediately upon completion.
 - **Strict `main` Protection**: `apps/<project>/main` is the user's playground and is strictly read-only for agents.
 
@@ -92,10 +92,9 @@ git worktree add ../main main
 │   ├── coordination.md              # Subagent delegation & peer coordination protocols
 │   ├── submodules.md                # Git submodules management guide
 │   ├── scripts/                     # Validation & pre-commit security utilities
-│   │   ├── pre_commit_check.py      # Credential leakage & scratch file detector (Bean 0110)
+│   │   ├── pre_commit_check.py      # Credential leakage & scratch file detector (holon-agentic-coder-ref-metadata#143)
 │   │   └── validate-links.js        # Markdown relative link validator
 │   └── skills/                      # Specialized agent skills
-├── .beans/                          # Sequential task database & bean-triage-prioritisation.md
 ├── tests/                           # Automated pytest suite for harness scripts
 ├── apps/                            # Git-ignored target repository bare clones & worktrees
 └── todo/                            # Git-ignored local scratchpad

@@ -7,11 +7,12 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
+import issue_ref
 from harness_shell import git
 from launch_readiness_holders import _is_superseded_flow, finished, flow_holdings
 from launch_readiness_parked import disk_parked_for_repo, excluded_slugs_with_live
 from slot_keeper_queue import (
-    CLOSED_BEAN_STATUSES,
+    CLOSED_ISSUE_STATES,
     FLOW_SCRIPT_PATH,
     STAMP_FORMAT,
     TOUCH_SET_HEADING,
@@ -109,19 +110,15 @@ def intent_failure(root: Path, entry: Entry) -> str | None:
 
 
 def open_blocker(root: Path, entry: Entry) -> str | None:
-    for bean in entry.blocked_by:
-        status = bean_status(root, bean)
-        if status not in CLOSED_BEAN_STATUSES:
-            return bean
+    for issue in entry.blocked_by:
+        status = issue_state(issue)
+        if status not in CLOSED_ISSUE_STATES:
+            return issue
     return None
 
 
-def bean_status(root: Path, bean: str) -> str | None:
-    for path in sorted((root / ".beans").glob(f"*-{bean}-*.md")):
-        match = re.search(r"^status:\s*(\S+)", path.read_text(), flags=re.MULTILINE)
-        if match:
-            return match.group(1).strip("\"'")
-    return None
+def issue_state(issue: str) -> str | None:
+    return issue_ref.gh_issue_state(issue)
 
 
 def flow_argv(environment: Environment, entry: Entry, own_pr: int | None = None, model: str | None = None) -> list[str]:
@@ -140,7 +137,7 @@ def flow_argv(environment: Environment, entry: Entry, own_pr: int | None = None,
         resolved_model,
         "--no-wait-on-overlap",
     ]
-    argv = [*argv, "--checkpoint", str(entry.checkpoint)] if entry.kind == "resume" else [*argv, "--bean", entry.bean]
+    argv = [*argv, "--checkpoint", str(entry.checkpoint)] if entry.kind == "resume" else [*argv, "--issue", entry.issue]
     resolved_own = entry.own_pr if entry.own_pr is not None else own_pr
     return [*argv, "--supersedes", str(resolved_own)] if resolved_own is not None else argv
 
@@ -148,13 +145,13 @@ def flow_argv(environment: Environment, entry: Entry, own_pr: int | None = None,
 def flow_log_path(environment: Environment, entry: Entry) -> Path:
     intent = Path(entry.intent_path)
     resolved = intent if intent.is_absolute() else environment.root / intent
-    slug = slug_of(resolved) if resolved.exists() else entry.bean
+    slug = slug_of(resolved) if resolved.exists() else entry.issue
     return environment.root / "todo" / f"flow-{slug}.log"
 
 
 def parked_holders(environment: Environment, entries: list[Entry], live_keys: set[str]) -> list[tuple[Entry, Holder]]:
     return [
-        (entry, Holder(f"parked:{entry.bean}", frozenset(flow_files(environment.root, Path(entry.intent_path)))))
+        (entry, Holder(f"parked:{entry.issue}", frozenset(flow_files(environment.root, Path(entry.intent_path)))))
         for entry in entries
         if entry.kind == "resume" and entry.intent_path not in live_keys
     ]
@@ -287,9 +284,9 @@ def origin_main_has_slug(root: Path, entry: Entry, slug: str) -> bool:
 
 
 def fulfilled_reason(root: Path, entry: Entry, merged_heads: MergedPrHeads) -> str | None:
-    status = bean_status(root, entry.bean)
-    if status in CLOSED_BEAN_STATUSES:
-        return f"fulfilled:bean-{status}"
+    status = issue_state(entry.issue)
+    if status in CLOSED_ISSUE_STATES:
+        return f"fulfilled:issue-{status}"
     slug = entry_slug(root, entry)
     target = target_repo(entry, root)
     for repo, heads in merged_heads.items():

@@ -13,10 +13,11 @@ from pathlib import Path
 
 import harness_bootstrap
 import flow_registry
+import issue_ref
 from harness_shell import utc_now
-from slot_keeper_holds import bean_status, intent_failure, open_blocker, scope_of, slug_of
+from slot_keeper_holds import intent_failure, issue_state, open_blocker, scope_of, slug_of
 from slot_keeper_queue import (
-    CLOSED_BEAN_STATUSES,
+    CLOSED_ISSUE_STATES,
     DEFAULT_CAP,
     STAMP_FORMAT,
     Entry,
@@ -29,7 +30,6 @@ HARNESS_ROOT = harness_bootstrap.ROOT
 MIN_WAITING_DRAFTS = 3
 DRAFTER_PATTERNS = ("drafter", "draft_intent", "intent-drafter", "intent_drafter")
 LOG_STAMP = re.compile(r"^\[(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)\]\s*(.*)$")
-INTENT_BEAN_RE = re.compile(r"^intent-(\d{4})-")
 
 
 @dataclass(frozen=True)
@@ -93,11 +93,6 @@ def detect_drafter_running(process_lines: Iterable[str], root: Path | None = Non
     return False
 
 
-def _bean_from_intent_name(name: str) -> str | None:
-    match = INTENT_BEAN_RE.match(name)
-    return match.group(1) if match else None
-
-
 def _intent_is_active_worktree(root: Path, intent_path: Path) -> bool:
     try:
         slug = slug_of(intent_path)
@@ -128,7 +123,7 @@ def collect_waiting_intents(
         seen_paths.add(entry.intent_path)
         if entry.intent_path in live_keys:
             continue
-        if bean_status(root, entry.bean) in CLOSED_BEAN_STATUSES:
+        if issue_state(entry.issue) in CLOSED_ISSUE_STATES:
             continue
         waiting.append(entry.intent_path)
         reason = _queued_entry_reason(root, entry)
@@ -141,8 +136,8 @@ def collect_waiting_intents(
             rel = f"todo/{path.name}"
             if rel in seen_paths or rel in live_keys:
                 continue
-            bean_id = _bean_from_intent_name(path.name)
-            if bean_id is None or bean_status(root, bean_id) in CLOSED_BEAN_STATUSES:
+            issue = issue_ref.issue_ref_from_intent_name(path.name)
+            if issue is None or issue_state(issue) in CLOSED_ISSUE_STATES:
                 continue
             if _intent_is_active_worktree(root, path):
                 continue

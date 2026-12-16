@@ -2,7 +2,7 @@ invariants:
   - id: "pinned-ci-dependencies"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "ci"
     checks:
@@ -11,7 +11,7 @@ invariants:
   - id: "explicit-error-handling"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "pre-commit"
       - "ci"
@@ -27,8 +27,8 @@ invariants:
   - id: "complexity-limits"
     agents_rules: []
     status: "partial"
-    open_beans:
-      - "0894"
+    issues:
+      - "holon-agentic-coder-ref-metadata#111"
     runs_at:
       - "pre-commit"
       - "ci"
@@ -45,8 +45,8 @@ invariants:
   - id: "file-size-limits"
     agents_rules: []
     status: "partial"
-    open_beans:
-      - "0894"
+    issues:
+      - "holon-agentic-coder-ref-metadata#111"
     runs_at:
       - "pre-commit"
       - "ci"
@@ -62,7 +62,7 @@ invariants:
   - id: "typed-harness"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "pre-commit"
       - "ci"
@@ -79,7 +79,7 @@ invariants:
   - id: "shared-shell-helpers"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "pre-commit"
       - "ci"
@@ -94,8 +94,8 @@ invariants:
     agents_rules:
       - "Sole change path"
     status: "missing"
-    open_beans:
-      - "0575"
+    issues:
+      - "holon-agentic-coder-ref-metadata#93"
     runs_at:
       - "on-demand"
     checks: []
@@ -103,7 +103,7 @@ invariants:
     agents_rules:
       - "Self-improvement is ambitious"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "ci"
       - "on-demand"
@@ -111,15 +111,15 @@ invariants:
       - "script:.agents/skills/ecosystem_audit/scripts/slow_improvements.py"
       - "script:.agents/skills/ecosystem_audit/scripts/ecosystem_audit.py"
       - "test:tests/test_self_improvement_sizing.py::test_the_sizing_rule_is_stated_in_all_three_places"
-      - "test:tests/test_ecosystem_audit_slow_improvements.py::test_audit_flags_bean_with_more_than_two_attempts_and_no_large_increment"
+      - "test:tests/test_ecosystem_audit_slow_improvements.py::test_audit_flags_issue_with_more_than_two_attempts_and_no_large_increment"
       - "test:tests/test_ecosystem_audit_slow_improvements.py::test_audit_flags_tracked_metric_after_more_than_two_small_increments_not_large_increments"
       - "test:tests/test_ecosystem_audit_slow_improvements.py::test_ecosystem_audit_emits_slow_improvement_flags_in_json_and_markdown"
   - id: "self-explaining-code"
     agents_rules:
       - "Self-explaining code (invariant)"
     status: "partial"
-    open_beans:
-      - "0153"
+    issues:
+      - "holon-agentic-coder#813"
     runs_at:
       - "pre-commit"
       - "ci"
@@ -146,43 +146,26 @@ invariants:
     agents_rules:
       - "Clock-read UTC timestamps only"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "pre-commit"
       - "ci"
     checks:
-      - "script:.agents/scripts/check_beans.py"
       - "script:.agents/scripts/check_failure_ledger.py"
       - "script:.agents/scripts/timestamps.py"
       - "script:.agents/scripts/stamp.py"
       - "test:tests/test_stamp.py::test_ledger_append_takes_next_id_and_passes_the_ledger_checker"
       - "test:tests/test_stamp.py::test_unknown_category_is_refused_and_ledger_untouched"
-      - "test:tests/test_stamp.py::test_touch_command_updates_only_updated_at"
-      - "test:tests/test_stamp.py::test_touch_finds_the_bean_when_other_slugs_mention_its_id"
       - "test:tests/test_stamp.py::test_audit_entry_prepends_clock_stamped_heading_and_passes_check_audits"
       - "test:tests/test_stamp.py::test_timestamp_failure_messages_name_stamp_helper"
       - "hook:.agents/hooks/pre-commit"
       - "workflow:.github/workflows/test-hygiene.yml#hygiene"
-      - "test:tests/test_check_beans.py::test_bean_0550_invented_times_fail_before_cleanup"
       - "test:tests/test_failure_ledger.py::test_today_s_invented_ledger_times_fail_before_cleanup"
-  - id: "bean-format"
-    agents_rules: []
-    status: "enforced"
-    open_beans: []
-    runs_at:
-      - "pre-commit"
-      - "ci"
-    checks:
-      - "script:.agents/scripts/check_beans.py"
-      - "hook:.agents/hooks/pre-commit"
-      - "workflow:.github/workflows/test-hygiene.yml#hygiene"
-      - "test:tests/test_check_beans.py::test_bean_status_name_id_and_required_fields"
-      - "test:tests/test_check_beans.py::test_collection_flags_duplicate_gap_and_missing_blocker"
   - id: "forbidden-flow-flags"
     agents_rules:
       - "Never pass `--skip-review`"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "flow-gate"
     checks:
@@ -192,7 +175,7 @@ invariants:
   - id: "budget-authorisation"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "flow-gate"
       - "ci"
@@ -207,7 +190,7 @@ invariants:
     agents_rules:
       - "Default Holon coding model"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "ci"
       - "flow-gate"
@@ -228,15 +211,15 @@ invariants:
     agents_rules:
       - "Never merge a PR that targets `main`"
     status: "missing"
-    open_beans:
-      - "0575"
+    issues:
+      - "holon-agentic-coder-ref-metadata#93"
     runs_at:
       - "on-demand"
     checks: []
   - id: "main-worktrees-untouched"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "agent-hook"
       - "on-demand"
@@ -249,7 +232,7 @@ invariants:
   - id: "no-script-runs-in-main-worktrees"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "agent-hook"
     checks:
@@ -266,8 +249,8 @@ invariants:
       - "One worktree per agent"
       - "Git safety in every subagent brief"
     status: "partial"
-    open_beans:
-      - "0566"
+    issues:
+      - "holon-agentic-coder-ref-metadata#92"
     runs_at:
       - "agent-hook"
     checks:
@@ -289,7 +272,7 @@ invariants:
   - id: "no-attribution-trailers"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "commit-msg"
       - "ci"
@@ -312,7 +295,7 @@ invariants:
     agents_rules:
       - "Tests"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "pre-commit"
       - "ci"
@@ -329,7 +312,7 @@ invariants:
   - id: "three-append-only-ledgers"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "ci"
     checks:
@@ -345,7 +328,7 @@ invariants:
     agents_rules:
       - "Target repositories"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "ci"
       - "flow-gate"
@@ -357,10 +340,10 @@ invariants:
       - "script:apps/holon-coherence/main/scripts/check_no_harness_references.py"
       - "test:apps/holon-coherence/main/tests/test_check_no_harness_references.py::test_diff_mode_fails_on_added_reference_line"
       - "test:apps/holon-coherence/main/tests/test_check_no_harness_references.py::test_diff_mode_fails_closed_on_unreadable_diff_and_inputs"
-  - id: "intent-covers-bean-acceptance"
+  - id: "intent-covers-issue-acceptance"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "flow-gate"
       - "on-demand"
@@ -369,22 +352,22 @@ invariants:
       - "script:.agents/skills/holon_flow/scripts/intent_coverage_ledger.py"
       - "script:.agents/skills/holon_flow/scripts/intent_coverage_text.py"
       - "script:.agents/scripts/merge_queue_watcher_post.py"
-      - "test:tests/test_intent_coverage.py::test_bean_0574_missing_second_goal_copy_is_refused_and_complete_passes"
-      - "test:tests/test_intent_coverage.py::test_bean_0570_missing_ci_read_is_refused_and_complete_passes"
-      - "test:tests/test_intent_coverage.py::test_bean_0558_missing_summary_calibration_and_pre_push_is_refused_and_complete_passes"
-      - "test:tests/test_intent_coverage.py::test_run_flow_refuses_an_uncovered_bean_with_exit_2"
+      - "test:tests/test_intent_coverage.py::test_issue_0574_missing_second_goal_copy_is_refused_and_complete_passes"
+      - "test:tests/test_intent_coverage.py::test_issue_0570_missing_ci_read_is_refused_and_complete_passes"
+      - "test:tests/test_intent_coverage.py::test_issue_0558_missing_summary_calibration_and_pre_push_is_refused_and_complete_passes"
+      - "test:tests/test_intent_coverage.py::test_run_flow_refuses_an_uncovered_issue_with_exit_2"
       - "test:tests/test_intent_coverage.py::test_a_one_token_explicit_mapping_is_refused"
-      - "test:tests/test_intent_coverage.py::test_bean_0532_and_0570_free_text_exclusions_are_refused"
+      - "test:tests/test_intent_coverage.py::test_issue_0532_and_0570_free_text_exclusions_are_refused"
       - "test:tests/test_intent_coverage.py::test_sibling_intent_exclusion_requires_existing_file_and_strict_mode_checks_out_of_scope"
-      - "test:tests/test_intent_coverage.py::test_half_bean_coverage_floor_refuses_unless_every_sibling_is_queued"
+      - "test:tests/test_intent_coverage.py::test_half_issue_coverage_floor_refuses_unless_every_sibling_is_queued"
       - "test:tests/test_intent_coverage.py::test_record_coverage_writes_scores_and_preserves_legacy_fields"
-      - "test:tests/test_intent_coverage.py::test_cli_requires_bean_on_launch_and_resume_and_writes_scores"
-      - "test:tests/test_intent_coverage.py::test_bean_0558_four_intent_split_blocks_closure_until_all_prs_merge"
-      - "test:tests/test_intent_coverage.py::test_recheck_bean_against_diff_reports_pass_and_gaps"
+      - "test:tests/test_intent_coverage.py::test_cli_requires_issue_on_launch_and_resume_and_writes_scores"
+      - "test:tests/test_intent_coverage.py::test_issue_0558_four_intent_split_blocks_closure_until_all_prs_merge"
+      - "test:tests/test_intent_coverage.py::test_recheck_issue_against_diff_reports_pass_and_gaps"
   - id: "intent-scope-lists-files-only"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "flow-gate"
     checks:
@@ -399,7 +382,7 @@ invariants:
     agents_rules:
       - "Format before commit"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "pre-commit"
       - "ci"
@@ -410,7 +393,7 @@ invariants:
     agents_rules:
       - "Subagents"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "ci"
       - "flow-gate"
@@ -427,7 +410,7 @@ invariants:
   - id: "tier-names-not-models"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "ci"
     checks:
@@ -438,7 +421,7 @@ invariants:
     agents_rules:
       - "Flow concurrency & merge backfill"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "flow-gate"
       - "on-demand"
@@ -454,7 +437,7 @@ invariants:
     agents_rules:
       - "Port harness learnings into HAC"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "pre-commit"
       - "ci"
@@ -467,13 +450,12 @@ invariants:
       - "workflow:.github/workflows/test-hygiene.yml#hygiene"
       - "test:tests/test_check_hac_home.py::test_real_workspace_passes_hac_home_check"
       - "test:tests/test_check_hac_home.py::test_new_ledger_rule_without_hac_home_fails_and_with_hac_home_passes"
-      - "test:tests/test_check_hac_home.py::test_new_harness_bean_without_hac_home_fails_and_target_bean_passes"
       - "test:tests/test_check_hac_home.py::test_new_audit_report_harness_finding_requires_hac_home"
   - id: "merges-never-hold-slots"
     agents_rules:
       - "Merges never hold slots"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "on-demand"
     checks:
@@ -486,7 +468,7 @@ invariants:
     agents_rules:
       - "Merge-queue watcher"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "on-demand"
     checks:
@@ -495,17 +477,17 @@ invariants:
       - "script:.agents/scripts/merge_queue_watcher_post.py"
       - "script:.agents/scripts/post_merge_prune.py"
       - "test:tests/test_post_merge_prune.py::test_no_sweep_removes_only_the_merged_flows_files"
-      - "test:tests/test_post_merge_prune.py::test_a_bean_that_stays_open_keeps_its_intent_and_coverage"
+      - "test:tests/test_post_merge_prune.py::test_an_issue_that_stays_open_keeps_its_intent_and_coverage"
       - "test:tests/test_merge_queue_watcher.py::test_status_exits_zero_when_polled_within_ten_minutes_and_nonzero_when_stopped"
       - "test:tests/test_merge_queue_watcher.py::test_five_merges_in_one_poll_are_all_detected_and_state_recorded"
       - "test:tests/test_merge_queue_watcher.py::test_gh_calls_are_strictly_read_only"
-      - "test:tests/test_merge_queue_watcher.py::test_bean_with_unticked_acceptance_is_noted_not_closed"
+      - "test:tests/test_merge_queue_watcher.py::test_issue_with_unticked_acceptance_is_noted_and_returned_to_ready_not_closed"
       - "test:tests/test_merge_queue_watcher.py::test_pruning_removes_merged_worktree_and_leaves_unrelated_worktree"
   - id: "coordinator-failure-ledger"
     agents_rules:
       - "Coordinator failure ledger"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "pre-commit"
       - "ci"
@@ -518,18 +500,16 @@ invariants:
     agents_rules:
       - "Self-improvement audit"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "pre-commit"
       - "ci"
       - "on-demand"
     checks:
       - "script:.agents/scripts/check_audit_log.py"
-      - "script:.agents/scripts/check_beans.py"
       - "script:.agents/scripts/staged_validation.py"
       - "hook:.agents/hooks/pre-commit"
       - "workflow:.github/workflows/test-hygiene.yml#hygiene"
-      - "test:tests/test_check_beans.py::test_audit_entries_must_be_newest_first"
       - "test:tests/test_check_audit_log.py::test_incomplete_entry_without_supersede_fails"
       - "test:tests/test_check_audit_log.py::test_incomplete_entry_with_inline_superseded_by_passes"
       - "test:tests/test_check_audit_log.py::test_incomplete_entry_superseded_by_newer_entry_passes"
@@ -540,7 +520,7 @@ invariants:
   - id: "every-review-finding-actioned"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "flow-gate"
     checks:
@@ -552,38 +532,36 @@ invariants:
     agents_rules:
       - "New invariants"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "ci"
     checks:
       - "test:tests/test_invariant_registry.py::test_every_hard_rule_maps_to_a_registry_entry"
       - "test:tests/test_invariant_registry.py::test_every_referenced_check_exists"
-      - "test:tests/test_invariant_registry.py::test_missing_and_partial_entries_name_an_open_bean"
-  - id: "single-commit-and-bean-id-path"
+      - "test:tests/test_invariant_registry.py::test_missing_and_partial_entries_name_an_open_issue"
+  - id: "single-commit-path"
     agents_rules:
-      - "Single commit and bean-id path"
+      - "Single commit path"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "pre-commit"
       - "agent-hook"
       - "on-demand"
     checks:
       - "script:.agents/scripts/harness_commit.py"
-      - "script:.agents/scripts/new_bean.py"
       - "script:.agents/scripts/staged_validation.py"
       - "script:.agents/scripts/git_guard.py"
       - "script:.agents/scripts/git_guard_git.py"
       - "hook:.agents/hooks/pre-commit"
       - "test:tests/test_harness_commit.py::test_bad_staged_ledger_row_is_refused_and_unstaged"
-      - "test:tests/test_harness_commit.py::test_concurrent_allocations_across_processes_get_distinct_ids"
       - "test:tests/test_harness_commit.py::test_concurrent_commits_serialise_under_the_lock"
       - "test:tests/test_harness_commit.py::test_mismatched_staged_file_is_refused_and_preserved"
       - "test:tests/test_git_guard.py::test_direct_git_commit_on_harness_repo_is_refused_unless_via_harness_commit"
   - id: "hooks-validate-staged-blobs"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "pre-commit"
       - "ci"
@@ -600,7 +578,7 @@ invariants:
   - id: "hooks-installed"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "agent-hook"
       - "pre-commit"
@@ -614,7 +592,7 @@ invariants:
   - id: "review-loop-child-suite-contract"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "ci"
     checks:
@@ -624,8 +602,8 @@ invariants:
     agents_rules:
       - "Finish more than you start"
     status: "missing"
-    open_beans:
-      - "0630"
+    issues:
+      - "holon-agentic-coder#886"
     runs_at:
       - "on-demand"
     checks: []
@@ -648,7 +626,7 @@ invariants:
   - id: "batch-readiness-combined-check"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "on-demand"
     checks:
@@ -666,7 +644,7 @@ invariants:
   - id: "batch-readiness-verdict-recorded"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "on-demand"
     checks:
@@ -680,18 +658,18 @@ invariants:
   - id: "post-merge-main-ci-verified"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "on-demand"
     checks:
       - "script:.agents/scripts/main_ci_check.py"
-      - "test:tests/test_main_ci_check.py::test_a_red_merged_head_bisects_to_the_first_red_pr_and_logs_one_critical_bean"
+      - "test:tests/test_main_ci_check.py::test_a_red_merged_head_bisects_to_the_first_red_pr_and_files_one_p0_issue_on_the_ready_board"
       - "test:tests/test_main_ci_check.py::test_a_head_still_pending_at_the_deadline_is_not_reported_green"
       - "test:tests/test_main_ci_check.py::test_the_post_merge_skill_runs_the_check"
   - id: "post-merge-branches-pruned"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "on-demand"
     checks:
@@ -703,14 +681,14 @@ invariants:
   - id: "post-merge-transients-cleaned"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "on-demand"
     checks:
       - "script:.agents/scripts/post_merge_prune.py"
       - "script:.agents/skills/clean_workspace/scripts/clean_workspace.py"
-      - "test:tests/test_post_merge_prune.py::test_a_merged_flow_of_a_completed_bean_loses_its_todo_and_subagent_files"
-      - "test:tests/test_post_merge_prune.py::test_a_bean_that_stays_open_keeps_its_intent_and_coverage"
+      - "test:tests/test_post_merge_prune.py::test_a_merged_flow_of_a_closed_issue_loses_its_todo_and_subagent_files"
+      - "test:tests/test_post_merge_prune.py::test_an_issue_that_stays_open_keeps_its_intent_and_coverage"
       - "test:tests/test_post_merge_prune.py::test_a_refused_intent_keeps_every_todo_and_subagent_file"
       - "test:tests/test_post_merge_prune.py::test_the_post_merge_skill_cleans_todo_and_reports_it"
       - "test:tests/test_post_merge_prune.py::test_dry_run_lists_todo_files_without_removing_them"
@@ -720,7 +698,7 @@ invariants:
   - id: "flow-refuses-red-base"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "flow-gate"
     checks:
@@ -729,7 +707,7 @@ invariants:
       - "test:tests/test_flow_base_ci.py::test_a_red_main_refuses_and_names_the_failing_jobs"
       - "test:tests/test_flow_base_ci.py::test_a_main_still_pending_at_the_deadline_refuses"
       - "test:tests/test_flow_base_ci.py::test_the_repairs_base_flow_launches_on_a_red_base"
-      - "test:tests/test_flow_base_ci.py::test_the_exemption_needs_an_open_critical_bean"
+      - "test:tests/test_flow_base_ci.py::test_the_exemption_needs_an_open_critical_issue"
       - "test:tests/test_flow_base_ci.py::test_an_unreadable_base_ci_fails_closed"
       - "test:tests/test_flow_base_ci.py::test_run_flow_refuses_a_red_base_before_any_work_on_launch_and_resume"
       - "test:tests/test_flow_base_ci.py::test_a_red_parent_plan_branch_refuses_a_child_flow"
@@ -738,7 +716,7 @@ invariants:
   - id: "tests-never-mutate-real-workspace"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "ci"
       - "on-demand"
@@ -751,7 +729,7 @@ invariants:
   - id: "launch-readiness-overlap"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "flow-gate"
       - "on-demand"
@@ -769,7 +747,7 @@ invariants:
   - id: "maintainer-reserved-paths"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "flow-gate"
       - "on-demand"
@@ -777,19 +755,19 @@ invariants:
       - "script:.agents/scripts/launch_readiness_reserved.py"
       - "script:.agents/scripts/launch_readiness.py"
       - "script:.agents/skills/holon_flow/scripts/run_holon_flow.py"
-      - "test:tests/test_launch_readiness.py::test_cf_0206_bean_refuses_a_reserved_path_in_the_intent_scope_naming_its_bean"
-      - "test:tests/test_launch_readiness.py::test_cf_0206_bean_refuses_a_reserved_path_in_the_prototype_patch"
+      - "test:tests/test_launch_readiness.py::test_cf_0206_issue_refuses_a_reserved_path_in_the_intent_scope_naming_its_issue"
+      - "test:tests/test_launch_readiness.py::test_cf_0206_issue_refuses_a_reserved_path_in_the_prototype_patch"
       - "test:tests/test_launch_readiness.py::test_an_intent_and_patch_clear_of_reserved_paths_pass"
       - "test:tests/test_launch_readiness.py::test_run_flow_refuses_a_reserved_path_before_any_stage_even_with_allow_overlap"
       - "test:tests/test_launch_readiness.py::test_the_wrapper_preflight_reads_the_prototype_patch_named_by_the_slug"
       - "test:tests/test_launch_readiness.py::test_an_unreadable_reserved_list_fails_closed"
-      - "test:tests/test_launch_readiness.py::test_the_checked_in_reserved_list_parses_and_names_existing_beans"
+      - "test:tests/test_launch_readiness.py::test_the_checked_in_reserved_list_parses_and_names_issue_references"
   - id: "halted-pr-draft-and-comment"
     agents_rules:
       - "Halted PRs revert to draft with takeover comment"
     status: "partial"
-    open_beans:
-      - "0882"
+    issues:
+      - "holon-agentic-coder-ref-metadata#110"
     runs_at:
       - "flow-gate"
       - "ci"
@@ -812,7 +790,7 @@ invariants:
   - id: "launch-needs-coverage-and-full-suite"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "flow-gate"
       - "on-demand"
@@ -822,13 +800,13 @@ invariants:
       - "script:.agents/scripts/launch_readiness.py"
       - "test:tests/test_intent_coverage.py::test_cf_0175_a_launch_with_no_full_suite_record_is_refused"
       - "test:tests/test_intent_coverage.py::test_a_pending_or_failing_full_suite_record_is_refused"
-      - "test:tests/test_intent_coverage.py::test_run_flow_refuses_a_covered_bean_with_no_full_suite_record_with_exit_2"
-      - "test:tests/test_launch_readiness.py::test_cf_0180_bean_runs_the_wrappers_coverage_check_and_exits_one"
-      - "test:tests/test_launch_readiness.py::test_cf_0175_bean_refuses_an_intent_with_no_full_suite_result"
+      - "test:tests/test_intent_coverage.py::test_run_flow_refuses_a_covered_issue_with_no_full_suite_record_with_exit_2"
+      - "test:tests/test_launch_readiness.py::test_cf_0180_issue_runs_the_wrappers_coverage_check_and_exits_one"
+      - "test:tests/test_launch_readiness.py::test_cf_0175_issue_refuses_an_intent_with_no_full_suite_result"
   - id: "brief-builder-live-state"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "on-demand"
       - "ci"
@@ -842,7 +820,7 @@ invariants:
     agents_rules:
       - "Compatibility built in"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "flow-gate"
       - "on-demand"
@@ -857,14 +835,14 @@ invariants:
       - "test:tests/test_launch_readiness_compatibility.py::test_a_new_check_script_workflow_or_hook_in_scope_needs_a_plan"
       - "test:tests/test_launch_readiness_compatibility.py::test_goals_that_introduce_nothing_new_need_no_plan"
       - "test:tests/test_launch_readiness_compatibility.py::test_launch_readiness_refuses_an_unplanned_introduction_with_exit_one"
-      - "test:tests/test_launch_readiness_compatibility.py::test_replay_of_bean_0934_six_intents_fixes_false_positives_and_catches_false_negatives"
+      - "test:tests/test_launch_readiness_compatibility.py::test_replay_of_issue_0934_six_intents_fixes_false_positives_and_catches_false_negatives"
       - "test:tests/test_launch_readiness_compatibility.py::test_same_slice_add_and_remove_is_refused_even_with_compatibility_statement"
       - "test:tests/test_launch_readiness_compatibility.py::test_run_flow_runs_preflight_compatibility_on_new_launch_and_skips_on_resume"
       - "test:tests/test_launch_readiness_compatibility.py::test_make_brief_describes_compatibility_refusal"
   - id: "one-ty-version-across-repos"
     agents_rules: []
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "on-demand"
     checks:
@@ -879,7 +857,7 @@ invariants:
     agents_rules:
       - "Unmet-acceptance cards first"
     status: "enforced"
-    open_beans: []
+    issues: []
     runs_at:
       - "ci"
       - "on-demand"
@@ -891,8 +869,8 @@ invariants:
     agents_rules:
       - "Definition of done"
     status: "missing"
-    open_beans:
-      - "0959"
+    issues:
+      - "holon-agentic-coder-ref-metadata#337"
     runs_at:
       - "on-demand"
     checks: []
@@ -900,8 +878,8 @@ invariants:
     agents_rules:
       - "Issue state ↔ board column sync"
     status: "missing"
-    open_beans:
-      - "0959"
+    issues:
+      - "holon-agentic-coder-ref-metadata#337"
     runs_at:
       - "on-demand"
     checks: []
@@ -909,8 +887,8 @@ invariants:
     agents_rules:
       - "No status labels"
     status: "missing"
-    open_beans:
-      - "0959"
+    issues:
+      - "holon-agentic-coder-ref-metadata#337"
     runs_at:
       - "on-demand"
     checks: []

@@ -2,7 +2,7 @@
 
 A reusable contract for a subagent that drives ONE Holon flow PR from "Stage 3 pushed" to "approved, calibrated,
 awaiting the maintainer's merge". The orchestrating session points a fresh driver here with the per-flow parameters
-(bean id, repo, worktree, execution branch prefix `<E>`, intent file, touch set, commit attribution line). Everything
+(issue ref, repo, worktree, execution branch prefix `<E>`, intent file, touch set, commit attribution line). Everything
 below was learned the hard way across PRs #99–#115 and holon-coherence #28–#36; do not relearn it.
 
 ## Hard rules (never break)
@@ -12,8 +12,8 @@ below was learned the hard way across PRs #99–#115 and holon-coherence #28–#
   and `gh[opsu]_`/`github_pat_` tokens; never read out `~/.holon/secrets/*`.
 - Never edit any `apps/*/main` worktree. Work only in YOUR worktree. No `rm` outside your scratch directory.
 - Tests only via `uv run task test` / `uv run pytest` from the worktree root; never `PYTHONPATH`; no added line may name
-  another test runner. Target files never reference harness paths (`.beans/`, `todo/`, `.agents/`), bean ids or review
-  ids — bean ids go only in harness artifact/log names, never in target files, commits pushed to the target, or PR text.
+  another test runner. Target files never reference harness paths (`todo/`, `.agents/`), issue refs or review ids —
+  issue refs go only in harness artifact/log names, never in target files, commits pushed to the target, or PR text.
 - Exactly three append-only ledgers under `holon-knowledge/ledger/`. Other flows run concurrently in other worktrees;
   never touch them or their branches.
 
@@ -31,7 +31,7 @@ below was learned the hard way across PRs #99–#115 and holon-coherence #28–#
    nothing by hand except the ledger: failures become review-loop findings.
 5. **PR**: push (`git push origin HEAD`) and open it autonomously (`gh pr create --base main --head "<E>/_"`), body =
    summary bullets + "Flow provenance" (intent/plan/execution ids) + "Stage 4 review runs next; Stage 5 calibration is
-   added to this PR before merge.", ending with the Claude Code attribution line. No bean ids or harness paths.
+   added to this PR before merge.", ending with the Claude Code attribution line. No issue refs or harness paths.
 6. **Review loop**: run `pr-review-loop` per [SKILL.md](SKILL.md) — fresh-context subagents for the dry run, resolver
    and each of the 3 blind ensemble reviewers; artifacts in the HARNESS `.subagent/` under `<repo>_pr<N>_*`; every Nit
    applied or rejected-with-reason; post only on 3/3 clean votes at ONE head with all CI green, as `--comment` (own PR);
@@ -56,9 +56,9 @@ below was learned the hard way across PRs #99–#115 and holon-coherence #28–#
 - **A verdict with no report file on disk is not a vote.** If the Write tool is blocked, write via shell heredoc; no
   stub at the primary path when falling back.
 - **Votes count only at the current head.** Any push (yours, the maintainer's, a concurrent session's) invalidates
-  earlier votes; run the sync phase before every pass and re-review the new head. Exception (Bean 0372): a merge of the
-  target branch with only mechanically resolved `holon-knowledge/` conflicts that leaves the PR's own diff unchanged
-  keeps the votes; wait for CI on the new head and re-review only if it fails.
+  earlier votes; run the sync phase before every pass and re-review the new head. Exception (holon-agentic-coder#1143):
+  a merge of the target branch with only mechanically resolved `holon-knowledge/` conflicts that leaves the PR's own
+  diff unchanged keeps the votes; wait for CI on the new head and re-review only if it fails.
 - **Concurrent-PR ledger conflicts are mechanical**: resolve as `origin/main`'s rows unchanged + this PR's own rows
   appended (main's order untouched, only this PR's rows appended by `created_at` among themselves; no test run needed
   for ledger-only conflicts), via a normal merge commit — never a rebase of the flow branch.

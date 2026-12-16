@@ -13,22 +13,22 @@ start of every session and after every fifth merge.
    since the last audit recorded in the audit log (below). The `post-pr-merge` skill checks the count at the end of each
    run and reports when an audit is due; the agent that receives that report launches the audit.
 
-An audit that is due is not skipped because flows are running; it is read-only apart from the beans it writes.
+An audit that is due is not skipped because flows are running; it is read-only apart from the issues it writes.
 
 ## How it runs
 
 - **In a subagent, never inline.** The main agent spawns one dedicated subagent and returns to its work.
 - **The brief says what it is.** The prompt states plainly that this is a comprehensive audit carried out for the
-  self-improvement of the harness and of the Holon flow, that it is not a task on any bean, and that its output is a set
-  of suggestions, each logged as a bean.
+  self-improvement of the harness and of the Holon flow, that it is not a task on any issue, and that its output is a
+  set of suggestions, each logged as a GitHub issue.
 - **Model tier**: the session model or one tier below it; the audit needs judgement, so not the lowest tier
   ([model-tiers.md](model-tiers.md)).
 - **Read-only** on target repositories, flows, worktrees, branches and pull requests. It writes only new or extended
-  beans, the new UTC-timestamped architecture & code-quality report
-  (`docs/ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md`), and the audit log (`.beans/self-improvement-audits.md`). It
-  never launches a flow and never edits another bean's scope.
+  issues, the new UTC-timestamped architecture & code-quality report
+  (`docs/ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md`), and the audit log (`docs/self-improvement-audits.md`). It
+  never launches a flow and never edits another issue's scope.
 
-## How beans are sized
+## How issues are sized
 
 Self-improvement work is ambitious, and the objective is expected value, not low risk (maintainer, 2026-12-10: "we need
 to maximise the expected value while minimising the entropy; what you've done is minimising entropy only").
@@ -49,12 +49,13 @@ to maximise the expected value while minimising the entropy; what you've done is
 - When you find a specific improvement (e.g. the shallow-wrapper count), think big and complete that improvement in at
   most 2 turns using large increments (e.g. 256 -> under 100, then -> 0); fall back to multiple smaller turns only if
   large increments prove too hard.
-- Size each bean to one such improvement done in large increments, not to a whole aspect score. The old "at most 3 files
-  per slice" drafting habit does not apply; the drafter picks the largest slice with the highest risk-adjusted EV per
-  slot-hour (see [coordination.md](coordination.md#7b-how-drafters-slice-self-improvement-work-maintainer-2026-12-10)).
+- Size each issue to one such improvement done in large increments, not to a whole aspect score. The old "at most 3
+  files per slice" drafting habit does not apply; the drafter picks the largest slice with the highest risk-adjusted EV
+  per slot-hour (see
+  [coordination.md](coordination.md#7b-how-drafters-slice-self-improvement-work-maintainer-2026-12-10)).
 - Evidence of 2026-12-10: slices of 8-14 files predicted EV 28-38 and mostly landed 1-3 below; flows of 20-43 files
   predicted 45-60 and landed 2-5 above; no large flow halted for size; one improvement split into about 13 PRs
-  lengthened the merge queue. The size -> EV/entropy/risk curve is investigated in bean 0908.
+  lengthened the merge queue. The size -> EV/entropy/risk curve is investigated in holon-agentic-coder#899.
 - Sizing policy from the audit of 718 flow PRs (`docs/ev-entropy-risk-audit-2026-12-10T06-49-26Z.md`), kept under the
   EV-per-slot-hour objective (full text in
   [coordination.md](coordination.md#7b-how-drafters-slice-self-improvement-work-maintainer-2026-12-10)):
@@ -66,14 +67,14 @@ to maximise the expected value while minimising the entropy; what you've done is
     module splits 2-3 per PR. Directory/package spread (at most 2 source directories, one package) is a risk proxy for
     heterogeneous changes only; with more than 2 concerns: 14 or fewer files and 1,000 or fewer lines.
   - Never split a uniform mechanical improvement just to raise EV per slot-hour: EV is scored per PR on a capped scale,
-    so splitting games the metric until EV is scored in proportion to the improvement (bean 0909).
-  - Halt and re-scope a PR past 4 review iterations (bean 0910 for the engine cap).
+    so splitting games the metric until EV is scored in proportion to the improvement (holon-agentic-coder#900).
+  - Halt and re-scope a PR past 4 review iterations (holon-agentic-coder#1379 for the engine cap).
   - Watch a rolling halt rate per size band and act above 0.25.
   - Forward test F3 vs F4 with paired regret over at least 30 flows; drafters record both scores per intent.
   - Merge-queue cost to measure: maintainer ready-to-merge wait (about 1 h per PR) plus queue CI time.
   - Tokens are a budget to use fully, not a cost to save.
-- Automatic check: tracked by bean 0888 (flag an improvement that has taken more than 2 attempts without large
-  increments); the slice-economics metrics are reported by `ecosystem_audit.py` (below).
+- Automatic check: tracked by holon-agentic-coder-ref-metadata#304 (flag an improvement that has taken more than 2
+  attempts without large increments); the slice-economics metrics are reported by `ecosystem_audit.py` (below).
 
 ## What it audits
 
@@ -83,7 +84,7 @@ cleanliness audit across `holon-agentic-coder` and `holon-coherence` (maintainer
 - **Process & flow evidence:** merged pull requests and their review threads, the flow logs, checkpoints, and prior
   comprehensive audit reports and measurement artifacts in `todo/` (e.g., `todo/flow-time-audit-*.md`,
   `todo/test-suite-audit-*.md`, `todo/self-improvement-audit-*/`), calibration reports, CI run times and failures, the
-  beans opened and closed, and the bugs logged along the way.
+  issues opened and closed, and the bugs logged along the way.
 - **Ecosystem & source-code quality, architecture, efficacy & efficiency (`ecosystem-audit` skill):** run the standalone
   [`ecosystem-audit`](./skills/ecosystem_audit/SKILL.md) skill
   (`uv run python .agents/skills/ecosystem_audit/scripts/ecosystem_audit.py`) against **throwaway detached worktrees at
@@ -98,26 +99,27 @@ cleanliness audit across `holon-agentic-coder` and `holon-coherence` (maintainer
   `.agents/skills/*/scripts/` and `tests/`) on the same 12 aspects, run as an extra target with
   `--repo <harness root> --ref HEAD` in the same `ecosystem_audit.py` run (the harness is read from its own checkout, so
   no throwaway worktree at `origin/main` exists for it). The report carries a third column for the harness and harness
-  gaps get beans like any other. Harness code was unaudited before this rule. Each harness finding notes, where it
+  gaps get issues like any other. Harness code was unaudited before this rule. Each harness finding notes, where it
   applies, whether the gap is better fixed by porting the operation into `holon-agentic-coder` than by patching the
   harness, and names the HAC home it should eventually move to; so does each new coordinator-ledger rule (the port of
-  harness learnings is tracked by bean 0887).
+  harness learnings is tracked by holon-agentic-coder#1372).
 - **Idle flow-slot time (maintainer, 2026-12-10; CF-0182):** under loop economics (Aspect 12) the audit measures idle
-  slot-hours (slot-hours with fewer than 8 live flows while beans were ready) and the time a ready intent waited on
+  slot-hours (slot-hours with fewer than 8 live flows while issues were ready) and the time a ready intent waited on
   merges or the merge queue. The 2026-12-09 audits missed idle slot time because the rubric measured time inside flows
   only.
-- **Slice economics (maintainer, 2026-12-10; bean 0908):** under Aspect 12 the audit reports, per repository,
-  `risk_adjusted_ev_per_slot_hour` overall and per slice-size band (small < 15 files, medium 15-30, large > 30); under
-  Aspect 11 the calibration error median per band. Entropy (calibration error median and variance, slot-hour variance)
-  and risk (halt, resume and re-cut rates, review-iteration median, merge-queue wait median, reverts) are reported as
-  separate quantities, with their correlation across PRs. `ecosystem_audit.py` computes these as
-  `agent_loop.slice_economics` over every wrapper attempt (flow logs and `.subagent/flow_runs.jsonl`, bean 0911) and
-  reads re-cuts, review iterations, merge-queue wait and the maintainer's ready-to-queue wait from the `gh` PR timeline;
-  EV per slot-hour is per repository only (plus a normalised figure), never summed across repositories. Anything without
-  data (no `gh`, diff dispersion, concerns per intent) is `NOT_MEASURED` with its reason.
+- **Slice economics (maintainer, 2026-12-10; holon-agentic-coder#899):** under Aspect 12 the audit reports, per
+  repository, `risk_adjusted_ev_per_slot_hour` overall and per slice-size band (small < 15 files, medium 15-30, large >
+  30); under Aspect 11 the calibration error median per band. Entropy (calibration error median and variance, slot-hour
+  variance) and risk (halt, resume and re-cut rates, review-iteration median, merge-queue wait median, reverts) are
+  reported as separate quantities, with their correlation across PRs. `ecosystem_audit.py` computes these as
+  `agent_loop.slice_economics` over every wrapper attempt (flow logs and `.subagent/flow_runs.jsonl`,
+  holon-agentic-coder-ref-metadata#316) and reads re-cuts, review iterations, merge-queue wait and the maintainer's
+  ready-to-queue wait from the `gh` PR timeline; EV per slot-hour is per repository only (plus a normalised figure),
+  never summed across repositories. Anything without data (no `gh`, diff dispersion, concerns per intent) is
+  `NOT_MEASURED` with its reason.
 - **Coordinator failures feed the rubric:** the audit reads the coordinator-failure ledger rows since the last audit
   and, for each failure class that costs flow time (idle slots, halts waiting on CI, refused launches), adds or extends
-  a measured signal in the rubric, not only a bean, so coordinator failures feed the flow-efficiency score.
+  a measured signal in the rubric, not only an issue, so coordinator failures feed the flow-efficiency score.
 
 It looks for improvements of at least these kinds:
 
@@ -161,7 +163,7 @@ improvements, comprehensive timing around all the steps are to be done").
   pull request and check-run times from GitHub.
 - The table gives, per step, the count, the median and the longest time, and splits each stage into working time,
   waiting on CI, waiting on another flow, waiting on a human, and idle.
-- A step whose time cannot be read from the evidence is listed as **not measured**, and the audit logs a bean to make
+- A step whose time cannot be read from the evidence is listed as **not measured**, and the audit files an issue to make
   the engine or the wrapper record it. Missing timing is itself a finding.
 - Each flow suggestion names the step it removes, shortens or moves, and the time it is expected to save according to
   the table.
@@ -178,33 +180,32 @@ improvements, comprehensive timing around all the steps are to be done").
   hand; run from throwaway detached worktrees at `origin/main`, consulting `todo/` audit reports): 12-aspect scorecard
   targeting `9.5+ / 10` (advisory, with latched baseline deltas), done-well vs could-be-better commentary, explicit
   `NOT_MEASURED` instrumentation gaps, and updated remediation matrix linking each actionable gap to an open or newly
-  created bean.
-- **One bean per suggestion**, with the evidence (pull request, log line, timing, or AST/code-quality measurement), the
-  proposed change, the expected gain and the cost. Each bean is created with `.agents/scripts/new_bean.py` and lists its
-  acceptance items as bullets under the skeleton's top-level `## Acceptance` heading, never as a `### Acceptance` nested
-  under `## Notes`, so `holon flow --bean` reads the same level on every bean. Before writing a bean it searches
-  `.beans/` and adds to an existing open bean instead of duplicating it. Commit each new bean on creation via
-  `harness_commit.py`, naming only its own new files and never unrelated working-tree edits.
+  created issue.
+- **One issue per suggestion**, with the evidence (pull request, log line, timing, or AST/code-quality measurement), the
+  proposed change, the expected gain and the cost. Each issue is created with `gh issue create` in the repository that
+  owns the work, added to Project #2, and lists its acceptance items as `- [ ]` bullets under a top-level
+  `## Acceptance` heading, so `holon flow --issue` reads the same level on every issue. Before creating an issue it
+  searches open issues (`gh issue list --search`) and adds to an existing one instead of duplicating it.
 - **A short report** to the main agent: the suggestions ranked by value, the updated architecture & code-quality
-  scorecard, the beans created or extended, which untouched critical/high harness beans moved since the last audit (bean
-  0604), and what was examined but found in order.
-- **An entry in the audit log**, `.beans/self-improvement-audits.md`: the date and time (UTC), the trigger (session
-  start or fifth merge), the last merged pull request of each target repository at that moment, a link and summary of
-  the new timestamped `docs/ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md` architecture & code-quality report, and the
-  beans created. The next count of five starts from that entry.
-  - **Write once, last (bean 0641):** assemble the entire entry (findings, per-step timing summary/table, architecture
-    summary, beans created/extended) in a git-ignored scratch file (`todo/`) first, and insert it into
-    `.beans/self-improvement-audits.md` in **one single edit at the end**, after the architecture report and all beans
-    are written. If the subagent cannot finish (e.g. quota exhaustion or timeout), it writes **nothing** to
-    `.beans/self-improvement-audits.md`; the coordinator re-runs the audit or, if a partial entry already exists, writes
-    a supersede entry naming the replaced entry (`supersedes the YYYY-MM-DDTHH:MM:SSZ entry` / `Supersede note:`) or
-    adds a `Superseded by <timestamp>` marker. `.agents/scripts/check_audit_log.py` rejects any entry containing
+  scorecard, the issues created or extended, which untouched critical/high harness issues moved since the last audit
+  (holon-agentic-coder-ref-metadata#233), and what was examined but found in order.
+- **An entry in the audit log**, `docs/self-improvement-audits.md`: the date and time (UTC), the trigger (session start
+  or fifth merge), the last merged pull request of each target repository at that moment, a link and summary of the new
+  timestamped `docs/ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md` architecture & code-quality report, and the issues
+  created. The next count of five starts from that entry.
+  - **Write once, last (holon-agentic-coder-ref-metadata#238):** assemble the entire entry (findings, per-step timing
+    summary/table, architecture summary, issues created/extended) in a git-ignored scratch file (`todo/`) first, and
+    insert it into `docs/self-improvement-audits.md` in **one single edit at the end**, after the architecture report
+    and all issues are written. If the subagent cannot finish (e.g. quota exhaustion or timeout), it writes **nothing**
+    to `docs/self-improvement-audits.md`; the coordinator re-runs the audit or, if a partial entry already exists,
+    writes a supersede entry naming the replaced entry (`supersedes the YYYY-MM-DDTHH:MM:SSZ entry` / `Supersede note:`)
+    or adds a `Superseded by <timestamp>` marker. `.agents/scripts/check_audit_log.py` rejects any entry containing
     `"not completed"` without an explicit supersede marker or supersede entry at pre-commit and in CI.
 
-The main agent passes the ranked suggestions to the maintainer and regenerates the triage matrix. It does not start work
-on a suggestion without the usual priority order or the maintainer's word.
+The main agent passes the ranked suggestions to the maintainer. It does not start work on a suggestion without the usual
+priority order or the maintainer's word.
 
 ## Coordinator failure ledger
 
 The audit also reads `.agents/ledger/coordinator-failures.jsonl` and flags repeats (the same category recurring, or a
-rule already recorded being broken again) as high-priority beans.
+rule already recorded being broken again) as high-priority issues.
