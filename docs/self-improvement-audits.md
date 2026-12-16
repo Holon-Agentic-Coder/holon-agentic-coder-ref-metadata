@@ -5361,3 +5361,24 @@ Stage totals across the measured logs:
   outage for `run_holon_flow.py` with 22 passing unit tests in `tests/test_flow_env.py`.
 - Commit `465da5f` added `parse_relative_limit_reset` to `run_holon_flow.py` and updated `tests/test_flow_fallback.py`
   for `gemini-4-neon` default and relative reset durations.
+
+## 2026-12-16T13:22:32Z Self-improvement audit (ecosystem audit, 12 aspects)
+
+Report: [ecosystem-audit-report-2026-12-16T13-18-05Z.md](ecosystem-audit-report-2026-12-16T13-18-05Z.md). Scope:
+holon-agentic-coder, holon-coherence and the harness (`--ref HEAD`; one `--ref` applied to all three). Mean of 12
+aspects: HAC 8.87 (-0.04), Coherence 9.28 (-0.10), harness 8.40 (first measurement of its column in this series).
+Largest regressions: Aspect 12 (HAC 4.5, -0.9; Coherence 5.8, -1.2; idle slot-hours 81.9%), Aspect 10 HAC 8.5 (pending
+fragments 1,482 files), Aspect 11 (-0.2 / -0.1). Harness Aspect 3 at 1.9 (`run_flow` CC 162).
+
+Issues filed (Project #2, Ready):
+
+- `holon-agentic-coder-ref-metadata#350` (P1): decompose `run_flow` (CC 162).
+- `holon-agentic-coder-ref-metadata#351` (P2): close the harness column NOT_MEASURED gaps in `ecosystem_audit`.
+- `holon-agentic-coder#1439` (P1): 40 of 136 broad `except Exception` handlers with no log or re-raise (Aspect 8).
+- `holon-agentic-coder#1440` (P2): agent-id string switches to capability registry flags (Aspect 6).
+
+Commented on existing issues: `holon-agentic-coder#887`, `#1430`, `#873`, `#882`; `holon-coherence#190`;
+`holon-agentic-coder-ref-metadata#347`, `#111`.
+
+NOT_MEASURED: harness budgets, knowledge, gh timeline and ratchet; context compaction loss; diff package dispersion;
+intent concerns; merge-queue wait in the window.
