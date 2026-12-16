@@ -37,6 +37,11 @@ SET_SELECT_MUTATION = (
     "input: {projectId: $project, itemId: $item, fieldId: $field, value: {singleSelectOptionId: $option}}) "
     "{ projectV2Item { id } } }"
 )
+SET_TEXT_MUTATION = (
+    "mutation($project: ID!, $item: ID!, $field: ID!, $text: String!) { updateProjectV2ItemFieldValue("
+    "input: {projectId: $project, itemId: $item, fieldId: $field, value: {text: $text}}) "
+    "{ projectV2Item { id } } }"
+)
 CLEAR_MUTATION = (
     "mutation($project: ID!, $item: ID!, $field: ID!) { clearProjectV2ItemFieldValue("
     "input: {projectId: $project, itemId: $item, fieldId: $field}) { projectV2Item { id } } }"
@@ -161,6 +166,13 @@ def set_select_field(gh: GhRunner, item_id: str, field: str, option: str, projec
         field=str(definition["id"]),
         option=option_ids[option],
     )
+
+
+def set_text_field(gh: GhRunner, item_id: str, field: str, text: str, project_id: str = PROJECT_ID) -> None:
+    definition = project_fields(gh, project_id).get(field)
+    if definition is None:
+        raise RuntimeError(f"Project field {field!r} not found")
+    graphql(gh, SET_TEXT_MUTATION, project=project_id, item=item_id, field=str(definition["id"]), text=text)
 
 
 def clear_fields(gh: GhRunner, item_id: str, names: Sequence[str], project_id: str = PROJECT_ID) -> None:

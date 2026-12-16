@@ -3,15 +3,18 @@ from __future__ import annotations
 import contextlib
 import json
 import re
+import socket
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+import flow_card
 import harness_shell
 import issue_ref
 from pr_readiness_evaluate import DEFAULT_REPO, PR_URL_RE
-from slot_keeper_queue import Environment, stamp
+from slot_keeper_queue import Entry, Environment, stamp
 
 WORKTREE_REPO_RE = re.compile(r"/apps/([^/]+)/")
 ON_HOLD_MARKER_PREFIX = "<!-- holon-pr-on-hold:"
@@ -207,6 +210,22 @@ def _maybe_post_ready_comment(ctx: _FlowCtx, ready: bool, fallback_sha: str) -> 
     return _post_pr_comment(ctx, body)
 
 
+def _update_card(environment: Environment, issue: str | None, move: Callable[[Any, str], bool]) -> str | None:
+    if environment.card_gh is None or not issue:
+        return None
+    try:
+        move(environment.card_gh, issue)
+    except (RuntimeError, ValueError) as failure:
+        return f"card update for {issue} failed: {failure}"
+    return None
+
+
+def claim_launched_card(environment: Environment, entry: Entry) -> str | None:
+    host = socket.gethostname()
+    lease = flow_card.lease_deadline(environment.now())
+    return _update_card(environment, entry.issue, lambda gh, issue: flow_card.claim_card(gh, issue, host, lease))
+
+
 def _handle_completed(ctx: _FlowCtx, slug: str) -> LifecycleAction:
     ready: bool | None = None
     posted_ready = False
@@ -276,6 +295,14 @@ def process_exited_flows(environment: Environment) -> list[LifecycleAction]:
         issue = _resolve_issue(state)
         ctx = _FlowCtx(environment.root, _resolve_repo(state), runner, _resolve_pr_number(state), issue)
         action = _handle_completed(ctx, slug) if outcome == "completed" else _handle_halted(ctx, slug, state)
+        if outcome == "completed" and ctx.pr_number is not None:
+            card_error = _update_card(environment, issue, flow_card.mark_in_review)
+        elif outcome != "completed":
+            card_error = _update_card(environment, issue, partial(flow_card.mark_blocked, reason=_halt_cause(state)))
+        else:
+            card_error = None
+        if card_error:
+            action.errors.append(card_error)
         updated = dict(state)
         updated["lifecycle_handled_at"] = stamp(environment.now())
         updated["lifecycle_pid"] = state.get("pid")

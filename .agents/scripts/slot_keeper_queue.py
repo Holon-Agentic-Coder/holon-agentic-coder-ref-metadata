@@ -224,6 +224,7 @@ class Environment:
     merged_pr_heads: Callable[[], MergedPrHeads] | None = None
     run_command: Callable[[Sequence[str], Path], tuple[int, str, str]] | None = None
     open_pr_files_by_repo: Callable[[], dict[str, dict[int, list[str]]]] | None = None
+    card_gh: Callable[[Sequence[str]], str] | None = None
 
 
 def stamp(moment: datetime) -> str:
