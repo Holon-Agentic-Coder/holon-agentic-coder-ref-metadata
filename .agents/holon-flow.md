@@ -5,6 +5,38 @@ with `holon flow`. Moved verbatim from `AGENTS.md`.
 
 ---
 
+## Holon CLI is the sole flow entry point
+
+Maintainer objective, 2026-12-17: the installed `holon` command is the only way flows are dispatched, so rebuilding and
+installing `holon` is exercised by the bootstrap. The epic is `holon-agentic-coder-ref-metadata#353` (make `holon` the
+sole, complete flow entry point).
+
+- **Interim rule**: until the epic closes, `holon flow` alone cannot run flows (the capabilities below are missing), so
+  `run_holon_flow.py` stays the launch, resume and supervision path. Use the `holon` commands that already do the job:
+  `holon intent-check`, `holon admission-check`, `holon launch-check`, `holon doctor`, `holon watch-slots`,
+  `holon flow-watchdog`, `holon watch-merges` and `holon flow --supersedes` / `--checkpoint` semantics as the wrapper
+  forwards them.
+- **No new wrapper-only capability**: a new wrapper flag or gate is refused; file the capability as a
+  `holon-agentic-coder` issue under the epic instead. `tests/test_holon_cli_objective.py` pins the wrapper's flag set.
+- **After the epic**: agents run `holon` for every flow operation, the instructions and generated briefs are rewritten
+  to `holon` commands, and the test flips to fail when an instruction file or brief names the wrapper as a command. The
+  wrapper then retires in a later slice, never in the same one.
+
+| Wrapper-only capability                           | Wrapper flags                                                        | HAC issue                  |
+| ------------------------------------------------- | -------------------------------------------------------------------- | -------------------------- |
+| Acceptance coverage and full-suite gate at launch | `--issue`                                                            | `holon-agentic-coder#1443` |
+| Slot lease registry and cap                       | `--exclusive-host-slot`                                              | `holon-agentic-coder#1441` |
+| Usage-limit wait and resume                       | `--transient-retry-cap`                                              | `holon-agentic-coder#1442` |
+| Model fallback ladder                             | `--no-fallback`                                                      | `holon-agentic-coder#1444` |
+| Per-flow log and run rows                         | `--lines`, `--no-follow`                                             | `holon-agentic-coder#1446` |
+| Runner authorisation gate and credentials         | `--skip-preflight`, `--skip-review`                                  | `holon-agentic-coder#1448` |
+| Terminal PR verification and state file           | `--accept-resume-failure`                                            | `holon-agentic-coder#1450` |
+| Push notification when calibration is done        | none                                                                 | `holon-agentic-coder#1452` |
+| Overlap and preflight before Stage 1              | `--no-wait-on-overlap`, `--overlap-poll-seconds`, `--repairs-base`   | `holon-agentic-coder#1454` |
+| Detached runs with list, attach and stop          | `--detach`, `--foreground`, `--list`, `--attach`, `--stop`, `--wait` | `holon-agentic-coder#1456` |
+
+---
+
 ## 🔒 Sole Change Path: The Holon Flow
 
 > [!IMPORTANT] **Every change to a target codebase (`holon-agentic-coder` or `holon-coherence`) MUST be produced by the
