@@ -30,6 +30,7 @@ extra-paths = [
     ".agents/skills/install_coherence/scripts",
     ".agents/skills/install_holon/scripts",
     ".agents/skills/post_pr_merge/scripts",
+    ".agents/skills/prioritise_issues/scripts",
     ".agents/skills/resolve_conflict/scripts",
     ".agents/skills/run_247/scripts",
     "tests",

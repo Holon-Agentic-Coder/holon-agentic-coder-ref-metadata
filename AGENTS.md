@@ -29,6 +29,10 @@ entirety before performing any operations or modifying any code.
 - [.agents/self-improvement-audit.md](.agents/self-improvement-audit.md) - Self-improvement audit at session start and
   every fifth merge.
 - [.agents/skills/](.agents/skills/) - Project-specific agent skills.
+- [.agents/skills/prioritise_issues/SKILL.md](.agents/skills/prioritise_issues/SKILL.md) - Triage and rank open issues
+  across the three repositories (`prioritise-issues`).
+- [.agents/skills/clean_branches/SKILL.md](.agents/skills/clean_branches/SKILL.md) - Prune merged and stale branches and
+  worktrees (`clean-branches`).
 - [todo/](todo/) - Git-ignored scratchpad for local notes; never committed.
 
 ---
