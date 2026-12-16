@@ -187,10 +187,13 @@ uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> 
    `Predicted EV`) with no active `Host`/`Lease Until` claim and no scope overlap against open PRs or `In progress` /
    `In review` cards (compiled via `.agents/scripts/gh_card_intent.py`).
 2. **Claim and move to `In progress`**: Set Project #2 `Status = In progress`, `Host = <hostname>`, and `Lease Until`
-   before launching the flow; read the acceptance checklist (`## Acceptance` / `- [ ]` checkboxes) directly from the
-   GitHub issue body (`gh issue view <N> --repo <owner/repo> --json title,body,state`).
+   before launching the flow (`slot_keeper.py` does this on launch; by hand:
+   `uv run python .agents/scripts/flow_card.py claim <repo>#<N>`); read the acceptance checklist (`## Acceptance` /
+   `- [ ]` checkboxes) directly from the GitHub issue body
+   (`gh issue view <N> --repo <owner/repo> --json title,body,state`).
 3. **Move to `In review` when PR opens**: Once Stage 3/4 opens the PR, transition Project #2 `Status = In review` (or
-   `Blocked` with a comment on halt), leaving `Done` for `post-pr-merge` after the human maintainer merges the PR.
+   `Blocked` with a comment on halt), (`slot_keeper.py` does this when the flow exits; by hand:
+   `flow_card.py review|block <repo>#<N>`), leaving `Done` for `post-pr-merge` after the human maintainer merges the PR.
 
 Build the driver's launch or resume brief with `uv run python .agents/scripts/make_brief.py launch|resume` (see
 [coordination.md](../../coordination.md)); it lists the checks below so a brief never repeats them as preconditions. On

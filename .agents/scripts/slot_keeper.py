@@ -9,6 +9,7 @@ from typing import Any
 
 import flow_gates
 import flow_registry
+import project_cards
 import slot_keeper_lifecycle
 from harness_shell import utc_now
 from slot_keeper_holds import (
@@ -237,6 +238,7 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
         own_pr = own_prs[-1] if own_prs else None
         argv = flow_argv(environment, entry, own_pr=own_pr, model=resolved_model)
         environment.launch(argv, environment.root, flow_log_path(environment, entry))
+        slot_keeper_lifecycle.claim_launched_card(environment, entry)
         if is_wake:
             slug_name, dead_pid = wake_pids[entry.intent_path]
             mark_wake_resumed(environment.root / ".subagent", slug_name, dead_pid, environment.now())
@@ -334,6 +336,7 @@ def main(argv: list[str] | None = None) -> int:
         cap=args.cap,
         open_pr_heads=fetch_open_pr_heads,
         merged_pr_heads=fetch_merged_pr_heads,
+        card_gh=None if args.dry_run else project_cards.run_gh,
     )
     run_one_pass = lambda: pass_once(environment, queue_path, log_path, args.dry_run)  # noqa: E731
     if args.loop_seconds:

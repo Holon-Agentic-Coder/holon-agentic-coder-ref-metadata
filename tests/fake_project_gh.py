@@ -101,6 +101,10 @@ class FakeProjectGh:
                 if issue["id"] == variables["content"]:
                     issue["item"] = f"ITEM_{issue['id']}"
                     return {"addProjectV2ItemById": {"item": {"id": issue["item"]}}}
+        if "updateProjectV2ItemFieldValue" in query and "$text" in query:
+            field = variables["field"].removeprefix("FIELD_")
+            self.field_values.setdefault(variables["item"], {})[field] = variables["text"]
+            return {"updateProjectV2ItemFieldValue": {}}
         if "updateProjectV2ItemFieldValue" in query:
             field = variables["field"].removeprefix("FIELD_")
             self.field_values.setdefault(variables["item"], {})[field] = variables["option"].removeprefix("OPTION_")
