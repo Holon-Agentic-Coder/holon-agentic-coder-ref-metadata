@@ -76,6 +76,7 @@ from flow_registry import (
     release_flow_claim,
     update_flow_claim_phase,
 )
+from flow_resume_hint import stop_hint_lines
 from flow_runs import record_flow_run
 from flow_state import find_live_branch_pr, write_running_state
 from flow_target import target_description, target_mismatch_refusal
@@ -1509,18 +1510,18 @@ def run_flow(
                     account_wide=is_provider_wide_quota_error(output) or is_account_wide_quota(output),
                     excerpt=exit_failure_text(output),
                 )
-            log_warn("Flow execution stopped. To resume this flow manually, use:")
             chk_path = target_worktree / f".holon/flow/checkpoint-{slug}.json"
-            if chk_path.exists():
-                print(
-                    f"\n  holon flow {intent_path} --target-worktree {target_worktree} "
-                    f"--agent {current_agent} --model {current_model} --checkpoint {chk_path}\n"
-                )
-            else:
-                print(
-                    f"\n  holon flow {intent_path} --target-worktree {target_worktree} "
-                    f"--agent {current_agent} --model {current_model} --from-stage <stage>\n"
-                )
+            hint_title, hint_command = stop_hint_lines(
+                read_checkpoint(target_worktree, slug),
+                intent_path,
+                target_worktree,
+                current_agent,
+                current_model,
+                chk_path,
+                chk_path.exists(),
+            )
+            log_warn(hint_title)
+            print(hint_command)
             return returncode
 
 

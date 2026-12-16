@@ -1,0 +1,33 @@
+from __future__ import annotations
+
+HALTED_NEEDS_RECUT = "halted-needs-recut"
+
+
+def is_halted_needs_recut(checkpoint: dict) -> bool:
+    if checkpoint.get("status") == HALTED_NEEDS_RECUT:
+        return True
+    stage_results = (checkpoint.get("context") or {}).get("stage_results") or {}
+    return any(
+        isinstance(result, dict) and result.get("status") == HALTED_NEEDS_RECUT for result in stage_results.values()
+    )
+
+
+def stop_hint_lines(
+    checkpoint: dict,
+    intent_path: object,
+    target_worktree: object,
+    agent: str,
+    model: str,
+    checkpoint_path: object,
+    checkpoint_exists: bool,
+) -> tuple[str, str]:
+    if is_halted_needs_recut(checkpoint):
+        return (
+            "Flow halted needs re-cut; resume is refused for an unchanged intent and plan. "
+            "Re-cut the intent with a new slug or plan, then run:",
+            f"\n  holon flow <re-cut-intent.json> --target-worktree {target_worktree} "
+            f"--agent {agent} --model {model}\n",
+        )
+    base = f"holon flow {intent_path} --target-worktree {target_worktree} --agent {agent} --model {model}"
+    tail = f"--checkpoint {checkpoint_path}" if checkpoint_exists else "--from-stage <stage>"
+    return ("Flow execution stopped. To resume this flow manually, use:", f"\n  {base} {tail}\n")
