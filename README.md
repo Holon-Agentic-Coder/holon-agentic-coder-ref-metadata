@@ -21,15 +21,16 @@ and GitHub Issues task tracking (Project #2) to drive development across
 
 ## 🚀 Key Capabilities & Improvements
 
-| Capability                         | Description                                                                                                           | Reference                                                                          |
-| :--------------------------------- | :-------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------- |
-| **5-Stage Holon Flow Governance**  | Enforces end-to-end provenance (`I-.../P-.../E-.../calibrated`) and proactive conflict resolution across target repos | [AGENTS.md](AGENTS.md#-sole-change-path-the-holon-flow)                            |
-| **Autonomous Flow Driver**         | End-to-end execution of `holon flow` in background subagents with model fallback ladders and checkpoint resumption    | [.agents/skills/holon_flow/SKILL.md](.agents/skills/holon_flow/SKILL.md)           |
-| **3-Agent Ensemble Review Loop**   | Autonomous multi-agent PR review (`pr-reviewer`), validation/fixing (`pr-review-resolver`), and iterative convergence | [.agents/skills/pr_review_loop/SKILL.md](.agents/skills/pr_review_loop/SKILL.md)   |
-| **GitHub Issues Task Tracking**    | Issues with acceptance checklists on Project #2 (`Ready`, `In progress`, `In review`, `Blocked`, `Done`)              | [.agents/workflows.md](.agents/workflows.md)                                       |
-| **Workspace & Branch Hygiene**     | Automated cleanup of merged worktrees, provenance trees, orphaned folders, and 30-day `.subagent/` archives           | [.agents/skills/clean_workspace/SKILL.md](.agents/skills/clean_workspace/SKILL.md) |
-| **Pre-Commit Security Guardrails** | Blocks leaked credentials (`AIza...`, `ghp_...`, `sk-...`) and ephemeral scratch files (`tmp/*`, `.index/*`)          | [.agents/scripts/pre_commit_check.py](.agents/scripts/pre_commit_check.py)         |
-| **Buildx Bake & CLI Installers**   | One-command container builds and global `uv tool install` for `holon` and `holon-coherence`                           | [.agents/skills/install_holon/SKILL.md](.agents/skills/install_holon/SKILL.md)     |
+| Capability                         | Description                                                                                                                 | Reference                                                                              |
+| :--------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------- |
+| **5-Stage Holon Flow Governance**  | Enforces end-to-end provenance (`I-.../P-.../E-.../calibrated`) and proactive conflict resolution across target repos       | [AGENTS.md](AGENTS.md#-sole-change-path-the-holon-flow)                                |
+| **Autonomous Flow Driver**         | End-to-end execution of `holon flow` in background subagents with model fallback ladders and checkpoint resumption          | [.agents/skills/holon_flow/SKILL.md](.agents/skills/holon_flow/SKILL.md)               |
+| **3-Agent Ensemble Review Loop**   | Autonomous multi-agent PR review (`pr-reviewer`), validation/fixing (`pr-review-resolver`), and iterative convergence       | [.agents/skills/pr_review_loop/SKILL.md](.agents/skills/pr_review_loop/SKILL.md)       |
+| **GitHub Issues Task Tracking**    | Issues with acceptance checklists on Project #2 (`Ready`, `In progress`, `In review`, `Blocked`, `Done`)                    | [.agents/workflows.md](.agents/workflows.md)                                           |
+| **Issue Triage & Prioritisation**  | Ranks open issues across the three repositories with Project #2 cards, unmet-acceptance first, dependency and overlap lanes | [.agents/skills/prioritise_issues/SKILL.md](.agents/skills/prioritise_issues/SKILL.md) |
+| **Workspace & Branch Hygiene**     | Automated cleanup of merged worktrees, provenance trees, orphaned folders, and 30-day `.subagent/` archives                 | [.agents/skills/clean_workspace/SKILL.md](.agents/skills/clean_workspace/SKILL.md)     |
+| **Pre-Commit Security Guardrails** | Blocks leaked credentials (`AIza...`, `ghp_...`, `sk-...`) and ephemeral scratch files (`tmp/*`, `.index/*`)                | [.agents/scripts/pre_commit_check.py](.agents/scripts/pre_commit_check.py)             |
+| **Buildx Bake & CLI Installers**   | One-command container builds and global `uv tool install` for `holon` and `holon-coherence`                                 | [.agents/skills/install_holon/SKILL.md](.agents/skills/install_holon/SKILL.md)         |
 
 ---
 

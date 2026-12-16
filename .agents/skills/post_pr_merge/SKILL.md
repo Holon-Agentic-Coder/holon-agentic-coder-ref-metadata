@@ -380,7 +380,9 @@ After Step 3 verifies every acceptance checkbox on the linked GitHub Issue:
      follow-up PR slices for the remaining unchecked criteria.
 3. **Pick Up Next Work from `Ready`**:
    - Inspect the top of the `Ready` column on Project #2 (`Priority=P0` first, highest `Predicted EV`, disjoint `Scope`)
-     and pick up the next claimable card for backfill.
+     and pick up the next claimable card for backfill. To re-rank the queue first, run the
+     [`prioritise-issues`](../prioritise_issues/SKILL.md) skill (dry-run by default; `--apply` writes Priority and card
+     order).
 
 ---
 
