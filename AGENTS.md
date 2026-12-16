@@ -70,7 +70,11 @@ These apply to every task. Each links to the file that holds the full rule.
   (maintainer, 2026-12-07; engine automation tracked in `holon-agentic-coder#1337`). Once such a PR is ready to merge
   (approved, calibrated, CI green, MERGEABLE/CLEAN, not draft), whoever reports it ready also posts a "Ready to merge"
   comment naming the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold comment for
-  history (maintainer, 2026-12-09). See [holon-flow.md](.agents/holon-flow.md).
+  history (maintainer, 2026-12-09). When a re-cut's NEW PR opens, link both sides: the old PR gets a "Superseded by
+  hac#<new>" comment with the new PR URL, the new PR body says "Supersedes hac#<old>", and the old PR stays an open
+  draft until the new one merges, then post-merge closes it with a final comment linking the merged PR; the coordinator
+  does this when it finds the new PR, until `holon-agentic-coder#1477` automates it (maintainer, 2026-12-17). See
+  [holon-flow.md](.agents/holon-flow.md).
 - **One worktree per agent**, named for the flow or issue; the `main` worktrees are off-limits (never edit, stage,
   commit or build in them). Hand-authored harness branches: squash once at the very end, never over commits you did not
   author; never rewrite or force-push a flow branch. See [worktrees-and-git.md](.agents/worktrees-and-git.md).
