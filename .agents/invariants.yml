@@ -780,6 +780,7 @@ invariants:
     status: "partial"
     issues:
       - "holon-agentic-coder-ref-metadata#110"
+      - "holon-agentic-coder#1477"
     runs_at:
       - "flow-gate"
       - "ci"
