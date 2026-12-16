@@ -263,3 +263,24 @@ def test_sync_main_failure_fails_closed_without_closing_or_advancing_cursor(tmp_
     assert saved["repos"]["Holon-Agentic-Coder/holon-agentic-coder"]["last_seen_prs"] == [800]
     assert len(runner.calls) == 1
     assert gh.closed == [] and gh.calls == []
+
+
+def test_apply_runs_the_ledger_promotion_step_per_target_and_alerts_on_failure(tmp_path: Path) -> None:
+    runner = RecordingRunner(
+        {
+            "main_ci_check.py": (0, "MAIN GREEN", ""),
+            "ledger_promotion.py": (1, "LEDGER PROMOTION x: failed; promotion changed paths outside", ""),
+        }
+    )
+    result = merge_queue_post_merge.apply_post_merge_batch(
+        tmp_path,
+        "Holon-Agentic-Coder/holon-coherence",
+        [],
+        cmd_runner=runner,
+        issue_gh=FakeProjectGh(),
+    )
+    promotion_calls = [call for call in runner.calls if "ledger_promotion.py" in " ".join(call)]
+    assert len(promotion_calls) == 1
+    assert "--dry-run" not in promotion_calls[0]
+    assert "ledger_promotion:exit-1" in result.steps
+    assert any(alert.startswith("LEDGER PROMOTION") for alert in result.alerts)

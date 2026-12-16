@@ -165,6 +165,26 @@ It reads the harness `pyproject.toml` and each target's freshly fetched `origin/
 
 ---
 
+### Step 1e: Promote Pending Ledger Fragments (holon-agentic-coder-ref-metadata#359)
+
+The scheduled `promote-ledger.yml` of each target needs a `HOLON_LEDGER_BOT_TOKEN` secret and skips without it, so
+pending fragments piled up. Promotion therefore also runs here, once per batch and target, with the operator's own `gh`
+login (so the promotion PR gets CI). The scheduled workflow stays beside it:
+
+```bash
+uv run python .agents/scripts/ledger_promotion.py [--repo <owner>/<repo>] [--dry-run] [--force]
+```
+
+It mirrors the workflow's safeguards: it skips when an open `holon-ledger-promote/*` PR exists or `origin/main` has no
+pending fragment; runs `holon ledger promote --json` in a throwaway detached worktree off `origin/main` (never a main
+worktree), so held fragments stay pending and the default root-intent threshold applies (`--force` bypasses it); fails
+closed when any changed path (a rename counts under both names) lies outside `holon-knowledge/ledger/`; otherwise it
+commits those ledger paths only, pushes `holon-ledger-promote/<utc-timestamp>` and opens a PR into `main` with `gh`. It
+never pushes to `main`, merges or enables auto-merge. `--dry-run` reports what would be promoted and changes nothing.
+Copy each `LEDGER PROMOTION <repo>: ...` line into the report; `failed` is an alert, not a halt.
+
+---
+
 ### Step 2: Rebuild Images & Reinstall CLI Tools
 
 Run the ecosystem build pipeline **once per batch** (when several PRs merge in one batch, invoke the installer once for
