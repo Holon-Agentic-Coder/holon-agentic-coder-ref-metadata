@@ -29,6 +29,10 @@ entirety before performing any operations or modifying any code.
 - [.agents/self-improvement-audit.md](.agents/self-improvement-audit.md) - Self-improvement audit at session start and
   every fifth merge.
 - [.agents/skills/](.agents/skills/) - Project-specific agent skills.
+- [.agents/skills/prioritise_issues/SKILL.md](.agents/skills/prioritise_issues/SKILL.md) - Triage and rank open issues
+  across the three repositories (`prioritise-issues`).
+- [.agents/skills/clean_branches/SKILL.md](.agents/skills/clean_branches/SKILL.md) - Prune merged and stale branches and
+  worktrees (`clean-branches`).
 - [todo/](todo/) - Git-ignored scratchpad for local notes; never committed.
 
 ---
@@ -37,6 +41,14 @@ entirety before performing any operations or modifying any code.
 
 These apply to every task. Each links to the file that holds the full rule.
 
+- **Holon CLI is the sole flow entry point**: objective (maintainer, 2026-12-17): the installed `holon` CLI becomes the
+  only way flows are dispatched, so the bootstrap exercises `holon` itself; the epic is
+  `holon-agentic-coder-ref-metadata#353`. Interim rule: until that epic closes, `holon flow` alone cannot run flows, so
+  keep launching, resuming and supervising through `run_holon_flow.py` and use `holon intent-check`, `admission-check`,
+  `launch-check`, `watch-slots`, `flow-watchdog`, `watch-merges` and `doctor` wherever they already do the job. Never
+  add a new wrapper-only capability: a missing capability is filed as a `holon-agentic-coder` issue under the epic. Once
+  the epic closes, agents use `holon` for every flow operation and never run the wrapper. See
+  [holon-flow.md](.agents/holon-flow.md#holon-cli-is-the-sole-flow-entry-point).
 - **Sole change path**: every change to `holon-agentic-coder` or `holon-coherence` is produced by the 5-stage Holon
   flow, driven with `holon flow <intent.json>`; never hand-patch a target repository outside it. The harness files in
   this repository (`.agents/`, `AGENTS.md`) stay directly editable. See [holon-flow.md](.agents/holon-flow.md).

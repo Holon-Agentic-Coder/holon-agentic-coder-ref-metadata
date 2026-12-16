@@ -15,8 +15,8 @@ harness for the Holon ecosystem:
 - **Task Tracking (GitHub Issues + Project #2)**: Issues with acceptance checklists, refs written `<repo>#<N>`, and
   board columns `Ready`, `In progress`, `In review`, `Blocked` and `Done` as the single source of workflow status.
 - **Multi-Agent Skills (`.agents/skills/`)**: Reusable autonomous capabilities including the 3-agent ensemble
-  `pr-reviewer`, `pr-review-resolver`, `pr-review-loop`, `clean-workspace`, `clean-branches`, `install-holon`,
-  `install-coherence`, and `answer`.
+  `pr-reviewer`, `pr-review-resolver`, `pr-review-loop`, `clean-workspace`, `clean-branches`, `prioritise-issues`,
+  `install-holon`, `install-coherence`, and `answer`.
 
 ---
 
