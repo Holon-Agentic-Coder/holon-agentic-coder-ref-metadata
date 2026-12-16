@@ -90,6 +90,15 @@ def _install_step(ctx: _BatchCtx) -> None:
         ctx.alerts.append(f"install failed for {ctx.repo_name}: {_first_detail(out, err, f'exit {rc}')}")
 
 
+def _ledger_promotion_step(ctx: _BatchCtx) -> None:
+    cmd = _uv_py(".agents/scripts/ledger_promotion.py", "--root", str(ctx.root), "--repo", ctx.repo)
+    rc, out, err = ctx.runner(cmd, ctx.root)
+    found = [line for line in _lines(out, err) if line.startswith("LEDGER PROMOTION")]
+    ctx.steps.append("ledger_promotion:ok" if rc == 0 else f"ledger_promotion:exit-{rc}")
+    if rc != 0:
+        ctx.alerts.extend(found or [f"LEDGER PROMOTION {ctx.repo}: failed (exit {rc})"])
+
+
 def _process_issue(
     ctx: _BatchCtx, ref: project_cards.IssueRef, pr: MergedPull, ci_green: bool, ci_status: str
 ) -> IssueUpdate:
@@ -173,6 +182,7 @@ def apply_post_merge_batch(
             continue
         updates.extend(_process_issue(ctx, ref, pr, ci_green, ci_status) for ref in refs)
     pruned, prune_exit = _prune_step(ctx, prs, github, processes)
+    _ledger_promotion_step(ctx)
     return RepoApplyResult(
         repo, updates, pruned, prune_exit, alerts=ctx.alerts, steps=ctx.steps, main_ci_state=ci_status
     )

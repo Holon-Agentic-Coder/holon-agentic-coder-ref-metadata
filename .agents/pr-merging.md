@@ -128,10 +128,15 @@ coordinator. A merge-queue watcher always runs:
   once (in its own lowest-tier subagent, or inline when the watcher is itself that subagent), passing the PR facts.
 - **Issue close vs note**: close an issue only when every Acceptance item is delivered; a multi-slice issue whose slice
   merged gets a comment naming the PR and what remains, and stays open in `In progress`.
+- **Ledger promotion**: after each batch the post-merge run also executes `ledger_promotion.py` for that repo (see
+  [Step 1e](skills/post_pr_merge/SKILL.md)): when no `holon-ledger-promote/*` PR is open and pending fragments exist, it
+  opens one ledger-only promotion PR with the operator's `gh` login. This is the only PR the watcher opens; it never
+  merges it or enables auto-merge.
 - **Prune scope**: only the merged flows' worktrees and branches (`post_merge_prune.py --pr <N> ... --no-sweep`); never
   another flow's worktree, checkpoint or files.
 - **Commit**: harness updates through `uv run python .agents/scripts/harness_commit.py "<message>" <paths...>` only.
-- **Never**: merge, enqueue, dequeue, comment on or label a PR, or launch flows; backfill stays with the coordinator.
+- **Never**: merge, enqueue, dequeue, comment on or label a PR (the promotion PR above is the one exception to opening
+  none), or launch flows; backfill stays with the coordinator.
 - **Report**: one dense line to the coordinator per batch (repo, PRs, merge commits, issues closed or noted, worktrees
   pruned) plus each poll's queue length per repo; a queue length that rises across three polls is reported as such.
 - **Session-start check**: `uv run python .agents/scripts/merge_queue_watcher.py --status` exits non-zero when no
