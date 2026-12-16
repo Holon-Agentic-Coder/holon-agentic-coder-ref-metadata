@@ -166,7 +166,7 @@ invariants:
       - "Holon CLI is the sole flow entry point"
     status: "partial"
     issues:
-      - "holon-agentic-coder#1459"
+      - "holon-agentic-coder-ref-metadata#353"
     runs_at:
       - "ci"
     checks:

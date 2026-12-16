@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WRAPPER = ROOT / ".agents" / "skills" / "holon_flow" / "scripts" / "run_holon_flow.py"
 HOLON_FLOW_DOC = ROOT / ".agents" / "holon-flow.md"
 AGENTS = ROOT / "AGENTS.md"
-EPIC = "holon-agentic-coder#1459"
+EPIC = "holon-agentic-coder-ref-metadata#353"
 GAP_ISSUES = tuple(
     f"holon-agentic-coder#{number}" for number in (1441, 1442, 1443, 1444, 1446, 1448, 1450, 1452, 1454, 1456)
 )

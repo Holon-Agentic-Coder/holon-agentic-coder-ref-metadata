@@ -8,8 +8,8 @@ with `holon flow`. Moved verbatim from `AGENTS.md`.
 ## Holon CLI is the sole flow entry point
 
 Maintainer objective, 2026-12-17: the installed `holon` command is the only way flows are dispatched, so rebuilding and
-installing `holon` is exercised by the bootstrap. The epic is `holon-agentic-coder#1459` (make `holon` the sole,
-complete flow entry point).
+installing `holon` is exercised by the bootstrap. The epic is `holon-agentic-coder-ref-metadata#353` (make `holon` the
+sole, complete flow entry point).
 
 - **Interim rule**: until the epic closes, `holon flow` alone cannot run flows (the capabilities below are missing), so
   `run_holon_flow.py` stays the launch, resume and supervision path. Use the `holon` commands that already do the job:
