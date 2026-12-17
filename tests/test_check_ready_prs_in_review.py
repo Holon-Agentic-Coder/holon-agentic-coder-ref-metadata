@@ -3,9 +3,8 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Sequence
 
-import pytest
-
 import check_ready_prs_in_review as ready
+import pytest
 
 
 def pr(number: int, body: str, draft: bool = False, state: str = "CLEAN") -> dict:
