@@ -5,6 +5,19 @@ first.
 
 ## Entries
 
+### 2026-12-17T07:09:00Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
+
+- **Trigger:** session start (`2026-12-17` UTC). Measured at `holon-agentic-coder` `41bf6d816`, `holon-coherence`
+  `3ad9b8bd6` and harness `b896e83ea`. Last merged: HAC #1497, COH none since the last audit, harness #373.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-17T07-05-00Z.md](../docs/ecosystem-audit-report-2026-12-17T07-05-00Z.md) (HAC
+  9.09 (-0.08); COH 9.38 (-0.09); harness 8.46 (-0.09)).
+- **Headline:** Aspect 12 fell 1.1 on every column, driven by a 6.27 h window (idle share 58.0% against 30.9%) and thin
+  data (COH EV per slot-hour over 10 flows), not by a change in behaviour; Aspects 4, 5, 7 stay 10.0.
+- **Issues created:** holon-agentic-coder-ref-metadata#379 (slow-improvement flags key unresolved refs, Aspect 11), #380
+  (shared agent-runner registry, Aspect 6; HAC home: the `holon` CLI runner registry, epic #353).
+- **Issues extended:** holon-agentic-coder-ref-metadata#369, #370, #350, #351; holon-agentic-coder#1439, #1430.
+
 ### 2026-12-14T04:45:17Z — Routine Audit (0-LLM)
 
 - **Trigger:** routine (`0-LLM` deterministic renderer).
