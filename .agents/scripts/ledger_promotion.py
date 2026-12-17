@@ -142,7 +142,7 @@ def _row_instant(line: str) -> datetime | None:
 
 
 def insert_by_instant(base: Sequence[str], added: Sequence[str]) -> list[str]:
-    # why: the canonical-ledger check requires created_at order and the append-only check allows rows inserted between kept rows
+    # why: the ledger check needs created_at order; append-only allows rows inserted between kept rows
     running = _EARLIEST
     prefix_latest: list[datetime] = []
     for line in base:
