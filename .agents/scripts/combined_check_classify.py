@@ -53,6 +53,13 @@ ENVIRONMENT_CAUSE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("DNS lookup failure (ENOTFOUND)", re.compile(r"\bENOTFOUND\b")),
     ("npm registry failure", re.compile(r"(?:registry\.npmjs\.org|npm\s+(?:ERR!|error)|npm\s+registry)", re.I)),
     (
+        "git guard refusal (suite ran under the guard PATH)",
+        re.compile(
+            r"(?:git add -A / --all / \.|git stash|--no-verify|force-push|rebasing a flow branch) is forbidden",
+            re.I,
+        ),
+    ),
+    (
         "Docker daemon unavailable",
         re.compile(
             r"(?:cannot connect to the docker daemon|is the docker daemon running|docker\.sock|docker daemon)",

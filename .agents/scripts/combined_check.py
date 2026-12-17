@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import os
 import shlex
 import shutil
 import signal
@@ -32,7 +31,7 @@ from combined_check_classify import (
     first_error_line,
     main_ci_state,
 )
-from harness_shell import git, git_checked
+from harness_shell import git, git_checked, without_guard
 
 __all__ = [
     "ERROR_LINE_LIMIT",
@@ -118,7 +117,7 @@ def first_red_prefix(count: int, prefix_is_green: Callable[[int], bool]) -> int:
 
 
 def merge_env() -> dict[str, str]:
-    return {**os.environ, **MERGE_IDENTITY}
+    return {**without_guard(), **MERGE_IDENTITY}
 
 
 def git_output(cwd: Path, *arguments: str) -> str:
@@ -162,7 +161,7 @@ def merge_prefix(worktree: Path, base_sha: str, candidates: Sequence[Candidate])
 
 
 def shell(worktree: Path, command: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(command, shell=True, cwd=worktree, capture_output=True, text=True)
+    return subprocess.run(command, shell=True, cwd=worktree, env=without_guard(), capture_output=True, text=True)
 
 
 def run_suites(
