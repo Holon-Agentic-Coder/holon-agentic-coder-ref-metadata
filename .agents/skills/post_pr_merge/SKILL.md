@@ -424,14 +424,22 @@ After Step 3 verifies every acceptance checkbox on the linked GitHub Issue:
    ```bash
    uv run python .agents/scripts/harness_commit.py "docs(post-merge): complete <repo>#<N> following PR #<N> merge" <each harness file edited this run>
    ```
-2. Derive next and resume recommendations from live PR, checkpoint, and container state (never from stale issue comments
+2. Settle the batch-readiness rows the combined checks appended to the main checkout's ledger
+   (holon-agentic-coder-ref-metadata#403):
+   ```bash
+   uv run python .agents/scripts/batch_readiness_commit.py
+   ```
+   It lands the appended rows through a worktree off `origin/main` committed with `harness_commit.py`, pushes, opens a
+   PR (never merged by the agent) and then restores the checkout's file, so no run leaves the checkout dirty. A ledger
+   edit that is not a pure append is refused and left alone.
+3. Derive next and resume recommendations from live PR, checkpoint, and container state (never from stale issue comments
    or state files alone):
    ```bash
    uv run python .agents/skills/post_pr_merge/scripts/post_merge_next.py
    ```
    An issue whose PR is already merged is never recommended, and each recommendation states the evidence line it rests
    on. Also review the `Ready` column of Project #2.
-3. **Backfill up to 8 concurrent `holon-flow` subagents (hosted runtimes; maintainer, 2026-11-24)**: first list parked
+4. **Backfill up to 8 concurrent `holon-flow` subagents (hosted runtimes; maintainer, 2026-11-24)**: first list parked
    flows (issues commented `parked <date>`) whose blocker was this PR or whose files this PR released, and recommend
    resuming them from checkpoint (`--checkpoint`) before any new issue (maintainer, 2026-11-26). Then count currently
    active background `holon-flow` subagents that are executing, reviewing or calibrating (parked or blocked flows do not
@@ -439,7 +447,7 @@ After Step 3 verifies every acceptance checkbox on the linked GitHub Issue:
    column (honouring `blocked_by`, solo-sweep rules, and pairwise-disjoint touch sets with active flows; at most one
    issue touching a shared hotspot such as `flow.py` or `cli.py` per target) and launch it in the background via the
    `holon-flow` skill.
-4. Provide the user with a concise summary of the post-merge actions completed, note any newly launched backfill flow
+5. Provide the user with a concise summary of the post-merge actions completed, note any newly launched backfill flow
    (or why none could start), and recommend the next top-priority issues.
 
 ---
