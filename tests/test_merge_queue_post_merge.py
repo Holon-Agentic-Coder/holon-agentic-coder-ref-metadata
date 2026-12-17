@@ -284,3 +284,40 @@ def test_apply_runs_the_ledger_promotion_step_per_target_and_alerts_on_failure(t
     assert "--dry-run" not in promotion_calls[0]
     assert "ledger_promotion:exit-1" in result.steps
     assert any(alert.startswith("LEDGER PROMOTION") for alert in result.alerts)
+
+
+def test_ledger_promotion_prs_are_skipped_and_the_rest_of_the_batch_is_pruned_and_closed(tmp_path: Path) -> None:
+    gh = FakeProjectGh()
+    gh.add_issue("holon-agentic-coder", 957, body=DONE_BODY)
+    _write_intent(tmp_path / "todo", 957, "flow-a")
+    prs = [
+        merge_queue_post_merge.MergedPull(
+            830, "2026-12-13T21:10:00Z", "1111111aaaa", "holon-ledger-promote/2026-12-13T21-00-00Z"
+        ),
+        merge_queue_post_merge.MergedPull(831, "2026-12-13T21:20:00Z", "2222222bbbb", "I-1-flow-a/_"),
+    ]
+    runner = RecordingRunner()
+    result = merge_queue_post_merge.apply_post_merge_batch(
+        tmp_path, "Holon-Agentic-Coder/holon-agentic-coder", prs, cmd_runner=runner, issue_gh=gh
+    )
+    prune_calls = [" ".join(call) for call in runner.calls if "post_merge_prune.py" in " ".join(call)]
+    assert len(prune_calls) == 1
+    assert "--pr 831" in prune_calls[0] and "--pr 830" not in prune_calls[0]
+    assert [(u.issue, u.action) for u in result.issue_updates] == [("holon-agentic-coder#957", "closed")]
+    assert not any("no issue identified" in alert for alert in result.alerts)
+    assert [step for step in result.steps if step.startswith("ledger_promotion_prs:")] == [
+        "ledger_promotion_prs:#830:ledger promotion, nothing to prune"
+    ]
+
+
+def test_a_batch_of_only_ledger_promotion_prs_runs_no_prune_and_no_alert(tmp_path: Path) -> None:
+    prs = [
+        merge_queue_post_merge.MergedPull(840, "2026-12-13T21:10:00Z", "1111111aaaa", "holon-ledger-promote/x"),
+    ]
+    runner = RecordingRunner()
+    result = merge_queue_post_merge.apply_post_merge_batch(
+        tmp_path, "Holon-Agentic-Coder/holon-agentic-coder", prs, cmd_runner=runner, issue_gh=FakeProjectGh()
+    )
+    assert not any("post_merge_prune.py" in " ".join(call) for call in runner.calls)
+    assert result.alerts == []
+    assert result.pruned is False
