@@ -5419,3 +5419,20 @@ Commented on existing issues: `holon-agentic-coder#892`, `#873`, `#1430`, `#1439
 
 NOT_MEASURED: harness budgets, knowledge, gh timeline and ratchet; context compaction loss; diff package dispersion;
 intent concerns; merge-queue wait in the window.
+
+## 2026-12-17T14:00:00Z Self-improvement audit (ecosystem audit, 12 aspects)
+
+Trigger: session audit request after hac#1499, hac#1500 and hac#1501 merged. Report:
+[ecosystem-audit-report-2026-12-17T13-56-51Z.md](ecosystem-audit-report-2026-12-17T13-56-51Z.md). Mean of 12 aspects:
+HAC 9.05 (-0.04), Coherence 9.32 (-0.06), harness 8.40 (previous harness column 8.46, renamed per worktree). Largest
+movers: Aspect 12 HAC 5.3 (-0.6) and Coherence 6.0 (-0.7) with idle slot-hours at 80.2%; slots sat idle about 5 h after
+08:30Z with 146 Ready cards. Aspect 11 HAC 9.3 (+0.1).
+
+Issues filed (Project #2, Ready): `holon-agentic-coder-ref-metadata#383` (P2): name the harness audit target by repo,
+not worktree directory.
+
+Commented on existing issues: `holon-agentic-coder-ref-metadata#347`, `#369`, `#351`, `#350`, `#379`;
+`holon-agentic-coder#1430`, `#895`, `#1439`, `#1440`, `#873`.
+
+NOT_MEASURED: harness budgets, knowledge, gh timeline and held-out; context compaction loss; diff package dispersion;
+intent concerns; merge-queue wait in the window.
