@@ -10,6 +10,7 @@ import harness_bootstrap
 import clean_workspace
 import harness_root_guard
 from harness_shell import git
+from post_merge_prune_heads import prune_merged_heads, prune_proto_worktrees
 from post_merge_prune_intents import (
     ATTEMPT_SUFFIX,
     FINISHED_PR_STATES,
@@ -235,6 +236,8 @@ def main(
     context = PruneContext(args, repo, github, open_pulls, processes, repo_key, prune_intent)
     outcome = PruneOutcome()
     handle_all(context, outcome)
+    prune_merged_heads(context, outcome)
+    prune_proto_worktrees(context, outcome, processes)
     skip_reason = sweep_skip_reason(args, outcome.sweep_blocked)
     transients_clean = clean_transients(args, outcome.pr_states, outcome.cleared_slugs, processes, skip_reason)
     return _finish(context, outcome, transients_clean)

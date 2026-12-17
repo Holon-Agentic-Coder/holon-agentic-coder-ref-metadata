@@ -54,13 +54,31 @@ class GhCli:
                 "--repo",
                 self.gh_repo,
                 "--json",
-                "number,state,headRefName,body,comments",
+                "number,state,headRefName,headRefOid,body,comments",
             ],
             capture_output=True,
             text=True,
             check=True,
         )
         return json.loads(out.stdout)
+
+    def branch_protected(self, branch: str) -> bool:
+        out = subprocess.run(
+            ["gh", "api", f"repos/{self.gh_repo}/branches/{branch}", "--jq", ".protected"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return out.returncode == 0 and out.stdout.strip() == "true"
+
+    def issue_state(self, number: int) -> str:
+        out = subprocess.run(
+            ["gh", "issue", "view", str(number), "--repo", self.gh_repo, "--json", "state", "--jq", ".state"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return out.stdout.strip() if out.returncode == 0 else ""
 
     def open_pulls(self) -> list[dict[str, Any]]:
         out = subprocess.run(
