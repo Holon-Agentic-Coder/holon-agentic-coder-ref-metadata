@@ -129,7 +129,12 @@ These apply to every task. Each links to the file that holds the full rule.
   and PRs ahead of starting new issues. Never start a new issue while any existing in-flight, parked, or halted flow can
   be resumed, unblocked, or re-scoped into an open slot. When a Holon flow breaks mid-lifecycle, manually kick off its
   resume (or re-cut/re-scope when blocked by a touch-set omission or stale branch) until all 5 stages complete, until
-  the flow engine self-recovers automatically (maintainer, 2026-11-27). See [coordination.md](.agents/coordination.md).
+  the flow engine self-recovers automatically (maintainer, 2026-11-27). Any card that has already been worked on counts
+  as started and is picked up before an untouched card: a card with a drafted or launch-ready intent, an earlier flow
+  attempt (worktree, checkpoint or closed PR), a merged partial slice (`unmet-acceptance`), or an open PR. The pick
+  order is: `unmet-acceptance` cards, then resumable or halted flows, then cards with a launch-ready intent, then cards
+  with earlier attempts, and only then untouched cards; a drafter is never started for a new card while a launch-ready
+  intent waits (maintainer, 2026-12-17). See [coordination.md](.agents/coordination.md).
 - **Port harness learnings into HAC**: what the harness has learnt (coordinator-failure ledger rules, invariants and
   their checks, brief rules, readiness and coverage gates, the `.agents/` knowledge) is ported into the target
   repositories themselves when they are ready, as part of the bootstrapping hand-over; each harness audit finding and

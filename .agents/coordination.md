@@ -100,7 +100,10 @@ interactive session remains responsive:
     in-flight, parked, or halted flow can be resumed, unblocked, or re-scoped into an open slot. When a Holon flow
     breaks mid-lifecycle, manually kick off its resume (or re-cut/re-scope when blocked by a touch-set omission or stale
     branch) until all 5 stages complete, until `holon-agentic-coder#886` makes the flow engine self-recover
-    automatically.
+    automatically. Finish what was started (maintainer, 2026-12-17): any card already worked on is picked up before an
+    untouched card, in this order: `unmet-acceptance` cards; resumable, parked or halted flows; cards with a
+    launch-ready intent; cards with an earlier attempt (flow worktree, checkpoint, closed PR or drafted intent); then
+    untouched cards. Never start a drafter for a new card while a launch-ready intent waits for a slot.
   - **Untouched critical/high harness issues (holon-agentic-coder-ref-metadata#233)**: monitor the age of untouched
     critical/high harness cards on Project #2 (cards untouched in `Ready`); launch any untouched critical harness issue
     older than 2 hours ahead of `holon-agentic-coder#813` slices, and cap `holon-agentic-coder#813` slices at 2 of 8
