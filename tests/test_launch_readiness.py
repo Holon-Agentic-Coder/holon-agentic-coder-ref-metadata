@@ -499,8 +499,11 @@ def test_cf_0175_issue_refuses_an_intent_with_no_full_suite_result(
 ) -> None:
     intent = issue_harness(tmp_path, monkeypatch, {})
     repo = make_repo(tmp_path / "apps" / "target" / "main").parent
-    assert launch_readiness.main(["--repo", str(repo), "--intent", str(intent), "--issue", ISSUE_876]) == 1
+    args = ["--repo", str(repo), "--intent", str(intent), "--issue", ISSUE_876]
+    assert launch_readiness.main([*args, "--full-suite"]) == 1
     assert "Refused (full-suite)" in capsys.readouterr().out
+    launch_readiness.main(args)
+    assert "Refused (full-suite)" not in capsys.readouterr().out
 
 
 NEW_FILE_PATCH = """diff --git a/src/a.py b/src/a.py
@@ -532,7 +535,8 @@ def test_cf_0192_issue_refuses_an_intent_without_its_prototype_patch(
 ) -> None:
     intent = issue_harness(tmp_path, monkeypatch, {"full_suite": PASSING_SUITE})
     repo = make_repo(tmp_path / "apps" / "target" / "main").parent
-    assert launch_readiness.main(["--repo", str(repo), "--intent", str(intent), "--issue", ISSUE_876]) == 1
+    args = ["--repo", str(repo), "--intent", str(intent), "--issue", ISSUE_876]
+    assert launch_readiness.main([*args, "--full-suite"]) == 1
     assert "Refused (prototype): no prototype patch" in capsys.readouterr().out
 
 

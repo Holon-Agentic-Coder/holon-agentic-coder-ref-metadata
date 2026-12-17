@@ -70,10 +70,18 @@ def test_static_only_skips_prototype_and_full_suite_while_enforcing_static_check
         encoding="utf-8",
     )
 
-    assert launch_readiness.main(["--repo", str(main.parent), "--intent", str(intent_path), "--issue", ISSUE_956]) == 1
+    opted_in = ["--repo", str(main.parent), "--intent", str(intent_path), "--issue", ISSUE_956, "--full-suite"]
+    assert launch_readiness.main(opted_in) == 1
     out = capsys.readouterr().out
     assert "full-suite" in out
     assert "no prototype patch" in out
+    monkeypatch.setenv("HOLON_LAUNCH_FULL_SUITE", "1")
+    assert launch_readiness.main(opted_in[:-1]) == 1
+    assert "full-suite" in capsys.readouterr().out
+    monkeypatch.delenv("HOLON_LAUNCH_FULL_SUITE")
+
+    assert launch_readiness.main(opted_in[:-1]) == 0
+    assert "Static-only launch readiness active" in capsys.readouterr().out
 
     assert (
         launch_readiness.main(

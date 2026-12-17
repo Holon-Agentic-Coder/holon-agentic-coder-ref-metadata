@@ -155,7 +155,7 @@ def _load_intent(path: Path | None) -> dict | None:
 
 
 def _effective_prototype_path(args: argparse.Namespace, slug: str) -> Path | None:
-    return None if is_static_only(args) else prototype_path(slug, args.prototype)
+    return prototype_path(slug, args.prototype)
 
 
 def reserved_path_lines(args: argparse.Namespace, files: set[str], slug: str, repo: str) -> list[str]:
@@ -211,9 +211,7 @@ def _argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--intent", type=Path, help="Intent JSON whose scope (and touch_set) to check.")
     parser.add_argument("--exclude-slug", action="append", default=[], help="Flow slug to skip (repeatable).")
     parser.add_argument("--skip-pr", type=int, action="append", default=[], help="Pull request to skip (repeatable).")
-    parser.add_argument(
-        "--issue", help="Issue <repo>#<number>: run intent-coverage, full-suite and maintainer-only checks."
-    )
+    parser.add_argument("--issue", help="Issue <repo>#<number>: run intent-coverage and maintainer-only checks.")
     parser.add_argument("--prototype", type=Path, help="Prototype patch (default todo/prototype-<slug>.patch).")
     parser.add_argument("--base", help="Commit the prototype applies to (default full-suite base_sha).")
     parser.add_argument("--ack-excluded-companions", help="Justification for leaving flagged companions out of scope.")
@@ -227,7 +225,12 @@ def _argument_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--static-only",
         action="store_true",
-        help="Skip prototype patch and full-suite checks while keeping all static AST, budget and overlap checks.",
+        help="Default: skip prototype patch and full-suite checks, keeping all static AST, budget and overlap checks.",
+    )
+    parser.add_argument(
+        "--full-suite",
+        action="store_true",
+        help="Opt back in to the prototype patch and full-suite record checks (or set HOLON_LAUNCH_FULL_SUITE=1).",
     )
     return parser
 

@@ -216,11 +216,13 @@ uncovered item exits 2 and lists it; fix the intent or the file, never bypass. `
 on both launch and `--resume`, and `post-pr-merge` blocks closing the issue until every acceptance item has a merged PR.
 Never write harness paths into any target-repo intent.
 
-The same coverage file must record the drafter's full-suite run on the intent's prototype (ledger CF-0175):
-`{"full_suite": {"base_sha": "<origin/main sha>", "exit_code": 0, "passed": <count>, "failed": 0}}`. With `--issue`, a
-new launch whose file has no such record, a pending one, or a non-zero exit code or failure count is refused (exit 2,
-`intent_coverage.full_suite_refusal`); a pending full suite means wait, never launch. Run that prototype full suite
-under the shared suite slot:
+Drafters never run the target's full suite (meta#374): launch readiness defaults to static-only and Stage 3 runs the
+suite. The record below is only required when the opt-in `--full-suite` or `HOLON_LAUNCH_FULL_SUITE=1` is used. The
+coverage file then records the full-suite run on the intent's prototype (ledger CF-0175):
+`{"full_suite": {"base_sha": "<origin/main sha>", "exit_code": 0, "passed": <count>, "failed": 0}}`. With `--issue` and
+the opt-in, a new launch whose file has no such record, a pending one, or a non-zero exit code or failure count is
+refused (exit 2, `intent_coverage.full_suite_refusal`); a pending full suite means wait, never launch. Run that
+prototype full suite under the shared suite slot:
 `uv run python .agents/scripts/suite_lock.py run --workspace <prototype worktree> -- uv run task test`. It takes one of
 the target's `HOLON_TEST_SLOTS` slots (the engine's own full-suite lease under the git common dir), so prototype and
 flow suites share one host-wide count; the suite runs with the git guard's `.agents/bin` removed from its PATH, so
