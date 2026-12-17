@@ -93,7 +93,9 @@ interactive session remains responsive:
   - **Unmet-acceptance cards top of column and picked up first (maintainer, 2026-12-15; decision `#1406`)**: any GitHub
     Project #2 card labelled `unmet-acceptance` MUST be placed at the very top of its column and picked up first ahead
     of all other queued, resumed, or new work (subject only to file-overlap and solo-ratchet constraints).
-    `slot_keeper_holds.ordered` sorts `unmet-acceptance` entries ahead of both `resume` and `new` entries. HAC home:
+    `slot_keeper_holds.ordered` sorts `unmet-acceptance` entries ahead of both `resume` and `new` entries. A merged
+    partial PR (`Refs #N`, `Partial:` line) puts its issue back as OPEN + `unmet-acceptance` at the top of `In progress`
+    or `Ready` (maintainer, 2026-12-17), so the next free slot takes the remainder first. HAC home:
     `sandbox_executor/orchestration/slot_keeper.py` (`#1159`).
   - **Tick before `In review` (maintainer, 2026-12-17; hac#1406, engine home hac#1502)**: when a flow reports its PR
     ready, verify each acceptance box against the PR diff and tick it with a comment citing PR + head SHA before moving

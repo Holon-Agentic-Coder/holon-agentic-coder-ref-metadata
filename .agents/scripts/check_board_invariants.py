@@ -3,13 +3,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import project_cards
 
 PAGE_SIZE = 100
+UNMET_LABEL = "unmet-acceptance"
+PULL_REQUEST_SECTION_RE = re.compile(r"^## Pull request\b(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL | re.IGNORECASE)
+PR_URL_RE = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+")
 STATUS_LABELS = frozenset(
     {"ready", "in progress", "in-progress", "in_progress", "in review", "in-review", "in_review", "blocked", "done"}
 )
@@ -30,6 +34,7 @@ class BoardCard:
     status: str
     labels: tuple[str, ...]
     unticked_acceptance: int
+    pull_request_urls: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -40,6 +45,11 @@ class Violation:
 
     def __str__(self) -> str:
         return f"{self.rule}: {self.ref}: {self.detail}"
+
+
+def pull_request_urls(body: str) -> tuple[str, ...]:
+    section = PULL_REQUEST_SECTION_RE.search(body)
+    return tuple(dict.fromkeys(PR_URL_RE.findall(section.group(1)))) if section else ()
 
 
 def card_from_item(item: dict) -> BoardCard | None:
@@ -55,6 +65,7 @@ def card_from_item(item: dict) -> BoardCard | None:
         status=status,
         labels=labels,
         unticked_acceptance=unticked,
+        pull_request_urls=pull_request_urls(str(content.get("body") or "")),
     )
 
 
@@ -100,18 +111,42 @@ def status_label_on_open_issue(card: BoardCard) -> Violation | None:
     return None
 
 
+PrMerged = Callable[[str], bool]
+
+
+def merged_partial_without_unmet_label(card: BoardCard, pr_merged: PrMerged) -> Violation | None:
+    if card.state != "OPEN" or not card.unticked_acceptance or UNMET_LABEL in card.labels:
+        return None
+    merged = [url for url in card.pull_request_urls if pr_merged(url)]
+    if merged:
+        return Violation(
+            "partial-merge-unmet-acceptance",
+            card.ref,
+            f"open issue with {card.unticked_acceptance} unticked box(es) and merged PR {merged[0]} "
+            f"lacks label {UNMET_LABEL}",
+        )
+    return None
+
+
 RULES = (done_with_unticked_acceptance, closed_or_open_state_out_of_sync, status_label_on_open_issue)
 
 
-def violations(cards: Sequence[BoardCard]) -> list[Violation]:
-    return [found for card in cards for rule in RULES if (found := rule(card)) is not None]
+def violations(cards: Sequence[BoardCard], pr_merged: PrMerged | None = None) -> list[Violation]:
+    found = [hit for card in cards for rule in RULES if (hit := rule(card)) is not None]
+    if pr_merged is not None:
+        found.extend(hit for card in cards if (hit := merged_partial_without_unmet_label(card, pr_merged)) is not None)
+    return found
+
+
+def pr_merged_via_gh(gh: project_cards.GhRunner) -> PrMerged:
+    return lambda url: gh(["pr", "view", url, "--json", "state", "--jq", ".state"]).strip() == "MERGED"
 
 
 def main(argv: list[str] | None = None, gh: project_cards.GhRunner = project_cards.run_gh) -> int:
     parser = argparse.ArgumentParser(description="Read-only check of Project #2 board-state invariants.")
     parser.add_argument("--json", action="store_true", help="print violations as JSON")
     args = parser.parse_args(argv)
-    found = violations(fetch_cards(gh))
+    found = violations(fetch_cards(gh), pr_merged_via_gh(gh))
     if args.json:
         print(json.dumps([violation.__dict__ for violation in found], indent=2))
     else:

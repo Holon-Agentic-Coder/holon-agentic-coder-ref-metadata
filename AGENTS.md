@@ -99,10 +99,13 @@ These apply to every task. Each links to the file that holds the full rule.
   workflows enforce this (Item closed → `Done`, Auto-close issue on `Done`, Item reopened → `Ready`; maintainer,
   2026-12-17). A merged PR's `Closes #NNN` closes its issue even with acceptance boxes unticked, so post-merge reopens
   any issue whose boxes are not all ticked **and** verified against the merged diff, labels it `unmet-acceptance` and
-  puts its card at the top of `Ready` (Sync with issue status can land a reopened card in `Backlog`; move it). Never
-  leave a closed issue outside `Done`, and never close one with an unverified box; tick each box with a resolution
-  comment citing the PR and merge commit (normally already done while `In review`, so post-merge only confirms the
-  ticks). Drift check and sync job: `holon-agentic-coder-ref-metadata#376`.
+  puts its card at the top of `Ready` (Sync with issue status can land a reopened card in `Backlog`; move it). A merged
+  partial PR (`Refs #N`, `Partial: N of M boxes met`) leaves its issue OPEN with `unmet-acceptance` and its card at the
+  top of `In progress` (next slice drafted or launching) or `Ready` otherwise, so the next free slot takes it first
+  (maintainer, 2026-12-17); drift check: `check_board_invariants.py` rule `partial-merge-unmet-acceptance`. Never leave
+  a closed issue outside `Done`, and never close one with an unverified box; tick each box with a resolution comment
+  citing the PR and merge commit (normally already done while `In review`, so post-merge only confirms the ticks). Drift
+  check and sync job: `holon-agentic-coder-ref-metadata#376`.
 
 - **No status labels**: Never use `in-progress`, `done`, `ready`, `blocked`, or any other Project #2 column name as a
   GitHub Issue label. The board column is the single source of truth for workflow status; labels are for metadata
@@ -137,9 +140,10 @@ These apply to every task. Each links to the file that holds the full rule.
   `run_holon_flow.py` across all sessions and runtimes; waiting wrappers do not count against the cap, and
   timing-measurement flows take an exclusive host slot). See [coordination.md](.agents/coordination.md) and
   [pr-merging.md](.agents/pr-merging.md).
-- **Unmet-acceptance cards first**: any card labelled `unmet-acceptance` MUST be placed at the very top of its Project
-  #2 column and picked up first ahead of all other queued, resumed, or new cards (subject only to hard file-overlap or
-  solo-ratchet constraints; maintainer, 2026-12-15; decision `#1406`). See [coordination.md](.agents/coordination.md).
+- **Unmet-acceptance cards first**: any card labelled `unmet-acceptance` (every merged partial slice gets it) MUST be
+  placed at the very top of its Project #2 column and picked up first ahead of all other queued, resumed, or new cards
+  (subject only to hard file-overlap or solo-ratchet constraints; maintainer, 2026-12-15; decision `#1406`). See
+  [coordination.md](.agents/coordination.md).
 - **Finish more than you start**: always prioritise resuming and finishing existing in-flight, parked, or halted issues
   and PRs ahead of starting new issues. Never start a new issue while any existing in-flight, parked, or halted flow can
   be resumed, unblocked, or re-scoped into an open slot. When a Holon flow breaks mid-lifecycle, manually kick off its
