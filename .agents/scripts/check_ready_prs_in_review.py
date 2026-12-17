@@ -19,7 +19,7 @@ LINK_RE = re.compile(
 CLOSING_KEYWORDS = frozenset({"closes", "close", "closed", "fixes", "fixed", "resolves", "resolved"})
 HEADING_RE = re.compile(r"^#{1,6}\s+(.*?)\s*$")
 BULLET_RE = re.compile(r"^\s*[-*]\s+(?!\[[ xX]\])\S")
-PARTIAL_RE = re.compile(r"^\s*Partial:\s*\d+ of \d+ boxes met", re.M)
+PARTIAL_RE = re.compile(r"\bPartial:\s*\d+ of \d+ boxes met")
 PR_FIELDS = "number,url,body,isDraft,mergeable,mergeStateStatus"
 
 

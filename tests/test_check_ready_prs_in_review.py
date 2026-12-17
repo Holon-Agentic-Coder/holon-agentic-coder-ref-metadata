@@ -104,3 +104,7 @@ def test_draft_and_non_clean_prs_are_skipped(capsys: pytest.CaptureFixture[str])
     pulls = [pr(1, "Refs #5", draft=True), pr(2, "Refs #5", state="BLOCKED")]
     code, out = run(pulls, [item(5, "In progress")], capsys)
     assert (code, out) == (0, [])
+
+
+def test_partial_line_inside_a_sentence_is_accepted() -> None:
+    assert ready.PARTIAL_RE.search("https://x/pull/1 (head abc). Partial: 1 of 2 boxes met.")
