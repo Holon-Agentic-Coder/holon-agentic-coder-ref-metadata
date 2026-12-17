@@ -97,8 +97,11 @@ interactive session remains responsive:
     `sandbox_executor/orchestration/slot_keeper.py` (`#1159`).
   - **Tick before `In review` (maintainer, 2026-12-17; hac#1406, engine home hac#1502)**: when a flow reports its PR
     ready, verify each acceptance box against the PR diff and tick it with a comment citing PR + head SHA before moving
-    the card to `In review`; if any box is unmet, edit the PR body from `Closes #N` to `Refs #N`, keep the card
-    `In progress` and queue the follow-up slice. Post-merge then only confirms the ticks.
+    the card to `In review`; if any box is unmet, split the unmet items into a follow-up issue (own Scope/Acceptance,
+    linked both ways, "Split from #N", placed in `Ready`) and remove them from the original's acceptance list with a
+    comment naming it, so the PR body says `Closes #N`, every box is ticked and the card moves to `In review`; a ready
+    PR never sits with its card `In progress` or a `Refs` link (`check_ready_prs_in_review.py`). Post-merge then only
+    confirms the ticks.
   - **Finish more than you start (maintainer, 2026-11-27)**: always prioritise resuming and finishing existing
     in-flight, parked, or halted issues and PRs ahead of starting new issues. Never start a new issue while any existing
     in-flight, parked, or halted flow can be resumed, unblocked, or re-scoped into an open slot. When a Holon flow

@@ -165,6 +165,12 @@ It reads the harness `pyproject.toml` and each target's freshly fetched `origin/
 
 ---
 
+### Step 1d2: Ready-PR Drift Check
+
+Each pass run `uv run python .agents/scripts/check_ready_prs_in_review.py --json` (read-only, report-only): it exits 1
+for each ready-to-merge PR whose issue is not `In review`, has an unticked box or is linked with `Refs`; report the
+findings to the coordinator.
+
 ### Step 1e: Promote Pending Ledger Fragments (holon-agentic-coder-ref-metadata#359)
 
 The scheduled `promote-ledger.yml` of each target needs a `HOLON_LEDGER_BOT_TOKEN` secret and skips without it, so
@@ -226,8 +232,8 @@ holon-coherence -h
 
 ### Step 3: Verify Acceptance Checkboxes & Close Linked GitHub Issue
 
-Locate the GitHub Issue linked to the merged PR (from PR body `Closes #N` / `Refs #N`, intent `issue_number`, or Project
-#2 `Flow Branch`), and inspect its body and merged diff before closing:
+Locate the GitHub Issue linked to the merged PR (from PR body `Closes #N`, intent `issue_number`, or Project #2
+`Flow Branch`), and inspect its body and merged diff before closing:
 
 ```bash
 gh issue view <issue_number> --repo <owner>/<repo> --json number,title,state,body,url
