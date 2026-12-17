@@ -972,6 +972,20 @@
       "sizing": "S",
       "domain": "Docker: post-merge",
       "notes": "A post-merge image rebuild must not disturb running or starting flows."
+    },
+    "holon-agentic-coder-ref-metadata#380": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Harness: runners",
+      "notes": "One shared agent-runner registry instead of runner names and defaults repeated across the harness."
+    },
+    "holon-agentic-coder-ref-metadata#379": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Audit: measurement",
+      "notes": "ecosystem_audit slow_improvement_flags keys flows by bean ids and wrong-repo numbers; flow attribution is wrong."
     }
   },
   "out_of_audit_scope": {
