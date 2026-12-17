@@ -10,7 +10,7 @@ import pytest
 def pr(number: int, body: str, draft: bool = False, state: str = "CLEAN") -> dict:
     return {
         "number": number,
-        "url": f"u/{number}",
+        "url": "https://x/pull/1",
         "body": body,
         "isDraft": draft,
         "mergeable": "MERGEABLE",
@@ -18,7 +18,12 @@ def pr(number: int, body: str, draft: bool = False, state: str = "CLEAN") -> dic
     }
 
 
-def item(number: int, status: str, body: str = "## Acceptance\n- [x] a\n") -> dict:
+SECTION = "## Pull request\n\nhttps://x/pull/1\nhead abc123\n\n"
+ACCEPTED = "## Acceptance\n- [x] a\n"
+PARTIAL = "## Acceptance\n- [x] a\n- [ ] b\n"
+
+
+def item(number: int, status: str, body: str = SECTION + ACCEPTED) -> dict:
     return {
         "fieldValueByName": {"name": status},
         "content": {
@@ -33,6 +38,9 @@ def item(number: int, status: str, body: str = "## Acceptance\n- [x] a\n") -> di
 
 def stub(pulls: list[dict], items: list[dict]) -> Callable[[Sequence[str]], str]:
     def gh(args: Sequence[str]) -> str:
+        if args[0] == "issue":
+            number = int(args[2])
+            return json.dumps({"body": next(i["content"]["body"] for i in items if i["content"]["number"] == number)})
         if args[0] == "pr":
             return json.dumps(pulls if "holon-agentic-coder" in args[3] else [])
         return json.dumps({"data": {"node": {"items": {"pageInfo": {"hasNextPage": False}, "nodes": items}}}})
@@ -56,16 +64,35 @@ def test_a_ready_pr_whose_card_is_in_progress_fails(capsys: pytest.CaptureFixtur
     assert "not In review" in out[0]["detail"]
 
 
-def test_an_unticked_acceptance_box_fails(capsys: pytest.CaptureFixture[str]) -> None:
-    code, out = run([pr(1, "Closes #5")], [item(5, "In review", "## Acceptance\n- [ ] a\n")], capsys)
+def test_unticked_boxes_with_a_partial_explanation_and_refs_pass(capsys: pytest.CaptureFixture[str]) -> None:
+    body = SECTION + "Partial: 1 of 2 boxes met\n- b: only verifiable after merge\n\n" + PARTIAL
+    code, out = run([pr(1, "Refs #5")], [item(5, "In review", body)], capsys)
+    assert (code, out) == (0, [])
+
+
+def test_unticked_boxes_without_a_partial_line_fail(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out = run([pr(1, "Closes #5")], [item(5, "In review", SECTION + PARTIAL)], capsys)
     assert code == 1
-    assert "unticked" in out[0]["detail"]
+    assert "Partial" in out[0]["detail"]
 
 
-def test_refs_instead_of_closes_fails(capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_partial_line_without_a_reason_per_unmet_box_fails(capsys: pytest.CaptureFixture[str]) -> None:
+    body = SECTION + "Partial: 1 of 2 boxes met\n\n" + PARTIAL
+    code, out = run([pr(1, "Refs #5")], [item(5, "In review", body)], capsys)
+    assert code == 1
+    assert "reason" in out[0]["detail"]
+
+
+def test_refs_without_a_partial_line_fails(capsys: pytest.CaptureFixture[str]) -> None:
     code, out = run([pr(1, "Refs #5")], [item(5, "In review")], capsys)
     assert code == 1
-    assert "Refs" in out[0]["detail"]
+    assert "Partial" in out[0]["detail"]
+
+
+def test_a_missing_pull_request_section_fails(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out = run([pr(1, "Closes #5")], [item(5, "In review", ACCEPTED)], capsys)
+    assert code == 1
+    assert "## Pull request" in out[0]["detail"]
 
 
 def test_a_pr_without_a_linked_issue_is_skipped(capsys: pytest.CaptureFixture[str]) -> None:

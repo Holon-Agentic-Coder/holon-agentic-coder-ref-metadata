@@ -910,8 +910,9 @@ invariants:
     checks:
       - "script:.agents/scripts/check_ready_prs_in_review.py"
       - "test:tests/test_check_ready_prs_in_review.py::test_a_ready_pr_whose_card_is_in_progress_fails"
-      - "test:tests/test_check_ready_prs_in_review.py::test_an_unticked_acceptance_box_fails"
-      - "test:tests/test_check_ready_prs_in_review.py::test_refs_instead_of_closes_fails"
+      - "test:tests/test_check_ready_prs_in_review.py::test_unticked_boxes_without_a_partial_line_fail"
+      - "test:tests/test_check_ready_prs_in_review.py::test_unticked_boxes_with_a_partial_explanation_and_refs_pass"
+      - "test:tests/test_check_ready_prs_in_review.py::test_a_missing_pull_request_section_fails"
   - id: "issue-state-board-sync"
     agents_rules:
       - "Issue state ↔ board column sync"

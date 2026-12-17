@@ -130,14 +130,17 @@ coordinator. A merge-queue watcher always runs:
 - **Ticks before merge (maintainer, 2026-12-17; hac#1406, engine home hac#1502)**: when a flow reports its PR ready, the
   coordinator verifies each acceptance box of the linked issue against the PR diff and ticks it with a comment citing PR
   - head SHA before moving the card to `In review`, because a merged PR's `Closes #N` sends the card straight to `Done`.
-    If any box is unmet it splits the unmet items into a follow-up issue (own Scope/Acceptance, linked both ways, "Split
-    from #N", placed in `Ready`) and removes them from the original's acceptance list with a comment naming it, so the
-    PR body says `Closes #N`, every box is ticked and the card is `In review`; a ready PR never sits with its card
-    `In progress` or a `Refs` link. Post-merge then only confirms the ticks.
+    The card goes to `In review` even when only some boxes are met, so the maintainer has one view of what needs
+    merging: the issue body starts with a `## Pull request` section (full PR URL + head SHA, kept current). All boxes
+    met: PR body `Closes #N`. Otherwise the section says `Partial: N of M boxes met` with, per unmet box, why this PR
+    cannot meet it and where it will be delivered (follow-up slice/flow or post-merge step), the PR body says `Refs #N`
+    (merging does not close it) and repeats the reason, and the same text is posted as an issue comment. Post-merge then
+    only confirms the ticks.
 - **Ready-PR drift check**: every pass the watcher also runs
   `uv run python .agents/scripts/check_ready_prs_in_review.py --json` (read-only); it exits 1 for each open non-draft
-  MERGEABLE/CLEAN PR whose linked issue is not `In review`, has an unticked acceptance box or is linked with `Refs`, and
-  the coordinator fixes each at once (PRs with no linked issue are skipped).
+  MERGEABLE/CLEAN PR whose linked issue (`Closes`/`Refs #N`) is not `In review`, lacks a `## Pull request` section
+  naming the PR URL, or (with `Refs` or any unticked box) lacks a `Partial:` line with a reason per unmet box; unticked
+  boxes alone never fail it. The coordinator fixes each at once (PRs with no linked issue are skipped).
 - **Issue close vs note**: close an issue only when every Acceptance item is delivered; a multi-slice issue whose slice
   merged gets a comment naming the PR and what remains, and is reopened if the merge closed it, labelled
   `unmet-acceptance` with its card at the top of `Ready` (a closed issue is always in `Done`, an open one never is).

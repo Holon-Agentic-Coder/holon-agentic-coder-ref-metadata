@@ -168,8 +168,8 @@ It reads the harness `pyproject.toml` and each target's freshly fetched `origin/
 ### Step 1d2: Ready-PR Drift Check
 
 Each pass run `uv run python .agents/scripts/check_ready_prs_in_review.py --json` (read-only, report-only): it exits 1
-for each ready-to-merge PR whose issue is not `In review`, has an unticked box or is linked with `Refs`; report the
-findings to the coordinator.
+for each ready-to-merge PR whose issue is not `In review`, lacks a `## Pull request` section naming the PR URL, or (with
+`Refs` or an unticked box) lacks a `Partial:` line with a reason per unmet box; report the findings to the coordinator.
 
 ### Step 1e: Promote Pending Ledger Fragments (holon-agentic-coder-ref-metadata#359)
 

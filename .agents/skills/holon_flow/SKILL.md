@@ -194,8 +194,9 @@ uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> 
 3. **Move to `In review` when PR opens**: Once Stage 3/4 opens the PR, transition Project #2 `Status = In review` (or
    `Blocked` with a comment on halt), (`slot_keeper.py` does this when the flow exits; by hand:
    `flow_card.py review|block <repo>#<N>`), leaving `Done` for `post-pr-merge` after the human maintainer merges the PR.
-   A ready PR keeps `Closes #N` with every box ticked: split unmet items into a follow-up `Ready` issue ("Split from
-   #N") first, never `Refs` with the card `In progress`.
+   A ready PR's card is `In review` even when partial: put a `## Pull request` section (URL + head SHA) at the top of
+   the issue body; `Closes #N` when every box is met, else `Refs #N` with `Partial: N of M boxes met` and a reason and
+   delivery point per unmet box, also posted as an issue comment.
 
 Build the driver's launch or resume brief with `uv run python .agents/scripts/make_brief.py launch|resume` (see
 [coordination.md](../../coordination.md)); it lists the checks below so a brief never repeats them as preconditions. On

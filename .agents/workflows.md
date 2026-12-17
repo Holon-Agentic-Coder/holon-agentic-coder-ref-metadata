@@ -26,10 +26,11 @@ column is the single source of truth for workflow status: `Ready`, `In progress`
 - **Notes**: launch, progress and parked notes are issue comments (`gh issue comment <N> --repo ... --body "<text>"`);
   GitHub stamps them, so no timestamp is typed.
 - **Status**: move the card between Project #2 columns with `gh project item-edit`; `In progress` when work starts,
-  `In review` once the PR is ready, with every acceptance box verified and ticked against its diff and the PR body
-  `Closes #N` (unmet items are first split into a follow-up `Ready` issue, "Split from #N", never left unticked), `Done`
-  only when every acceptance box is ticked, the change is merged and CI is green on the merged head. The issue state
-  (`OPEN`/`CLOSED`) must agree with the column.
+  `In review` once the PR is ready, with every box the PR delivers verified and ticked against its diff, a
+  `## Pull request` section (URL + head SHA) at the top of the issue body, and either `Closes #N` (all boxes met) or
+  `Refs #N` plus `Partial: N of M boxes met` with a reason and delivery point per unmet box; `Done` only when every
+  acceptance box is ticked, the change is merged and CI is green on the merged head. The issue state (`OPEN`/`CLOSED`)
+  must agree with the column.
 - **Timestamps**: when a harness file needs one, run `uv run python .agents/scripts/stamp.py now`; ledger rows are added
   with `uv run python .agents/scripts/stamp.py ledger-append <category> ...`. Never type a time.
 - **Committing harness files**: commit only through
