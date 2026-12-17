@@ -14,13 +14,6 @@
       "domain": "Harness",
       "notes": "Epic (unmet-acceptance): .beans/ gone from main; runtime --issue cutover and slot/merge scripts still pending (comment posted)."
     },
-    "holon-agentic-coder#853": {
-      "priority": "P0",
-      "impact": "High",
-      "sizing": "M",
-      "domain": "CI / Stage 4",
-      "notes": "Unmet-acceptance: review_local drops TestMeasurement.output_excerpt and pre-empts pending GitHub CI with slow host runs."
-    },
     "holon-agentic-coder#901": {
       "priority": "P0",
       "impact": "High",
@@ -84,33 +77,19 @@
       "domain": "Flow: PR closing refs",
       "notes": "Unmet-acceptance: write Supersedes in replacement PR bodies and post Superseded-by on the old PR (2 of 3 boxes ticked)."
     },
-    "holon-agentic-coder#1430": {
-      "priority": "P1",
-      "impact": "High",
-      "sizing": "S",
-      "domain": "Flow: resume",
-      "notes": "Unmet-acceptance: git-guard blocks execute-stage partial-work commit (git add --all) on resume (2 of 3 boxes ticked)."
-    },
     "holon-agentic-coder#1463": {
       "priority": "P1",
       "impact": "High",
       "sizing": "M",
       "domain": "Flow: Stage 3 result",
-      "notes": "Unmet-acceptance: deliberate discard halt reported as generic no-changes and resumed unchanged."
+      "notes": "Unmet-acceptance: deliberate discard halt reported as generic no-changes and resumed unchanged. Being drafted; the body has no acceptance boxes, so add them before launch."
     },
     "holon-agentic-coder#895": {
       "priority": "P1",
       "impact": "High",
       "sizing": "M",
       "domain": "CI: test measurement",
-      "notes": "Unmet-acceptance: Stage 3 test measurement times out at 900 s on flows based on bc9eec7d or later (3 of 5 ticked)."
-    },
-    "holon-agentic-coder#832": {
-      "priority": "P1",
-      "impact": "High",
-      "sizing": "S",
-      "domain": "CI: timing gate",
-      "notes": "Unmet-acceptance: PR #1490 (advisory ceiling) merged; test-stress.yml still has --ceiling (remaining scope commented)."
+      "notes": "Unmet-acceptance: Stage 3 test measurement times out at 900 s on flows based on bc9eec7d or later (3 of 5 ticked). Being drafted."
     },
     "holon-agentic-coder#1406": {
       "priority": "P1",
@@ -124,7 +103,7 @@
       "impact": "High",
       "sizing": "S",
       "domain": "Flow: admission",
-      "notes": "Resume silently reuses a stored --allow-overlap override from the checkpoint (sibling of hac#842)."
+      "notes": "Resume silently reuses a stored --allow-overlap override from the checkpoint (sibling of hac#842). Flow running now (In progress)."
     },
     "holon-agentic-coder#1462": {
       "priority": "P1",
@@ -139,13 +118,6 @@
       "sizing": "M",
       "domain": "Flow: admission",
       "notes": "Refuse an overlapping launch before Stage 1 instead of at Stage 3."
-    },
-    "holon-agentic-coder#1450": {
-      "priority": "P1",
-      "impact": "High",
-      "sizing": "M",
-      "domain": "Flow: PR verification",
-      "notes": "Verify the PR at flow end (exists, CI green, MERGEABLE/CLEAN, calibration) and handle halts on open PRs."
     },
     "holon-agentic-coder#1448": {
       "priority": "P1",
@@ -986,6 +958,90 @@
       "sizing": "S",
       "domain": "Audit: measurement",
       "notes": "ecosystem_audit slow_improvement_flags keys flows by bean ids and wrong-repo numbers; flow attribution is wrong."
+    },
+    "holon-agentic-coder#1502": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: PR closing refs",
+      "notes": "Maintainer decision (2026-12-17): tick acceptance boxes while In review, before merge, and use Refs not Closes; builds on hac#1406 (In-review gate on verified acceptance), which nothing enforces yet. 6 boxes open."
+    },
+    "holon-agentic-coder#1236": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Measurement: CI timing",
+      "notes": "Measure per-head CI job durations so review-round cost is attributable (macOS unit leg); 1 of 4 boxes open."
+    },
+    "holon-agentic-coder#1182": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Ledger integrity",
+      "notes": "Unmet-acceptance: the three append-only ledgers are not in created_at order on main; sort once and keep them sorted. 1 of 8 boxes open."
+    },
+    "holon-agentic-coder#1158": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Flow: Docker teardown",
+      "notes": "Unmet-acceptance: docker run client lingers up to 15 s after sandbox container exit (22+ occurrences); 3 of 4 boxes open."
+    },
+    "holon-agentic-coder#1146": {
+      "priority": "P2",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: Stage 2 efficiency",
+      "notes": "Unmet-acceptance: deterministic 0-LLM Stage 2 fast path for file-scoped, non-decomposed intents (Stage 2 averages 7.0 min per flow); 1 of 4 boxes open."
+    },
+    "holon-agentic-coder#813": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "L",
+      "domain": "Clean code: comments",
+      "notes": "Unmet-acceptance: remove comments and docstrings across all languages under the self-explaining code invariant; 1 of 11 boxes open. Scan diffs for # why: exceptions."
+    },
+    "holon-agentic-coder-ref-metadata#383": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Audit: measurement",
+      "notes": "Name the harness audit target by repo, not by its throwaway worktree directory so deltas and history work; 4 boxes open."
+    },
+    "holon-agentic-coder-ref-metadata#326": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Flow: plan touch set",
+      "notes": "Unmet-acceptance: plan stage accepts a Touch Set directory whose files are all in intent.scope (coherence flow halted twice in Stage 2); 2 of 4 boxes open."
+    },
+    "holon-agentic-coder-ref-metadata#320": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Audit: import cycles",
+      "notes": "Import-cycle audit misses cycles through a package __init__.py; 1 of 4 boxes open. Audit-measured aspect 1 signal."
+    },
+    "holon-agentic-coder-ref-metadata#243": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: resume preflight",
+      "notes": "Unmet-acceptance: flow resume runs a mechanical preflight (plan-tip ancestry, pre-push gates); repeat resume failures CF-0061 and CF-0086; 1 of 4 boxes open."
+    },
+    "holon-agentic-coder-ref-metadata#115": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Tokens: AGY drafting",
+      "notes": "Unmet-acceptance: replace AGY prototype drafting (26.8% of uncached input) with static AST checks or local-LLM Stage 1; 1 of 5 boxes open."
+    },
+    "holon-agentic-coder-ref-metadata#114": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Audit: determinism",
+      "notes": "Unmet-acceptance: deterministic 0-LLM ecosystem audit report generation and threshold-based filing (self-improvement audit tokens); 1 of 5 boxes open."
     }
   },
   "out_of_audit_scope": {
@@ -1121,6 +1177,13 @@
       "sizing": "S",
       "domain": "Build",
       "notes": "install_holon image build fails on agent-pi npm TLS certificate after PR #459."
+    },
+    "holon-coherence#209": {
+      "priority": "P3",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Local LLM",
+      "notes": "Unmet-acceptance: AGY and Claude Code harnesses against arbitrary or host-local LLM endpoints; 5 of 6 boxes open. Local-LLM work is outside the audit scope."
     }
   }
 }
