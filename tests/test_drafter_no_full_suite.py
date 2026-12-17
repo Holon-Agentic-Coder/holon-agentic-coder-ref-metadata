@@ -17,6 +17,13 @@ DRAFTER_SUITE_ORDER = re.compile(
     r"(drafter|prototype)[^\n]{0,80}\b(must|runs?|run)\b[^\n]{0,60}suite_lock", re.IGNORECASE
 )
 
+BUILD_PROTOTYPE_ORDER = re.compile(
+    r"(drafter|brief)[^\n]{0,120}\b(build|builds|create|creates|write|writes|save|saves|make)\b[^\n]{0,40}"
+    r"(prototype|proto-)",
+    re.IGNORECASE,
+)
+PROTOTYPE_NEGATION = re.compile(r"never|no prototype|not |opt-in|--prototype", re.IGNORECASE)
+
 
 def namespace(**overrides: object) -> argparse.Namespace:
     return argparse.Namespace(**{"static_only": False, "full_suite": False, "prototype": None, **overrides})
@@ -58,3 +65,26 @@ def test_harness_instructions_never_tell_drafters_to_run_the_full_suite() -> Non
     assert offenders == []
     standing = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "Drafters never run the target's full test suite" in standing
+
+
+def test_harness_instructions_never_tell_drafters_to_build_a_prototype() -> None:
+    offenders = []
+    for path in [*INSTRUCTION_FILES, ROOT / "AGENTS.md"]:
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            if BUILD_PROTOTYPE_ORDER.search(line) and not PROTOTYPE_NEGATION.search(line):
+                offenders.append(f"{path.relative_to(ROOT)}:{number}")
+    assert offenders == []
+    standing = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert "never a prototype worktree, `proto-*` branch or prototype patch" in standing
+
+
+def test_the_bad_instruction_pattern_matches_a_prototype_order() -> None:
+    assert BUILD_PROTOTYPE_ORDER.search("The drafter builds a prototype worktree first.")
+    assert BUILD_PROTOTYPE_ORDER.search("Brief: save the prototype diff as todo/prototype-x.patch")
+
+
+def test_launch_readiness_looks_for_no_prototype_patch_by_default() -> None:
+    import launch_readiness
+
+    assert launch_readiness.prototype_path("slug") is None
+    assert launch_readiness.prototype_path("slug", Path("p.patch")) == Path("p.patch")

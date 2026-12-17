@@ -7,6 +7,7 @@ from typing import Any
 
 import issue_ref
 import launch_readiness
+import launch_readiness_checks
 import launch_readiness_reserved
 import pytest
 import run_holon_flow
@@ -97,6 +98,8 @@ def make_repo(path: Path) -> Path:
     git(path, "init", "-q", "-b", "main")
     git(path, "remote", "add", "origin", f"https://github.com/{REPO}.git")
     commit_file(path, "README.md", "base\n")
+    for directory in ("src", "src/pkg", "src/held"):
+        commit_file(path, f"{directory}/.keep", "")
     git(path, "update-ref", "refs/remotes/origin/main", "HEAD")
     return path
 
@@ -578,9 +581,13 @@ def reserved_list(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def reserved_launch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scope: list[str], patch: str) -> list[str]:
     intent = issue_harness(tmp_path, monkeypatch, {"full_suite": PASSING_SUITE})
     intent.write_text(json.dumps({"slug": "mutants", "scope": scope, "acceptance_criteria": COVERED_CRITERIA}))
-    (tmp_path / "harness" / "todo" / "prototype-mutants.patch").write_text(patch)
+    patch_file = tmp_path / "harness" / "todo" / "prototype-mutants.patch"
+    patch_file.write_text(patch)
     repo = make_repo(tmp_path / "apps" / "target" / "main").parent
-    return ["--repo", str(repo), "--intent", str(intent), "--issue", ISSUE_876, "--base", "HEAD"]
+    return [
+        *["--repo", str(repo), "--intent", str(intent), "--issue", ISSUE_876, "--base", "HEAD"],
+        *["--prototype", str(patch_file)],
+    ]
 
 
 def test_cf_0206_issue_refuses_a_reserved_path_in_the_intent_scope_naming_its_issue(
@@ -621,6 +628,16 @@ def test_an_intent_and_patch_clear_of_reserved_paths_pass(
     assert "reserved path" not in capsys.readouterr().out
 
 
+def test_a_scope_path_missing_from_origin_main_is_refused_but_a_new_file_in_an_existing_directory_is_not(
+    tmp_path: Path,
+) -> None:
+    main = make_repo(tmp_path / "apps" / "target" / "main")
+    wrong = {"slug": "s", "scope": ["tests/flow/x.py", "src/a.py (new)", "src/pkg/.keep", "src/*.py"]}
+    refusal = launch_readiness_checks.hygiene_refusals(wrong, main)
+    assert len(refusal) == 1 and "tests/flow/x.py" in refusal[0] and "src/a.py" not in refusal[0]
+    assert launch_readiness_checks.hygiene_refusals({"slug": "s", "scope": ["src/a.py"]}, main) == []
+
+
 def test_run_flow_refuses_a_reserved_path_before_any_stage_even_with_allow_overlap(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], reserved_list: Path
 ) -> None:
@@ -635,17 +652,15 @@ def test_run_flow_refuses_a_reserved_path_before_any_stage_even_with_allow_overl
         assert RESERVED_REFUSAL.format(where="intent scope") in captured.out + captured.err
 
 
-def test_the_wrapper_preflight_reads_the_prototype_patch_named_by_the_slug(
+def test_the_wrapper_preflight_never_looks_for_a_prototype_patch_by_slug(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reserved_list: Path
 ) -> None:
     monkeypatch.setattr(launch_readiness, "HARNESS_ROOT", tmp_path)
     main = make_repo(tmp_path / "apps" / "target" / "main")
     intent = {"slug": "s", "scope": ["src/a.py"]}
-    assert launch_readiness.reserved_path_refusal(main, intent) is None
     (tmp_path / "todo").mkdir()
     (tmp_path / "todo" / "prototype-s.patch").write_text(RESERVED_PATCH)
-    refusal = launch_readiness.reserved_path_refusal(main, intent)
-    assert refusal is not None and RESERVED_REFUSAL.format(where="prototype patch") in refusal
+    assert launch_readiness.reserved_path_refusal(main, intent) is None
 
 
 @pytest.mark.parametrize(

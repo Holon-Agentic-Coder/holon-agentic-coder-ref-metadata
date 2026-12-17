@@ -39,7 +39,7 @@ WRAPPER_CHECKS = {
     "budget_change_refusal": "an intent touching the module budget file carries the maintainer's instruction",
     "coverage_refusal": "every issue acceptance item is covered, mapped or excluded in todo/intent-coverage-<issue>"
     "[-<slug>].json (new launches with --issue)",
-    "full_suite_refusal": "the coverage file records a passing full-suite run on the prototype (new launches with "
+    "full_suite_refusal": "the coverage file records a passing full-suite run on the base (new launches with "
     "--issue and HOLON_LAUNCH_FULL_SUITE=1; skipped by default since meta#374)",
     "maintainer_only_acceptance_refusal": "no unchecked acceptance item names module_budgets.json without a "
     "recorded maintainer instruction (new launches with --issue)",
@@ -65,8 +65,8 @@ WRAPPER_CHECKS = {
     "model pass run_preflight_probe unless HOLON_MAINTAINER_AUTH authorises the override",
     "launch_refusal": "the intent scope shares no file with an open pull request, local flow or parked checkpoint "
     "(new launches and pre-review resumes)",
-    "reserved_path_refusal": "neither the intent scope nor its prototype patch touches a maintainer-reserved path in "
-    ".agents/reserved_paths.json (new launches, even with --allow-overlap)",
+    "reserved_path_refusal": "neither the intent scope nor an explicitly passed patch touches a maintainer-reserved "
+    "path in .agents/reserved_paths.json (new launches, even with --allow-overlap)",
     "stale_runner_image_refusal": "the runner image is rebuilt when it is older than the installed engine",
     "base_ci_refusal": "waits for the base branch CI to settle, then refuses a red base or one still pending after "
     "the wait budget",

@@ -219,18 +219,19 @@ uncovered item exits 2 and lists it; fix the intent or the file, never bypass. `
 on both launch and `--resume`, and `post-pr-merge` blocks closing the issue until every acceptance item has a merged PR.
 Never write harness paths into any target-repo intent.
 
-Drafters never run the target's full suite (meta#374): launch readiness defaults to static-only and Stage 3 runs the
-suite. The record below is only required when the opt-in `--full-suite` or `HOLON_LAUNCH_FULL_SUITE=1` is used. The
-coverage file then records the full-suite run on the intent's prototype (ledger CF-0175):
+Drafters never run the target's full suite (meta#374) and never build a prototype worktree, `proto-*` branch or patch
+(they read `origin/main` read-only): launch readiness defaults to static-only and Stage 3 runs the suite. The record
+below is only required when the opt-in `--full-suite` or `HOLON_LAUNCH_FULL_SUITE=1` is used. The coverage file then
+records the full-suite run on the intent's base (ledger CF-0175):
 `{"full_suite": {"base_sha": "<origin/main sha>", "exit_code": 0, "passed": <count>, "failed": 0}}`. With `--issue` and
 the opt-in, a new launch whose file has no such record, a pending one, or a non-zero exit code or failure count is
-refused (exit 2, `intent_coverage.full_suite_refusal`); a pending full suite means wait, never launch. Run that
-prototype full suite under the shared suite slot:
-`uv run python .agents/scripts/suite_lock.py run --workspace <prototype worktree> -- uv run task test`. It takes one of
-the target's `HOLON_TEST_SLOTS` slots (the engine's own full-suite lease under the git common dir), so prototype and
-flow suites share one host-wide count; the suite runs with the git guard's `.agents/bin` removed from its PATH, so
-fixtures that run `git add -A` in temp repos pass without any maintainer bypass; never run a prototype full suite
-without it, and never delete a slot by hand (dead or expired holders are recovered automatically).
+refused (exit 2, `intent_coverage.full_suite_refusal`); a pending full suite means wait, never launch. Run that opt-in
+full suite under the shared suite slot:
+`uv run python .agents/scripts/suite_lock.py run --workspace <worktree> -- uv run task test`. It takes one of the
+target's `HOLON_TEST_SLOTS` slots (the engine's own full-suite lease under the git common dir), so opt-in and flow
+suites share one host-wide count; the suite runs with the git guard's `.agents/bin` removed from its PATH, so fixtures
+that run `git add -A` in temp repos pass without any maintainer bypass; never run an opt-in full suite without it, and
+never delete a slot by hand (dead or expired holders are recovered automatically).
 
 The wrapper owns the flow log: every launch and resume appends to `todo/flow-<slug>.log` (truncated slug; directory
 override `HOLON_FLOW_LOG_DIR`) under a UTC-stamped `===== LAUNCH` or `===== RESUME` header, with every wrapper and
@@ -404,9 +405,10 @@ the flow's own slug and PRs, PRs passed with `--supersedes`, and flows whose PRs
 `gh` failure fails closed. Resumes (`--checkpoint`, `--from-stage`) and an authorised `--allow-overlap` skip it. Run the
 same check by hand with
 `uv run python .agents/scripts/launch_readiness.py --repo apps/<repo> --intent <intent.json> --issue <repo>#<N>` (exit 1
-on overlap or when the wrapper's coverage or full-suite check refuses, or when the prototype patch
-`todo/prototype-<slug>.patch` reaches outside the scope, each line naming the check; 0 clear; 2 when `gh` fails). The
-prototype checks are described in [coordination.md](../../coordination.md) (holon-agentic-coder-ref-metadata#301).
+on overlap or when the wrapper's coverage or full-suite check refuses, or when a scope path is not on `origin/main` (or
+a new file under an existing directory), or when a patch passed with `--prototype` reaches outside the scope, each line
+naming the check; 0 clear; 2 when `gh` fails). The opt-in prototype checks are described in
+[coordination.md](../../coordination.md) (holon-agentic-coder-ref-metadata#301).
 
 Pre-flight (step `preflight:base-ci`) refuses (exit 2, before any worktree is made) to launch or resume a flow,
 including `--checkpoint` and `--from-stage`, while the latest CI of the flow's base branch is red, naming the failing

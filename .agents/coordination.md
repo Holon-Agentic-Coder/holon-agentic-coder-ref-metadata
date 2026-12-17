@@ -130,24 +130,27 @@ interactive session remains responsive:
     checks static scope only: since holon-agentic-coder-ref-metadata#374 (maintainer, 2026-12-17) drafters never run the
     target's full suite, and a coverage file with no `full_suite` record passes (CF-0175, CF-0180 required one; the
     static checks and Stage 3's own suite replace it). `--full-suite` (or `HOLON_LAUNCH_FULL_SUITE=1`) opts back in to
-    the old record requirement and the prototype-patch refusals; a patch at `todo/prototype-<slug>.patch` is still read
-    for the reserved-path and compatibility checks.
-  - **The drafter gate reads the prototype patch (holon-agentic-coder-ref-metadata#301; CF-0178, CF-0192, CF-0196,
-    CF-0202)**: save the prototype diff as `todo/prototype-<slug>.patch` (`git diff <base> > ...` in the prototype
-    worktree); with `--issue` a missing patch is refused. `launch_readiness` applies it in memory at `--base` (default
-    the coverage file's `full_suite.base_sha`, else `origin/main`; `--prototype <patch>` overrides the path) and refuses
-    the launch, naming each file, when the patch (a) imports or reads a private (`_`-prefixed) name of a module outside
-    the scope (holon-agentic-coder#1376: `delta_review._pull_request_base`), (b) adds a type-checker workaround
-    (`vars(x)[...]`, `getattr`/`setattr` with a literal name, `cast`, `# type: ignore`) aimed at a module outside the
-    scope (holon-coherence#315: `vars(checker)["scan_text"]` names `scripts/check_no_harness_references.py`), (c)
-    changes a function (beyond its annotations) whose callers, direct or through a caller in the same file, sit outside
-    the scope in a file that imports the changed module (holon-agentic-coder#1369: `calibration_follow_up.py`), or (d)
-    leaves a file out of scope in an `out_of_scope` note saying a flow or pull request holds it
-    (holon-agentic-coder#1379: `loop_iteration.py`); the holder is named. Fix (a)-(c) by scoping the file in, or by an
-    intent assumption whose statement names the file's full path (for (c) also the changed file's full path with the
-    helper name) and why it is unaffected. Never design around (d): wait for the holder, then scope the file in.
-    Excluded files that are direct import neighbours of a changed file print as `Warning (prototype import neighbours)`:
-    confirm each in an assumption before launch. HAC home: `holon intent-check` (ported with holon-agentic-coder#1372).
+    the old record requirement and the prototype-patch refusals; no patch is looked for by default (since
+    holon-agentic-coder-ref-metadata#406 drafters never write one), and one is read for the reserved-path, compatibility
+    and budget checks only when `--prototype <patch>` names it. Readiness also refuses (`scope-path`) a scope path that
+    is neither on `origin/main` nor a new file under a directory that exists there (a wrong path such as
+    `tests/flow/x.py` for `apps/sandbox-executor/tests/flow/x.py`).
+  - **The opt-in prototype gate (holon-agentic-coder-ref-metadata#301; CF-0178, CF-0192, CF-0196, CF-0202; opt-in only
+    since #406)**: with `--full-suite` and a patch passed as `--prototype <patch>`, `launch_readiness` applies it in
+    memory at `--base` (default the coverage file's `full_suite.base_sha`, else `origin/main`; `--prototype <patch>`
+    overrides the path) and refuses the launch, naming each file, when the patch (a) imports or reads a private
+    (`_`-prefixed) name of a module outside the scope (holon-agentic-coder#1376: `delta_review._pull_request_base`), (b)
+    adds a type-checker workaround (`vars(x)[...]`, `getattr`/`setattr` with a literal name, `cast`, `# type: ignore`)
+    aimed at a module outside the scope (holon-coherence#315: `vars(checker)["scan_text"]` names
+    `scripts/check_no_harness_references.py`), (c) changes a function (beyond its annotations) whose callers, direct or
+    through a caller in the same file, sit outside the scope in a file that imports the changed module
+    (holon-agentic-coder#1369: `calibration_follow_up.py`), or (d) leaves a file out of scope in an `out_of_scope` note
+    saying a flow or pull request holds it (holon-agentic-coder#1379: `loop_iteration.py`); the holder is named. Fix
+    (a)-(c) by scoping the file in, or by an intent assumption whose statement names the file's full path (for (c) also
+    the changed file's full path with the helper name) and why it is unaffected. Never design around (d): wait for the
+    holder, then scope the file in. Excluded files that are direct import neighbours of a changed file print as
+    `Warning (prototype import neighbours)`: confirm each in an assumption before launch. HAC home: `holon intent-check`
+    (ported with holon-agentic-coder#1372).
   - **Maintainer-reserved paths are refused automatically (holon-coherence#319; CF-0206)**: the paths the maintainer
     keeps for named issues live in one file, [reserved_paths.json](reserved_paths.json) (per `owner/name` repository,
     path globs with the issue refs that hold them; today the Coherence `scrubbing.py`, `hybrid_cache.py`, the
@@ -157,16 +160,17 @@ interactive session remains responsive:
     Drafter briefs point at the file instead of copying the list, and only the maintainer adds or releases an entry. HAC
     home: `holon intent-check` (holon-agentic-coder#1372), reading the list from each target's own configuration.
   - **Drafters never run the target's full test suite (holon-agentic-coder-ref-metadata#374; maintainer, 2026-12-17)**:
-    they write the intent (with work_item), a prototype patch and targeted tests only; launch readiness runs
-    --static-only; the flow's own Stage 3 is the full-suite check (standing drafter brief text, also in subagents.md).
-    This supersedes the full-suite requirement of CF-0122, CF-0175, CF-0178, CF-0196 and CF-0202 (those rows stay
-    append-only history).
+    they write the intent (with work_item) and targeted tests only, never a prototype worktree, `proto-*` branch or
+    prototype patch (they read the target read-only from `origin/main` with `git show origin/main:<path>` and
+    `git grep <pat> origin/main`; maintainer, 2026-12-17, #406); launch readiness runs --static-only; Stage 3 writes and
+    tests the code and is the full-suite check (standing drafter brief text, also in subagents.md). This supersedes the
+    full-suite requirement of CF-0122, CF-0175, CF-0178, CF-0196 and CF-0202 (those rows stay append-only history).
   - **Opt-in prototype full suites hold a shared suite slot (holon-agentic-coder-ref-metadata#319; CF-0199)**: when
-    `--full-suite` is asked for, a prototype brief runs every full suite through
-    `uv run python .agents/scripts/suite_lock.py run --workspace <prototype worktree> -- uv run task test` (any
-    full-suite command goes after `--`). It takes one of the `HOLON_TEST_SLOTS` slots (default 2) under the target's git
-    common dir, the same lease the engine's own full-suite runs take, so prototypes and flows share one host-wide count
-    per repository; it waits for a free slot (logging `tests:slot-wait`), hands the lease to the suite's pid, stops the
+    `--full-suite` is asked for, an opt-in brief runs every full suite through
+    `uv run python .agents/scripts/suite_lock.py run --workspace <worktree> -- uv run task test` (any full-suite command
+    goes after `--`). It takes one of the `HOLON_TEST_SLOTS` slots (default 2) under the target's git common dir, the
+    same lease the engine's own full-suite runs take, so opt-in suites and flows share one host-wide count per
+    repository; it waits for a free slot (logging `tests:slot-wait`), hands the lease to the suite's pid, stops the
     suite at `--timeout` (default 3600 s, exit 124) and releases only its own lease. A slot whose holder pid is dead on
     this host or whose lease has expired is recovered automatically, so never delete a slot directory by hand; the old
     scratchpad `suite.lock` is retired. HAC home: the engine's test-slot lease (`entrypoint/test_slots.py`), which the
@@ -369,14 +373,14 @@ a capped scale, so splitting inflates EV; the 718-PR audit tied risk to mixed co
 size.
 
 - **When to open one:** the improvement is one concern applied by one rule everywhere (inline wrappers, add types,
-  rename a symbol, swap an API) and its prototype passes the full suite.
+  rename a symbol, swap an API) and its flow's Stage 3 passes the full suite.
 - **Drain:** stop launching new flows whose touch set hits the affected package; let running flows and their open PRs
   finish (never stop a running flow); then launch the whole remaining improvement as one solo flow on fresh
   `origin/main`.
 - **Fill other slots:** while the window drains and the sweep runs, fill every other slot with disjoint work (the other
   repository or other packages); the window never idles a slot.
-- **Cap:** about 150 files, only when all hold: the change is uniform, the prototype passes the full suite, and the PR
-  body states the rule applied so reviewers check a pattern, not every line. Otherwise fall back to 7b limits.
+- **Cap:** about 150 files, only when all hold: the change is uniform, Stage 3 passes the full suite, and the PR body
+  states the rule applied so reviewers check a pattern, not every line. Otherwise fall back to 7b limits.
 - **Behavioural changes stay small:** one concern; when mixed, 14 or fewer files and 1,000 or fewer lines.
 - **Module splits:** 2-3 modules per PR, since each split needs its own design.
 - **Record:** each sweep records predicted EV, file count, P(clean) and slot-hours (including the drain wait), so
