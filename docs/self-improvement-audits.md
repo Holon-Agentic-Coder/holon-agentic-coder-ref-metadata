@@ -3,6 +3,32 @@
 This log is written by the self-improvement audit described in `.agents/self-improvement-audit.md`; the newest entry is
 first.
 
+### Using CPython 3.13.18 interpreter at: /opt/homebrew/Caskroom/miniforge/base/bin/python3
+
+Creating virtual environment at: .venv Building holon-agentic-coder-ref-metadata @
+file:///Users/thomashan/git/holon-agentic-coder-ref-metadata/.subagent/harness-audit-2026-12-17T23-28-09Z Built
+holon-agentic-coder-ref-metadata @
+file:///Users/thomashan/git/holon-agentic-coder-ref-metadata/.subagent/harness-audit-2026-12-17T23-28-09Z Installed 8
+packages in 22ms 2026-12-17T23:31:27Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
+
+- **Trigger:** fifth-merge count due (5 merges since the `2026-12-17T22:49:31Z` entry: hac#1504, #1508, #1510, #1512,
+  #1513, all within 10 min). Measured at `holon-agentic-coder` `ae16b32f7`, `holon-coherence` `3ad9b8bd6` and harness
+  `bb23620af`. Last merged: HAC #1513, COH none since the last audit.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-17T23-28-14Z.md](../docs/ecosystem-audit-report-2026-12-17T23-28-14Z.md) (HAC
+  9.22 (-0.05); COH 9.46 (-0.07); harness 8.53 (-0.09)).
+- **Headline:** the three means moved only through Aspect 12 (HAC 7.2, COH 7.7, harness 8.1; -0.8 to -1.0), because the
+  window since the last snapshot held 1.3 slot-hours (idle share 32.1%) and every queue, ready-to-queue and
+  review-iteration signal was NOT_MEASURED. Aspect 2 HAC rose to 7.8 (+0.3); Aspect 11 HAC 9.1 (-0.1); harness Aspect 3
+  stays 1.9 (`run_flow` CC 162). Held-out pass@1 unchanged (41/49, 49/54). Idle slots are a coordinator failure, not a
+  target-repository regression (maintainer, 2026-12-17).
+- **Issues created:** holon-agentic-coder-ref-metadata#400 (holon-coherence risk-adjusted EV per slot-hour is negative,
+  -0.237: trace to a real negative-EV merge or a credit defect; HAC home: the engine calibration report).
+- **Commented on:** holon-agentic-coder-ref-metadata#394 (back-to-back audits give a 1.3 h window; add a
+  minimum-slot-hours fallback), #379, #351, #371, #350; holon-agentic-coder#1439, #873.
+- **NOT_MEASURED:** harness gh timeline, budgets, knowledge, held-out, ratchet; context compaction loss; diff package
+  dispersion; intent concerns; windowed merge-queue wait, ready-to-queue and review iterations.
+
 ### 2026-12-17T22:49:31Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
 - **Trigger:** fifth-merge count due (8 merges since the `2026-12-17T07:09:00Z` entry). The `##`-form entries logged
