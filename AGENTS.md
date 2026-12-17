@@ -63,6 +63,9 @@ These apply to every task. Each links to the file that holds the full rule.
 - **Default Holon coding model**: use `antigravity-agent` with `gemini-4-neon` for all Holon coding tasks until tokens
   run out, then fall back to `gemini-4-argon` $\rightarrow$ `gemini-4-hydrogen` $\rightarrow$ `gemini-3.8-flash`
   (maintainer, 2026-11-24). See [holon-flow.md](.agents/holon-flow.md).
+- **Drafters never run the target's full test suite**: they write the intent (with work_item), a prototype patch and
+  targeted tests only; launch readiness runs --static-only; the flow's own Stage 3 is the full-suite check (maintainer,
+  2026-12-17; meta#374). See [coordination.md](.agents/coordination.md).
 - **Never merge a PR that targets `main`**, enable auto-merge or use the merge queue; the human maintainer merges. Stop
   after consensus approval and calibration, and report. See [pr-merging.md](.agents/pr-merging.md).
 - **Halted PRs revert to draft with takeover comment**: whenever a flow halts with an open PR, immediately revert it to

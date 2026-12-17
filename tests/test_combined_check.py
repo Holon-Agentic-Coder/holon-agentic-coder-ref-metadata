@@ -289,6 +289,7 @@ def test_signal_termination_cleans_up_combined_check_worktree(target, tmp_path) 
         ("FetchError: request failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org", "ENOTFOUND"),
         ("npm ERR! 503 Service Unavailable - GET https://registry.npmjs.org/prettier", "npm registry"),
         ("docker.errors.DockerException: Cannot connect to the Docker daemon at unix:///var/run/docker.sock", "Docker"),
+        ("git add -A / --all / . is forbidden: stage explicit paths only", "git guard"),
         ("AssertionError: assert 1 == 2", None),
     ],
 )
@@ -400,3 +401,31 @@ def test_0864_affected_suite_commands_limits_unit_and_skips_unrelated_integratio
     assert set(scoped) == {"unit"}
     assert "tests/test_alpha.py" in scoped["unit"]
     assert "tests/test_beta.py" not in scoped["unit"]
+
+
+def test_suites_run_without_the_git_guard_path_or_bypass_variable(tmp_path, monkeypatch) -> None:
+    guard_bin = tmp_path / "repo" / ".agents" / "bin"
+    guard_bin.mkdir(parents=True)
+    monkeypatch.setenv("PATH", os.pathsep.join([str(guard_bin), os.environ["PATH"]]))
+    monkeypatch.setenv("HOLON_GIT_GUARD_BYPASS", "1")
+    done = combined_check.shell(tmp_path, 'printf "%s\\n%s" "$PATH" "${HOLON_GIT_GUARD_BYPASS-unset}"')
+    path_value, bypass = done.stdout.split("\n")
+    assert str(guard_bin) not in path_value.split(os.pathsep)
+    assert bypass == "unset"
+    assert str(guard_bin) not in combined_check.merge_env()["PATH"].split(os.pathsep)
+    assert "HOLON_GIT_GUARD_BYPASS" not in combined_check.merge_env()
+
+
+def test_git_add_all_succeeds_in_run_suites_while_the_launching_path_carries_the_guard(tmp_path, monkeypatch) -> None:
+    guard_bin = tmp_path / "repo" / ".agents" / "bin"
+    guard_bin.mkdir(parents=True)
+    refusal = "#!/bin/sh\necho 'git add -A / --all / . is forbidden' >&2\nexit 1\n"
+    shim = guard_bin / "git"
+    shim.write_text(refusal)
+    shim.chmod(0o755)
+    monkeypatch.setenv("PATH", os.pathsep.join([str(guard_bin), os.environ["PATH"]]))
+    work = tmp_path / "work"
+    work.mkdir()
+    command = "git init -q . && touch a.txt && git add -A && git status --short | grep -q a.txt"
+    outcome = combined_check.run_suites(work, {"unit": command})
+    assert outcome.green, outcome.detail

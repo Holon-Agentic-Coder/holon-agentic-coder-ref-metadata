@@ -268,13 +268,13 @@ def full_suite_refusal(intent: Mapping[str, object], issue: str, root: Path = HA
     if not isinstance(record, dict):
         return (
             f"Issue {issue}: {coverage_name} records no full-suite result for the intent's prototype; a pending "
-            "suite means wait. The drafter runs the target's full suite on the prototype and records "
-            f"{FULL_SUITE_SHAPE}."
+            "suite means wait. This opt-in check (HOLON_LAUNCH_FULL_SUITE=1) is off by default: drafters never run "
+            f"the target's full suite. When opted in, record {FULL_SUITE_SHAPE}."
         )
     problems = full_suite_problems(record)
     if not problems:
         return None
     return (
         f"Issue {issue}: the full-suite result in {coverage_name} is not a pass ({'; '.join(problems)}); launch only "
-        "on a passing full suite."
+        "on a passing full suite (opt-in check)."
     )
