@@ -5436,3 +5436,26 @@ Commented on existing issues: `holon-agentic-coder-ref-metadata#347`, `#369`, `#
 
 NOT_MEASURED: harness budgets, knowledge, gh timeline and held-out; context compaction loss; diff package dispersion;
 intent concerns; merge-queue wait in the window.
+
+## 2026-12-17T22:52:33Z Self-improvement audit (ecosystem audit, 12 aspects)
+
+Trigger: due (8 merges since the 2026-12-17T07:09:00Z entry). Report:
+[ecosystem-audit-report-2026-12-17T22-49-31Z.md](ecosystem-audit-report-2026-12-17T22-49-31Z.md). Last merged PRs:
+holon-agentic-coder #1511 feat(hac): reviewer transient retry (2026-12-17T22:31:57Z); holon-coherence #328
+chore(ledger): promote pending fragments (2026-12-17T00:03:07Z). Mean of 12 aspects: HAC 9.27 (+0.22), Coherence 9.53
+(+0.21), harness 8.62 (harness now named by repository). Largest movers: Aspect 12 HAC 8.0 (+2.7) and Coherence 8.6
+(+2.6), driven by the window changing from 80.2% idle to 10.3% idle (1.83/17.77 slot-hours), not by target changes;
+Aspect 11 HAC 9.2 (-0.1). Harness Aspect 3 stays 1.9 (`run_flow` CC 162).
+
+Issues filed (Project #2, Ready):
+
+- `holon-agentic-coder-ref-metadata#393` (P2): report idle slots once as a coordinator line, not in each repository's
+  Aspect 12.
+- `holon-agentic-coder-ref-metadata#394` (P2): add a fixed trailing window beside the since-last-snapshot window so
+  merge-queue, ready-to-queue and review-iteration signals stop being NOT_MEASURED.
+
+Commented on existing issues: `holon-agentic-coder-ref-metadata#369`, `#371`, `#383`, `#351`, `#350`;
+`holon-agentic-coder#895`, `#1448`.
+
+NOT_MEASURED: harness budgets, knowledge, gh timeline, held-out and ratchet; context compaction loss; diff package
+dispersion; intent concerns; merge-queue wait in the window.
