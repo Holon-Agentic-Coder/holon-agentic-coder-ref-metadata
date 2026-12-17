@@ -1,398 +1,1112 @@
 {
   "overrides": {
-    "holon-agentic-coder#890": {
-      "priority": "P0",
-      "impact": "High",
-      "sizing": "M",
-      "domain": "Aspect 2: HAC Modularity (8.6, gap 0.9)",
-      "notes": "Slices 1–10 merged (`#663`, `#667` latest); Slice 12 (`PR #670`) READY; Slices 11 (`#673`) & 13 (`#671`) active (`<3%` target; `224` wrappers)."
-    },
-    "holon-agentic-coder#825": {
-      "priority": "P1",
-      "impact": "Medium",
-      "sizing": "M",
-      "domain": "Aspect 7: Verification & Determinism (9.4)",
-      "notes": "HAC PR #644 (`5c6cb3a9`, `test_backgrounded_sleep` timeout) READY / awaiting post-merge sync onto `98aa0409`; serial review-test order dependence & docs remain."
-    },
-    "holon-agentic-coder-ref-metadata#101": {
-      "priority": "P0",
-      "impact": "High",
-      "sizing": "S",
-      "domain": "Aspect 3: Complexity (HAC 9.4, gap 0.1)",
-      "notes": "Active Slice 5a (`PR #672`, Stage 5 running); `check_no_harness_references.py` nesting 5 & `22` `PLR0913`/`PLR0915` `# noqa` escapes remain."
-    },
-    "holon-agentic-coder#893": {
-      "priority": "P1",
-      "impact": "Medium",
-      "sizing": "S",
-      "domain": "Aspect 2: Shallow-Wrapper Ratchet (8.6, gap 0.9)",
-      "notes": "New (`15-57-19Z` audit): tighten `scripts/check_shallow_wrappers.py` `310` ceiling after `#662/#665` regressed `222 -> 224`."
-    },
-    "holon-agentic-coder#831": {
-      "priority": "P0",
-      "impact": "High",
-      "sizing": "M",
-      "domain": "Aspect 12: Loop Efficiency (HAC 8.1, COH 8.7)",
-      "notes": "Audit `07-21-49Z`: bookkeeping/sync fell `42.6% -> 34.8%` (`24/69`) with `0` cancels; `Analyze (python)` (`93s–132s`) & remaining COH gate still gate Stage 5."
-    },
-    "holon-agentic-coder#887": {
-      "priority": "P0",
-      "impact": "High",
-      "sizing": "S",
-      "domain": "Aspect 10: HAC Observability (8.1, gap 1.4)",
-      "notes": "Largest HAC telemetry regression (`07-21-49Z`): `903` pending ledger fragments (`10,436` rows); blocked only on maintainer configuring `HOLON_LEDGER_BOT_TOKEN`."
-    },
-    "holon-coherence#190": {
-      "priority": "P0",
-      "impact": "High",
-      "sizing": "S",
-      "domain": "Aspect 10: COH Observability (7.8, gap 1.7)",
-      "notes": "Largest Coherence gap (`1.7`): `261` pending fragments (`2,510` rows) + `16` chronological inversions; blocked on `HOLON_LEDGER_BOT_TOKEN`."
-    },
-    "holon-agentic-coder#892": {
+    "holon-agentic-coder-ref-metadata#353": {
       "priority": "P0",
       "impact": "High",
       "sizing": "L",
-      "domain": "Aspect 2: HAC Modularity (8.4, gap 1.1)",
-      "notes": "Largest structural HAC modularity gap: `17` non-test modules `>350L` (`15` `>400L`; `turns.py` `891L`, `local_llm`, `review_ensemble` first); needs budget auth or re-scope."
+      "domain": "Harness",
+      "notes": "Epic (unmet-acceptance): holon CLI sole flow entry point; 2 of 9 boxes ticked; keep the interim wrapper until it closes."
+    },
+    "holon-agentic-coder-ref-metadata#337": {
+      "priority": "P0",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Harness",
+      "notes": "Epic (unmet-acceptance): .beans/ gone from main; runtime --issue cutover and slot/merge scripts still pending (comment posted)."
+    },
+    "holon-agentic-coder#853": {
+      "priority": "P0",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "CI / Stage 4",
+      "notes": "Unmet-acceptance: review_local drops TestMeasurement.output_excerpt and pre-empts pending GitHub CI with slow host runs."
+    },
+    "holon-agentic-coder#901": {
+      "priority": "P0",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Ledger promotion",
+      "notes": "Intent rows re-recorded when they differ only by created_at; blocks lossless promotion (3 of 4 boxes ticked)."
+    },
+    "holon-agentic-coder#880": {
+      "priority": "P0",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Invariants",
+      "notes": "Umbrella: every invariant gets an explicit automatic check; registry gaps tracked in meta#93."
     },
     "holon-agentic-coder#873": {
       "priority": "P0",
       "impact": "High",
       "sizing": "L",
-      "domain": "Aspect 1: HAC Architecture (8.9, gap 0.6)",
-      "notes": "PR #642 (`de54ca82`, Slice 9) replaced `ExecutionRun` 5-mixin inheritance with composition; sole remaining `15`-module `flow <-> entrypoint` SCC (`flow` hub `fan_in=160`) & pure `FlowContext` remain."
+      "domain": "Architecture",
+      "notes": "Break flow/entrypoint and ledger/knowledge import cycles; decompose ExecutionRun, planner and turns."
     },
-    "holon-agentic-coder#837": {
+    "holon-agentic-coder-ref-metadata#357": {
       "priority": "P0",
       "impact": "High",
       "sizing": "M",
-      "domain": "Aspect 10: Observability & Audit Logs (8.1 / 7.8)",
-      "notes": "PR #651 (`98aa0409`) landed per-reviewer `elapsed_seconds` logging & serialization; Stage 3 LLM/pytest split, git push, & target PR merge step timings remain."
+      "domain": "Harness tests",
+      "notes": "Harness suite red and hangs on main (24 pre-existing failures, load-dependent hang in flow-lifecycle tests)."
     },
-    "holon-coherence#192": {
+    "holon-agentic-coder-ref-metadata#107": {
+      "priority": "P0",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Security: scrub",
+      "notes": "scrub_payload leaves an api_key inside a JSON-encoded string value (coherence)."
+    },
+    "holon-agentic-coder-ref-metadata#106": {
+      "priority": "P0",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Security: scrub",
+      "notes": "scrub_string leaves an opaque bearer token in an Authorization header line (coherence)."
+    },
+    "holon-agentic-coder-ref-metadata#92": {
+      "priority": "P0",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Invariants: git safety",
+      "notes": "Git safety rules enforced by tooling, not only by briefs."
+    },
+    "holon-agentic-coder-ref-metadata#90": {
+      "priority": "P0",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: planner",
+      "notes": "Planner touch set adds files outside intent scope and blocks admission on a sibling flow."
+    },
+    "holon-agentic-coder#1477": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Flow: PR closing refs",
+      "notes": "Unmet-acceptance: write Supersedes in replacement PR bodies and post Superseded-by on the old PR (2 of 3 boxes ticked)."
+    },
+    "holon-agentic-coder#1430": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Flow: resume",
+      "notes": "Unmet-acceptance: git-guard blocks execute-stage partial-work commit (git add --all) on resume (2 of 3 boxes ticked)."
+    },
+    "holon-agentic-coder#1463": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: Stage 3 result",
+      "notes": "Unmet-acceptance: deliberate discard halt reported as generic no-changes and resumed unchanged."
+    },
+    "holon-agentic-coder#895": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "CI: test measurement",
+      "notes": "Unmet-acceptance: Stage 3 test measurement times out at 900 s on flows based on bc9eec7d or later (3 of 5 ticked)."
+    },
+    "holon-agentic-coder#832": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "CI: timing gate",
+      "notes": "Unmet-acceptance: PR #1490 (advisory ceiling) merged; test-stress.yml still has --ceiling (remaining scope commented)."
+    },
+    "holon-agentic-coder#1406": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Flow: In-review gate",
+      "notes": "Decision: gate In-review on 100% verified acceptance so reviewed and merged cards are complete."
+    },
+    "holon-agentic-coder#1493": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Flow: admission",
+      "notes": "Resume silently reuses a stored --allow-overlap override from the checkpoint (sibling of hac#842)."
+    },
+    "holon-agentic-coder#1462": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Flow: git guard",
+      "notes": "Git guard applied only on the role agent PATH, never on host-side git or test subprocesses."
+    },
+    "holon-agentic-coder#1454": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: admission",
+      "notes": "Refuse an overlapping launch before Stage 1 instead of at Stage 3."
+    },
+    "holon-agentic-coder#1450": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: PR verification",
+      "notes": "Verify the PR at flow end (exists, CI green, MERGEABLE/CLEAN, calibration) and handle halts on open PRs."
+    },
+    "holon-agentic-coder#1448": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Flow: runner policy",
+      "notes": "Refuse a non-default runner without maintainer authorisation."
+    },
+    "holon-agentic-coder#1446": {
       "priority": "P1",
       "impact": "Medium",
       "sizing": "M",
-      "domain": "Aspect 2: COH Modularity (9.3, gap 0.2)",
-      "notes": "COH holds `5` stale module-budget overrides (`9` shrinkable); needs maintainer budget authorization before flow launch."
+      "domain": "Observability",
+      "notes": "Engine writes a persistent per-flow log and per-attempt run rows itself."
+    },
+    "holon-agentic-coder#1444": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: runner fallback",
+      "notes": "Step down the runner model fallback ladder on limits or stalls."
+    },
+    "holon-agentic-coder#1441": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Flow: slot lease",
+      "notes": "Claim a cross-session slot lease on every launch (concurrency cap, exclusive-create registry)."
+    },
+    "holon-agentic-coder#1439": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Clean code: exceptions",
+      "notes": "40 of 136 broad except Exception handlers neither re-raise nor log; each needs a visible failure path."
+    },
+    "holon-agentic-coder#1145": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Loop efficiency",
+      "notes": "Improve flow LLM efficiency across Stages 2-5 and orchestration."
+    },
+    "holon-agentic-coder#904": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Review: ensemble",
+      "notes": "Retry a single failed reviewer on transient provider or tool errors before halting Stage 4."
+    },
+    "holon-agentic-coder#900": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Calibration: EV",
+      "notes": "Calibration scores EV per PR on a capped scale, so splitting one improvement inflates EV per slot-hour."
+    },
+    "holon-agentic-coder#899": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "EV objective",
+      "notes": "Investigate maximising EV per slot-hour; 4 of 6 boxes ticked."
+    },
+    "holon-agentic-coder#893": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Modularity: wrappers",
+      "notes": "Tighten check_shallow_wrappers ceiling (310); new wrappers regressed 222 to 224."
+    },
+    "holon-agentic-coder#892": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Modularity: module size",
+      "notes": "Split 17 non-test modules over 350 lines (local_llm 858, review_ensemble 828, turns 805 first)."
+    },
+    "holon-agentic-coder#891": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Calibration: plan EV",
+      "notes": "Plan EV error median 13.4 vs coherence 0.56; calibrate the planner EV estimate."
+    },
+    "holon-agentic-coder#882": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Module budgets",
+      "notes": "Reject missing paths in check_module_budgets; calibration.py and flow/__init__.py overrides still present on main."
+    },
+    "holon-agentic-coder#881": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "L",
+      "domain": "Architecture: calibration",
+      "notes": "Consolidate 12 flat calibration_*.py siblings into calibration/; break calibration_self_check cycle."
+    },
+    "holon-agentic-coder#879": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: review stage",
+      "notes": "Review stage drops uncommitted edits left in the flow worktree."
     },
     "holon-agentic-coder#876": {
       "priority": "P1",
       "impact": "Medium",
       "sizing": "M",
-      "domain": "Aspect 2: HAC Modularity (8.4, gap 1.1)",
-      "notes": "Retire HAC's legacy re-export shims, `6` stale budget overrides (`10` shrinkable), and `conftest` allowlist."
+      "domain": "Clean code: shims",
+      "notes": "Retire legacy re-export shims, stale budget overrides, conftest allowlist; allow # WHY comments."
     },
-    "holon-agentic-coder#816": {
-      "priority": "P1",
-      "impact": "Medium",
-      "sizing": "L",
-      "domain": "Aspect 4 / 6: Clean Code & Seams (8.9 / 8.9)",
-      "notes": "Audit HAC's `75` direct `os.getenv` reads and CLI flag overlap into unified `env_registry` resolution."
-    },
-    "holon-agentic-coder#820": {
+    "holon-agentic-coder#875": {
       "priority": "P1",
       "impact": "Medium",
       "sizing": "M",
-      "domain": "Aspect 6: HAC Extensibility (8.9, gap 0.6)",
-      "notes": "Replace hardcoded runner model tables with dynamic per-harness model discovery."
+      "domain": "Observability: logging",
+      "notes": "Unify structured logging, bound checkpoint context.logs, remove FlowCheckpoint dual-writes."
     },
-    "holon-agentic-coder-ref-metadata#102": {
+    "holon-agentic-coder#874": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Security: Docker",
+      "notes": "Docker resource limits, read-only intent mount, 0o600 secret permissions, Dockerfile pinning."
+    },
+    "holon-agentic-coder#872": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: conflict rerun",
+      "notes": "Rerun after a post-approval conflict restarts a full review and keeps running after the PR merges."
+    },
+    "holon-agentic-coder#870": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: admission",
+      "notes": "Stage 3 admission blocks on shared file paths, not a real merge conflict; one open PR parks several flows."
+    },
+    "holon-agentic-coder#868": {
       "priority": "P1",
       "impact": "Medium",
       "sizing": "S",
-      "domain": "Aspect 10: Observability & Tokens (8.1, gap 1.4)",
-      "notes": "PR #621 merged token capture (`tokens_median` now `132,132.0` on `4.8%` HAC / `88,117.0` on `9.1%` COH); keep open for Claude spend-limit AC2 verification."
+      "domain": "Flow: Stage 5",
+      "notes": "Restore of the starting branch fails on pending ledger rows and withdraws a fresh approval."
     },
-    "holon-agentic-coder#891": {
+    "holon-agentic-coder#867": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Calibration: perf CI",
+      "notes": "Verify a performance flow CI saving on main after it merges and record it."
+    },
+    "holon-agentic-coder#862": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Review: fingerprint",
+      "notes": "Fresh iteration-4 approval withdrawn at the merged-head gate on a stale fingerprint."
+    },
+    "holon-agentic-coder#861": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "CI: budget gate",
+      "notes": "Approved PR shows CLEAN but breaks main hygiene after a budget-tightening merge."
+    },
+    "holon-agentic-coder#860": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: scope",
+      "notes": "Flow edited a file outside its intent scope and review passed it."
+    },
+    "holon-agentic-coder#856": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Review: decomposition",
+      "notes": "Parent PR of a decomposed plan is re-reviewed in full after every child was approved."
+    },
+    "holon-agentic-coder#854": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Architecture: IDs",
+      "notes": "Epoch-second stage and plan IDs collide across concurrent flows."
+    },
+    "holon-agentic-coder#851": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: end-of-flow sync",
+      "notes": "Stale calibrate=SUCCESS causes a nested Stage 5 rerun and bogus consensus withdrawal."
+    },
+    "holon-agentic-coder#850": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "CI: workspace survival",
+      "notes": "Run Workspace survival via one shared child unit pass or separate CI jobs."
+    },
+    "holon-agentic-coder#848": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: checkpoint",
+      "notes": "Checkpoint stuck at completed during Stage 4/5 re-entry."
+    },
+    "holon-agentic-coder#847": {
       "priority": "P1",
       "impact": "Medium",
       "sizing": "S",
-      "domain": "Aspect 11: Self-Improvement Calibration (HAC 9.4)",
-      "notes": "Calibration anchor merged; keep open for AC2 observation until HAC `ev_error_median` (`12.825` in `07-21-49Z`) drops `< 5`."
+      "domain": "Flow: Stage 5 CI",
+      "notes": "final_head_ci reports unknown on bookkeeping-gated or transient-probe heads."
     },
-    "holon-coherence#194": {
+    "holon-agentic-coder#846": {
       "priority": "P1",
       "impact": "High",
       "sizing": "M",
-      "domain": "Aspect 12: Stage 4 Loop Efficiency (7.4)",
-      "notes": "Merge moved PR base into branch before Stage 4 resolver runs so GitHub merge-ref CI failures reproduce locally."
+      "domain": "Flow: resolver scope",
+      "notes": "Resolver edits out-of-scope files and reacts to timing-gate CI failures."
     },
-    "holon-agentic-coder#886": {
-      "priority": "P1",
-      "impact": "High",
-      "sizing": "L",
-      "domain": "Aspect 11 / 12: Flow Self-Recovery (`finish-more`)",
-      "notes": "Tracks invariant `finish-more-than-you-start`: make `holon flow` self-recover and auto-resume broken stages without halting."
-    },
-    "holon-agentic-coder#818": {
-      "priority": "P1",
-      "impact": "High",
-      "sizing": "L",
-      "domain": "Aspect 12: Stage 4 Streaming Resolvers (7.4)",
-      "notes": "Launch per-issue resolvers as pipeline/review failures stream in instead of waiting for full-suite completion."
-    },
-    "holon-agentic-coder#832": {
+    "holon-agentic-coder#844": {
       "priority": "P1",
       "impact": "Medium",
       "sizing": "S",
-      "domain": "Aspect 12: CI Timing Gate Flake (7.4)",
-      "notes": "Stop 600s `macos-latest` timing ceiling failing PRs on runner variance alongside `holon-agentic-coder#831` and `holon-agentic-coder#833`."
-    },
-    "holon-agentic-coder#833": {
-      "priority": "P1",
-      "impact": "Medium",
-      "sizing": "M",
-      "domain": "Aspect 12: Test Suite Pipeline Time (7.4)",
-      "notes": "Prune slow redundant unit tests inflating Stage 4/5 CI wait times (`docs/ecosystem-audit-report` loop bottleneck)."
-    },
-    "holon-agentic-coder#830": {
-      "priority": "P1",
-      "impact": "Medium",
-      "sizing": "M",
-      "domain": "Aspect 12: Slowest CI Jobs (7.4)",
-      "notes": "Shorten the slowest CI workflow jobs setting Stage 4/5 wait latency across every flow."
-    },
-    "holon-agentic-coder#834": {
-      "priority": "P1",
-      "impact": "Medium",
-      "sizing": "M",
-      "domain": "Aspect 12: Pre-Push Local Gate (7.4)",
-      "notes": "Run CI hygiene/lint checks locally before every push so formatting/hygiene misses stop costing full CI pipelines."
-    },
-    "holon-agentic-coder#835": {
-      "priority": "P1",
-      "impact": "High",
-      "sizing": "M",
-      "domain": "Aspect 12: No-Op Review Skip (7.4)",
-      "notes": "Skip redundant ensemble re-reviews after resolver rejects findings or makes zero code edits."
-    },
-    "holon-agentic-coder#836": {
-      "priority": "P1",
-      "impact": "High",
-      "sizing": "M",
-      "domain": "Aspect 12: Conflict Magnet Removal (7.4)",
-      "notes": "Remove generated README/env doc conflict magnets that serialize unrelated concurrent flows."
+      "domain": "Flow: diff",
+      "notes": "Use the PR-own 3-dot diff instead of 2-dot in ci_final_head and touch-set inspection."
     },
     "holon-agentic-coder#839": {
       "priority": "P1",
       "impact": "High",
-      "sizing": "L",
-      "domain": "Aspect 11 / 12: Mid-Turn Scope Guard (9.2 / 7.4)",
-      "notes": "Catch out-of-touch-set edits during the executor turn instead of wasting Stage 3 after completion."
+      "sizing": "M",
+      "domain": "Flow: touch set",
+      "notes": "Edit outside the plan touch set is caught after the executor turn, not during it."
     },
-    "holon-agentic-coder#840": {
+    "holon-agentic-coder#837": {
       "priority": "P1",
       "impact": "Medium",
       "sizing": "M",
-      "domain": "Aspect 12: Re-Plan Preservation (7.4)",
-      "notes": "Preserve passing execution commits on touch-set expansion and decompose re-plan failures cleanly."
+      "domain": "Observability: timing",
+      "notes": "Every flow step timed and logged, including the steps the audit could not measure."
     },
-    "holon-agentic-coder-ref-metadata#96": {
+    "holon-agentic-coder#884": {
       "priority": "P1",
       "impact": "High",
       "sizing": "M",
-      "domain": "Aspect 11: Flow-Generated Intents (9.2)",
-      "notes": "Eliminates manual intent-drafting churn (`CF-holon-agentic-coder#980`/`CF-holon-agentic-coder#981` class) by deriving intents from issues inside the flow."
+      "domain": "Flow: Stage 4",
+      "notes": "touch_set_violation strands unpushed commits and lacks bounded re-plan recovery."
+    },
+    "holon-agentic-coder#883": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Observability: review log",
+      "notes": "Review loop prints zero churn and hides Reviewer 2/3 verdicts; target-merge churn not wired on main."
+    },
+    "holon-agentic-coder#830": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "CI: pipeline length",
+      "notes": "Shorten the CI pipeline: the slowest jobs set every wait in the flow."
+    },
+    "holon-agentic-coder#828": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: overlap wait",
+      "notes": "Stage 3 works during an overlap wait instead of idling until the blocking PR merges."
+    },
+    "holon-agentic-coder#827": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Flow: waiting",
+      "notes": "No unnecessary waiting anywhere in the holon flow (recommendations)."
+    },
+    "holon-agentic-coder#826": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Flow: ledger conflicts",
+      "notes": "Stage 3 stops after overlap wait when merging main conflicts only in the ledgers."
+    },
+    "holon-agentic-coder#825": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Verification: serial tests",
+      "notes": "Review tests fail in one serial run; test_backgrounded_sleep hangs with redirected output."
+    },
+    "holon-agentic-coder#814": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Provenance",
+      "notes": "Use the /_ leaf only when referencing a git branch, never on intent, plan or execution ids."
+    },
+    "holon-agentic-coder-ref-metadata#374": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Drafter gate",
+      "notes": "Drop the prototype full-suite run from the drafter launch gate; replace with static scope checks."
+    },
+    "holon-agentic-coder-ref-metadata#371": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Verification: audit",
+      "notes": "Held-out pass@1 identical in 12 consecutive audits; verify the benchmark re-runs per commit."
+    },
+    "holon-agentic-coder-ref-metadata#370": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Audit measurement",
+      "notes": "Gate every Aspect 11/12 signal on measurement coverage; no full or zero scores from thin data."
+    },
+    "holon-agentic-coder-ref-metadata#350": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Harness: complexity",
+      "notes": "Decompose run_flow (CC 162, nesting 7) in run_holon_flow.py to functions of CC 15 or less."
+    },
+    "holon-agentic-coder-ref-metadata#113": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Harness: intent-creator",
+      "notes": "Antigravity session mounts fail on macOS Docker Desktop (tmpfs under ro bind)."
+    },
+    "holon-agentic-coder-ref-metadata#111": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Harness: module size",
+      "notes": "15 harness source files over 350 lines and 4 over 900; take them to 0 by split or port to HAC."
+    },
+    "holon-agentic-coder-ref-metadata#108": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Security: scrub",
+      "notes": "scrub_string leaves a private_key query value that scrub_payload redacts (coherence)."
+    },
+    "holon-agentic-coder-ref-metadata#105": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Security: scrub",
+      "notes": "scrub_string leaves a JSON-quoted aws_secret_access_key value (coherence)."
+    },
+    "holon-agentic-coder-ref-metadata#104": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Tests: order",
+      "notes": "Test module import order makes two test_loop.py tests fail in a serial run."
+    },
+    "holon-agentic-coder-ref-metadata#102": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Observability: tokens",
+      "notes": "Claude runner token usage never reaches the ledgers; tokens per verified merge stays NOT_MEASURED."
+    },
+    "holon-agentic-coder-ref-metadata#100": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Flow: planner context",
+      "notes": "Planner and executor are not told which failures are pre-existing main-red and out of scope."
+    },
+    "holon-agentic-coder-ref-metadata#99": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "S",
+      "domain": "Review: consensus",
+      "notes": "Consensus degrades to COMMENTED when the bot account is the PR author (422)."
+    },
+    "holon-agentic-coder-ref-metadata#98": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Flow: merge of main",
+      "notes": "Merge of main lands on approved PR heads seconds before the human merge."
     },
     "holon-agentic-coder-ref-metadata#97": {
       "priority": "P1",
       "impact": "Medium",
       "sizing": "M",
-      "domain": "Aspect 11: Intent Assumptions & Risks",
-      "notes": "Tighten schema assumption/risk validation in flow-generated intents (`holon-agentic-coder-ref-metadata#96`)."
+      "domain": "Intent: assumptions",
+      "notes": "Close gaps in the assumption and risk design of intent generation."
     },
-    "holon-agentic-coder#880": {
+    "holon-agentic-coder-ref-metadata#96": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Intent generation",
+      "notes": "Generate flow intents from issues inside the flow; agents never hand-write intents (24 boxes open)."
+    },
+    "holon-agentic-coder-ref-metadata#86": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Flow: overlap polling",
+      "notes": "Overlap polling relaunches holon flow every minute, logs a false clear, bloats checkpoint logs."
+    },
+    "holon-agentic-coder-ref-metadata#85": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Ledger: fragments",
+      "notes": "Integration refuses an append-only executions.jsonl merge as not a pure ledger append."
+    },
+    "holon-agentic-coder-ref-metadata#376": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Board sync",
+      "notes": "Codify Project #2 workflows as a drift check; sync Blocked to Ready and reopen to Ready."
+    },
+    "holon-coherence#194": {
       "priority": "P1",
       "impact": "High",
       "sizing": "M",
-      "domain": "Aspect 11: Harness Invariant Umbrella",
-      "notes": "Umbrella: back every `.agents/invariants.yml` hard rule with an automated CI/hook check."
+      "domain": "Stage 4: base merge",
+      "notes": "Review loop never merges a moved base into the PR branch; merge-ref failures are unreproducible."
     },
-    "holon-agentic-coder-ref-metadata#92": {
+    "holon-coherence#192": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Module budgets",
+      "notes": "Reject missing or stale module_budgets overrides; prune dashboard and aggregation."
+    },
+    "holon-coherence#189": {
       "priority": "P1",
       "impact": "High",
       "sizing": "M",
-      "domain": "Aspect 11: Tool-Enforced Git Safety",
-      "notes": "Completes `git-safety` invariant checks beyond prompt preambles (`git_guard.py` / hooks)."
+      "domain": "Review churn",
+      "notes": "Full ensemble re-runs 9 times on a CI failure the resolver reported unfixable in code."
     },
-    "holon-agentic-coder-ref-metadata#93": {
+    "holon-coherence#188": {
       "priority": "P1",
       "impact": "High",
-      "sizing": "M",
-      "domain": "Aspect 11: Registry Check Gaps",
-      "notes": "Close remaining `missing` / `partial` rows in `.agents/invariants.yml` (`sole-change-path`, `flow-concurrency`, `self-improvement-audit`, etc.)."
+      "sizing": "S",
+      "domain": "Flow: token reduction",
+      "notes": "Resuming with bare holon flow leaves token reduction on; reviewers fail with cache_control.ttl 400."
     },
-    "holon-agentic-coder#826": {
-      "priority": "P2",
+    "holon-agentic-coder#887": {
+      "priority": "P1",
       "impact": "Medium",
       "sizing": "M",
-      "domain": "Aspect 12: Ledger Sync Conflicts",
-      "notes": "Settle ledger-only merge conflicts mechanically after overlap waits."
+      "domain": "Ledger: pending drain",
+      "notes": "Partly solved: 10 pending fragments on main (was 459); drain them and keep pending at 0 (comment posted)."
     },
-    "holon-agentic-coder#828": {
+    "holon-agentic-coder#1498": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Flow: intent",
+      "notes": "holon flow --issue infers the intent from the issue, with no hand-written intent file (sibling of meta#96)."
+    },
+    "holon-agentic-coder#1496": {
+      "priority": "P1",
+      "impact": "High",
+      "sizing": "M",
+      "domain": "Ledger promotion",
+      "notes": "Promotion must insert late older rows by created_at, not append (card had no Status; set Ready in this pass)."
+    },
+    "holon-agentic-coder#1487": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "CI: bimodal jobs",
+      "notes": "Investigate bimodal and cancelled macOS CI jobs (feeds hac#832)."
+    },
+    "holon-agentic-coder#1401": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "L",
+      "domain": "Knowledge: RAG spike",
+      "notes": "Spike fast knowledge/standards RAG for Stage 3 conformance checks (label P0; kept behind flow reliability)."
+    },
+    "holon-agentic-coder#1398": {
+      "priority": "P1",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Verification: mutation",
+      "notes": "Spike: evaluate Python mutation testing tools and select the best fit."
+    },
+    "holon-agentic-coder#1456": {
       "priority": "P2",
       "impact": "Medium",
       "sizing": "L",
-      "domain": "Aspect 12: Overlap Pre-Execution",
-      "notes": "Execute Stage 3 work while waiting on an overlapping PR instead of idling."
+      "domain": "Flow: supervised runs",
+      "notes": "Detached supervised runs with list, attach and stop."
     },
-    "holon-coherence#188": {
+    "holon-agentic-coder#1443": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Flow: pre-launch checks",
+      "notes": "Verify acceptance coverage and a passing full-suite run before launch."
+    },
+    "holon-agentic-coder#1440": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Architecture: capabilities",
+      "notes": "Replace agent_id string switches with agent_capabilities registry flags."
+    },
+    "holon-agentic-coder#1438": {
+      "priority": "P2",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Hygiene",
+      "notes": "Replace the retired BEAN-N blocker token with GitHub issue refs in the test-failure loop."
+    },
+    "holon-agentic-coder#1399": {
       "priority": "P2",
       "impact": "Medium",
       "sizing": "S",
-      "domain": "Aspect 8 / 12: Token-Reduction Resume Guard",
-      "notes": "Prevent bare `holon flow` resume leaving incompatible token-reduction `cache_control.ttl` active."
+      "domain": "Verification: coverage",
+      "notes": "Spike coverage tools alongside mutation testing (hac#1398)."
+    },
+    "holon-agentic-coder#906": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Architecture: import cycles",
+      "notes": "Include __init__.py re-exports and ancestor edges in test_import_cycle.py."
+    },
+    "holon-agentic-coder#903": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Clean code: env",
+      "notes": "Scoped env instead of process-global os.environ writes; remove _support_legacy_repo_dir (10 code hits)."
+    },
+    "holon-agentic-coder#898": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Performance: full suite",
+      "notes": "Host-wide limit of two concurrent full-suite pytest runs across drafters and Stage 3 (CF-0185)."
+    },
+    "holon-agentic-coder#896": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Stage 3: resume",
+      "notes": "Resume fails when the partial execution branch exists only locally."
+    },
+    "holon-agentic-coder#890": {
+      "priority": "P2",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Modularity: wrappers",
+      "notes": "Inline or justify the 260 shallow wrapper functions (6.5%)."
+    },
+    "holon-agentic-coder#889": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Knowledge base",
+      "notes": "Failure-mode add/add conflicts need a hand pass; resolve_known.py skips kb/failure_modes."
+    },
+    "holon-agentic-coder#888": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Flow: role images",
+      "notes": "Role images record source commit; a merged engine fix missing from the running image is reported at launch."
+    },
+    "holon-agentic-coder#886": {
+      "priority": "P2",
+      "impact": "High",
+      "sizing": "L",
+      "domain": "Reliability",
+      "notes": "Holon flow self-recovers and auto-resumes broken stages instead of halting."
+    },
+    "holon-agentic-coder#878": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Knowledge base",
+      "notes": "Reshape the harness failure ledger into the target repositories' ledger and knowledge base."
+    },
+    "holon-agentic-coder#877": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Tests: conftest",
+      "notes": "Split conftest.py so each test module owns its setup."
+    },
+    "holon-agentic-coder#866": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "CI: decomposition",
+      "notes": "Child PRs of a decomposed plan run CI against the plan branch's stale copy of main."
+    },
+    "holon-agentic-coder#858": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Module budgets",
+      "notes": "Step the default from 400 down by 50 per PR to 250, decomposing at each step."
+    },
+    "holon-agentic-coder#857": {
+      "priority": "P2",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Module budgets",
+      "notes": "module_budget_change intent field does not clear the CI hygiene budget gate."
+    },
+    "holon-agentic-coder#855": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Planner",
+      "notes": "Stage 2 collapses file-scoped intents into directory touch sets that broaden Stage 3 overlap."
+    },
+    "holon-agentic-coder#845": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Resolver",
+      "notes": "Turn aborted with code -6 leaves unsalvaged edits; the error blames a harmless warning."
+    },
+    "holon-agentic-coder#843": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Models: review time",
+      "notes": "Review iterations on claude-fable-5-2 take three times as long as on claude-opus-5-5."
+    },
+    "holon-agentic-coder#842": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Admission: override",
+      "notes": "--allow-overlap override is sticky in the checkpoint and inherited by later sub-intents."
+    },
+    "holon-agentic-coder#840": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Touch-set expansion",
+      "notes": "Preserve passing executions on touch-set expansion; decompose re-plan failures."
     },
     "holon-agentic-coder#838": {
       "priority": "P2",
       "impact": "Medium",
-      "sizing": "L",
-      "domain": "Aspect 4 / 11: Reviewer Finding Feedforward",
-      "notes": "Feed recurring Stage 4 reviewer findings back into planner and executor prompts."
+      "sizing": "M",
+      "domain": "Coding standards",
+      "notes": "Give planner and executor the coding rules reviewers keep finding, up front."
     },
-    "holon-agentic-coder-ref-metadata#100": {
+    "holon-agentic-coder#836": {
       "priority": "P2",
       "impact": "Medium",
       "sizing": "M",
-      "domain": "Aspect 11 / 12: Pre-Existing Failure Triage",
-      "notes": "Inform planner and executor which failures are pre-existing on `main` and out of scope."
+      "domain": "Conflict magnets",
+      "notes": "Remove generated README and env docs and the module budget file that serialises flows."
     },
-    "holon-agentic-coder#814": {
+    "holon-agentic-coder#835": {
       "priority": "P2",
       "impact": "Medium",
       "sizing": "M",
-      "domain": "Aspect 10: Canonical Ledger Branch Leaf",
-      "notes": "Keep `/_` strictly on branch refs and never inside ledger IDs."
+      "domain": "Review loop",
+      "notes": "A rejected finding or a no-change resolver pass should not start another full review."
+    },
+    "holon-agentic-coder#834": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "CI: local hygiene",
+      "notes": "Every push passes CI hygiene and lint checks locally before it leaves the machine."
+    },
+    "holon-agentic-coder#833": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "CI: unit tests",
+      "notes": "Clean up unnecessary unit tests; the suite has outgrown the pipeline (15 boxes open)."
+    },
+    "holon-agentic-coder#831": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "CI: bookkeeping",
+      "notes": "No full CI run for commits that only touch bookkeeping files."
     },
     "holon-agentic-coder#822": {
       "priority": "P2",
       "impact": "Medium",
       "sizing": "S",
-      "domain": "Aspect 2: Strict 200-Line Module Ceiling",
-      "notes": "Draft policy decision on stepping module budget ceiling toward 200L without overrides."
+      "domain": "Module budgets",
+      "notes": "Revisit the strict 200-line default with no overrides."
     },
-    "holon-agentic-coder#827": {
+    "holon-agentic-coder#820": {
       "priority": "P2",
       "impact": "Medium",
       "sizing": "M",
-      "domain": "Aspect 12: Wait-Elimination Epic",
-      "notes": "Tracking umbrella for `holon-agentic-coder#828`, `holon-agentic-coder#830`, `holon-agentic-coder#831` pipeline wait elimination."
+      "domain": "Models: discovery",
+      "notes": "Discover runner models dynamically instead of the hardcoded model table."
+    },
+    "holon-agentic-coder#816": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Config: CLI env",
+      "notes": "Audit holon CLI flag and HOLON_* env overlap: one resolution helper, logged source."
+    },
+    "holon-coherence#191": {
+      "priority": "P2",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Git hygiene",
+      "notes": "Squash merges add Co-authored-by agent trailers; Coherence lacks hook setup."
+    },
+    "holon-agentic-coder-ref-metadata#369": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Audit: slot time",
+      "notes": "Measure idle and over-cap slot time against the cap in force per interval."
+    },
+    "holon-agentic-coder-ref-metadata#351": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Audit: NOT_MEASURED",
+      "notes": "Close harness column NOT_MEASURED gaps (module budgets, knowledge ledgers, gh PR timeline, wrapper ratchet)."
+    },
+    "holon-agentic-coder-ref-metadata#347": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "slot_keeper",
+      "notes": "Source work from Project #2 Ready with Host and Lease Until claiming."
+    },
+    "holon-agentic-coder-ref-metadata#112": {
+      "priority": "P2",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Flow: lock files",
+      "notes": "Flow runs leave holon-flow-run lock files behind in target git dirs."
+    },
+    "holon-agentic-coder-ref-metadata#109": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Security: scrub headers",
+      "notes": "scrub_sensitive_data leaves headers given as name and value pairs (coherence)."
+    },
+    "holon-agentic-coder-ref-metadata#103": {
+      "priority": "P2",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Audit: held-out floor",
+      "notes": "Held-out open-task floor file cites a closed bean; floor not confirmed by the maintainer."
+    },
+    "holon-agentic-coder-ref-metadata#101": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Complexity",
+      "notes": "Decompose the four CC 19 functions and retire the 25 complexity noqa escapes."
+    },
+    "holon-agentic-coder-ref-metadata#95": {
+      "priority": "P2",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Invariants: self-explaining",
+      "notes": "Sweep open PR heads when the self-explaining gate lands; measure by AST, not text."
+    },
+    "holon-agentic-coder-ref-metadata#93": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Invariants",
+      "notes": "Process invariants still without an automatic check (registry gaps)."
+    },
+    "holon-agentic-coder-ref-metadata#89": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "M",
+      "domain": "Calibration",
+      "notes": "Calibration report records per-flow CI runs, review iterations and churn."
+    },
+    "holon-agentic-coder-ref-metadata#88": {
+      "priority": "P2",
+      "impact": "Low",
+      "sizing": "M",
+      "domain": "Runners",
+      "notes": "Measure runner and model wall time on comparable flows to choose the default."
+    },
+    "holon-agentic-coder-ref-metadata#87": {
+      "priority": "P2",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Performance",
+      "notes": "Estimate a performance change's saving from history before launching its flow."
+    },
+    "holon-agentic-coder-ref-metadata#84": {
+      "priority": "P2",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Flow: push",
+      "notes": "Push of a parent branch rejected after a child PR merges (stale local parent; no fetch before push)."
     },
     "holon-agentic-coder-ref-metadata#81": {
       "priority": "P2",
       "impact": "Medium",
-      "sizing": "M",
-      "domain": "Aspect 8 / 12: Live-Flow-Safe Rebuilds",
-      "notes": "Keep post-merge image rebuilds isolated from running or starting flow containers."
+      "sizing": "S",
+      "domain": "Docker: post-merge",
+      "notes": "A post-merge image rebuild must not disturb running or starting flows."
     }
   },
   "out_of_audit_scope": {
     "holon-agentic-coder-ref-metadata#77": {
       "priority": "P3",
-      "impact": "Low",
-      "sizing": "M",
-      "domain": "Out of Audit Scope (Local LLM)",
-      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): host vMLX prefill/decode tuning."
+      "impact": "Medium",
+      "sizing": "L",
+      "domain": "Local LLM",
+      "notes": "Tune vmlx prefill and decode levers for both Qwen3.8 models, crash-safe."
     },
     "holon-agentic-coder-ref-metadata#78": {
       "priority": "P3",
-      "impact": "Low",
+      "impact": "Medium",
       "sizing": "L",
-      "domain": "Out of Audit Scope (Local LLM)",
-      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): local Qwen3.8 vs Flash-Next benchmark."
-    },
-    "holon-coherence#187": {
-      "priority": "P3",
-      "impact": "Low",
-      "sizing": "S",
-      "domain": "Out of Audit Scope (Issues Migration)",
-      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): Coherence GitHub Issues labels/import."
+      "domain": "Local LLM",
+      "notes": "Extensive real-workload benchmark: Qwen3.8 JANG_4D vs Flash-Next JANG_4M for agentic coding."
     },
     "holon-agentic-coder-ref-metadata#80": {
       "priority": "P3",
       "impact": "Low",
       "sizing": "M",
-      "domain": "Out of Audit Scope (Issues Migration)",
-      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): harness skill port & retirement."
-    },
-    "holon-agentic-coder#821": {
-      "priority": "P3",
-      "impact": "Low",
-      "sizing": "M",
-      "domain": "Out of Audit Scope (Issues Migration)",
-      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): GitHub Projects v2 kanban board."
+      "domain": "Harness: migration",
+      "notes": "Port harness skills and guidance to GitHub Issues; remaining importer and archive items."
     },
     "holon-agentic-coder-ref-metadata#82": {
       "priority": "P3",
       "impact": "Low",
       "sizing": "M",
-      "domain": "Out of Audit Scope (dev-env)",
-      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): dev-env dotfiles/Ansible improvements."
+      "domain": "dev-env",
+      "notes": "dev-env improvements and cross-platform fixes."
     },
     "holon-agentic-coder-ref-metadata#83": {
       "priority": "P3",
       "impact": "Low",
-      "sizing": "M",
-      "domain": "Out of Audit Scope (dev-env)",
-      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): dev-env CI bookkeeping gate."
-    },
-    "holon-agentic-coder#823": {
-      "priority": "P3",
-      "impact": "Low",
-      "sizing": "M",
-      "domain": "Out of Audit Scope (Experimental Flag)",
-      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): experimental Claude Code mode flag."
-    },
-    "holon-agentic-coder#824": {
-      "priority": "P3",
-      "impact": "Low",
-      "sizing": "M",
-      "domain": "Out of Audit Scope (Webhook Stopgap)",
-      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): `gh webhook forward` stopgap."
+      "sizing": "S",
+      "domain": "dev-env CI",
+      "notes": "dev-env CI lacks ci_bookkeeping_gate and runs unit tests serially on macOS."
     },
     "holon-agentic-coder-ref-metadata#91": {
       "priority": "P3",
       "impact": "Low",
       "sizing": "M",
-      "domain": "Out of Audit Scope (Webhook Automation)",
-      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): PR-merged webhook push daemon."
+      "domain": "Webhooks",
+      "notes": "Push PR-merged events to wake the agent and run post-pr-merge automatically."
     },
     "holon-agentic-coder-ref-metadata#94": {
       "priority": "P3",
       "impact": "Low",
       "sizing": "L",
-      "domain": "Out of Audit Scope (Web Dashboard)",
-      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): live push web UI for issues."
+      "domain": "Dashboard",
+      "notes": "Live web dashboard pushing every bean and flow state."
     },
-    "holon-coherence#193": {
+    "holon-agentic-coder-ref-metadata#110": {
       "priority": "P3",
       "impact": "Low",
       "sizing": "S",
-      "domain": "Out of Audit Scope (Unused Agent)",
-      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): `agent-pi` npm TLS image failure."
+      "domain": "Cosmetic",
+      "notes": "Ready-to-merge comment supersedes on-hold comment on halted PRs."
     },
-    "holon-agentic-coder#817": {
+    "holon-agentic-coder-ref-metadata#344": {
       "priority": "P3",
       "impact": "Low",
-      "sizing": "XS",
-      "domain": "Out of Audit Scope (Cosmetic Nit)",
-      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): PR #124 cosmetic error-string nit."
+      "sizing": "S",
+      "domain": "Experiment",
+      "notes": "Trial Apple Foundation Models as a helper or fallback model."
     },
-    "holon-agentic-coder#819": {
+    "holon-agentic-coder#1400": {
       "priority": "P3",
       "impact": "Low",
-      "sizing": "XS",
-      "domain": "Out of Audit Scope (Cosmetic Nits)",
-      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): PR #158 minor wording/helper nits."
+      "sizing": "L",
+      "domain": "Experiment",
+      "notes": "Explore a System 1 tactical advisor to guide main coding agent tool decisions."
+    },
+    "holon-agentic-coder#1452": {
+      "priority": "P3",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Notifications",
+      "notes": "Push notification when calibration is done."
+    },
+    "holon-agentic-coder#821": {
+      "priority": "P3",
+      "impact": "Low",
+      "sizing": "M",
+      "domain": "Board",
+      "notes": "GitHub Projects kanban board over the target repositories' issues."
+    },
+    "holon-agentic-coder#823": {
+      "priority": "P3",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Experiment flag",
+      "notes": "Enable Claude Code code mode for every Claude run."
+    },
+    "holon-agentic-coder#824": {
+      "priority": "P3",
+      "impact": "Low",
+      "sizing": "M",
+      "domain": "Webhooks",
+      "notes": "Push GitHub PR events through gh webhook forward, with polling fallback."
     },
     "holon-agentic-coder#829": {
       "priority": "P3",
       "impact": "Low",
       "sizing": "M",
-      "domain": "Out of Audit Scope (Unapproved Draft)",
-      "notes": "Deferred (outside ecosystem-audit self-improvement scope per 2026-12-07 directive): speculative draft stacking on unmerged PR head."
+      "domain": "Performance: flow start",
+      "notes": "Flow blocked only by an approved PR can start from that PR head."
+    },
+    "holon-agentic-coder#817": {
+      "priority": "P3",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Cosmetic nit",
+      "notes": "Exhausted-budget error string interpolates raw review_iterations_done (PR #124 deferred nit)."
+    },
+    "holon-agentic-coder#819": {
+      "priority": "P3",
+      "impact": "Low",
+      "sizing": "S",
+      "domain": "Cosmetic nit",
+      "notes": "Deferred nits from holon-agentic-coder PR 158 review loop."
+    },
+    "holon-coherence#187": {
+      "priority": "P3",
+      "impact": "Low",
+      "sizing": "M",
+      "domain": "Tracking migration",
+      "notes": "GitHub Issues tracking for holon-coherence: labels, guidance and import."
+    },
+    "holon-coherence#193": {
+      "priority": "P3",
+      "impact": "Medium",
+      "sizing": "S",
+      "domain": "Build",
+      "notes": "install_holon image build fails on agent-pi npm TLS certificate after PR #459."
     }
   }
 }
