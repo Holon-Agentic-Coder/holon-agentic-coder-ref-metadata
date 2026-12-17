@@ -127,7 +127,8 @@ coordinator. A merge-queue watcher always runs:
 - **Batch**: every PR merged since the last poll is one batch per repo; run the `post-pr-merge` skill once per batch at
   once (in its own lowest-tier subagent, or inline when the watcher is itself that subagent), passing the PR facts.
 - **Issue close vs note**: close an issue only when every Acceptance item is delivered; a multi-slice issue whose slice
-  merged gets a comment naming the PR and what remains, and stays open in `In progress`.
+  merged gets a comment naming the PR and what remains, and is reopened if the merge closed it, labelled
+  `unmet-acceptance` with its card at the top of `Ready` (a closed issue is always in `Done`, an open one never is).
 - **Ledger promotion**: after each batch the post-merge run also executes `ledger_promotion.py` for that repo (see
   [Step 1e](skills/post_pr_merge/SKILL.md)): when no `holon-ledger-promote/*` PR is open and pending fragments exist, it
   opens one ledger-only promotion PR with the operator's `gh` login. This is the only PR the watcher opens; it never
