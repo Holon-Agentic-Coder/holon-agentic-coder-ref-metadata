@@ -923,6 +923,7 @@ invariants:
     checks:
       - "script:.agents/scripts/check_board_invariants.py"
       - "test:tests/test_check_board_invariants.py::test_a_closed_done_card_with_unverified_acceptance_breaks_state_sync"
+      - "test:tests/test_check_board_invariants.py::test_an_open_issue_with_a_merged_partial_pr_and_no_unmet_label_is_flagged"
   - id: "no-status-labels"
     agents_rules:
       - "No status labels"

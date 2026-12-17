@@ -11,8 +11,9 @@ def card(
     status: str = "Ready",
     labels: tuple[str, ...] = (),
     unticked_acceptance: int = 0,
+    pull_request_urls: tuple[str, ...] = (),
 ) -> board.BoardCard:
-    return board.BoardCard(ref, state, status, labels, unticked_acceptance)
+    return board.BoardCard(ref, state, status, labels, unticked_acceptance, pull_request_urls)
 
 
 def item(number: int, state: str, status: str, labels: list[str], body: str) -> dict:
@@ -84,6 +85,30 @@ def test_fetch_cards_pages_and_parses_acceptance() -> None:
     assert [(c.ref, c.unticked_acceptance) for c in cards] == [("r#1", 1), ("r#2", 0)]
     assert any("after=c1" in arg for arg in calls[1])
     assert not any(arg.startswith("after=") for arg in calls[0])
+
+
+PR = "https://github.com/o/r/pull/7"
+
+
+def test_pull_request_urls_come_only_from_the_pull_request_section() -> None:
+    body = f"## Pull request\n\n{PR}\nPartial: 1 of 2 boxes met\n\n## Notes\n\nhttps://github.com/o/r/pull/9\n"
+    assert board.pull_request_urls(body) == (PR,)
+
+
+def test_an_open_issue_with_a_merged_partial_pr_and_no_unmet_label_is_flagged() -> None:
+    cards = [card(unticked_acceptance=1, pull_request_urls=(PR,))]
+    found = board.violations(cards, pr_merged=lambda url: True)
+    assert [(v.rule, v.ref) for v in found] == [("partial-merge-unmet-acceptance", "r#1")]
+
+
+def test_the_unmet_label_an_unmerged_pr_or_ticked_boxes_pass_the_partial_merge_rule() -> None:
+    cards = [
+        card(unticked_acceptance=1, labels=("unmet-acceptance",), pull_request_urls=(PR,)),
+        card(ref="r#2", unticked_acceptance=1, pull_request_urls=(PR,)),
+        card(ref="r#3", pull_request_urls=(PR,)),
+    ]
+    assert board.violations(cards, pr_merged=lambda url: False) == []
+    assert [v.ref for v in board.violations(cards, pr_merged=lambda url: True)] == ["r#2"]
 
 
 def test_main_reports_violations_with_a_failing_exit_code(capsys) -> None:

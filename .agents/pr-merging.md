@@ -169,8 +169,10 @@ maintainer to say PRs merged or for the coordinator. A merge-queue watcher alway
   naming the PR URL, or (with `Refs` or any unticked box) lacks a `Partial:` line with a reason per unmet box; unticked
   boxes alone never fail it. The coordinator fixes each at once (PRs with no linked issue are skipped).
 - **Issue close vs note**: close an issue only when every Acceptance item is delivered; a multi-slice issue whose slice
-  merged gets a comment naming the PR and what remains, and is reopened if the merge closed it, labelled
-  `unmet-acceptance` with its card at the top of `Ready` (a closed issue is always in `Done`, an open one never is).
+  merged (partial PR: `Refs #N`, `Partial: N of M boxes met`) gets a comment naming the PR and what remains, and is
+  reopened if the merge closed it, labelled `unmet-acceptance` with its card at the top of `In progress` (next slice
+  drafted or launching) or `Ready` otherwise (maintainer, 2026-12-17; drift rule `partial-merge-unmet-acceptance` in
+  `check_board_invariants.py`) (a closed issue is always in `Done`, an open one never is).
 - **Ledger promotion**: after each batch the post-merge run also executes `ledger_promotion.py` for that repo (see
   [Step 1e](skills/post_pr_merge/SKILL.md)): when no `holon-ledger-promote/*` PR is open and pending fragments exist, it
   opens one ledger-only promotion PR with the operator's `gh` login. This is the only PR the watcher opens; it never

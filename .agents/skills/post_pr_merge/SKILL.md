@@ -253,7 +253,9 @@ gh pr diff <pr_number> --repo <owner>/<repo>
      (`gh issue close <issue_number> --repo <owner>/<repo> --comment ...`).
    - **Any acceptance checkbox still `- [ ]`**: DO NOT leave the issue closed. If GitHub auto-closed it via `Closes #N`,
      immediately reopen it (`gh issue reopen <issue_number> --repo <owner>/<repo>`), post a progress comment listing
-     delivered vs remaining acceptance items, and ensure follow-up PR slices are queued in `Ready`.
+     delivered vs remaining acceptance items, and ensure follow-up PR slices are queued in `Ready`. For a merged partial
+     PR (`Refs #N`, `Partial: N of M boxes met` in the issue's `## Pull request` section) always keep the issue OPEN
+     (reopen if auto-closed) and label it `unmet-acceptance` (`gh issue edit <N> --add-label unmet-acceptance`).
 3. **Closure check and quoted figures**:
    - Run
      `uv run python .agents/skills/holon_flow/scripts/intent_coverage.py --issue <repo>#<N> --check-closure --pr <N> --slug <slug>`
@@ -402,8 +404,10 @@ After Step 3 verifies every acceptance checkbox on the linked GitHub Issue:
    - Update the card on GitHub Project #2 (`Holon Ecosystem`, `PVT_kwDOD5xIM84Bvutc`) via `gh project item-edit` /
      `gh api graphql`: set `Status = Done` and clear `Host` and `Lease Until` (`""`).
 2. **If ANY acceptance checkbox remains `- [ ]` (issue open / reopened)**:
-   - DO NOT move the card to `Done`. Set Project #2 `Status = Ready` (clearing `Host` and `Lease Until`) and queue
-     follow-up PR slices for the remaining unchecked criteria.
+   - DO NOT move the card to `Done`. Set Project #2 `Status = In progress` when the next slice is drafted or launching,
+     else `Ready` (clearing `Host` and `Lease Until`), and put the card at the TOP of that column (maintainer,
+     2026-12-17) so the next free slot takes it ahead of everything else; queue follow-up PR slices for the remaining
+     unchecked criteria. Drift check: `check_board_invariants.py` (`partial-merge-unmet-acceptance`).
 3. **Pick Up Next Work from `Ready`**:
    - Inspect the top of the `Ready` column on Project #2 (`Priority=P0` first, highest `Predicted EV`, disjoint `Scope`)
      and pick up the next claimable card for backfill. To re-rank the queue first, run the
