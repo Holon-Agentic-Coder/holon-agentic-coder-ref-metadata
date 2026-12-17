@@ -283,11 +283,11 @@ The rule:
 
 Waiting on merges is never a reason to hold flow slots (CF-0182).
 
-- An open or merge-queued PR matters only when its files overlap the touch set of a particular issue; that issue alone
-  waits. Every other issue is drafted and launched straight away.
+- An open PR matters only when its files overlap the touch set of a particular issue; that issue alone waits. Every
+  other issue is drafted and launched straight away.
 - A big issue is split into the largest separately mergeable slice with the highest risk-adjusted EV per slot-hour
   (sweeps per 7c for uniform mechanical work) and that slice is launched; it is never skipped.
-- Watching the merge queue and running post-merge are side jobs and never hold a launch.
+- Watching for merged PRs and running post-merge are side jobs and never hold a launch.
 - Start the merge-queue watcher at session start and restart it whenever it stops; it runs post-merge per batch as PRs
   merge ([pr-merging.md](pr-merging.md#merge-queue-watcher-maintainer-2026-12-10)).
 - Keep a drafter running whenever fewer than 8 flows run and fewer than 3 drafted intents wait. Start the next drafter
@@ -321,11 +321,11 @@ tracked separately; neither is assumed to imply the other.
 - Pick the largest slice whose risk-adjusted EV per slot-hour is highest, bounded only by file overlap with running
   flows and open PRs, hard budgets (module budgets, file-size and complexity gates) and the ratchet-file solo rule. The
   old "at most 3 files per slice" drafting habit does not apply.
-- Fewer, bigger PRs: every extra PR costs a merge-queue entry, a CI run on the merged head, a post-merge pass and
-  conflict exposure for every later PR. The merge-queue cost to measure is the maintainer's ready-to-merge wait (about 1
-  h per PR, independent of size) plus queue CI time; GitHub queue wait itself is about zero. On 2026-12-10 slices of
-  8-14 files landed 1-3 EV below prediction while flows of 20-43 files landed 2-5 above, and one improvement became
-  about 13 PRs.
+- Fewer, bigger PRs: every extra PR costs a CI run on the merged head, a post-merge pass and conflict exposure for every
+  later PR. The merge cost to measure is the maintainer's ready-to-merge wait (about 1 h per PR, independent of size);
+  the merge queue is disabled (2026-12-14), so there is no queue wait or queue CI time. On 2026-12-10 slices of 8-14
+  files landed 1-3 EV below prediction while flows of 20-43 files landed 2-5 above, and one improvement became about 13
+  PRs.
 - Sizing policy (audit of 718 flow PRs, `docs/ev-entropy-risk-audit-2026-12-10T06-49-26Z.md`, holon-agentic-coder#899):
   spread and concerns predict risk more than file count; delivered change per slot-hour rises with size; actual EV per
   PR does not vary with size.

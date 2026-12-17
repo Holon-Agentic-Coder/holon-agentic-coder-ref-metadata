@@ -155,14 +155,15 @@ These apply to every task. Each links to the file that holds the full rule.
   repositories themselves when they are ready, as part of the bootstrapping hand-over; each harness audit finding and
   each new ledger rule notes the HAC home it should move to (maintainer, 2026-12-10). See
   [self-improvement-audit.md](.agents/self-improvement-audit.md).
-- **Merges never hold slots**: waiting on a merge or the merge queue never holds a flow slot; only a file overlap with
-  an open PR blocks an issue, every other issue is drafted and launched at once as the largest separately mergeable
-  slice with the highest risk-adjusted EV per slot-hour (never the smallest; see "Self-improvement is ambitious"), and a
-  drafter runs whenever fewer than 8 flows run and fewer than 3 drafted intents wait (maintainer, 2026-12-10; CF-0182).
-  See [coordination.md](.agents/coordination.md).
-- **Merge-queue watcher**: a low-tier watcher subagent always runs, polling both targets about every 4 min for merged
-  PRs and queue length and running `post-pr-merge` per batch at once, without waiting for the maintainer or the
-  coordinator; the coordinator starts it at session start and restarts it if it stops; it never merges, enqueues or
+- **Merges never hold slots**: waiting on a merge never holds a flow slot; only a file overlap with an open PR blocks an
+  issue, every other issue is drafted and launched at once as the largest separately mergeable slice with the highest
+  risk-adjusted EV per slot-hour (never the smallest; see "Self-improvement is ambitious"), and a drafter runs whenever
+  fewer than 8 flows run and fewer than 3 drafted intents wait (maintainer, 2026-12-10; CF-0182). See
+  [coordination.md](.agents/coordination.md).
+- **Merge-queue watcher** (the queue itself is disabled since 2026-12-14; the maintainer merges directly once checks are
+  green and the PR is MERGEABLE/CLEAN): a low-tier watcher subagent always runs, polling both targets about every 4 min
+  for merged PRs and queue length and running `post-pr-merge` per batch at once, without waiting for the maintainer or
+  the coordinator; the coordinator starts it at session start and restarts it if it stops; it never merges, enqueues or
   comments, never closes an issue with undelivered acceptance items and prunes only the merged flows' worktrees
   (maintainer, 2026-12-10). See [pr-merging.md](.agents/pr-merging.md#merge-queue-watcher-maintainer-2026-12-10).
 - **Coordinator failure ledger**: every coordinator failure (halt, park, wasted run, false readiness, wrong brief) is

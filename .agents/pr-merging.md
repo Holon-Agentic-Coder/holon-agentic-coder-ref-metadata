@@ -113,10 +113,36 @@ merge, invoke the skill in a dedicated lowest-tier subagent (tier per [model-tie
 PR facts (repo, number, merge commit, review id, flow worktree, calibration report path), and verify its report. Never
 run the post-merge steps inline.
 
+## Merge queue disabled (maintainer, 2026-12-14)
+
+The GitHub merge queue is disabled on purpose on both target repositories; the maintainer merges a PR directly once
+checks are green and the PR is MERGEABLE/CLEAN and not draft.
+
+- **What was removed**: the `merge_queue` rule on ruleset `main` of `holon-agentic-coder` (12665348, hac#1389) and of
+  `holon-coherence` (23978119, coh#322), both edited on 2026-12-14. The rules `deletion`, `required_linear_history`,
+  `pull_request` and `non_fast_forward` stay (plus `copilot_code_review` and `code_quality` on HAC), and the separate
+  rulesets `main required status checks` (HAC 29140381, 13 checks; coherence 29140384) stay active with
+  `strict_required_status_checks_policy: false`. The harness repository never had a merge queue. Dormant `merge_group`
+  workflow triggers were left in place so re-enabling stays cheap.
+- **Why (recorded in hac#1389 and coh#322)**: the queue was latency and runner cost without matching safety. Queue wait
+  averaged 9.8-12.8 min per PR (all-time 12.5 min) and re-ran the whole 18-job matrix, macOS included, on `merge_group`,
+  roughly doubling Actions minutes and amplifying macOS capacity cancellations (the 2026-12-10 audit saw a queue head
+  starve for macOS runners and a median 69.6 min wait; coh#321 had tried head-only macOS runs and HEADGREEN grouping
+  first). Revert rate was 0 of 50 and CI flake rate 0 of 588, because concurrent flows already hold disjoint touch sets
+  at Stage 3 admission, every PR passes all required checks on its final calibrated head, and push CI on `main` after
+  the merge catches any cross-PR interaction.
+- **What replaces it**: direct merge by the maintainer after green required checks, then post-merge on the push CI
+  result of `main`. Agents still never merge into `main`, never enable auto-merge and never touch queue settings.
+- **Re-enable criterion**: only if merge concurrency grows until post-merge semantic interactions occur on `main`, and
+  then as a lightweight Ubuntu-only queue. Ruleset edits stay with the maintainer.
+- **Consequences for the harness**: queue states (`isInMergeQueue`) are always false, queue length is always 0, and
+  "merge-queue wait" in audits is the maintainer's ready-to-merge wait only. The merge-queue watcher keeps polling for
+  merged PRs and still runs post-merge (see below).
+
 ## Merge-queue watcher (maintainer, 2026-12-10)
 
-The merge queue is long and gets in the way, so post-merge never waits for the maintainer to say PRs merged or for the
-coordinator. A merge-queue watcher always runs:
+The watcher keeps its name and merged-PR polling although the queue is disabled (above). Post-merge never waits for the
+maintainer to say PRs merged or for the coordinator. A merge-queue watcher always runs:
 
 - **Who**: one dedicated lowest-tier subagent (name `merge-queue-watcher`), started by the coordinator at session start
   and restarted whenever it stops
@@ -124,7 +150,8 @@ coordinator. A merge-queue watcher always runs:
 - **Poll**: every ~4 min (`--interval 240` default), run `uv run python .agents/scripts/merge_queue_watcher.py` (or
   `--once` / `--apply`): read-only GraphQL via `gh` on `holon-agentic-coder` and `holon-coherence` lists PRs merged into
   `main` by `mergedAt` with cursor pagination since the last handled merge (state kept outside the tracked tree in
-  `.subagent/merge_queue_watcher_state.json`) and counts each repo's merge-queue length.
+  `.subagent/merge_queue_watcher_state.json`) and counts each repo's merge-queue length (always 0 while the queue is
+  disabled).
 - **Batch**: every PR merged since the last poll is one batch per repo; run the `post-pr-merge` skill once per batch at
   once (in its own lowest-tier subagent, or inline when the watcher is itself that subagent), passing the PR facts.
 - **Ticks before merge (maintainer, 2026-12-17; hac#1406, engine home hac#1502)**: when a flow reports its PR ready, the

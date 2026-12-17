@@ -139,9 +139,9 @@ uv run python .agents/scripts/check_required_checks.py
 
 - `REQUIRED CHECKS OK` (exit 0) for both repositories: carry on.
 - `REQUIRED CHECKS MISSING` (exit 1): copy the line into the report. Do not halt the post-merge run and never edit a
-  ruleset from this skill; the maintainer owns rulesets. It stays red until issues `holon-agentic-coder#1368` and
-  `holon-coherence#195` (`merge_group` triggers) land and `holon-agentic-coder-ref-metadata#299` adds the rule: every
-  merge goes through the merge queue, so a required check that does not report on `merge_group` stalls the queue.
+  ruleset from this skill; the maintainer owns rulesets. The merge queue is disabled (maintainer, 2026-12-14; see
+  [pr-merging.md](../../pr-merging.md#merge-queue-disabled-maintainer-2026-12-14)), so a missing check blocks the
+  maintainer's direct merge rather than a queue.
 
 ---
 
