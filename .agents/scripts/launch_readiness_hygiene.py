@@ -6,7 +6,6 @@ import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-import harness_bootstrap
 import prototype_patch
 from launch_readiness_paths import NEW_FILE_SUFFIX, clean_path
 
@@ -153,10 +152,6 @@ def _load_prototype_changes(
     prototype_path: Path | None,
 ) -> dict[str, prototype_patch.FileChange] | None:
     candidate = prototype_path
-    if candidate is None:
-        slug = str(intent.get("slug") or "").strip()
-        if slug:
-            candidate = harness_bootstrap.ROOT / "todo" / f"prototype-{slug}.patch"
     if candidate is None or not candidate.is_file():
         return None
     try:

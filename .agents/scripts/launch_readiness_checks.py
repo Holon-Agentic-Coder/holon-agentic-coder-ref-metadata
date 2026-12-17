@@ -23,6 +23,7 @@ from launch_readiness_hygiene import (
 )
 from launch_readiness_paths import intent_files
 from launch_readiness_resume import resume_refusal_lines
+from launch_readiness_scope import scope_path_refusal
 from resume_preflight import resume_preflight_refusal
 
 HARNESS_ROOT = harness_bootstrap.ROOT
@@ -317,6 +318,7 @@ def hygiene_refusals(
         harness_reference_refusal(intent),
         budget_headroom_refusal(intent, repo_dir, prototype_path=prototype_path),
         unverified_ratchet_refusal(intent),
+        scope_path_refusal(intent, repo_dir),
     )
     return [line for line in checks if line is not None]
 

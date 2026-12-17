@@ -129,9 +129,7 @@ def launch_refusal(target_worktree: Path, intent: dict, skip_prs: Iterable[int] 
 
 
 def prototype_path(slug: str, given: Path | None = None) -> Path | None:
-    if given is not None:
-        return given
-    return HARNESS_ROOT / "todo" / f"prototype-{slug}.patch" if slug else None
+    return given
 
 
 def prototype_text(patch: Path | None) -> str | None:
@@ -212,7 +210,7 @@ def _argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--exclude-slug", action="append", default=[], help="Flow slug to skip (repeatable).")
     parser.add_argument("--skip-pr", type=int, action="append", default=[], help="Pull request to skip (repeatable).")
     parser.add_argument("--issue", help="Issue <repo>#<number>: run intent-coverage and maintainer-only checks.")
-    parser.add_argument("--prototype", type=Path, help="Prototype patch (default todo/prototype-<slug>.patch).")
+    parser.add_argument("--prototype", type=Path, help="Optional prototype patch; none is looked for by default.")
     parser.add_argument("--base", help="Commit the prototype applies to (default full-suite base_sha).")
     parser.add_argument("--ack-excluded-companions", help="Justification for leaving flagged companions out of scope.")
     parser.add_argument("--intent-check-json", type=Path, help="Optional JSON output from holon intent-check --json.")

@@ -77,6 +77,8 @@ def make_repo(path: Path) -> Path:
     git(path, "init", "-q", "-b", "main")
     git(path, "remote", "add", "origin", f"https://github.com/{REPO}.git")
     commit_file(path, "README.md", "base\n")
+    for directory in ("src", "src/pkg", "src/held"):
+        commit_file(path, f"{directory}/.keep", "")
     git(path, "update-ref", "refs/remotes/origin/main", "HEAD")
     return path
 

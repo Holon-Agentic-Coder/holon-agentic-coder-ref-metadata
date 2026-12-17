@@ -25,8 +25,10 @@ Subagent delegation in this ecosystem is primarily targeted towards the **Antigr
   parameters for seamless native execution. Concrete spawn commands per runtime live in
   [Dispatch Recipes](#dispatch-recipes-per-runtime).
 - **Drafter brief**: every drafter brief states: Drafters never run the target's full test suite: they write the intent
-  (with work_item), a prototype patch and targeted tests only; launch readiness runs --static-only; the flow's own Stage
-  3 is the full-suite check (maintainer, 2026-12-17; meta#374).
+  (with work_item) and targeted tests only, never a prototype worktree, `proto-*` branch or prototype patch: read the
+  target read-only from `origin/main` (`git show origin/main:<path>`, `git grep <pat> origin/main`) and scope exact
+  repo-root-relative paths that exist there; launch readiness runs --static-only; Stage 3 writes and tests the code and
+  is the full-suite check (maintainer, 2026-12-17; meta#374).
 - **Subagent names**: see [Subagent names](#subagent-names).
 - **Brief builder**: start launch, resume, post-merge, review and audit briefs from
   `uv run python .agents/scripts/make_brief.py <kind>`; it embeds the preamble below verbatim with live PR state and a

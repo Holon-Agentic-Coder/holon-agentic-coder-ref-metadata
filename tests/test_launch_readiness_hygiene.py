@@ -180,7 +180,6 @@ def test_budget_headroom_allows_shrinking_or_compliant_prototype_and_refuses_gro
 
     todo_dir = tmp_path / "todo"
     todo_dir.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setattr(launch_readiness_hygiene.harness_bootstrap, "ROOT", tmp_path)
 
     shrink_patch = todo_dir / "prototype-stall-fix.patch"
     shrink_patch.write_text(
@@ -199,10 +198,10 @@ def test_budget_headroom_allows_shrinking_or_compliant_prototype_and_refuses_gro
         "goal": "Guard review stalls.",
         "scope": [review_rel, "src/pkg/flow/review/stall_guard.py (new)"],
     }
-    assert launch_readiness_hygiene.budget_headroom_refusal(intent_with_new, wt) is None
+    assert launch_readiness_hygiene.budget_headroom_refusal(intent_with_new, wt, prototype_path=shrink_patch) is None
 
     intent_no_new = {"slug": "stall-fix", "goal": "Shrink review.", "scope": [review_rel]}
-    assert launch_readiness_hygiene.budget_headroom_refusal(intent_no_new, wt) is None
+    assert launch_readiness_hygiene.budget_headroom_refusal(intent_no_new, wt, prototype_path=shrink_patch) is None
 
     grow_patch = todo_dir / "prototype-grow-only.patch"
     grow_patch.write_text(
@@ -222,7 +221,7 @@ def test_budget_headroom_allows_shrinking_or_compliant_prototype_and_refuses_gro
         "scope": [review_rel, "src/pkg/flow/review/stall_guard.py (new)"],
     }
     assert "Refused (budget-headroom)" in (
-        launch_readiness_hygiene.budget_headroom_refusal(over_limit_intent, wt) or ""
+        launch_readiness_hygiene.budget_headroom_refusal(over_limit_intent, wt, prototype_path=grow_patch) or ""
     )
 
     tight_rel = "src/pkg/flow/stages/tight.py"
@@ -240,7 +239,7 @@ def test_budget_headroom_allows_shrinking_or_compliant_prototype_and_refuses_gro
         encoding="utf-8",
     )
     refused_growing = launch_readiness_hygiene.budget_headroom_refusal(
-        {"slug": "grow-tight", "goal": "Grow tight.", "scope": [tight_rel]}, wt
+        {"slug": "grow-tight", "goal": "Grow tight.", "scope": [tight_rel]}, wt, prototype_path=grow_tight_patch
     )
     assert refused_growing is not None and "Refused (budget-headroom)" in refused_growing
 
@@ -251,5 +250,6 @@ def test_budget_headroom_allows_shrinking_or_compliant_prototype_and_refuses_gro
             "scope": [tight_rel, "src/pkg/flow/review/stall_guard.py (new)"],
         },
         wt,
+        prototype_path=grow_tight_patch,
     )
     assert allowed_with_new is None
