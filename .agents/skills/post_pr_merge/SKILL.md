@@ -325,6 +325,13 @@ checkpoint, or an unclosed open PR, and leaves it in place; an unclosed supersed
 pruning the merged PR's own branches or running `clean_transients`. It finishes with `fetch --prune` and re-lists local
 refs, origin heads and worktrees.
 
+It also prunes plain head branches and drafter worktrees (holon-agentic-coder-ref-metadata#402): for every `MERGED` PR
+in the batch, including one whose head is not a flow branch such as `holon-ledger-promote/<stamp>`, it deletes the head
+branch locally and on origin, only when the branch tip equals the PR's `headRefOid`; it keeps `main`, `master`, any
+protected branch and any branch backing a live worktree, and reports each as `HEAD KEPT`. It removes leftover `proto-*`
+and `prototype-*` worktrees of the repo whose issue number is closed or whose slug is a merged flow's slug, saving
+uncommitted work as a patch in the backup directory first and keeping any worktree a live process names.
+
 After the branches, the same run cleans the harness `todo/` and `.subagent/` for every PR whose intents were not refused
 (maintainer, 2026-12-05; holon-agentic-coder-ref-metadata#262), through the guarded cleanup in `clean_workspace.py`:
 

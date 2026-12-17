@@ -237,6 +237,11 @@ def collect_primaries(context: PruneContext, outcome: PruneOutcome) -> list[Prim
     primaries: list[PrimaryPull] = []
     for number in dedup_positive_ints(context.args.prs):
         pull = context.cached_pull(number)
+        head_ref = str(pull.get("headRefName") or "")
+        prefix_of_head = intent_segment(head_ref)
+        if pull.get("state") == "MERGED" and not (prefix_of_head and INTENT_SEGMENT.match(prefix_of_head.rstrip("/"))):
+            print(f"PLAIN HEAD: PR #{number} head {head_ref!r} is not a flow branch; only its head branch is pruned")
+            continue
         prefix, problem = merged_prefix_for_pull(pull, number)
         if problem or prefix is None:
             print(f"REFUSED: {problem}")
