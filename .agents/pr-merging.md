@@ -171,6 +171,12 @@ maintainer to say PRs merged or for the coordinator. A merge-queue watcher alway
   MERGEABLE/CLEAN PR whose linked issue (`Closes`/`Refs #N`) is not `In review`, lacks a `## Pull request` section
   naming the PR URL, or (with `Refs` or any unticked box) lacks a `Partial:` line with a reason per unmet box; unticked
   boxes alone never fail it. The coordinator fixes each at once (PRs with no linked issue are skipped).
+- **Comment boxes count (maintainer, 2026-12-17)**: every `- [ ]` / `N. [ ]` box in an issue comment (audit,
+  verification, maintainer or re-scope comments) is an acceptance criterion like a body box: verify and tick it by
+  editing the comment (`gh api -X PATCH repos/<o>/<r>/issues/comments/<id>`, appending the evidence), or mark it
+  `- [x] ~~<text>~~ superseded by <decision/PR>`; copy a comment-added criterion into the body's `## Acceptance`. A
+  closed issue (not not-planned) never has an unticked comment box (`check_board_invariants.py`
+  `closed-issue-comment-acceptance`); `check_ready_prs_in_review.py` counts comment boxes toward the `Partial:` line.
 - **Issue close vs note**: close an issue only when every Acceptance item is delivered; a multi-slice issue whose slice
   merged (partial PR: `Refs #N`, `Partial: N of M boxes met`) gets a comment naming the PR and what remains, and is
   reopened if the merge closed it, labelled `unmet-acceptance` with its card at the top of `In progress` (next slice

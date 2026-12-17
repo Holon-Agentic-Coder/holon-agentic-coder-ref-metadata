@@ -12,8 +12,12 @@ def card(
     labels: tuple[str, ...] = (),
     unticked_acceptance: int = 0,
     pull_request_urls: tuple[str, ...] = (),
+    state_reason: str = "",
+    unticked_comment_boxes: int = 0,
 ) -> board.BoardCard:
-    return board.BoardCard(ref, state, status, labels, unticked_acceptance, pull_request_urls)
+    return board.BoardCard(
+        ref, state, status, labels, unticked_acceptance, pull_request_urls, state_reason, unticked_comment_boxes
+    )
 
 
 def item(number: int, state: str, status: str, labels: list[str], body: str) -> dict:
@@ -54,6 +58,29 @@ def test_a_column_name_label_on_an_open_issue_is_flagged_case_insensitively() ->
         [card(labels=("In-Progress", "priority:P1")), card(ref="r#2", state="CLOSED", labels=("done",))]
     )
     assert [(v.rule, v.ref) for v in found] == [("no-status-labels", "r#1")]
+
+
+def test_a_closed_completed_issue_with_an_unticked_comment_box_is_flagged() -> None:
+    found = board.violations(
+        [
+            card(state="CLOSED", unticked_comment_boxes=1),
+            card(ref="r#2", state="CLOSED", state_reason="NOT_PLANNED", unticked_comment_boxes=1),
+            card(ref="r#3", state="OPEN", unticked_comment_boxes=2),
+            card(ref="r#4", state="CLOSED"),
+        ]
+    )
+    assert [(v.rule, v.ref) for v in found] == [("closed-issue-comment-acceptance", "r#1")]
+
+
+def test_card_from_item_counts_unticked_boxes_in_comments_of_both_list_styles() -> None:
+    raw = item(7, "CLOSED", "Done", [], "## Acceptance\n- [x] a\n")
+    raw["content"]["stateReason"] = "COMPLETED"
+    raw["content"]["comments"] = {
+        "nodes": [{"body": "audit\n- [ ] one\n1. [ ] two\n- [x] three"}, {"body": "no boxes"}]
+    }
+    parsed = board.card_from_item(raw)
+    assert parsed is not None
+    assert (parsed.unticked_acceptance, parsed.unticked_comment_boxes, parsed.state_reason) == (0, 2, "COMPLETED")
 
 
 def test_fetch_cards_pages_and_parses_acceptance() -> None:

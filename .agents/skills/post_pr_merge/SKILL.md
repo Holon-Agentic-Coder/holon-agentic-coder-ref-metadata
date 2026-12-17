@@ -42,7 +42,7 @@ This skill orchestrates the end-to-end post-merge lifecycle across the Holon eco
      (`gh pr diff <N> --repo <owner>/<repo>`). Tick off every criterion verified by the merged diff; if ALL acceptance
      items are satisfied, close the GitHub Issue with a resolution comment naming the PR, merge SHA, and verified
      criteria. If ANY acceptance checkbox remains unchecked, keep the issue open (or reopen it if auto-closed by
-     `Closes #N`) and queue follow-up slices.
+     `Closes #N`) and queue follow-up slices. Boxes in issue comments count too (see Step 3).
    - **Step 4: Clean Up PR Worktree, Flow Branches & Stale Plans (`clean-workspace`)**: Remove the merged PR's worktree,
      its earlier attempts and its flow branches (local and remote), delete every stale plan left by other flows, and
      prune stale tracking refs.
@@ -242,6 +242,11 @@ gh pr diff <pr_number> --repo <owner>/<repo>
 ```
 
 1. **Verify EVERY Acceptance Checkbox Against the Merged Diff**:
+   - Read the issue comments as well (`gh issue view <N> --repo <owner>/<repo> --json comments`): every `- [ ]` /
+     `N. [ ]` box in a comment is an acceptance criterion. Tick it by editing the comment
+     (`gh api -X PATCH repos/<owner>/<repo>/issues/comments/<id>`, appending the evidence) or mark it
+     `- [x] ~~<text>~~ superseded by <decision/PR>`; copy a comment-added criterion into the body's `## Acceptance`. A
+     closed issue never keeps an unticked comment box (`check_board_invariants.py` `closed-issue-comment-acceptance`).
    - Check every `- [ ]` item under `## Acceptance` (or `### Acceptance Criteria`) in the GitHub Issue body directly
      against the merged PR diff and `pr_readiness.py --record` output.
    - Update the issue body (`gh issue edit <issue_number> --repo <owner>/<repo> --body ...`) to check `- [x]` ONLY for

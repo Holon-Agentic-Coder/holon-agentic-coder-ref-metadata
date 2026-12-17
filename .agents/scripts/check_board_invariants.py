@@ -21,7 +21,8 @@ ITEMS_QUERY = (
     "query($id: ID!, $after: String) { node(id: $id) { ... on ProjectV2 { "
     f"items(first: {PAGE_SIZE}, after: $after) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ "
     'fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } '
-    "content { ... on Issue { number state body repository { name owner { login } } "
+    "content { ... on Issue { number state stateReason body comments(first: 100) { nodes { body } } "
+    "repository { name owner { login } } "
     "labels(first: 50) { nodes { name } } } } "
     "} } } } }"
 )
@@ -35,6 +36,8 @@ class BoardCard:
     labels: tuple[str, ...]
     unticked_acceptance: int
     pull_request_urls: tuple[str, ...] = ()
+    state_reason: str = ""
+    unticked_comment_boxes: int = 0
 
 
 @dataclass(frozen=True)
@@ -52,6 +55,16 @@ def pull_request_urls(body: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(PR_URL_RE.findall(section.group(1)))) if section else ()
 
 
+def unticked_boxes_in_comments(content: dict) -> int:
+    comments = (content.get("comments") or {}).get("nodes") or []
+    return sum(
+        1
+        for comment in comments
+        for line in str((comment or {}).get("body") or "").splitlines()
+        if project_cards.UNTICKED_RE.match(line)
+    )
+
+
 def card_from_item(item: dict) -> BoardCard | None:
     content = item.get("content") or {}
     if not content.get("number"):
@@ -66,6 +79,8 @@ def card_from_item(item: dict) -> BoardCard | None:
         labels=labels,
         unticked_acceptance=unticked,
         pull_request_urls=pull_request_urls(str(content.get("body") or "")),
+        state_reason=str(content.get("stateReason") or ""),
+        unticked_comment_boxes=unticked_boxes_in_comments(content),
     )
 
 
@@ -102,6 +117,16 @@ def closed_or_open_state_out_of_sync(card: BoardCard) -> Violation | None:
     return None
 
 
+def closed_issue_with_unticked_comment_box(card: BoardCard) -> Violation | None:
+    if card.state == "CLOSED" and card.state_reason != "NOT_PLANNED" and card.unticked_comment_boxes:
+        return Violation(
+            "closed-issue-comment-acceptance",
+            card.ref,
+            f"issue is CLOSED with {card.unticked_comment_boxes} unticked box(es) in its comments",
+        )
+    return None
+
+
 def status_label_on_open_issue(card: BoardCard) -> Violation | None:
     if card.state != "OPEN":
         return None
@@ -128,7 +153,12 @@ def merged_partial_without_unmet_label(card: BoardCard, pr_merged: PrMerged) -> 
     return None
 
 
-RULES = (done_with_unticked_acceptance, closed_or_open_state_out_of_sync, status_label_on_open_issue)
+RULES = (
+    done_with_unticked_acceptance,
+    closed_or_open_state_out_of_sync,
+    status_label_on_open_issue,
+    closed_issue_with_unticked_comment_box,
+)
 
 
 def violations(cards: Sequence[BoardCard], pr_merged: PrMerged | None = None) -> list[Violation]:

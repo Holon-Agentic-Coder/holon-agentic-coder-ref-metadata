@@ -96,7 +96,14 @@ These apply to every task. Each links to the file that holds the full rule.
   keywords alone are not enough); if every box is met the PR body says `Closes #N`; if not, the section says
   `Partial: N of M boxes met` with, per unmet box, why this PR cannot meet it and where it will be delivered, the PR
   body says `Refs #N` and repeats the reason, and the same text is posted as an issue comment (maintainer, 2026-12-17).
-  Drift check: `.agents/scripts/check_ready_prs_in_review.py`. See [pr-merging.md](.agents/pr-merging.md).
+  Drift check: `.agents/scripts/check_ready_prs_in_review.py`. See [pr-merging.md](.agents/pr-merging.md). Acceptance
+  criteria also live in issue comments (audit or verification comments with `- [ ]` / `N. [ ]` boxes, maintainer-added
+  criteria, re-scope comments; maintainer, 2026-12-17): every one counts. Before a card moves to `In review` / `Done`,
+  every box in the body AND in any comment is ticked and verified, or marked superseded by editing the comment to
+  `- [x] ~~<text>~~ superseded by <decision/PR>`; a criterion added in a comment is copied into the body's
+  `## Acceptance`, which stays the canonical list. A closed issue (not not-planned) never has an unticked box in its
+  body or any comment (`check_board_invariants.py` `closed-issue-comment-acceptance`; `check_ready_prs_in_review.py`
+  counts comment boxes like body boxes).
 - **Issue state ↔ board column sync**: a `CLOSED` issue is always in `Done` and an `OPEN` issue never is. Project #2
   workflows enforce this (Item closed → `Done`, Auto-close issue on `Done`, Item reopened → `Ready`; maintainer,
   2026-12-17). A merged PR's `Closes #NNN` closes its issue even with acceptance boxes unticked, so post-merge reopens
