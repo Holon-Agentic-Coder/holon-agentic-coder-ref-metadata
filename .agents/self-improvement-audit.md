@@ -192,7 +192,9 @@ improvements, comprehensive timing around all the steps are to be done").
 - **An entry in the audit log**, `docs/self-improvement-audits.md`: the date and time (UTC), the trigger (session start
   or fifth merge), the last merged pull request of each target repository at that moment, a link and summary of the new
   timestamped `docs/ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md` architecture & code-quality report, and the issues
-  created. The next count of five starts from that entry.
+  created. The next count of five starts from that entry. Insert it as a `### <UTC stamp> — <title>` heading under
+  `## Entries` in the newest-first position: `check_audit_log.py` reads only `### ` headings, so an entry logged as a
+  `## ` section at the end of the file is invisible and `--check-due` keeps reporting the audit due.
   - **Write once, last (holon-agentic-coder-ref-metadata#238):** assemble the entire entry (findings, per-step timing
     summary/table, architecture summary, issues created/extended) in a git-ignored scratch file (`todo/`) first, and
     insert it into `docs/self-improvement-audits.md` in **one single edit at the end**, after the architecture report
