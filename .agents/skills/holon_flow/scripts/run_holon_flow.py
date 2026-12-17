@@ -155,6 +155,10 @@ PROVIDER_WIDE_QUOTA_PATTERNS = [
 ]
 
 
+def _full_suite_opted_in() -> bool:
+    return os.environ.get("HOLON_LAUNCH_FULL_SUITE", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def enable_line_buffering() -> None:
     for stream in (sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper):
@@ -1029,7 +1033,7 @@ def run_flow(
     else:
         coverage = (
             coverage_refusal(intent_data, issue)
-            or full_suite_refusal(intent_data, issue)
+            or (full_suite_refusal(intent_data, issue) if _full_suite_opted_in() else None)
             or maintainer_only_acceptance_refusal(intent_data, issue)
         )
         if coverage:

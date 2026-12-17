@@ -437,6 +437,7 @@ def test_a_passing_full_suite_record_allows_the_launch_and_is_not_read_as_a_mapp
 def test_run_flow_refuses_a_covered_issue_with_no_full_suite_record_with_exit_2(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    monkeypatch.setenv("HOLON_LAUNCH_FULL_SUITE", "1")
     (tmp_path / "h").mkdir()
     root = harness(tmp_path / "h", REF_574, BODY_0574, mapping={})
     intent_path = tmp_path / "intent.json"

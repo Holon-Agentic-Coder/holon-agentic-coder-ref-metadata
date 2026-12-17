@@ -24,6 +24,9 @@ Subagent delegation in this ecosystem is primarily targeted towards the **Antigr
   delegation mechanism (child process, task tool, or isolated session), while retaining explicit AGY invocation
   parameters for seamless native execution. Concrete spawn commands per runtime live in
   [Dispatch Recipes](#dispatch-recipes-per-runtime).
+- **Drafter brief**: every drafter brief states: Drafters never run the target's full test suite: they write the intent
+  (with work_item), a prototype patch and targeted tests only; launch readiness runs --static-only; the flow's own Stage
+  3 is the full-suite check (maintainer, 2026-12-17; meta#374).
 - **Subagent names**: see [Subagent names](#subagent-names).
 - **Brief builder**: start launch, resume, post-merge, review and audit briefs from
   `uv run python .agents/scripts/make_brief.py <kind>`; it embeds the preamble below verbatim with live PR state and a

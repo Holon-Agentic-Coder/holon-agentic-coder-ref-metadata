@@ -6,7 +6,7 @@ import json
 import os
 import re
 import subprocess
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
 import harness_bootstrap
@@ -27,6 +27,7 @@ from resume_preflight import resume_preflight_refusal
 
 HARNESS_ROOT = harness_bootstrap.ROOT
 STATIC_ONLY_ENV = "HOLON_LAUNCH_STATIC_ONLY"
+FULL_SUITE_ENV = "HOLON_LAUNCH_FULL_SUITE"
 TRUTHY_ENV = frozenset({"1", "true", "yes", "on"})
 
 _DEFAULT_PROCESS_LISTER = check_slot_utilisation.list_process_lines
@@ -229,23 +230,36 @@ def advisory_lines(
     return lines
 
 
+def full_suite_requested(environ: Mapping[str, str] | None = None) -> bool:
+    env = os.environ if environ is None else environ
+    return env.get(FULL_SUITE_ENV, "").strip().lower() in TRUTHY_ENV
+
+
 def is_static_only(args: argparse.Namespace, environ: Mapping[str, str] | None = None) -> bool:
     if getattr(args, "static_only", False):
         return True
-    if getattr(args, "prototype", None) is not None:
+    if getattr(args, "full_suite", False) or getattr(args, "prototype", None) is not None:
         return False
-    env = os.environ if environ is None else environ
-    return env.get(STATIC_ONLY_ENV, "").strip().lower() in TRUTHY_ENV
+    return not full_suite_requested(environ)
 
 
-def issue_refusals(intent_path: Path, issue: str, root: Path = HARNESS_ROOT, *, static_only: bool = False) -> list[str]:
-    intent = json.loads(intent_path.read_text(encoding="utf-8"))
+def _issue_checks(static_only: bool) -> list[tuple[str, Callable[..., str | None]]]:
     checks = [
         ("intent-coverage", intent_coverage.coverage_refusal),
         ("maintainer-only-acceptance", maintainer_only_acceptance_refusal),
     ]
     if not static_only:
         checks.insert(1, ("full-suite", intent_coverage.full_suite_refusal))
+    return checks
+
+
+def issue_checks_for(*, static_only: bool) -> list[str]:
+    return [name for name, _ in _issue_checks(static_only)]
+
+
+def issue_refusals(intent_path: Path, issue: str, root: Path = HARNESS_ROOT, *, static_only: bool = False) -> list[str]:
+    intent = json.loads(intent_path.read_text(encoding="utf-8"))
+    checks = _issue_checks(static_only)
     return [
         r if r.startswith("Refused (") else f"Refused ({name}): {r}"
         for name, check in checks

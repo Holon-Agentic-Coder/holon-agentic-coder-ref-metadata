@@ -40,7 +40,7 @@ WRAPPER_CHECKS = {
     "coverage_refusal": "every issue acceptance item is covered, mapped or excluded in todo/intent-coverage-<issue>"
     "[-<slug>].json (new launches with --issue)",
     "full_suite_refusal": "the coverage file records a passing full-suite run on the prototype (new launches with "
-    "--issue)",
+    "--issue and HOLON_LAUNCH_FULL_SUITE=1; skipped by default since meta#374)",
     "maintainer_only_acceptance_refusal": "no unchecked acceptance item names module_budgets.json without a "
     "recorded maintainer instruction (new launches with --issue)",
     "assumption_schema_refusal": "every declared assumption has validation and risk entries matching the schema "

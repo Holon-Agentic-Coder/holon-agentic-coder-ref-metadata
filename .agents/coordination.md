@@ -122,7 +122,11 @@ interactive session remains responsive:
     slug holding it: queue the issue behind that PR or flow instead of briefing a launch. Exit 2 means `gh` failed;
     never brief on it. `run_holon_flow.py` repeats the check as `preflight:overlap` on every new launch. Once the intent
     is drafted, run it with `--intent <intent.json> --issue <repo>#<N>`: it also runs the wrapper's coverage check and
-    refuses an intent whose coverage file records no passing full-suite run on the prototype (CF-0175, CF-0180).
+    checks static scope only: since holon-agentic-coder-ref-metadata#374 (maintainer, 2026-12-17) drafters never run the
+    target's full suite, and a coverage file with no `full_suite` record passes (CF-0175, CF-0180 required one; the
+    static checks and Stage 3's own suite replace it). `--full-suite` (or `HOLON_LAUNCH_FULL_SUITE=1`) opts back in to
+    the old record requirement and the prototype-patch refusals; a patch at `todo/prototype-<slug>.patch` is still read
+    for the reserved-path and compatibility checks.
   - **The drafter gate reads the prototype patch (holon-agentic-coder-ref-metadata#301; CF-0178, CF-0192, CF-0196,
     CF-0202)**: save the prototype diff as `todo/prototype-<slug>.patch` (`git diff <base> > ...` in the prototype
     worktree); with `--issue` a missing patch is refused. `launch_readiness` applies it in memory at `--base` (default
@@ -147,8 +151,13 @@ interactive session remains responsive:
     whose scope or prototype patch touches one, naming the path and its issues; `--allow-overlap` does not lift it.
     Drafter briefs point at the file instead of copying the list, and only the maintainer adds or releases an entry. HAC
     home: `holon intent-check` (holon-agentic-coder#1372), reading the list from each target's own configuration.
-  - **Prototype full suites hold a shared suite slot (holon-agentic-coder-ref-metadata#319; CF-0199)**: a drafter or
-    prototype brief runs every full suite through
+  - **Drafters never run the target's full test suite (holon-agentic-coder-ref-metadata#374; maintainer, 2026-12-17)**:
+    they write the intent (with work_item), a prototype patch and targeted tests only; launch readiness runs
+    --static-only; the flow's own Stage 3 is the full-suite check (standing drafter brief text, also in subagents.md).
+    This supersedes the full-suite requirement of CF-0122, CF-0175, CF-0178, CF-0196 and CF-0202 (those rows stay
+    append-only history).
+  - **Opt-in prototype full suites hold a shared suite slot (holon-agentic-coder-ref-metadata#319; CF-0199)**: when
+    `--full-suite` is asked for, a prototype brief runs every full suite through
     `uv run python .agents/scripts/suite_lock.py run --workspace <prototype worktree> -- uv run task test` (any
     full-suite command goes after `--`). It takes one of the `HOLON_TEST_SLOTS` slots (default 2) under the target's git
     common dir, the same lease the engine's own full-suite runs take, so prototypes and flows share one host-wide count
