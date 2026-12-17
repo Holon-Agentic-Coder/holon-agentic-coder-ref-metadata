@@ -5382,3 +5382,27 @@ Commented on existing issues: `holon-agentic-coder#887`, `#1430`, `#873`, `#882`
 
 NOT_MEASURED: harness budgets, knowledge, gh timeline and ratchet; context compaction loss; diff package dispersion;
 intent concerns; merge-queue wait in the window.
+
+## 2026-12-17T00:52:21Z Self-improvement audit (ecosystem audit, 12 aspects)
+
+Trigger: due (40+ merges since the previous entry). Report:
+[ecosystem-audit-report-2026-12-17T00-48-28Z.md](ecosystem-audit-report-2026-12-17T00-48-28Z.md). Last merged PRs:
+holon-agentic-coder #1484 feat(hac): docker hang pid event wait (2026-12-17T00:22:22Z); holon-coherence #328
+chore(ledger): promote pending fragments (2026-12-17T00:03:07Z). Mean of 12 aspects: HAC 9.17 (+0.30), Coherence 9.47
+(+0.19), harness 8.55. Largest movers: Aspect 10 HAC 10.0 (+1.5, pending fragments 1,482 to 22 files), Aspect 12 HAC 7.0
+(+2.5) and Coherence 7.8 (+2.0) with idle slot-hours at 30.9%, Aspect 2 HAC 7.5 (-0.3). Harness Aspect 3 stays 1.9
+(`run_flow` CC 161).
+
+Issues filed (Project #2, Ready):
+
+- `holon-agentic-coder-ref-metadata#370` (P1): gate Aspect 11/12 signals on measurement coverage (orchestrator tokens
+  0.0 from 0 conversations, tool-failure rate on 1.4% of executions).
+- `holon-agentic-coder-ref-metadata#369` (P2): measure idle and over-cap slot time against the cap in force per
+  interval.
+- `holon-agentic-coder-ref-metadata#371` (P2): held-out pass@1 identical in 12 audits; verify it re-runs per commit.
+
+Commented on existing issues: `holon-agentic-coder#892`, `#873`, `#1430`, `#1439`, `#887`; `holon-coherence#190`;
+`holon-agentic-coder-ref-metadata#350`, `#351`, `#111`.
+
+NOT_MEASURED: harness budgets, knowledge, gh timeline and ratchet; context compaction loss; diff package dispersion;
+intent concerns; merge-queue wait in the window.
