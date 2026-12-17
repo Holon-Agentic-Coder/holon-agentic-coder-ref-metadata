@@ -22,6 +22,7 @@ CLOSING_REF_RE = re.compile(
     r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:(?P<owner>[\w.-]+)/)?(?P<repo>[\w.-]+)?#(?P<number>\d+)",
     re.IGNORECASE,
 )
+LEDGER_PROMOTION_HEAD_PREFIX = "holon-ledger-promote/"
 TITLE_REF_RE = re.compile(r"(?<![\w/])#(?P<number>\d+)(?!\d)")
 
 
@@ -51,6 +52,14 @@ class RepoApplyResult:
     alerts: list[str] = field(default_factory=list)
     steps: list[str] = field(default_factory=list)
     main_ci_state: str = ""
+
+
+def is_ledger_promotion(pr: MergedPull) -> bool:
+    return pr.head_ref.startswith(LEDGER_PROMOTION_HEAD_PREFIX)
+
+
+def split_ledger_promotions(prs: Sequence[MergedPull]) -> tuple[list[MergedPull], list[MergedPull]]:
+    return [pr for pr in prs if not is_ledger_promotion(pr)], [pr for pr in prs if is_ledger_promotion(pr)]
 
 
 def flow_slug(head_ref: str) -> str | None:
@@ -203,6 +212,7 @@ def apply_repo_batch(
     processes: list[str] | None = None,
     issue_gh: GhRunner = project_cards.run_gh,
 ) -> RepoApplyResult:
+    prs, _promotions = split_ledger_promotions(prs)
     updates: list[IssueUpdate] = []
     if not dry_run:
         for pr in prs:

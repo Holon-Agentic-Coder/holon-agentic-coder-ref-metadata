@@ -174,6 +174,10 @@ def apply_post_merge_batch(
     ty_cmd = _uv_py(".agents/scripts/check_ty_pins.py", "--repo", "harness", "--repo", ctx.repo_name)
     _run_gate(ctx, "check_ty_pins", ty_cmd, "TY PIN", f"TY PIN check failed for {ctx.repo_name} (exit {{rc}})")
     _install_step(ctx)
+    prs, promotions = post_helper.split_ledger_promotions(prs)
+    if promotions:
+        numbers = ",".join(f"#{pr.number}" for pr in promotions)
+        ctx.steps.append(f"ledger_promotion_prs:{numbers}:ledger promotion, nothing to prune")
     updates: list[IssueUpdate] = []
     for pr in prs:
         refs = post_helper.find_issues_for_pr(root, pr, repo)
