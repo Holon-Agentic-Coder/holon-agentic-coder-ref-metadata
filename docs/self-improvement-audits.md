@@ -3,7 +3,23 @@
 This log is written by the self-improvement audit described in `.agents/self-improvement-audit.md`; the newest entry is
 first.
 
-## Entries
+### 2026-12-17T22:49:31Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
+
+- **Trigger:** fifth-merge count due (8 merges since the `2026-12-17T07:09:00Z` entry). The `##`-form entries logged
+  after it (`2026-12-17T13:56`, `14:00` and `22:52`) are not parsed by `check_audit_log.py`, so the check kept reporting
+  due. Measured at `holon-agentic-coder` `bb0f0f0a7`, `holon-coherence` `3ad9b8bd6` and harness `2a2f6b185`. Last
+  merged: HAC #1511, COH #328.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-17T22-49-31Z.md](../docs/ecosystem-audit-report-2026-12-17T22-49-31Z.md) (HAC
+  9.27 (+0.22); COH 9.53 (+0.21); harness 8.62 (new)).
+- **Headline:** Aspect 12 rose to HAC 8.0 (+2.7) and COH 8.6 (+2.6) as the window idle share fell from 80.2% to 10.3%
+  (1.83 of 17.77 slot-hours); Aspect 11 HAC 9.2 (-0.1); harness Aspect 3 stays 1.9 (`run_flow` CC 162).
+- **Issues created:** holon-agentic-coder-ref-metadata#393 (report idle slots once as a coordinator line, not in each
+  repository's Aspect 12), #394 (fixed trailing window so merge-queue, ready-to-queue and review-iteration signals stop
+  being `NOT_MEASURED`).
+- **Commented on:** holon-agentic-coder-ref-metadata#369, #371, #383, #351, #350; holon-agentic-coder#895, #1448.
+- **NOT_MEASURED:** harness budgets, knowledge, gh timeline, held-out and ratchet; context compaction loss; diff package
+  dispersion; intent concerns; merge-queue wait in the window.
 
 ### 2026-12-17T07:09:00Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
