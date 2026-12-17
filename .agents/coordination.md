@@ -95,6 +95,10 @@ interactive session remains responsive:
     of all other queued, resumed, or new work (subject only to file-overlap and solo-ratchet constraints).
     `slot_keeper_holds.ordered` sorts `unmet-acceptance` entries ahead of both `resume` and `new` entries. HAC home:
     `sandbox_executor/orchestration/slot_keeper.py` (`#1159`).
+  - **Tick before `In review` (maintainer, 2026-12-17; hac#1406, engine home hac#1502)**: when a flow reports its PR
+    ready, verify each acceptance box against the PR diff and tick it with a comment citing PR + head SHA before moving
+    the card to `In review`; if any box is unmet, edit the PR body from `Closes #N` to `Refs #N`, keep the card
+    `In progress` and queue the follow-up slice. Post-merge then only confirms the ticks.
   - **Finish more than you start (maintainer, 2026-11-27)**: always prioritise resuming and finishing existing
     in-flight, parked, or halted issues and PRs ahead of starting new issues. Never start a new issue while any existing
     in-flight, parked, or halted flow can be resumed, unblocked, or re-scoped into an open slot. When a Holon flow

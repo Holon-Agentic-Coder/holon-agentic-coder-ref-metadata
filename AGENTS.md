@@ -83,14 +83,19 @@ These apply to every task. Each links to the file that holds the full rule.
 - **Definition of done**: `Done` means **all acceptance criteria are ticked off** (each one verified against the merged
   diff), the change is **merged to `main`**, **and** it is **verified** (CI green on the merged head). Never move a
   Project #2 card to `Done` or close the linked GitHub Issue while any acceptance checkbox is unticked; reopen it,
-  return the card to `Ready` and queue follow-up slices. See [pr-merging.md](.agents/pr-merging.md).
+  return the card to `Ready` and queue follow-up slices. Acceptance boxes are ticked while the card is `In review`,
+  before merge (maintainer, 2026-12-17; builds on hac#1406): until hac#1502 lands, when a flow reports its PR ready the
+  coordinator verifies each box against the PR diff and ticks it with a comment citing PR + head SHA before moving the
+  card to `In review`; if any box is unmet it edits the PR body from `Closes #N` to `Refs #N`, keeps the card
+  `In progress` and queues the follow-up slice. See [pr-merging.md](.agents/pr-merging.md).
 - **Issue state ↔ board column sync**: a `CLOSED` issue is always in `Done` and an `OPEN` issue never is. Project #2
   workflows enforce this (Item closed → `Done`, Auto-close issue on `Done`, Item reopened → `Ready`; maintainer,
   2026-12-17). A merged PR's `Closes #NNN` closes its issue even with acceptance boxes unticked, so post-merge reopens
   any issue whose boxes are not all ticked **and** verified against the merged diff, labels it `unmet-acceptance` and
   puts its card at the top of `Ready` (Sync with issue status can land a reopened card in `Backlog`; move it). Never
   leave a closed issue outside `Done`, and never close one with an unverified box; tick each box with a resolution
-  comment citing the PR and merge commit. Drift check and sync job: `holon-agentic-coder-ref-metadata#376`.
+  comment citing the PR and merge commit (normally already done while `In review`, so post-merge only confirms the
+  ticks). Drift check and sync job: `holon-agentic-coder-ref-metadata#376`.
 
 - **No status labels**: Never use `in-progress`, `done`, `ready`, `blocked`, or any other Project #2 column name as a
   GitHub Issue label. The board column is the single source of truth for workflow status; labels are for metadata

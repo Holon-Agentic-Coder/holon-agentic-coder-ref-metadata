@@ -89,8 +89,9 @@ PRs are exempt: harness branches are the operational logbook and their merge to 
 checkpoint needing no reaction:
 
 1. **Update the issues**: comment on the issue(s) the PR delivered with a summary (PR number, merge commit, review id,
-   calibration commit and EV predicted vs actual), tick the acceptance boxes the merged diff delivers, and refresh any
-   related issues the merge unblocks or supersedes.
+   calibration commit and EV predicted vs actual), confirm the acceptance boxes are already ticked (the coordinator
+   ticks them while the card is `In review`, see below; tick any the merged diff delivers that are missing), and refresh
+   any related issues the merge unblocks or supersedes.
 2. **Update Project #2**: move the card to `Done` once every acceptance criterion is verified, and read the next work
    item from the top of the `Ready` column on GitHub Project #2.
 3. **Backfill open flow slots (up to 8 concurrent flows; maintainer, 2026-11-27, was 4)**: after updating issues, first
@@ -126,6 +127,11 @@ coordinator. A merge-queue watcher always runs:
   `.subagent/merge_queue_watcher_state.json`) and counts each repo's merge-queue length.
 - **Batch**: every PR merged since the last poll is one batch per repo; run the `post-pr-merge` skill once per batch at
   once (in its own lowest-tier subagent, or inline when the watcher is itself that subagent), passing the PR facts.
+- **Ticks before merge (maintainer, 2026-12-17; hac#1406, engine home hac#1502)**: when a flow reports its PR ready, the
+  coordinator verifies each acceptance box of the linked issue against the PR diff and ticks it with a comment citing PR
+  - head SHA before moving the card to `In review`, because a merged PR's `Closes #N` sends the card straight to `Done`.
+    If any box is unmet it edits the PR body from `Closes #N` to `Refs #N`, keeps the card `In progress` and queues the
+    follow-up slice. Post-merge then only confirms the ticks.
 - **Issue close vs note**: close an issue only when every Acceptance item is delivered; a multi-slice issue whose slice
   merged gets a comment naming the PR and what remains, and is reopened if the merge closed it, labelled
   `unmet-acceptance` with its card at the top of `Ready` (a closed issue is always in `Done`, an open one never is).
