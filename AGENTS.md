@@ -89,8 +89,12 @@ These apply to every task. Each links to the file that holds the full rule.
   return the card to `Ready` and queue follow-up slices. Acceptance boxes are ticked while the card is `In review`,
   before merge (maintainer, 2026-12-17; builds on hac#1406): until hac#1502 lands, when a flow reports its PR ready the
   coordinator verifies each box against the PR diff and ticks it with a comment citing PR + head SHA before moving the
-  card to `In review`; if any box is unmet it edits the PR body from `Closes #N` to `Refs #N`, keeps the card
-  `In progress` and queues the follow-up slice. See [pr-merging.md](.agents/pr-merging.md).
+  card to `In review`; card to `In review`, even when only some boxes are met so the maintainer sees everything that
+  needs merging: the issue body starts with a `## Pull request` section (full PR URL + head SHA, kept current; closing
+  keywords alone are not enough); if every box is met the PR body says `Closes #N`; if not, the section says
+  `Partial: N of M boxes met` with, per unmet box, why this PR cannot meet it and where it will be delivered, the PR
+  body says `Refs #N` and repeats the reason, and the same text is posted as an issue comment (maintainer, 2026-12-17).
+  Drift check: `.agents/scripts/check_ready_prs_in_review.py`. See [pr-merging.md](.agents/pr-merging.md).
 - **Issue state ↔ board column sync**: a `CLOSED` issue is always in `Done` and an `OPEN` issue never is. Project #2
   workflows enforce this (Item closed → `Done`, Auto-close issue on `Done`, Item reopened → `Ready`; maintainer,
   2026-12-17). A merged PR's `Closes #NNN` closes its issue even with acceptance boxes unticked, so post-merge reopens
