@@ -235,7 +235,7 @@ def test_cf_0135_from_stage_plan_refuses_when_intent_json_scope_diverges_from_i_
     args = ["--repo", str(main.parent), "--intent", str(intent_file), "--from-stage", "plan"]
     assert launch_readiness.main(args) == 1
     out = capsys.readouterr().out
-    assert "Refused (intent-scope-freshness)" in out and "re-cut from intent" in out and "tests/test_b.py" in out
+    assert "Refused (intent-scope-freshness)" in out and "never re-cut" in out and "tests/test_b.py" in out
 
     intent_file.write_text(json.dumps({"slug": "demo", "goal": "g", "scope": ["src/a.py", "tests/test_b.py"]}))
     assert launch_readiness.main(args) == 0

@@ -16,13 +16,21 @@ system safety, and clean documentation. Follow these core guidelines in every se
 4. **Preserve Context**: Maintain original documentation and structure unless explicitly tasked with changing them. Do
    not rename files without justification. Code comments follow the self-explaining-code invariant in
    [rules.md](rules.md); only `# why:` comments are kept.
-5. **Avoid Absolute Paths**: Never use absolute file paths in code references, comments, tasks, or documentation. Always
+5. **Never Re-cut; Amend the Intent**: recutting just doubles up on effort and wastes tokens (maintainer, 2026-12-18).
+   Edit the git-ignored intent and resume the flow on its existing branch and PR with `--amend-intent`; never start a
+   new intent for a card that has a flow. Reasons and mechanics:
+   [holon-flow.md](holon-flow.md#never-re-cut-amend-the-intent).
+6. **Unblock the Original Card First**: when a card is blocked, document the block in a `## Blocked` section, create new
+   cards for every blocker work can remove and put all effort into them; finish original cards before picking up
+   unrelated ones, even when that looks like a more efficient use of the LLM (maintainer, 2026-12-18). Full rule:
+   [coordination.md](coordination.md#unblock-the-original-card-first).
+7. **Avoid Absolute Paths**: Never use absolute file paths in code references, comments, tasks, or documentation. Always
    use paths relative to the project root (e.g. `.agents/instructions.md`) to ensure portability across developer
    workspaces.
-6. **Finish More Than You Start**: Always prioritise resuming, unblocking, and finishing existing in-flight, parked, or
+8. **Finish More Than You Start**: Always prioritise resuming, unblocking, and finishing existing in-flight, parked, or
    halted issues ahead of starting new work; when a flow breaks mid-stage, manually kick off its resume until all 5
    stages complete (see [coordination.md](coordination.md)).
-7. **Build In Backward and Forward Compatibility (maintainer, 2026-12-10)**: anything new (tool, gate, check, file
+9. **Build In Backward and Forward Compatibility (maintainer, 2026-12-10)**: anything new (tool, gate, check, file
    format, schema, API, CLI flag, script, ledger field) is introduced side by side with what it replaces. It is backward
    compatible (old callers, open PRs, running flows, older checkpoints and ledgers keep working) and forward compatible
    (old readers tolerate the new form). Both run until the new one is clean; the old one retires only in a later slice,
@@ -30,19 +38,19 @@ system safety, and clean documentation. Follow these core guidelines in every se
    every repository, and mypy retires only once ty is clean and blocking (holon-agentic-coder#1383). Every intent that
    introduces something new states its compatibility plan in its assumptions or constraints
    ([coordination.md](coordination.md#7a-merges-never-hold-flow-slots-maintainer-2026-12-10)).
-8. **Definition of Done**: `Done` means **all acceptance criteria are ticked off** (each one verified against the merged
-   diff), the change is **merged to `main`**, **and** it is **verified** (CI green on the merged head). Never mark a
-   Project #2 card `Done` or close the linked GitHub Issue while any acceptance checkbox remains unticked; return the
-   card to `Ready` and queue follow-up slices.
-9. **Issue State ↔ Board Column Sync**: The GitHub Issue state (`OPEN`/`CLOSED`) must agree with the Project #2 column.
-   A `CLOSED` issue with unticked acceptance criteria (auto-closed by `Closes #NNN` in a merged PR) belongs in **In
-   progress**, not `Done`. Only move a card to `Done` when all acceptance boxes are ticked **and** verified against the
-   merged diff. If an issue is `CLOSED` but acceptance is unverified, reopen it or tick the boxes with a resolution
-   comment citing the PR and merge commit before moving the card.
-10. **No Status Labels**: Never use `in-progress`, `done`, `ready`, `blocked`, or any other Project #2 column name as a
+10. **Definition of Done**: `Done` means **all acceptance criteria are ticked off** (each one verified against the
+    merged diff), the change is **merged to `main`**, **and** it is **verified** (CI green on the merged head). Never
+    mark a Project #2 card `Done` or close the linked GitHub Issue while any acceptance checkbox remains unticked;
+    return the card to `Ready` and queue follow-up slices.
+11. **Issue State ↔ Board Column Sync**: The GitHub Issue state (`OPEN`/`CLOSED`) must agree with the Project #2 column.
+    A `CLOSED` issue with unticked acceptance criteria (auto-closed by `Closes #NNN` in a merged PR) belongs in **In
+    progress**, not `Done`. Only move a card to `Done` when all acceptance boxes are ticked **and** verified against the
+    merged diff. If an issue is `CLOSED` but acceptance is unverified, reopen it or tick the boxes with a resolution
+    comment citing the PR and merge commit before moving the card.
+12. **No Status Labels**: Never use `in-progress`, `done`, `ready`, `blocked`, or any other Project #2 column name as a
     GitHub Issue label. The board column is the single source of truth for workflow status; labels are for metadata
     (priority, type, area, component). Remove any stale status label when moving a card between columns.
-11. **Skill-Named Delegation Is Authorization**: when a skill, script, or workflow names a model tier for execution,
+13. **Skill-Named Delegation Is Authorization**: when a skill, script, or workflow names a model tier for execution,
     invoking it is the operator's authorization to delegate. Resolve the tier and spawn the dedicated subagent; when the
     probe cannot rank, the child inherits the active model and the report says so. Never run a tier-mandated task inline
     unless the session roster has no subagent tool (see [subagents.md](subagents.md) and

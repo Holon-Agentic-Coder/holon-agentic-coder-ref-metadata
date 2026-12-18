@@ -111,13 +111,14 @@ interactive session remains responsive:
   - **Finish more than you start (maintainer, 2026-11-27)**: always prioritise resuming and finishing existing
     in-flight, parked, or halted issues and PRs ahead of starting new issues. Never start a new issue while any existing
     in-flight, parked, or halted flow can be resumed, unblocked, or re-scoped into an open slot. When a Holon flow
-    breaks mid-lifecycle, manually kick off its resume on its existing branch and PR (never a re-cut for a touch-set
-    omission or stale branch; see "Re-cut only for a wrong intent") until all 5 stages complete, until
-    `holon-agentic-coder#886` makes the flow engine self-recover automatically. Finish what was started (maintainer,
-    2026-12-17): any card already worked on is picked up before an untouched card, in this order: `unmet-acceptance`
-    cards and parent cards with undelivered boxes; resumable, parked or halted flows; cards with a launch-ready intent;
-    cards with an earlier attempt (flow worktree, checkpoint, closed PR or drafted intent); then untouched cards. Never
-    start a drafter for a new card while a launch-ready intent waits for a slot.
+    breaks mid-lifecycle, manually kick off its resume on its existing branch and PR (never a re-cut: a touch-set
+    omission or stale branch is fixed by amending the intent; see "Never re-cut; amend the intent") until all 5 stages
+    complete, until `holon-agentic-coder#886` makes the flow engine self-recover automatically. Finish what was started
+    (maintainer, 2026-12-17): any card already worked on is picked up before an untouched card, in this order:
+    `unmet-acceptance` cards and parent cards with undelivered boxes; resumable, parked or halted flows; cards with a
+    launch-ready intent; cards with an earlier attempt (flow worktree, checkpoint, closed PR or drafted intent); then
+    untouched cards; unblocking cards (see "Unblock the original card first") rank directly after `unmet-acceptance`
+    cards, ahead of everything else. Never start a drafter for a new card while a launch-ready intent waits for a slot.
   - **Untouched critical/high harness issues (holon-agentic-coder-ref-metadata#233)**: monitor the age of untouched
     critical/high harness cards on Project #2 (cards untouched in `Ready`); launch any untouched critical harness issue
     older than 2 hours ahead of `holon-agentic-coder#813` slices, and cap `holon-agentic-coder#813` slices at 2 of 8
@@ -199,8 +200,9 @@ interactive session remains responsive:
     full-suite requirement of CF-0122, CF-0175, CF-0178, CF-0196 and CF-0202 (those rows stay append-only history).
   - **Drafters enumerate callers and callees before launch (CF-0242)**: for every edited module the drafter lists its
     direct callers and callees inside the same package (`git grep <name> origin/main`) and adds each to scope or states
-    in the intent why it stays unchanged; a halt for a file outside scope is resumed or parked, never re-cut, and is
-    reported with the missing file named. HAC home: holon-agentic-coder#1514 and the plan-stage scope guard.
+    in the intent why it stays unchanged; a halt for a file outside scope is resumed with an amended intent or parked,
+    never re-cut, and is reported with the missing file named. HAC home: holon-agentic-coder#1514 and the plan-stage
+    scope guard.
   - **Excluded-companion acks are narrow (CF-0244)**: `--ack-excluded-companions` never covers a test file that imports
     or exercises a scoped module's changed symbol, nor a generated manifest (for example `flow/lazy_exports.json`) that
     lists a scoped module; those go in scope. Every intent drafted before a new ledger rule is re-checked against it
@@ -209,8 +211,8 @@ interactive session remains responsive:
   - **New-module allowance and acceptance-to-scope (CF-0245)**: an intent that adds a new module declares a "(new)
     sibling modules allowed under <package>/" allowance so a review fix may add a module beside the scoped ones; an
     intent whose acceptance names another command's behaviour (for example a flow's structured exit) scopes that
-    command's module or states in its assumptions why that module needs no change. A halt for such a file is resumed or
-    parked, never re-cut. HAC home: holon-agentic-coder#1514 and `holon admission-check`.
+    command's module or states in its assumptions why that module needs no change. A halt for such a file is resumed
+    with an amended intent or parked, never re-cut. HAC home: holon-agentic-coder#1514 and `holon admission-check`.
   - **Budget overrides are named in the intent (CF-0243)**: when an intent edits a module that has an entry in the
     target's module budget file, the drafter states in the intent either that the override stays exactly as it is (and
     why the checker still passes) or that the maintainer's quoted instruction allows the change via
@@ -233,22 +235,22 @@ interactive session remains responsive:
     merged or queued PR and a post-merge brief for an unmerged one, lists the checks the wrapper runs itself (so a brief
     never repeats them as preconditions), states the runner-capacity rule, embeds the standing preamble verbatim and
     prints a clock-read time. Add only task-specific text below its output.
-  - **Re-cut only for a wrong intent (maintainer, 2026-12-18; CF-0241)**: a re-cut (new intent, fresh slug from scratch)
-    is allowed ONLY when the intent itself is wrong. Every other halt (file missing from scope, failed or stale plan,
-    review fix needing more files, conflict, transient failure) is resumed on the flow's existing branch and PR. If the
-    launcher cannot resume it (e.g. a scope omission, until `holon-agentic-coder#1514` lands), the flow is PARKED with
-    its PR kept as an on-hold draft and the coordinator reports it; the coordinator never re-cuts on its own. A re-cut
-    for a wrong intent records why the intent was wrong in the coordinator-failure ledger and links old and new PRs
-    ("Superseded by" / "Supersedes"). The rule below applies only to such a re-cut.
-  - **Re-cut over a superseded open PR (holon-agentic-coder#1316, CF-0115; maintainer 2026-12-07 draft rule)**: before
-    launching a re-cut, list the open flow PRs whose files overlap the new intent's scope. Whenever a flow halts with an
-    open PR, immediately revert it to draft (`gh pr ready --undo <PR>`) and comment that it is on hold, adding a
-    reference to the superseding PR once opened (until the `holon` engine automates it in `holon-agentic-coder#1337`).
-    The halted attempt's own PR is passed to the wrapper as `run_holon_flow.py --supersedes <PR>` (repeatable; forwarded
-    to `holon flow --supersedes`, which Stage 3 admission logs and exempts from overlap) once the installed `holon` has
-    that option; until then the maintainer decides whether to close the old PR first, and the re-cut is not launched
-    while it holds the files. Any other overlapping PR is a real blocker: park as usual. Never supersede a PR another
-    flow owns.
+  - **Never re-cut; amend the intent (maintainer, 2026-12-18; CF-0241)**: A flow is never re-cut ("don't recut any
+    intent from now on, amend the intent for all cards"). Every halt, park or refused resume continues on the flow's
+    existing branch and PR. When the intent needs changing (scope, an excluded file the change needs, a missing field
+    such as `module_budget_change`), the git-ignored intent is edited and the flow resumes with
+    `holon flow ... --amend-intent`, launched through `run_holon_flow.py --checkpoint <checkpoint> --amend-intent`
+    (holon-agentic-coder#1604). `--accept-resume-failure` values are used only with the maintainer's approval per flow.
+    The coordinator never starts a new slug for a card that has a flow, and records no re-cut in the ledger because
+    there is none.
+  - **A PR replaced by maintainer decision (holon-agentic-coder#1316, CF-0115)**: should the maintainer nevertheless
+    decide that a new PR replaces an open one, list the open flow PRs whose files overlap the new intent's scope first.
+    Whenever a flow halts with an open PR, immediately revert it to draft (`gh pr ready --undo <PR>`) and comment that
+    it is on hold, adding a reference to the superseding PR once opened (until the `holon` engine automates it in
+    `holon-agentic-coder#1337`). The halted attempt's own PR is passed to the wrapper as
+    `run_holon_flow.py --supersedes <PR>` (repeatable; forwarded to `holon flow --supersedes`, which Stage 3 admission
+    logs and exempts from overlap); the replacement is not launched while the old PR holds the files without it. Any
+    other overlapping PR is a real blocker: park as usual. Never supersede a PR another flow owns.
   - **Intent goal carries the invariant (maintainer, 2026-11-27)**: every intent written for a backfilled or new flow
     includes this sentence in its `goal`: "Code is self-explaining: no docstrings and no comments except '# why:'
     comments that record a reason the code cannot show." Before reporting a PR ready, scan its diff for docstrings and
@@ -331,6 +333,35 @@ The rule:
 - In multi-turn workflows, inspect output artifacts (e.g. `.subagent/<repo>_pr<N>_dry_run_review_iter_*.md`, namespaced
   per the `pr-review-loop` skill's artifact convention) and verify commits before proceeding to subsequent phases.
 
+## Unblock the original card first
+
+Maintainer, 2026-12-18: "there are many blocked cards. When things are blocked we should be creating new cards and put
+all our effort into unblocking the original issue. We should also document why the original card was blocked. The
+general principle is we should try to finish as many original cards without picking up other cards even though that may
+seem more efficient use of LLM."
+
+- **Document the block.** A blocked card gets a `## Blocked` section at the top of its body naming the exact blocker
+  (PR, card, flow, file, decision or external state), why it blocks and what unblocks it. The section stays, struck
+  through, after the block clears, for history. Check: `check_board_invariants.py` rule `blocked-card-explains-itself`
+  flags an open card in `Blocked` without that section.
+- **Create the unblocking card at once.** For every blocker that work can remove, create a NEW card (a child or
+  sub-issue, or a linked card) and add a GitHub "blocked by" dependency from the original card to it.
+- **Pick unblocking cards first.** They rank directly after `unmet-acceptance` cards and ahead of resumable flows,
+  launch-ready intents and every new card; all available effort goes into them until the original card is unblocked.
+- **Finish original cards; never fill slots with unrelated work.** Do not pick up unrelated cards to keep slots or the
+  LLM busy, even when that looks like a more efficient use of the LLM. A slot with nothing that advances an original
+  card may idle; drafting and running unblocking work comes first.
+- **Maintainer-only blockers.** A blocker only a maintainer can clear becomes a `type:task` card that names the
+  decision, and is reported.
+- **Reconciles with "Merges never hold slots" (7a), "Finish more than you start" and keeping the local LLM busy.**
+  Merges still never hold a slot: an open PR blocks only a card whose files it overlaps, and that card gets an
+  unblocking card or waits. The drafter rule (fewer than 3 drafted intents) and the local-LLM buffer apply only to
+  original cards and their unblocking cards; they never justify starting an unrelated card. Where the older wording says
+  "fill every slot", this principle limits it.
+
+HAC home: the slot orchestrator (`holon-agentic-coder#1535`) picks unblocking cards first and refuses to fill a slot
+from an unrelated card.
+
 ### 7. Skill Subagents and Delegation (maintainer rules)
 
 - **Harness operations run through their skills in subagents, never inline** (maintainer, 2026-11-23): flows
@@ -354,11 +385,13 @@ Waiting on merges is never a reason to hold flow slots (CF-0182).
 - Watching for merged PRs and running post-merge are side jobs and never hold a launch.
 - Start the merge-queue watcher at session start and restart it whenever it stops; it runs post-merge per batch as PRs
   merge ([pr-merging.md](pr-merging.md#merge-queue-watcher-maintainer-2026-12-10)).
-- Keep a drafter running whenever fewer than 8 flows run and fewer than 3 drafted intents wait. Start the next drafter
-  as soon as one finishes, and tell it to split big issues rather than skip them.
-- Drafters and re-cut drafters run on the middle tier ([model-tiers.md](model-tiers.md#harness-roles)); a re-cut of an
-  intent that halted on scope runs one tier up. Brief each drafter for one intent, so its context stays small; run
-  several drafters side by side when more intents are needed.
+- Keep a drafter running whenever fewer than 8 flows run and fewer than 3 drafted intents wait, drafting only for
+  original cards and their unblocking cards, never for an unrelated card to keep the local LLM busy ("Unblock the
+  original card first"). Start the next drafter as soon as one finishes, and tell it to split big issues rather than
+  skip them.
+- Drafters and intent-amending drafters run on the middle tier ([model-tiers.md](model-tiers.md#harness-roles)); an
+  amendment of an intent that halted on scope runs one tier up. Brief each drafter for one intent, so its context stays
+  small; run several drafters side by side when more intents are needed.
 - **Compatibility plan in every intent that introduces something new (maintainer, 2026-12-10)**: an intent whose goal
   adds a new tool, gate, check, dependency, workflow job, flag, schema, format, script or field, or whose scope adds a
   new workflow, `check_*` script or hook, states its compatibility plan in its assumptions or constraints: what runs
@@ -445,7 +478,8 @@ size.
   finish (never stop a running flow); then launch the whole remaining improvement as one solo flow on fresh
   `origin/main`.
 - **Fill other slots:** while the window drains and the sweep runs, fill every other slot with disjoint work (the other
-  repository or other packages); the window never idles a slot.
+  repository or other packages); the window fills other slots only with cards that advance an original card, never with
+  unrelated cards.
 - **Cap:** about 150 files, only when all hold: the change is uniform, Stage 3 passes the full suite, and the PR body
   states the rule applied so reviewers check a pattern, not every line. Otherwise fall back to 7b limits.
 - **Behavioural changes stay small:** one concern; when mixed, 14 or fewer files and 1,000 or fewer lines.

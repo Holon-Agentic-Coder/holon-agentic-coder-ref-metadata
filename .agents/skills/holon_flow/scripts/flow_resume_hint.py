@@ -23,10 +23,10 @@ def stop_hint_lines(
 ) -> tuple[str, str]:
     if is_halted_needs_recut(checkpoint):
         return (
-            "Flow halted needs re-cut; resume is refused for an unchanged intent and plan. "
-            "Re-cut the intent with a new slug or plan, then run:",
-            f"\n  holon flow <re-cut-intent.json> --target-worktree {target_worktree} "
-            f"--agent {agent} --model {model}\n",
+            "Flow halted and resume is refused for an unchanged intent and plan. "
+            "Never re-cut: amend the git-ignored intent, then resume on the existing branch and PR:",
+            f"\n  holon flow {intent_path} --target-worktree {target_worktree} "
+            f"--agent {agent} --model {model} --checkpoint {checkpoint_path} --amend-intent\n",
         )
     base = f"holon flow {intent_path} --target-worktree {target_worktree} --agent {agent} --model {model}"
     tail = f"--checkpoint {checkpoint_path}" if checkpoint_exists else "--from-stage <stage>"

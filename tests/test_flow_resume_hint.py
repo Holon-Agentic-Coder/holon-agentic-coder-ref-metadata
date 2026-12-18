@@ -8,9 +8,9 @@ def _hint(checkpoint: dict, exists: bool = True) -> tuple[str, str]:
 def test_halted_needs_recut_stage_result_prints_recut_hint() -> None:
     checkpoint = {"context": {"stage_results": {"execute": {"status": "halted-needs-recut"}}}}
     title, command = _hint(checkpoint)
-    assert "re-cut" in title
-    assert "--checkpoint" not in command
-    assert "new slug or plan" in title
+    assert "Never re-cut" in title
+    assert "amend" in title
+    assert "--checkpoint /w/chk.json --amend-intent" in command
 
 
 def test_top_level_halted_needs_recut_status_is_detected() -> None:

@@ -30,6 +30,9 @@ ITEMS_QUERY = (
 )
 
 
+BLOCKED_SECTION = re.compile(r"^## Blocked\s*$", re.MULTILINE)
+
+
 @dataclass(frozen=True)
 class BoardCard:
     ref: str
@@ -43,6 +46,7 @@ class BoardCard:
     parent_ref: str = ""
     child_refs: tuple[str, ...] = ()
     open_child_refs: tuple[str, ...] = ()
+    has_blocked_section: bool = True
 
 
 @dataclass(frozen=True)
@@ -104,6 +108,7 @@ def card_from_item(item: dict) -> BoardCard | None:
         parent_ref=parent_ref,
         child_refs=child_refs,
         open_child_refs=open_child_refs,
+        has_blocked_section=BLOCKED_SECTION.search(str(content.get("body") or "")) is not None,
     )
 
 
@@ -118,6 +123,12 @@ def fetch_cards(gh: project_cards.GhRunner, project_id: str = project_cards.PROJ
         if not page.get("hasNextPage"):
             return cards
         cursor = str(page["endCursor"])
+
+
+def blocked_without_blocked_section(card: BoardCard) -> Violation | None:
+    if card.status == "Blocked" and card.state == "OPEN" and not card.has_blocked_section:
+        return Violation("blocked-card-explains-itself", card.ref, "in Blocked without a '## Blocked' section in its body")
+    return None
 
 
 def done_with_unticked_acceptance(card: BoardCard) -> Violation | None:
@@ -204,6 +215,7 @@ RULES = (
     closed_issue_with_unticked_comment_box,
     parent_with_every_slice_delivered_left_open,
     closed_parent_with_open_child,
+    blocked_without_blocked_section,
 )
 
 

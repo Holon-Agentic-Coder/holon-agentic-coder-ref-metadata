@@ -110,7 +110,8 @@ def plan_tip_ancestry_failure(
         "ref": label,
         "message": (
             f"Refused (plan-tip-ancestry): plan tip '{label}' predates origin/main and the resume enters Stage 3; "
-            "re-cut the flow from Stage 1 (or pass --accept-resume-failure plan-tip-ancestry)."
+            "amend the intent and resume from Stage 1 on the same branch and PR with --amend-intent (never re-cut), or with "
+            "the maintainer's approval pass --accept-resume-failure plan-tip-ancestry."
         ),
     }
 

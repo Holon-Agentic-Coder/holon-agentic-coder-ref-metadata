@@ -111,6 +111,40 @@ stepping down model tiers, always resume through `holon flow <intent.json> --fro
 - The only permitted exception is an explicit, unambiguous user instruction to make a specific edit outside the flow,
   and that exception must be named in the commit message and in the issue summary.
 
+## Never re-cut; amend the intent
+
+Maintainer, 2026-12-18: "don't recut any intent from now on, amend the intent for all cards." and "recutting just
+doubles up on effort wasting tokens." This is a general principle for every card in both target repositories; it
+replaces the earlier "re-cut only when the intent itself is wrong" rule.
+
+Reasons:
+
+- A re-cut doubles the effort and wastes tokens: Stages 1-3 (intent, plan, execute) run again for work already done.
+- It throws away committed progress, review findings already resolved and the calibration history of the original
+  attempt.
+- It orphans branches, PRs and worktrees, which then need superseded-PR bookkeeping (on-hold and superseded comments,
+  linking, closing).
+- It splits the card's history across two PRs and two intent ids, which breaks traceability in the append-only ledgers.
+- It costs slot-hours that count against risk-adjusted EV per slot-hour: a re-cut zeroes the `1[merged without re-cut]`
+  credit.
+- The engine already supports the alternative: amend the intent and resume on the same branch and PR, with scope
+  widening (`holon-agentic-coder#1514`), resume preflight and `--amend-intent`.
+
+Mechanics:
+
+1. Edit the git-ignored intent (scope, an excluded file the change needs, a missing field such as
+   `module_budget_change`).
+2. Resume from the halted stage on the existing branch and PR with
+   `holon flow <intent.json> --checkpoint <checkpoint> --amend-intent`; launch the resume through
+   `run_holon_flow.py --checkpoint <checkpoint> --amend-intent` (`holon-agentic-coder#1604`).
+3. `--accept-resume-failure` values need the maintainer's approval per flow.
+4. If the engine refuses an amended resume, park the flow with its PR kept as an on-hold draft, report it and file an
+   engine issue. Never re-cut.
+
+HAC home: `holon-agentic-coder#1605` ports the principle into the engine so it refuses a re-cut without an explicit
+maintainer reason (`holon-agentic-coder#1514` `recut_guard` already does part of it). Check:
+`tests/test_never_recut_amend_intent.py`.
+
 ## Flow principles (maintainer, 2026-11-24)
 
 These rules are partly implemented in the engine; the rest is tracked in the harness issues.
@@ -174,12 +208,12 @@ Maintainer rules that every session follows when writing or running a flow:
   the superseding PR once opened (tracked for engine automation in `holon-agentic-coder#1337`). Once such a PR is ready
   to merge (approved, calibrated, CI green, MERGEABLE/CLEAN, not draft), whoever reports it ready also posts a "Ready to
   merge" comment naming the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold comment for
-  history (maintainer, 2026-12-09). **A re-cut is allowed only when the intent itself is wrong** (maintainer,
-  2026-12-18): every other halt (scope omission, failed or stale plan, review fix needing more files, conflict,
-  transient failure) is resumed on the existing branch and PR, or PARKED with the PR kept as an on-hold draft and
-  reported when the launcher cannot resume it (engine fix `holon-agentic-coder#1514`); a re-cut records why the intent
-  was wrong in the coordinator-failure ledger. **Re-cut PRs are linked both ways** (maintainer, 2026-12-17): when a
-  wrong-intent re-cut's new PR takes over, (a) the old PR gets a "Superseded by hac#<new>" comment with the new PR URL
+  history (maintainer, 2026-12-09). **A flow is never re-cut** (maintainer, 2026-12-18; see
+  [Never re-cut; amend the intent](#never-re-cut-amend-the-intent)): every halt (scope omission, failed or stale plan,
+  review fix needing more files, conflict, transient failure) is resumed on the existing branch and PR after the intent
+  is amended, or PARKED with the PR kept as an on-hold draft and reported when the engine refuses the resume
+  (`holon-agentic-coder#1514`). **Superseded PRs are linked both ways** (maintainer, 2026-12-17), for the rare case
+  where a maintainer decision replaces a PR: (a) the old PR gets a "Superseded by hac#<new>" comment with the new PR URL
   as soon as the new PR opens, following the on-hold comment; (b) the new PR body names the PR it replaces ("Supersedes
   hac#<old>"); (c) the old PR stays open as a draft until the new PR merges (never close it earlier), then post-merge
   closes it as superseded with a final comment linking the merged PR (`post_merge_prune.py --close-superseded`, comment
