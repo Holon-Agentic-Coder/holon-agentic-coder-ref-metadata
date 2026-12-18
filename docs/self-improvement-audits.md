@@ -3,13 +3,28 @@
 This log is written by the self-improvement audit described in `.agents/self-improvement-audit.md`; the newest entry is
 first.
 
-### Using CPython 3.13.18 interpreter at: /opt/homebrew/Caskroom/miniforge/base/bin/python3
+### 2026-12-18T00:31:38Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
-Creating virtual environment at: .venv Building holon-agentic-coder-ref-metadata @
-file:///Users/thomashan/git/holon-agentic-coder-ref-metadata/.subagent/harness-audit-2026-12-17T23-28-09Z Built
-holon-agentic-coder-ref-metadata @
-file:///Users/thomashan/git/holon-agentic-coder-ref-metadata/.subagent/harness-audit-2026-12-17T23-28-09Z Installed 8
-packages in 22ms 2026-12-17T23:31:27Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
+- **Trigger:** requested audit; check_audit_log reported it due only because the `2026-12-17T23:31:27Z` entry was not
+  counted. Root cause: uv's stderr was pasted above that entry, turning its heading into `### Using CPython ...` and
+  fusing the stamped title into a paragraph, so the entry was invisible to `--check-due`; repaired in this PR (now 1 of
+  5 merges since it). Measured at `holon-agentic-coder` `0a165d4bc`, `holon-coherence` `3ad9b8bd6` and harness
+  `eb13a1a10`. Last merged: HAC #1513 and later, harness #411.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-18T00-29-00Z.md](../docs/ecosystem-audit-report-2026-12-18T00-29-00Z.md) (HAC
+  9.33 (+0.11); COH 9.57 (+0.11); harness 8.65 (+0.12)).
+- **Headline:** the means moved through Aspect 12 (HAC 8.6, COH 9.0, harness 9.5; +1.3 to +1.4) once flow state was
+  read; Aspect 11 HAC 9.0 (-0.1). HAC halt rate 0.286 (small band 0.294) is above the 0.25 watch threshold; COH EV per
+  slot-hour -0.237 (#400). A first run with `--harness-root` at the audit worktree found no `.subagent` and scored
+  Aspect 12 at 6.5 on every column; it was discarded and re-run against the main checkout. Held-out pass@1 unchanged
+  (41/49, 49/54).
+- **Issues created:** holon-agentic-coder-ref-metadata#412 (check_audit_log rejects non-heading entries and tool noise),
+  #413 (`--harness-root` at a worktree silently scores 100% idle), #414 (flag size-band halt rate above 0.25).
+- **Commented on:** holon-agentic-coder-ref-metadata#369, #394, #400, #351.
+- **NOT_MEASURED:** harness budgets, knowledge, gh timeline, held-out, ratchet; windowed queue wait, ready-to-queue and
+  review iterations (2 h window); context compaction loss; diff package dispersion; intent concerns.
+
+### 2026-12-17T23:31:27Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
 - **Trigger:** fifth-merge count due (5 merges since the `2026-12-17T22:49:31Z` entry: hac#1504, #1508, #1510, #1512,
   #1513, all within 10 min). Measured at `holon-agentic-coder` `ae16b32f7`, `holon-coherence` `3ad9b8bd6` and harness
