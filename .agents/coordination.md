@@ -175,6 +175,11 @@ interactive session remains responsive:
     lists a scoped module; those go in scope. Every intent drafted before a new ledger rule is re-checked against it
     (CF-0242 caller/callee list included) before launch. HAC home: `holon admission-check` and the slot orchestrator
     eligibility check (holon-agentic-coder#1536); holon-agentic-coder#1514.
+  - **New-module allowance and acceptance-to-scope (CF-0245)**: an intent that adds a new module declares a "(new)
+    sibling modules allowed under <package>/" allowance so a review fix may add a module beside the scoped ones; an
+    intent whose acceptance names another command's behaviour (for example a flow's structured exit) scopes that
+    command's module or states in its assumptions why that module needs no change. A halt for such a file is resumed or
+    parked, never re-cut. HAC home: holon-agentic-coder#1514 and `holon admission-check`.
   - **Budget overrides are named in the intent (CF-0243)**: when an intent edits a module that has an entry in the
     target's module budget file, the drafter states in the intent either that the override stays exactly as it is (and
     why the checker still passes) or that the maintainer's quoted instruction allows the change via
