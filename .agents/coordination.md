@@ -170,6 +170,11 @@ interactive session remains responsive:
     direct callers and callees inside the same package (`git grep <name> origin/main`) and adds each to scope or states
     in the intent why it stays unchanged; a halt for a file outside scope is resumed or parked, never re-cut, and is
     reported with the missing file named. HAC home: holon-agentic-coder#1514 and the plan-stage scope guard.
+  - **Budget overrides are named in the intent (CF-0243)**: when an intent edits a module that has an entry in the
+    target's module budget file, the drafter states in the intent either that the override stays exactly as it is (and
+    why the checker still passes) or that the maintainer's quoted instruction allows the change via
+    `module_budget_change`; launch readiness reports any scoped module that carries an override. HAC home: launch
+    readiness scope checks (budget-override advisory) in the target's intent scope check.
   - **Opt-in prototype full suites hold a shared suite slot (holon-agentic-coder-ref-metadata#319; CF-0199)**: when
     `--full-suite` is asked for, an opt-in brief runs every full suite through
     `uv run python .agents/scripts/suite_lock.py run --workspace <worktree> -- uv run task test` (any full-suite command
