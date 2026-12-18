@@ -166,6 +166,10 @@ interactive session remains responsive:
     `git grep <pat> origin/main`; maintainer, 2026-12-17, #406); launch readiness runs --static-only; Stage 3 writes and
     tests the code and is the full-suite check (standing drafter brief text, also in subagents.md). This supersedes the
     full-suite requirement of CF-0122, CF-0175, CF-0178, CF-0196 and CF-0202 (those rows stay append-only history).
+  - **Drafters enumerate callers and callees before launch (CF-0242)**: for every edited module the drafter lists its
+    direct callers and callees inside the same package (`git grep <name> origin/main`) and adds each to scope or states
+    in the intent why it stays unchanged; a halt for a file outside scope is resumed or parked, never re-cut, and is
+    reported with the missing file named. HAC home: holon-agentic-coder#1514 and the plan-stage scope guard.
   - **Opt-in prototype full suites hold a shared suite slot (holon-agentic-coder-ref-metadata#319; CF-0199)**: when
     `--full-suite` is asked for, an opt-in brief runs every full suite through
     `uv run python .agents/scripts/suite_lock.py run --workspace <worktree> -- uv run task test` (any full-suite command
