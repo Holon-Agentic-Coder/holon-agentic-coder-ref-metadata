@@ -249,11 +249,7 @@ def prototype_refusals(args: argparse.Namespace, slug: str, local: Path | None, 
     if args.intent is None or patch is None:
         return refusals
     if not patch.is_file():
-        refusals = (
-            [f"Refused (prototype): no prototype patch at {patch}."]
-            if args.issue
-            else []
-        )
+        refusals = [f"Refused (prototype): no prototype patch at {patch}."] if args.issue else []
     elif local is None:
         refusals = ["Refused (prototype): no local checkout of the target to read the prototype base from."]
     else:
