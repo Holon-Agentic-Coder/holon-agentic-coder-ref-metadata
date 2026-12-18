@@ -74,7 +74,7 @@ def test_static_only_skips_prototype_and_full_suite_while_enforcing_static_check
     assert launch_readiness.main(opted_in) == 1
     out = capsys.readouterr().out
     assert "full-suite" in out
-    assert "no prototype patch" in out
+    assert "prototype patch" not in out
     monkeypatch.setenv("HOLON_LAUNCH_FULL_SUITE", "1")
     assert launch_readiness.main(opted_in[:-1]) == 1
     assert "full-suite" in capsys.readouterr().out
