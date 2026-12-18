@@ -296,9 +296,10 @@ If `holon flow` exits with an error:
    ```
 
    The review loop stops at 4 iterations by default and halts for a re-scope. A resume never raises the cap to push past
-   that halt: a flow halted at the cap is re-scoped (re-cut intent), not resumed. Pass `--max-review-iterations <n>` on
-   a resume only when the checkpoint already recorded more iterations than the default, so the resumed loop keeps the
-   cap it started under.
+   that halt: a flow halted at the cap is resumed on its existing branch and PR only if the launcher can extend it,
+   otherwise PARKED with its PR kept as an on-hold draft and reported; never re-cut (a re-cut is allowed only when the
+   intent itself is wrong; maintainer, 2026-12-18). Pass `--max-review-iterations <n>` on a resume only when the
+   checkpoint already recorded more iterations than the default, so the resumed loop keeps the cap it started under.
 
 ---
 
@@ -388,14 +389,17 @@ reused. Resume only from the checkpoint (`--checkpoint`) once the blocker merges
 without `--checkpoint`, which re-runs intent and plan and leaves duplicate `I-*` branches. Any other refusal (no touch
 set declared, discovery unavailable) also stops and is reported.
 
-A re-cut that replaces a halted flow's still-open PR passes `--supersedes <PR>` to `run_holon_flow.py` (forwarded to
-`holon flow --supersedes`) so admission ignores only that PR's overlap; see the re-cut rule in
-[coordination.md](../../coordination.md). Immediately on halt, revert that halted PR to draft
-(`gh pr ready --undo <PR>`) and post an on-hold comment referencing the superseding PR once opened (maintainer,
-2026-12-07; engine automation tracked in `holon-agentic-coder#1337`). Once such a PR is ready to merge (approved,
-calibrated, CI green, MERGEABLE/CLEAN, not draft), whoever reports it ready also posts a "Ready to merge" comment naming
-the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold comment for history (maintainer,
-2026-12-09).
+A re-cut is allowed ONLY when the intent itself is wrong (maintainer, 2026-12-18); every other halt (scope omission,
+failed or stale plan, review fix needing more files, conflict, transient failure) is resumed on the existing branch and
+PR, or PARKED with its PR kept as an on-hold draft and reported when the launcher cannot resume it
+(`holon-agentic-coder#1514`); never re-cut on your own. A wrong-intent re-cut that replaces a halted flow's still-open
+PR passes `--supersedes <PR>` to `run_holon_flow.py` (forwarded to `holon flow --supersedes`) so admission ignores only
+that PR's overlap; see the re-cut rule in [coordination.md](../../coordination.md). Immediately on halt, revert that
+halted PR to draft (`gh pr ready --undo <PR>`) and post an on-hold comment referencing the superseding PR once opened
+(maintainer, 2026-12-07; engine automation tracked in `holon-agentic-coder#1337`). Once such a PR is ready to merge
+(approved, calibrated, CI green, MERGEABLE/CLEAN, not draft), whoever reports it ready also posts a "Ready to merge"
+comment naming the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold comment for history
+(maintainer, 2026-12-09).
 
 Pre-flight (step `preflight:overlap`, holon-agentic-coder-ref-metadata#270) refuses (exit 2, before any worktree is
 made) a new launch whose intent scope (or `touch_set`) shares a file with an open pull request in the target repository

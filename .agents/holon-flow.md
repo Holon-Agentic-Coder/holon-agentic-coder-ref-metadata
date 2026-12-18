@@ -174,16 +174,20 @@ Maintainer rules that every session follows when writing or running a flow:
   the superseding PR once opened (tracked for engine automation in `holon-agentic-coder#1337`). Once such a PR is ready
   to merge (approved, calibrated, CI green, MERGEABLE/CLEAN, not draft), whoever reports it ready also posts a "Ready to
   merge" comment naming the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold comment for
-  history (maintainer, 2026-12-09). **Re-cut PRs are linked both ways** (maintainer, 2026-12-17): when a halted flow's
-  PR is re-scoped or re-cut and a new PR takes over, (a) the old PR gets a "Superseded by hac#<new>" comment with the
-  new PR URL as soon as the new PR opens, following the on-hold comment; (b) the new PR body names the PR it replaces
-  ("Supersedes hac#<old>"); (c) the old PR stays open as a draft until the new PR merges (never close it earlier), then
-  post-merge closes it as superseded with a final comment linking the merged PR
-  (`post_merge_prune.py --close-superseded`, comment "Superseded by merged PR #<new>"). Automated today: the engine's
-  `--supersedes` handling reverts the old PR to draft and comments the replacement PR (`holon-agentic-coder#1337`), the
-  wrapper forwards `--supersedes`, and (c) runs in post-merge. Not automated: the "Superseded by hac#<new>" wording with
-  URL and the "Supersedes" line in the new PR body (`holon-agentic-coder#1477`); until it lands the coordinator posts
-  the comment and edits the body (`gh pr edit`) when it finds the new PR.
+  history (maintainer, 2026-12-09). **A re-cut is allowed only when the intent itself is wrong** (maintainer,
+  2026-12-18): every other halt (scope omission, failed or stale plan, review fix needing more files, conflict,
+  transient failure) is resumed on the existing branch and PR, or PARKED with the PR kept as an on-hold draft and
+  reported when the launcher cannot resume it (engine fix `holon-agentic-coder#1514`); a re-cut records why the intent
+  was wrong in the coordinator-failure ledger. **Re-cut PRs are linked both ways** (maintainer, 2026-12-17): when a
+  wrong-intent re-cut's new PR takes over, (a) the old PR gets a "Superseded by hac#<new>" comment with the new PR URL
+  as soon as the new PR opens, following the on-hold comment; (b) the new PR body names the PR it replaces ("Supersedes
+  hac#<old>"); (c) the old PR stays open as a draft until the new PR merges (never close it earlier), then post-merge
+  closes it as superseded with a final comment linking the merged PR (`post_merge_prune.py --close-superseded`, comment
+  "Superseded by merged PR #<new>"). Automated today: the engine's `--supersedes` handling reverts the old PR to draft
+  and comments the replacement PR (`holon-agentic-coder#1337`), the wrapper forwards `--supersedes`, and (c) runs in
+  post-merge. Not automated: the "Superseded by hac#<new>" wording with URL and the "Supersedes" line in the new PR body
+  (`holon-agentic-coder#1477`); until it lands the coordinator posts the comment and edits the body (`gh pr edit`) when
+  it finds the new PR.
 - **Auto-continue on resourcing failures & clear stale holds on resume** (maintainer, 2026-12-08): when tests or CI fail
   during a flow, inspect the root cause instead of halting — resource/capacity/queue limits (`PENDING_CI`, pre-step
   capacity cancels, runner OOM/timeout) auto-continue/retry, code/test defects stay in the resolver loop to fix, and

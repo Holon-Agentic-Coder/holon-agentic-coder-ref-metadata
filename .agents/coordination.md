@@ -107,12 +107,13 @@ interactive session remains responsive:
   - **Finish more than you start (maintainer, 2026-11-27)**: always prioritise resuming and finishing existing
     in-flight, parked, or halted issues and PRs ahead of starting new issues. Never start a new issue while any existing
     in-flight, parked, or halted flow can be resumed, unblocked, or re-scoped into an open slot. When a Holon flow
-    breaks mid-lifecycle, manually kick off its resume (or re-cut/re-scope when blocked by a touch-set omission or stale
-    branch) until all 5 stages complete, until `holon-agentic-coder#886` makes the flow engine self-recover
-    automatically. Finish what was started (maintainer, 2026-12-17): any card already worked on is picked up before an
-    untouched card, in this order: `unmet-acceptance` cards; resumable, parked or halted flows; cards with a
-    launch-ready intent; cards with an earlier attempt (flow worktree, checkpoint, closed PR or drafted intent); then
-    untouched cards. Never start a drafter for a new card while a launch-ready intent waits for a slot.
+    breaks mid-lifecycle, manually kick off its resume on its existing branch and PR (never a re-cut for a touch-set
+    omission or stale branch; see "Re-cut only for a wrong intent") until all 5 stages complete, until
+    `holon-agentic-coder#886` makes the flow engine self-recover automatically. Finish what was started (maintainer,
+    2026-12-17): any card already worked on is picked up before an untouched card, in this order: `unmet-acceptance`
+    cards; resumable, parked or halted flows; cards with a launch-ready intent; cards with an earlier attempt (flow
+    worktree, checkpoint, closed PR or drafted intent); then untouched cards. Never start a drafter for a new card while
+    a launch-ready intent waits for a slot.
   - **Untouched critical/high harness issues (holon-agentic-coder-ref-metadata#233)**: monitor the age of untouched
     critical/high harness cards on Project #2 (cards untouched in `Ready`); launch any untouched critical harness issue
     older than 2 hours ahead of `holon-agentic-coder#813` slices, and cap `holon-agentic-coder#813` slices at 2 of 8
@@ -182,6 +183,13 @@ interactive session remains responsive:
     merged or queued PR and a post-merge brief for an unmerged one, lists the checks the wrapper runs itself (so a brief
     never repeats them as preconditions), states the runner-capacity rule, embeds the standing preamble verbatim and
     prints a clock-read time. Add only task-specific text below its output.
+  - **Re-cut only for a wrong intent (maintainer, 2026-12-18; CF-0241)**: a re-cut (new intent, fresh slug from scratch)
+    is allowed ONLY when the intent itself is wrong. Every other halt (file missing from scope, failed or stale plan,
+    review fix needing more files, conflict, transient failure) is resumed on the flow's existing branch and PR. If the
+    launcher cannot resume it (e.g. a scope omission, until `holon-agentic-coder#1514` lands), the flow is PARKED with
+    its PR kept as an on-hold draft and the coordinator reports it; the coordinator never re-cuts on its own. A re-cut
+    for a wrong intent records why the intent was wrong in the coordinator-failure ledger and links old and new PRs
+    ("Superseded by" / "Supersedes"). The rule below applies only to such a re-cut.
   - **Re-cut over a superseded open PR (holon-agentic-coder#1316, CF-0115; maintainer 2026-12-07 draft rule)**: before
     launching a re-cut, list the open flow PRs whose files overlap the new intent's scope. Whenever a flow halts with an
     open PR, immediately revert it to draft (`gh pr ready --undo <PR>`) and comment that it is on hold, adding a

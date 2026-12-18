@@ -817,6 +817,17 @@ invariants:
       - "test:tests/test_drafter_no_full_suite.py::test_launch_readiness_looks_for_no_prototype_patch_by_default"
       - "script:.agents/scripts/launch_readiness_scope.py"
       - "test:tests/test_launch_readiness.py::test_a_scope_path_missing_from_origin_main_is_refused_but_a_new_file_in_an_existing_directory_is_not"
+  - id: "recut-only-for-a-wrong-intent"
+    agents_rules: []
+    status: "partial"
+    issues:
+      - "holon-agentic-coder#1514"
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "test:tests/test_recut_only_for_wrong_intent.py::test_harness_instructions_never_tell_the_coordinator_to_recut_for_a_scope_omission"
+      - "test:tests/test_recut_only_for_wrong_intent.py::test_agents_md_states_the_recut_only_for_a_wrong_intent_rule"
   - id: "launch-needs-coverage-and-full-suite"
     agents_rules: []
     status: "enforced"

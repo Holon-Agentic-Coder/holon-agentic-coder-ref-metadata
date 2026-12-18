@@ -75,11 +75,12 @@ These apply to every task. Each links to the file that holds the full rule.
   (maintainer, 2026-12-07; engine automation tracked in `holon-agentic-coder#1337`). Once such a PR is ready to merge
   (approved, calibrated, CI green, MERGEABLE/CLEAN, not draft), whoever reports it ready also posts a "Ready to merge"
   comment naming the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold comment for
-  history (maintainer, 2026-12-09). When a re-cut's NEW PR opens, link both sides: the old PR gets a "Superseded by
-  hac#<new>" comment with the new PR URL, the new PR body says "Supersedes hac#<old>", and the old PR stays an open
-  draft until the new one merges, then post-merge closes it with a final comment linking the merged PR; the coordinator
-  does this when it finds the new PR, until `holon-agentic-coder#1477` automates it (maintainer, 2026-12-17). See
-  [holon-flow.md](.agents/holon-flow.md).
+  history (maintainer, 2026-12-09). A re-cut happens only when the intent itself is wrong (maintainer, 2026-12-18), and
+  it records why in the coordinator-failure ledger. When a re-cut's NEW PR opens, link both sides: the old PR gets a
+  "Superseded by hac#<new>" comment with the new PR URL, the new PR body says "Supersedes hac#<old>", and the old PR
+  stays an open draft until the new one merges, then post-merge closes it with a final comment linking the merged PR;
+  the coordinator does this when it finds the new PR, until `holon-agentic-coder#1477` automates it (maintainer,
+  2026-12-17). See [holon-flow.md](.agents/holon-flow.md).
 - **One worktree per agent**, named for the flow or issue; the `main` worktrees are off-limits (never edit, stage,
   commit or build in them). Hand-authored harness branches: squash once at the very end, never over commits you did not
   author; never rewrite or force-push a flow branch. See [worktrees-and-git.md](.agents/worktrees-and-git.md).
@@ -156,13 +157,17 @@ These apply to every task. Each links to the file that holds the full rule.
 - **Finish more than you start**: always prioritise resuming and finishing existing in-flight, parked, or halted issues
   and PRs ahead of starting new issues. Never start a new issue while any existing in-flight, parked, or halted flow can
   be resumed, unblocked, or re-scoped into an open slot. When a Holon flow breaks mid-lifecycle, manually kick off its
-  resume (or re-cut/re-scope when blocked by a touch-set omission or stale branch) until all 5 stages complete, until
-  the flow engine self-recovers automatically (maintainer, 2026-11-27). Any card that has already been worked on counts
-  as started and is picked up before an untouched card: a card with a drafted or launch-ready intent, an earlier flow
-  attempt (worktree, checkpoint or closed PR), a merged partial slice (`unmet-acceptance`), or an open PR. The pick
-  order is: `unmet-acceptance` cards, then resumable or halted flows, then cards with a launch-ready intent, then cards
-  with earlier attempts, and only then untouched cards; a drafter is never started for a new card while a launch-ready
-  intent waits (maintainer, 2026-12-17). See [coordination.md](.agents/coordination.md).
+  resume on its existing branch and PR until all 5 stages complete, until the flow engine self-recovers automatically
+  (maintainer, 2026-11-27). **Re-cut only for a wrong intent (maintainer, 2026-12-18)**: a re-cut (new intent, fresh
+  slug) is allowed ONLY when the intent itself is wrong; every other halt (file missing from scope, failed or stale
+  plan, review fix needing more files, conflict, transient failure) is resumed on the existing branch and PR, and if the
+  launcher cannot resume it (e.g. a scope omission, until `holon-agentic-coder#1514` lands) the flow is PARKED with its
+  PR kept as an on-hold draft and the coordinator reports it; never re-cut on its own. Any card that has already been
+  worked on counts as started and is picked up before an untouched card: a card with a drafted or launch-ready intent,
+  an earlier flow attempt (worktree, checkpoint or closed PR), a merged partial slice (`unmet-acceptance`), or an open
+  PR. The pick order is: `unmet-acceptance` cards, then resumable or halted flows, then cards with a launch-ready
+  intent, then cards with earlier attempts, and only then untouched cards; a drafter is never started for a new card
+  while a launch-ready intent waits (maintainer, 2026-12-17). See [coordination.md](.agents/coordination.md).
 - **Port harness learnings into HAC**: what the harness has learnt (coordinator-failure ledger rules, invariants and
   their checks, brief rules, readiness and coverage gates, the `.agents/` knowledge) is ported into the target
   repositories themselves when they are ready, as part of the bootstrapping hand-over; each harness audit finding and
