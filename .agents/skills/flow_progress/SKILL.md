@@ -10,6 +10,9 @@ description: >-
 
 # Flow Progress Skill (`flow-progress`)
 
+> Clock-read UTC timestamps only: take every time you write from `uv run python .agents/scripts/stamp.py now` (or
+> `date -u +%Y-%m-%dT%H:%M:%SZ`), never typed or copied; see [.agents/rules.md](../../rules.md).
+
 > [!NOTE] **Model tier: lowest.** This skill is mechanical and read-only, so run it directly via its script (or in a
 > dedicated subagent on the lowest tier from [`.agents/model-tiers.md`](../../model-tiers.md)). Do not hard-code a model
 > name here.

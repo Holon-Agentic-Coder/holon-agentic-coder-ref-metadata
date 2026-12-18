@@ -10,6 +10,9 @@ description: >-
 
 # Post-PR Merge Skill (`post-pr-merge`)
 
+> Clock-read UTC timestamps only: take every time you write from `uv run python .agents/scripts/stamp.py now` (or
+> `date -u +%Y-%m-%dT%H:%M:%SZ`), never typed or copied; see [.agents/rules.md](../../rules.md).
+
 > [!NOTE] **Model tier: lowest.** This skill is mechanical, so run it in a dedicated subagent on the lowest-tier model,
 > found by probing the harness as described in [`.agents/model-tiers.md`](../../model-tiers.md). Do not hard-code a
 > model name here. Name the subagent `#<N> - post-merge` (see

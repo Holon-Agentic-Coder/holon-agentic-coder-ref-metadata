@@ -161,6 +161,7 @@ invariants:
       - "hook:.agents/hooks/pre-commit"
       - "workflow:.github/workflows/test-hygiene.yml#hygiene"
       - "test:tests/test_failure_ledger.py::test_today_s_invented_ledger_times_fail_before_cleanup"
+      - "test:tests/test_skill_timestamp_rule.py::test_every_timestamp_writing_skill_states_the_clock_read_rule"
   - id: "holon-cli-sole-flow-entry-point"
     agents_rules:
       - "Holon CLI is the sole flow entry point"
