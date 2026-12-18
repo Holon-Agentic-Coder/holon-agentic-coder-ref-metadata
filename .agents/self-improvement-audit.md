@@ -21,8 +21,13 @@ An audit that is due is not skipped because flows are running; it is read-only a
 - **The brief says what it is.** The prompt states plainly that this is a comprehensive audit carried out for the
   self-improvement of the harness and of the Holon flow, that it is not a task on any issue, and that its output is a
   set of suggestions, each logged as a GitHub issue.
-- **Model tier**: the session model or one tier below it; the audit needs judgement, so not the lowest tier
-  ([model-tiers.md](model-tiers.md)).
+- **Routine audits run 0 LLM synthesis**: the session-start and fifth-merge audit runs only `ecosystem_audit.py` and
+  `ecosystem_audit_render.py` (scorecard, deltas, threshold findings, deduplicated issue filing, audit log entry). LLM
+  synthesis (qualitative review, regression synthesis, open-ended architectural issues) runs only on an explicit
+  request, the renderer's `--llm-synthesis` flag or a named instruction in the brief (see
+  [ecosystem-audit](skills/ecosystem_audit/SKILL.md)).
+- **Model tier**: a routine audit runs scripts only, so the lowest tier suffices; an explicitly requested synthesis uses
+  the session model or one tier below it ([model-tiers.md](model-tiers.md)).
 - **Read-only** on target repositories, flows, worktrees, branches and pull requests. It writes only new or extended
   issues, the new UTC-timestamped architecture & code-quality report
   (`docs/ecosystem-audit-report-YYYY-MM-DDTHH-MM-SSZ.md`), and the audit log (`docs/self-improvement-audits.md`). It

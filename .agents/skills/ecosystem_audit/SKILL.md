@@ -12,9 +12,13 @@ description: >-
 > Clock-read UTC timestamps only: take every time you write from `uv run python .agents/scripts/stamp.py now` (or
 > `date -u +%Y-%m-%dT%H:%M:%SZ`), never typed or copied; see [.agents/rules.md](../../rules.md).
 
-> [!NOTE] **Model tier:** The measurement script (`scripts/ecosystem_audit.py`) is mechanical and runs on any tier;
-> qualitative scoring, regression synthesis, and remediation GitHub Issue logging run on the session model or one tier
-> below ([model-tiers.md](../../model-tiers.md)). Do not hard-code a model name here.
+> [!NOTE] **Model tier:** The measurement script (`scripts/ecosystem_audit.py`) and the renderer
+> (`scripts/ecosystem_audit_render.py`) are mechanical and run on any tier. **LLM synthesis is opt-in:** routine
+> session-start and fifth-merge audits use only those two scripts (0 LLM calls for scoring, report, deltas, threshold
+> findings and issue filing); qualitative scoring and regression synthesis run on the session model or one tier below
+> ([model-tiers.md](../../model-tiers.md)) only when the user or the coordinator explicitly requests an open-ended
+> architectural review, named by the `--llm-synthesis` flag of the renderer or by an explicit instruction. Do not
+> hard-code a model name here.
 
 Provides a **dynamic, read-only, 12-aspect audit** for any repository using Holon (including Holon itself). Measures
 static AST architecture/code metrics, supply-chain and guardrail integrity, knowledge/ledger health, and agent-loop
@@ -113,7 +117,9 @@ uv run python .agents/skills/ecosystem_audit/scripts/ecosystem_audit.py \
 ```
 
 To re-render a saved JSON snapshot with deterministic threshold findings (or append a `0-LLM` audit log entry), use
-`scripts/ecosystem_audit_render.py --snapshot <snapshot.json> --write-report`.
+`scripts/ecosystem_audit_render.py --snapshot <snapshot.json> --write-report`. That is the whole routine audit. Pass
+`--llm-synthesis` only when an open-ended architectural review is explicitly requested: it records the request in the
+audit log entry and the caller then runs the qualitative review of section 3.
 
 ### 2. Latch First, Then Track Deltas
 
@@ -228,9 +234,11 @@ the Aspect 11 signals and on stderr: log new real open-defect tasks (reproduced 
 launching more fixes. A defect issue for a repository with a held-out benchmark adds its failing case to the held-out
 tasks before its fix flow is launched, so the supply of open tasks follows the defects found.
 
-### 3. Qualitative Review & GitHub Issue Filing (When Called from Audits)
+### 3. Qualitative Review & GitHub Issue Filing (Opt-in)
 
-When invoked directly or via [`self-improvement-audit.md`](../../self-improvement-audit.md):
+Routine audits stop after step 1 (the renderer files the threshold findings). Run this section only when an open-ended
+architectural review is explicitly requested (`--llm-synthesis` or a named instruction), invoked directly or via
+[`self-improvement-audit.md`](../../self-improvement-audit.md):
 
 1. Lead every audit report and summary with the `## Deterministic 12-Aspect Scorecard` (`/10` per-aspect scores,
    12-aspect means, and deltas vs the prior report) rendered directly by `ecosystem_audit.py` — the score and the

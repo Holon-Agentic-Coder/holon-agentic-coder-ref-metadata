@@ -154,6 +154,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     p.add_argument("--snapshot", type=Path, required=True)
     for flag in ("--write-report", "--update-audit-log", "--file-issues", "--dry-run"):
         p.add_argument(flag, action="store_true")
+    p.add_argument("--llm-synthesis", action="store_true")
     p.add_argument("--trigger", default="routine")
     p.add_argument("--root", type=Path, default=ROOT)
     for opt in ("--docs-dir", "--audits-file"):
@@ -172,12 +173,18 @@ def _record_audit(
     audit_appender: Callable[[Path, Path, str, Sequence[str]], str] | None,
 ) -> None:
     summary = "; ".join(f"{repo_label(k)} {delta_label(c, pr, 2)}" for k, (c, pr) in means.items())
+    mode = "LLM synthesis requested explicitly" if args.llm_synthesis else "`0-LLM` deterministic renderer"
     bullets = [
-        f"- **Trigger:** {args.trigger} (`0-LLM` deterministic renderer).",
+        f"- **Trigger:** {args.trigger} ({mode}).",
         f"- **Architecture report:** [docs/{report_name}](../docs/{report_name}) ({summary}).",
         f"- **Threshold findings:** {filed_count} filed, {deduped_count} deduplicated against open issues.",
     ]
-    (audit_appender or _append_audit_log)(root, audits_file, f"{args.trigger.title()} Audit (0-LLM)", bullets)
+    (audit_appender or _append_audit_log)(
+        root,
+        audits_file,
+        f"{args.trigger.title()} Audit ({'LLM synthesis' if args.llm_synthesis else '0-LLM'})",
+        bullets,
+    )
 
 
 def main(

@@ -217,6 +217,45 @@ def test_threshold_extraction_covers_all_five_triggers() -> None:
     ]
 
 
+def _audit_log_titles(tmp_path: Path, *flags: str) -> list[tuple[str, list[str]]]:
+    snap_path = tmp_path / "snap.json"
+    snap_path.write_text(json.dumps(_snapshot("2026-12-13T22:00:00Z", _repo_snapshot("holon-agentic-coder"))), "utf-8")
+    recorded: list[tuple[str, list[str]]] = []
+
+    def appender(_root: Path, _audits: Path, title: str, bullets: Any) -> str:
+        recorded.append((title, list(bullets)))
+        return title
+
+    argv = ["--snapshot", str(snap_path), "--root", str(tmp_path), "--update-audit-log", *flags]
+    assert ecosystem_audit_render.main(argv, audit_appender=appender) == 0
+    return recorded
+
+
+def test_the_routine_audit_records_zero_llm_and_synthesis_is_recorded_only_when_requested(tmp_path: Path) -> None:
+    ((routine_title, routine_bullets),) = _audit_log_titles(tmp_path)
+    assert routine_title == "Routine Audit (0-LLM)"
+    assert "LLM synthesis" not in " ".join(routine_bullets)
+    ((opt_in_title, opt_in_bullets),) = _audit_log_titles(tmp_path, "--llm-synthesis")
+    assert opt_in_title == "Routine Audit (LLM synthesis)"
+    assert "LLM synthesis requested explicitly" in opt_in_bullets[0]
+
+
+def test_the_renderer_makes_no_llm_call_and_the_docs_state_synthesis_is_opt_in() -> None:
+    root = Path(__file__).resolve().parents[1]
+    renderer = (root / ".agents/skills/ecosystem_audit/scripts/ecosystem_audit_render.py").read_text("utf-8")
+    assert not any(token in renderer for token in ("anthropic", "openai", "claude -p", "llm_client"))
+    skill = " ".join((root / ".agents/skills/ecosystem_audit/SKILL.md").read_text("utf-8").split())
+    audit = " ".join((root / ".agents/self-improvement-audit.md").read_text("utf-8").split())
+    assert "LLM synthesis is opt-in" in skill
+    assert "--llm-synthesis" in skill
+    assert "Routine audits run 0 LLM synthesis" in audit
+    assert "only on an explicit request" in audit
+    assert (
+        "qualitative scoring, regression synthesis, and remediation GitHub Issue logging run on the session model"
+        not in skill
+    )
+
+
 def test_deduplicate_and_file_issues_respects_open_issues_and_dry_run(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
