@@ -45,7 +45,8 @@ Project #2 cards (Status, Priority, Host, Lease Until) through `gh`, and generat
    audit issues.
 
 5. **Unmet-acceptance cards first**: any issue labelled `unmet-acceptance` sorts at the very top, ahead of every other
-   issue, queued, resumed or new.
+   issue, queued, resumed or new. A parent card with undelivered boxes (sub-issues, never launched itself) ranks beside
+   it: the next child is drafted from it, ahead of untouched cards.
 
 6. **Dependencies**: a `Blocked by: <repo>#<N>` line in an issue body marks a dependency. An issue is ordered after its
    open blockers and its notes cell names them.

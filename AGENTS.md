@@ -97,25 +97,39 @@ These apply to every task. Each links to the file that holds the full rule.
   keywords alone are not enough); if every box is met the PR body says `Closes #N`; if not, the section says
   `Partial: N of M boxes met` with, per unmet box, why this PR cannot meet it and where it will be delivered, the PR
   body says `Refs #N` and repeats the reason, and the same text is posted as an issue comment (maintainer, 2026-12-17).
-  Drift check: `.agents/scripts/check_ready_prs_in_review.py`. See [pr-merging.md](.agents/pr-merging.md). Acceptance
-  criteria also live in issue comments (audit or verification comments with `- [ ]` / `N. [ ]` boxes, maintainer-added
-  criteria, re-scope comments; maintainer, 2026-12-17): every one counts. Before a card moves to `In review` / `Done`,
-  every box in the body AND in any comment is ticked and verified, or marked superseded by editing the comment to
-  `- [x] ~~<text>~~ superseded by <decision/PR>`; a criterion added in a comment is copied into the body's
-  `## Acceptance`, which stays the canonical list. A closed issue (not not-planned) never has an unticked box in its
-  body or any comment (`check_board_invariants.py` `closed-issue-comment-acceptance`; `check_ready_prs_in_review.py`
+  That single-card form is the legacy shape; deliberate slices are child cards (see "Parent and child cards for
+  slices"). Drift check: `.agents/scripts/check_ready_prs_in_review.py`. See [pr-merging.md](.agents/pr-merging.md).
+  Acceptance criteria also live in issue comments (audit or verification comments with `- [ ]` / `N. [ ]` boxes,
+  maintainer-added criteria, re-scope comments; maintainer, 2026-12-17): every one counts. Before a card moves to
+  `In review` / `Done`, every box in the body AND in any comment is ticked and verified, or marked superseded by editing
+  the comment to `- [x] ~~<text>~~ superseded by <decision/PR>`; a criterion added in a comment is copied into the
+  body's `## Acceptance`, which stays the canonical list. A closed issue (not not-planned) never has an unticked box in
+  its body or any comment (`check_board_invariants.py` `closed-issue-comment-acceptance`; `check_ready_prs_in_review.py`
   counts comment boxes like body boxes).
 - **Issue state ↔ board column sync**: a `CLOSED` issue is always in `Done` and an `OPEN` issue never is. Project #2
   workflows enforce this (Item closed → `Done`, Auto-close issue on `Done`, Item reopened → `Ready`; maintainer,
   2026-12-17). A merged PR's `Closes #NNN` closes its issue even with acceptance boxes unticked, so post-merge reopens
   any issue whose boxes are not all ticked **and** verified against the merged diff, labels it `unmet-acceptance` and
   puts its card at the top of `Ready` (Sync with issue status can land a reopened card in `Backlog`; move it). A merged
-  partial PR (`Refs #N`, `Partial: N of M boxes met`) leaves its issue OPEN with `unmet-acceptance` and its card at the
-  top of `In progress` (next slice drafted or launching) or `Ready` otherwise, so the next free slot takes it first
-  (maintainer, 2026-12-17); drift check: `check_board_invariants.py` rule `partial-merge-unmet-acceptance`. Never leave
-  a closed issue outside `Done`, and never close one with an unverified box; tick each box with a resolution comment
-  citing the PR and merge commit (normally already done while `In review`, so post-merge only confirms the ticks). Drift
-  check and sync job: `holon-agentic-coder-ref-metadata#376`.
+  legacy single-card partial PR (`Refs #N`, `Partial: N of M boxes met`, not yet converted) leaves its issue OPEN with
+  `unmet-acceptance` and its card at the top of `In progress` (next slice drafted or launching) or `Ready` otherwise, so
+  the next free slot takes it first (maintainer, 2026-12-17); a merged child PR instead closes its child to `Done` and
+  leaves the parent OPEN without that label (next rule); drift check: `check_board_invariants.py` rule
+  `partial-merge-unmet-acceptance`. Never leave a closed issue outside `Done`, and never close one with an unverified
+  box; tick each box with a resolution comment citing the PR and merge commit (normally already done while `In review`,
+  so post-merge only confirms the ticks). Drift check and sync job: `holon-agentic-coder-ref-metadata#376`.
+- **Parent and child cards for slices**: deliberate partial slices live on child cards, never on one card (maintainer,
+  2026-12-18). The card tree mirrors the intent tree (fractal intent framework): parent card = the parent intent's full
+  acceptance, child card = the slice intent (child sub-intent) holding a slice of the parent's boxes. The parent keeps
+  the full `## Acceptance`, stays OPEN until every box is delivered and is never launched; each box reads
+  `- [ ] <text> (slice: <repo>#<child>)` and is ticked when that child's PR merges. The child is a GitHub sub-issue
+  created by the drafter when it cuts the slice (never pre-split), holds only that slice's boxes verbatim, copies the
+  parent's `type:`/`priority:` labels and Priority field and sits on Project #2; the flow runs `--issue <child>` and the
+  PR says `Closes #<child>` and `Refs #<parent>`. A box no PR can meet gets its own `type:task` child. A parent with an
+  open child sits in `In progress`, with undelivered boxes and no child in flight at the top of `Ready`, and closes when
+  every box is ticked; Project #2's "Sub-issues progress" field tracks it. Legacy single-card partials stay valid until
+  converted. Full rule: [pr-merging.md](.agents/pr-merging.md#parent-and-child-cards-for-slices-maintainer-2026-12-18);
+  drift checks: `check_board_invariants.py` rules `parent-complete-open`, `open-child-closed-parent`; HAC home hac#1561.
 
 - **No status labels**: Never use `in-progress`, `done`, `ready`, `blocked`, or any other Project #2 column name as a
   GitHub Issue label. The board column is the single source of truth for workflow status; labels are for metadata
@@ -150,10 +164,11 @@ These apply to every task. Each links to the file that holds the full rule.
   `run_holon_flow.py` across all sessions and runtimes; waiting wrappers do not count against the cap, and
   timing-measurement flows take an exclusive host slot). See [coordination.md](.agents/coordination.md) and
   [pr-merging.md](.agents/pr-merging.md).
-- **Unmet-acceptance cards first**: any card labelled `unmet-acceptance` (every merged partial slice gets it) MUST be
-  placed at the very top of its Project #2 column and picked up first ahead of all other queued, resumed, or new cards
-  (subject only to hard file-overlap or solo-ratchet constraints; maintainer, 2026-12-15; decision `#1406`). See
-  [coordination.md](.agents/coordination.md).
+- **Unmet-acceptance cards first**: any card labelled `unmet-acceptance` (a pure failure signal since 2026-12-18: a
+  merged `Closes` PR that did not deliver every box of ITS card, or a not-yet-converted legacy partial; never a parent
+  with remaining slices) MUST be placed at the very top of its Project #2 column and picked up first ahead of all other
+  queued, resumed, or new cards (subject only to hard file-overlap or solo-ratchet constraints; maintainer, 2026-12-15;
+  decision `#1406`). See [coordination.md](.agents/coordination.md).
 - **Finish more than you start**: always prioritise resuming and finishing existing in-flight, parked, or halted issues
   and PRs ahead of starting new issues. Never start a new issue while any existing in-flight, parked, or halted flow can
   be resumed, unblocked, or re-scoped into an open slot. When a Holon flow breaks mid-lifecycle, manually kick off its
@@ -164,8 +179,9 @@ These apply to every task. Each links to the file that holds the full rule.
   launcher cannot resume it (e.g. a scope omission, until `holon-agentic-coder#1514` lands) the flow is PARKED with its
   PR kept as an on-hold draft and the coordinator reports it; never re-cut on its own. Any card that has already been
   worked on counts as started and is picked up before an untouched card: a card with a drafted or launch-ready intent,
-  an earlier flow attempt (worktree, checkpoint or closed PR), a merged partial slice (`unmet-acceptance`), or an open
-  PR. The pick order is: `unmet-acceptance` cards, then resumable or halted flows, then cards with a launch-ready
+  an earlier flow attempt (worktree, checkpoint or closed PR), a parent card with undelivered boxes, a merged legacy
+  partial slice (`unmet-acceptance`), or an open PR. The pick order is: `unmet-acceptance` cards and parents with
+  undelivered boxes (drafted from for the next child), then resumable or halted flows, then cards with a launch-ready
   intent, then cards with earlier attempts, and only then untouched cards; a drafter is never started for a new card
   while a launch-ready intent waits (maintainer, 2026-12-17). See [coordination.md](.agents/coordination.md).
 - **Port harness learnings into HAC**: what the harness has learnt (coordinator-failure ledger rules, invariants and
@@ -234,8 +250,9 @@ These apply to every task. Each links to the file that holds the full rule.
 3. **Read the coordinator failure ledger**: read
    [.agents/ledger/coordinator-failures.jsonl](.agents/ledger/coordinator-failures.jsonl) and apply its rules to every
    brief, readiness check and launch.
-4. **Pick up a task**: read the `Ready` column of GitHub Project #2 for your assignment (an `unmet-acceptance` card
-   first), or open a new issue with `gh issue create` and add it to the board if none exists.
+4. **Pick up a task**: read the `Ready` column of GitHub Project #2 for your assignment (an `unmet-acceptance` card or a
+   parent with undelivered boxes first), or open a new issue with `gh issue create` and add it to the board if none
+   exists.
 5. **Load constraints**: [.agents/rules.md](.agents/rules.md), then the task lifecycle in
    [.agents/workflows.md](.agents/workflows.md).
 6. **Report**: summarise changes concisely and point to the updated files.
