@@ -187,7 +187,9 @@ worktree), so held fragments stay pending and the default root-intent threshold 
 closed when any changed path (a rename counts under both names) lies outside `holon-knowledge/ledger/`; otherwise it
 commits those ledger paths only, pushes `holon-ledger-promote/<utc-timestamp>` and opens a PR into `main` with `gh`. It
 never pushes to `main`, merges or enables auto-merge. `--dry-run` reports what would be promoted and changes nothing.
-Copy each `LEDGER PROMOTION <repo>: ...` line into the report; `failed` is an alert, not a halt.
+Row order is the engine's job: `holon ledger promote` inserts each late row by `created_at` and never moves an existing
+row (hac#1513, hac#1519), so the script does no ordering of its own. Copy each `LEDGER PROMOTION <repo>: ...` line into
+the report; `failed` is an alert, not a halt.
 
 ---
 

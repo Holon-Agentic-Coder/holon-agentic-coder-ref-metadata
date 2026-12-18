@@ -5,10 +5,8 @@ import argparse
 import json
 import shutil
 import sys
-from bisect import bisect_right
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from pathlib import Path
 
 import harness_bootstrap
@@ -26,8 +24,6 @@ COMMIT_MESSAGE = "chore(ledger): promote pending fragments [ledger-promote]"
 PR_TITLE = "chore(ledger): promote pending fragments"
 MAIN_REFSPEC = "+refs/heads/main:refs/remotes/origin/main"
 BRANCH_STAMP_FORMAT = "%Y-%m-%dT%H-%M-%SZ"
-CANONICAL_LEDGERS: tuple[str, ...] = ("executions", "intents", "plans")
-_EARLIEST = datetime.min.replace(tzinfo=UTC)
 
 CmdRunner = Callable[[Sequence[str], Path], tuple[int, str, str]]
 run_cmd: CmdRunner = harness_shell.run_cmd
@@ -129,56 +125,6 @@ def _promote_in(runner: CmdRunner, worktree: Path, force: bool) -> dict[str, obj
     return result
 
 
-def _row_instant(line: str) -> datetime | None:
-    try:
-        row = json.loads(line)
-        value = row.get("created_at") if isinstance(row, dict) else None
-        instant = datetime.fromisoformat(value) if isinstance(value, str) else None
-    except ValueError:
-        return None
-    if instant is None:
-        return None
-    return instant if instant.tzinfo else instant.replace(tzinfo=UTC)
-
-
-def insert_by_instant(base: Sequence[str], added: Sequence[str]) -> list[str]:
-    # why: the ledger check needs created_at order; append-only allows rows inserted between kept rows
-    running = _EARLIEST
-    prefix_latest: list[datetime] = []
-    for line in base:
-        running = _row_instant(line) or running
-        prefix_latest.append(running)
-    timed = sorted(
-        ((instant, index, line) for index, line in enumerate(added) if (instant := _row_instant(line)) is not None),
-        key=lambda item: (item[0], item[1]),
-    )
-    untimed = [line for line in added if _row_instant(line) is None]
-    slots: dict[int, list[str]] = {}
-    for instant, _index, line in timed:
-        slots.setdefault(bisect_right(prefix_latest, instant), []).append(line)
-    ordered: list[str] = []
-    for position in range(len(base) + 1):
-        ordered.extend(slots.get(position, []))
-        if position < len(base):
-            ordered.append(base[position])
-    return ordered + untimed
-
-
-def order_promoted_rows(runner: CmdRunner, worktree: Path) -> None:
-    for name in CANONICAL_LEDGERS:
-        relative = f"{LEDGER_PREFIX}{name}.jsonl"
-        path = worktree / relative
-        if not path.is_file():
-            continue
-        base = _checked(runner, ["git", "show", f"HEAD:{relative}"], worktree).splitlines()
-        lines = path.read_text(encoding="utf-8").splitlines()
-        if lines[: len(base)] != base:
-            raise PromotionRefused(f"{relative}: promotion changed rows already on the base")
-        ordered = insert_by_instant(base, lines[len(base) :])
-        if ordered != lines:
-            path.write_text("".join(f"{line}\n" for line in ordered), encoding="utf-8")
-
-
 def _pull_request_body(outcome: PromotionOutcome, deleted: int) -> str:
     rows = sum(outcome.appended.values())
     return (
@@ -224,7 +170,6 @@ def _promote_in_worktree(
     runner: CmdRunner, repo: str, worktree: Path, outcome: PromotionOutcome, *, apply: bool, force: bool, stamp: str
 ) -> None:
     result = _promote_in(runner, worktree, force)
-    order_promoted_rows(runner, worktree)
     appended = result.get("appended")
     outcome.appended = {str(k): int(v) for k, v in appended.items()} if isinstance(appended, dict) else {}
     held = result.get("held")

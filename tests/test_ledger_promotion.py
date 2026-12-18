@@ -71,45 +71,6 @@ def test_promotes_ledger_paths_to_a_stamped_branch_and_opens_a_pull_request(tmp_
     assert runner.ran("worktree remove --force")
 
 
-def _stamped(index: int, minute: int) -> str:
-    return json.dumps({"id": index, "created_at": f"2026-12-16T21:{minute:02d}:00.000000Z"})
-
-
-def test_late_older_rows_are_inserted_by_instant_without_moving_any_base_row() -> None:
-    base = [_stamped(1, 10), _stamped(2, 30), _stamped(3, 50)]
-    added = [_stamped(4, 40), _stamped(5, 5), _stamped(6, 55), _stamped(7, 40)]
-    ordered = ledger_promotion.insert_by_instant(base, added)
-    assert [row for row in ordered if row in base] == base
-    assert [json.loads(row)["id"] for row in ordered] == [5, 1, 2, 4, 7, 3, 6]
-
-
-def test_untimed_added_rows_go_last_and_ordered_rows_are_unchanged() -> None:
-    base = [_stamped(1, 10), _stamped(2, 30)]
-    untimed = json.dumps({"id": 9})
-    assert ledger_promotion.insert_by_instant(base, [untimed, _stamped(3, 20)])[-1] == untimed
-    assert ledger_promotion.insert_by_instant(base, [_stamped(3, 40)]) == [*base, _stamped(3, 40)]
-
-
-def test_order_promoted_rows_rewrites_the_canonical_file_in_place(tmp_path: Path) -> None:
-    ledger = tmp_path / "holon-knowledge" / "ledger"
-    ledger.mkdir(parents=True)
-    base = [_stamped(1, 10), _stamped(2, 30)]
-    (ledger / "plans.jsonl").write_text("".join(f"{row}\n" for row in [*base, _stamped(3, 20)]), encoding="utf-8")
-    runner = Runner({"git show": (0, "".join(f"{row}\n" for row in base), "")})
-    ledger_promotion.order_promoted_rows(runner, tmp_path)
-    written = (ledger / "plans.jsonl").read_text(encoding="utf-8").splitlines()
-    assert [json.loads(row)["id"] for row in written] == [1, 3, 2]
-
-
-def test_a_promotion_that_changed_base_rows_is_refused(tmp_path: Path) -> None:
-    ledger = tmp_path / "holon-knowledge" / "ledger"
-    ledger.mkdir(parents=True)
-    (ledger / "plans.jsonl").write_text(_stamped(9, 1) + "\n", encoding="utf-8")
-    runner = Runner({"git show": (0, _stamped(1, 10) + "\n", "")})
-    with pytest.raises(ledger_promotion.PromotionRefused):
-        ledger_promotion.order_promoted_rows(runner, tmp_path)
-
-
 def test_never_pushes_to_main_merges_or_enables_auto_merge(tmp_path: Path) -> None:
     runner = _happy()
     ledger_promotion.promote_repo(_root(tmp_path), REPO, apply=True, runner=runner, stamp="s")
