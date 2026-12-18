@@ -9,6 +9,9 @@ description: >-
 
 # Ecosystem Audit Skill (`ecosystem-audit`)
 
+> Clock-read UTC timestamps only: take every time you write from `uv run python .agents/scripts/stamp.py now` (or
+> `date -u +%Y-%m-%dT%H:%M:%SZ`), never typed or copied; see [.agents/rules.md](../../rules.md).
+
 > [!NOTE] **Model tier:** The measurement script (`scripts/ecosystem_audit.py`) is mechanical and runs on any tier;
 > qualitative scoring, regression synthesis, and remediation GitHub Issue logging run on the session model or one tier
 > below ([model-tiers.md](../../model-tiers.md)). Do not hard-code a model name here.
