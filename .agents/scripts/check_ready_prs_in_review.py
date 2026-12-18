@@ -77,6 +77,8 @@ def violations_for(
     for number, closing in sorted(linked_issues(str(pr.get("body") or "")).items()):
         ref = f"{repo}#{number}"
         card = cards.get(ref)
+        if card is not None and card.child_refs:
+            continue
         if card is None or card.status != IN_REVIEW_STATUS:
             found.append(Violation(where, ref, f"card is '{card.status if card else 'missing'}', not In review"))
         section = pull_request_section(bodies.get(ref, ""))

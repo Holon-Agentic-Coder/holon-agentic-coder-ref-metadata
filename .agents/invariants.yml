@@ -943,6 +943,20 @@ invariants:
       - "script:.agents/scripts/check_board_invariants.py"
       - "test:tests/test_check_board_invariants.py::test_a_closed_done_card_with_unverified_acceptance_breaks_state_sync"
       - "test:tests/test_check_board_invariants.py::test_an_open_issue_with_a_merged_partial_pr_and_no_unmet_label_is_flagged"
+  - id: "parent-child-cards"
+    agents_rules:
+      - "Parent and child cards for slices"
+    status: "enforced"
+    issues: []
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/check_board_invariants.py"
+      - "script:.agents/scripts/check_ready_prs_in_review.py"
+      - "test:tests/test_check_board_invariants.py::test_a_parent_with_every_child_closed_and_every_box_ticked_must_be_closed"
+      - "test:tests/test_check_board_invariants.py::test_a_closed_parent_with_an_open_child_is_flagged"
+      - "test:tests/test_check_board_invariants.py::test_the_partial_merge_rule_accepts_both_the_legacy_and_the_parent_shape"
+      - "test:tests/test_check_ready_prs_in_review.py::test_a_child_pr_closes_its_child_and_refs_a_parent_that_needs_no_pull_request_section"
   - id: "no-status-labels"
     agents_rules:
       - "No status labels"

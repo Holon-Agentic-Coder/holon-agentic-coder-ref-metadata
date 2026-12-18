@@ -94,8 +94,11 @@ interactive session remains responsive:
     Project #2 card labelled `unmet-acceptance` MUST be placed at the very top of its column and picked up first ahead
     of all other queued, resumed, or new work (subject only to file-overlap and solo-ratchet constraints).
     `slot_keeper_holds.ordered` sorts `unmet-acceptance` entries ahead of both `resume` and `new` entries. A merged
-    partial PR (`Refs #N`, `Partial:` line) puts its issue back as OPEN + `unmet-acceptance` at the top of `In progress`
-    or `Ready` (maintainer, 2026-12-17), so the next free slot takes the remainder first. HAC home:
+    legacy single-card partial PR (`Refs #N`, `Partial:` line, not yet converted) puts its issue back as OPEN +
+    `unmet-acceptance` at the top of `In progress` or `Ready` (maintainer, 2026-12-17), so the next free slot takes the
+    remainder first. Since 2026-12-18 the label is a pure failure signal (a merged `Closes` PR that missed a box of its
+    own card); deliberate slices are child cards and a parent with remaining slices never carries it, but its
+    undelivered boxes rank beside `unmet-acceptance` cards in the pick order (see 7b). HAC home:
     `sandbox_executor/orchestration/slot_keeper.py` (`#1159`).
   - **Tick before `In review` (maintainer, 2026-12-17; hac#1406, engine home hac#1502)**: when a flow reports its PR
     ready, verify each acceptance box against the PR diff and tick it with a comment citing PR + head SHA before moving
@@ -103,7 +106,8 @@ interactive session remains responsive:
     a `## Pull request` section (full PR URL + head SHA, kept current); all boxes met means PR body `Closes #N`,
     otherwise the section says `Partial: N of M boxes met` with, per unmet box, why this PR cannot meet it and where it
     will be delivered, the PR body says `Refs #N` and repeats the reason, and the same text is posted as an issue
-    comment (`check_ready_prs_in_review.py`). Post-merge then only confirms the ticks.
+    comment (`check_ready_prs_in_review.py`; legacy shape, a deliberate slice runs on a child card whose PR says
+    `Closes #<child>` and `Refs #<parent>`). Post-merge then only confirms the ticks.
   - **Finish more than you start (maintainer, 2026-11-27)**: always prioritise resuming and finishing existing
     in-flight, parked, or halted issues and PRs ahead of starting new issues. Never start a new issue while any existing
     in-flight, parked, or halted flow can be resumed, unblocked, or re-scoped into an open slot. When a Holon flow
@@ -111,9 +115,9 @@ interactive session remains responsive:
     omission or stale branch; see "Re-cut only for a wrong intent") until all 5 stages complete, until
     `holon-agentic-coder#886` makes the flow engine self-recover automatically. Finish what was started (maintainer,
     2026-12-17): any card already worked on is picked up before an untouched card, in this order: `unmet-acceptance`
-    cards; resumable, parked or halted flows; cards with a launch-ready intent; cards with an earlier attempt (flow
-    worktree, checkpoint, closed PR or drafted intent); then untouched cards. Never start a drafter for a new card while
-    a launch-ready intent waits for a slot.
+    cards and parent cards with undelivered boxes; resumable, parked or halted flows; cards with a launch-ready intent;
+    cards with an earlier attempt (flow worktree, checkpoint, closed PR or drafted intent); then untouched cards. Never
+    start a drafter for a new card while a launch-ready intent waits for a slot.
   - **Untouched critical/high harness issues (holon-agentic-coder-ref-metadata#233)**: monitor the age of untouched
     critical/high harness cards on Project #2 (cards untouched in `Ready`); launch any untouched critical harness issue
     older than 2 hours ahead of `holon-agentic-coder#813` slices, and cap `holon-agentic-coder#813` slices at 2 of 8
@@ -389,6 +393,15 @@ tracked separately; neither is assumed to imply the other.
   ENTROPY) / (slot-hours + queue hours), lambda = mean slot-hours lost per bad outcome x portfolio EV per slot-hour
   (about 95), mu = 1; F4 = E[V] x P(clean) / (slot-hours + queue hours + w_m x maintainer merges), w_m = 1. They tie in
   the backtest; judge on paired regret over at least 30 flows.
+- **Slices are child cards (maintainer, 2026-12-18; card tree = intent tree)**: when a drafter cuts a slice that does
+  not cover the whole acceptance of its issue, it creates the child card in the same step (never pre-splits
+  speculatively): a sub-issue of the parent
+  (`gh api repos/<o>/<r>/issues/<parent>/sub_issues -f sub_issue_id=<child id>`) holding only the slice's boxes copied
+  verbatim, the parent's `type:` and `priority:` labels and Priority field, on Project #2; annotates each of those boxes
+  on the parent `(slice: <repo>#<child>)`; writes the intent with the child as its issue and `Closes #<child>` plus
+  `Refs #<parent>` for the PR; and gives any box no PR can meet its own `type:task` child. The parent is never launched
+  and is drafted from next while it has undelivered boxes and no child in flight. Rule and checks:
+  [pr-merging.md](pr-merging.md#parent-and-child-cards-for-slices-maintainer-2026-12-18).
 - Automatic check: tracked by holon-agentic-coder-ref-metadata#304 (flag an improvement that has taken more than 2
   attempts without large increments).
 

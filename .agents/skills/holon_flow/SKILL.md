@@ -199,7 +199,9 @@ uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> 
    `flow_card.py review|block <repo>#<N>`), leaving `Done` for `post-pr-merge` after the human maintainer merges the PR.
    A ready PR's card is `In review` even when partial: put a `## Pull request` section (URL + head SHA) at the top of
    the issue body; `Closes #N` when every box is met, else `Refs #N` with `Partial: N of M boxes met` and a reason and
-   delivery point per unmet box, also posted as an issue comment.
+   delivery point per unmet box, also posted as an issue comment (legacy single-card shape). A deliberate slice runs
+   with `--issue <child>`: the PR says `Closes #<child>` and `Refs #<parent>`, and the parent needs no `## Pull request`
+   section.
 
 Build the driver's launch or resume brief with `uv run python .agents/scripts/make_brief.py launch|resume` (see
 [coordination.md](../../coordination.md)); it lists the checks below so a brief never repeats them as preconditions. On

@@ -28,7 +28,9 @@ column is the single source of truth for workflow status: `Ready`, `In progress`
 - **Status**: move the card between Project #2 columns with `gh project item-edit`; `In progress` when work starts,
   `In review` once the PR is ready, with every box the PR delivers verified and ticked against its diff, a
   `## Pull request` section (URL + head SHA) at the top of the issue body, and either `Closes #N` (all boxes met) or
-  `Refs #N` plus `Partial: N of M boxes met` with a reason and delivery point per unmet box; `Done` only when every
+  `Refs #N` plus `Partial: N of M boxes met` with a reason and delivery point per unmet box (legacy; a deliberate slice
+  is a child card whose PR says `Closes #<child>` and `Refs #<parent>`, see
+  [pr-merging.md](pr-merging.md#parent-and-child-cards-for-slices-maintainer-2026-12-18)); `Done` only when every
   acceptance box (body and comments alike; a comment-only criterion is copied into the body's `## Acceptance`, or marked
   `- [x] ~~<text>~~ superseded by <decision/PR>`) is ticked, the change is merged and CI is green on the merged head.
   The issue state (`OPEN`/`CLOSED`) must agree with the column.
@@ -42,7 +44,9 @@ column is the single source of truth for workflow status: `Ready`, `In progress`
 
 ### 1. Task Acquisition
 
-- Look at the `Ready` column of Project #2. Select a card, honouring `unmet-acceptance` first.
+- Look at the `Ready` column of Project #2. Select a card, honouring `unmet-acceptance` first; a parent card (full
+  acceptance, sub-issues) is never launched itself: take its child, or have the drafter cut the next child from its
+  undelivered boxes.
 - If no card matches the user's request, create a new issue (see above) and add it to the board.
 - Move the card to `In progress`.
 

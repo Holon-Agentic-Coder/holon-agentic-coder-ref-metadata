@@ -14,9 +14,22 @@ def card(
     pull_request_urls: tuple[str, ...] = (),
     state_reason: str = "",
     unticked_comment_boxes: int = 0,
+    parent_ref: str = "",
+    child_refs: tuple[str, ...] = (),
+    open_child_refs: tuple[str, ...] = (),
 ) -> board.BoardCard:
     return board.BoardCard(
-        ref, state, status, labels, unticked_acceptance, pull_request_urls, state_reason, unticked_comment_boxes
+        ref,
+        state,
+        status,
+        labels,
+        unticked_acceptance,
+        pull_request_urls,
+        state_reason,
+        unticked_comment_boxes,
+        parent_ref,
+        child_refs,
+        open_child_refs,
     )
 
 
@@ -144,3 +157,49 @@ def test_main_reports_violations_with_a_failing_exit_code(capsys) -> None:
     }
     assert board.main([], gh=lambda args: json.dumps({"data": payload})) == 1
     assert "no-status-labels: r#3" in capsys.readouterr().out
+
+
+def test_card_from_item_reads_the_parent_and_the_open_and_closed_children() -> None:
+    raw = item(10, "OPEN", "In progress", [], "## Acceptance\n- [ ] a (slice: r#11)\n")
+    raw["content"]["subIssues"] = {
+        "nodes": [
+            {"number": 11, "state": "OPEN", "repository": {"name": "r"}},
+            {"number": 12, "state": "CLOSED", "repository": {"name": "r"}},
+        ]
+    }
+    child = item(11, "OPEN", "In progress", [], "## Acceptance\n- [ ] a\n")
+    child["content"]["parent"] = {"number": 10, "repository": {"name": "r"}}
+    parent_card, child_card = board.card_from_item(raw), board.card_from_item(child)
+    assert parent_card is not None and child_card is not None
+    assert (parent_card.child_refs, parent_card.open_child_refs) == (("r#11", "r#12"), ("r#11",))
+    assert (child_card.parent_ref, child_card.child_refs) == ("r#10", ())
+
+
+def test_a_parent_with_an_open_child_or_an_unticked_box_may_stay_open() -> None:
+    cards = [
+        card(ref="r#1", child_refs=("r#2", "r#3"), open_child_refs=("r#3",)),
+        card(ref="r#4", child_refs=("r#5",), unticked_acceptance=1),
+        card(ref="r#6", child_refs=("r#7",), unticked_comment_boxes=1),
+    ]
+    assert board.violations(cards) == []
+
+
+def test_a_parent_with_every_child_closed_and_every_box_ticked_must_be_closed() -> None:
+    found = board.violations(
+        [card(child_refs=("r#2",)), card(ref="r#3", state="CLOSED", status="Done", child_refs=("r#4",))]
+    )
+    assert [(v.rule, v.ref) for v in found] == [("parent-complete-open", "r#1")]
+
+
+def test_a_closed_parent_with_an_open_child_is_flagged() -> None:
+    parent = card(state="CLOSED", status="Done", child_refs=("r#2",), open_child_refs=("r#2",))
+    assert [v.rule for v in board.violations([parent])] == ["open-child-closed-parent"]
+
+
+def test_the_partial_merge_rule_accepts_both_the_legacy_and_the_parent_shape() -> None:
+    legacy = card(ref="r#1", unticked_acceptance=1, pull_request_urls=(PR,))
+    parent = card(
+        ref="r#2", unticked_acceptance=1, pull_request_urls=(PR,), child_refs=("r#3",), open_child_refs=("r#3",)
+    )
+    found = board.violations([legacy, parent], pr_merged=lambda url: True)
+    assert [(v.rule, v.ref) for v in found] == [("partial-merge-unmet-acceptance", "r#1")]

@@ -172,7 +172,8 @@ It reads the harness `pyproject.toml` and each target's freshly fetched `origin/
 
 Each pass run `uv run python .agents/scripts/check_ready_prs_in_review.py --json` (read-only, report-only): it exits 1
 for each ready-to-merge PR whose issue is not `In review`, lacks a `## Pull request` section naming the PR URL, or (with
-`Refs` or an unticked box) lacks a `Partial:` line with a reason per unmet box; report the findings to the coordinator.
+`Refs` or an unticked box) lacks a `Partial:` line with a reason per unmet box (a parent linked by `Refs` is skipped);
+report the findings to the coordinator.
 
 ### Step 1e: Promote Pending Ledger Fragments (holon-agentic-coder-ref-metadata#359)
 
@@ -257,15 +258,21 @@ gh pr diff <pr_number> --repo <owner>/<repo>
    - Update the issue body (`gh issue edit <issue_number> --repo <owner>/<repo> --body ...`) to check `- [x]` ONLY for
      items strictly delivered by the merged diff (citing the PR `#N` and commit SHA), leaving any unverified or
      out-of-slice item as `- [ ]`.
+   - **Child card (a sub-issue; PR says `Closes #<child>` and `Refs #<parent>`)**: verify and close the child as below
+     (it goes to `Done`), then on the parent: tick each box annotated `(slice: <repo>#<child>)` that the merged diff
+     delivers, with a resolution comment citing child, PR and merge commit; leave the parent OPEN without
+     `unmet-acceptance`; close it (resolution comment) only when every box is ticked and every child is closed; never
+     reopen a parent because a slice merged.
 2. **Close Only When 100% Delivered — Otherwise Reopen / Keep Open**:
    - **All acceptance checkboxes `- [x]`**: post a resolution comment summarizing key deliverables, verification/tests,
      Stage 5 calibration status, and merge SHA (`<short_commit_sha>`), then close the issue
      (`gh issue close <issue_number> --repo <owner>/<repo> --comment ...`).
    - **Any acceptance checkbox still `- [ ]`**: DO NOT leave the issue closed. If GitHub auto-closed it via `Closes #N`,
      immediately reopen it (`gh issue reopen <issue_number> --repo <owner>/<repo>`), post a progress comment listing
-     delivered vs remaining acceptance items, and ensure follow-up PR slices are queued in `Ready`. For a merged partial
-     PR (`Refs #N`, `Partial: N of M boxes met` in the issue's `## Pull request` section) always keep the issue OPEN
-     (reopen if auto-closed) and label it `unmet-acceptance` (`gh issue edit <N> --add-label unmet-acceptance`).
+     delivered vs remaining acceptance items, and ensure follow-up PR slices are queued in `Ready`. For a merged legacy
+     single-card partial PR (`Refs #N`, `Partial: N of M boxes met` in the issue's `## Pull request` section) always
+     keep the issue OPEN (reopen if auto-closed) and label it `unmet-acceptance`
+     (`gh issue edit <N> --add-label unmet-acceptance`).
 3. **Closure check and quoted figures**:
    - Run
      `uv run python .agents/skills/holon_flow/scripts/intent_coverage.py --issue <repo>#<N> --check-closure --pr <N> --slug <slug>`
@@ -424,7 +431,9 @@ After Step 3 verifies every acceptance checkbox on the linked GitHub Issue:
    - DO NOT move the card to `Done`. Set Project #2 `Status = In progress` when the next slice is drafted or launching,
      else `Ready` (clearing `Host` and `Lease Until`), and put the card at the TOP of that column (maintainer,
      2026-12-17) so the next free slot takes it ahead of everything else; queue follow-up PR slices for the remaining
-     unchecked criteria. Drift check: `check_board_invariants.py` (`partial-merge-unmet-acceptance`).
+     unchecked criteria. For a parent card: `In progress` while a child is open, else the TOP of `Ready` while boxes
+     remain undelivered, `Done` only when every box is ticked and the parent is closed. Drift check:
+     `check_board_invariants.py` (`partial-merge-unmet-acceptance`).
 3. **Pick Up Next Work from `Ready`**:
    - Inspect the top of the `Ready` column on Project #2 (`Priority=P0` first, highest `Predicted EV`, disjoint `Scope`)
      and pick up the next claimable card for backfill. To re-rank the queue first, run the

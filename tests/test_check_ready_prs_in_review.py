@@ -122,3 +122,26 @@ def test_an_unticked_comment_box_needs_a_partial_explanation_like_a_body_box(
     items[0]["content"]["body"] = body
     code, out = run([pr(1, "Refs #5")], items, capsys)
     assert (code, out) == (0, [])
+
+
+def test_a_child_pr_closes_its_child_and_refs_a_parent_that_needs_no_pull_request_section(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    child = item(6, "In review")
+    child["content"]["parent"] = {"number": 5, "repository": {"name": "holon-agentic-coder"}}
+    parent = item(5, "In progress", "## Acceptance\n- [ ] a (slice: holon-agentic-coder#6)\n")
+    parent["content"]["subIssues"] = {
+        "nodes": [{"number": 6, "state": "OPEN", "repository": {"name": "holon-agentic-coder"}}]
+    }
+    code, out = run([pr(1, "Closes #6\nRefs #5")], [parent, child], capsys)
+    assert (code, out) == (0, [])
+
+
+def test_a_child_pr_whose_child_card_is_not_in_review_still_fails(capsys: pytest.CaptureFixture[str]) -> None:
+    parent = item(5, "In progress", "## Acceptance\n- [ ] a\n")
+    parent["content"]["subIssues"] = {
+        "nodes": [{"number": 6, "state": "OPEN", "repository": {"name": "holon-agentic-coder"}}]
+    }
+    code, out = run([pr(1, "Closes #6\nRefs #5")], [parent, item(6, "In progress")], capsys)
+    assert [violation["issue"] for violation in out] == ["holon-agentic-coder#6"]
+    assert code == 1

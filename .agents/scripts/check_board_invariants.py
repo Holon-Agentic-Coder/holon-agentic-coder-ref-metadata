@@ -23,7 +23,9 @@ ITEMS_QUERY = (
     'fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } '
     "content { ... on Issue { number state stateReason body comments(first: 100) { nodes { body } } "
     "repository { name owner { login } } "
-    "labels(first: 50) { nodes { name } } } } "
+    "labels(first: 50) { nodes { name } } "
+    "parent { number repository { name } } "
+    "subIssues(first: 50) { nodes { number state repository { name } } } } } "
     "} } } } }"
 )
 
@@ -38,6 +40,9 @@ class BoardCard:
     pull_request_urls: tuple[str, ...] = ()
     state_reason: str = ""
     unticked_comment_boxes: int = 0
+    parent_ref: str = ""
+    child_refs: tuple[str, ...] = ()
+    open_child_refs: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -65,6 +70,20 @@ def unticked_boxes_in_comments(content: dict) -> int:
     )
 
 
+def node_ref(node: dict) -> str:
+    return f"{node['repository']['name']}#{node['number']}"
+
+
+def card_relations(content: dict) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
+    parent = content.get("parent") or {}
+    children = [node for node in (content.get("subIssues") or {}).get("nodes") or [] if node]
+    return (
+        node_ref(parent) if parent.get("number") else "",
+        tuple(node_ref(node) for node in children),
+        tuple(node_ref(node) for node in children if node.get("state") == "OPEN"),
+    )
+
+
 def card_from_item(item: dict) -> BoardCard | None:
     content = item.get("content") or {}
     if not content.get("number"):
@@ -72,6 +91,7 @@ def card_from_item(item: dict) -> BoardCard | None:
     unticked, _ = project_cards.acceptance_checkbox_counts(str(content.get("body") or ""))
     labels = tuple(str(node["name"]) for node in (content.get("labels") or {}).get("nodes") or [])
     status = str((item.get("fieldValueByName") or {}).get("name") or "")
+    parent_ref, child_refs, open_child_refs = card_relations(content)
     return BoardCard(
         ref=f"{content['repository']['name']}#{content['number']}",
         state=str(content.get("state") or ""),
@@ -81,6 +101,9 @@ def card_from_item(item: dict) -> BoardCard | None:
         pull_request_urls=pull_request_urls(str(content.get("body") or "")),
         state_reason=str(content.get("stateReason") or ""),
         unticked_comment_boxes=unticked_boxes_in_comments(content),
+        parent_ref=parent_ref,
+        child_refs=child_refs,
+        open_child_refs=open_child_refs,
     )
 
 
@@ -136,11 +159,32 @@ def status_label_on_open_issue(card: BoardCard) -> Violation | None:
     return None
 
 
+def parent_with_every_slice_delivered_left_open(card: BoardCard) -> Violation | None:
+    delivered = not card.open_child_refs and not card.unticked_acceptance and not card.unticked_comment_boxes
+    if card.state == "OPEN" and card.child_refs and delivered:
+        return Violation(
+            "parent-complete-open",
+            card.ref,
+            f"all {len(card.child_refs)} child card(s) are closed and every box is ticked but the parent is OPEN",
+        )
+    return None
+
+
+def closed_parent_with_open_child(card: BoardCard) -> Violation | None:
+    if card.state == "CLOSED" and card.open_child_refs:
+        return Violation(
+            "open-child-closed-parent",
+            card.ref,
+            f"parent is CLOSED but child card(s) {list(card.open_child_refs)} are OPEN",
+        )
+    return None
+
+
 PrMerged = Callable[[str], bool]
 
 
 def merged_partial_without_unmet_label(card: BoardCard, pr_merged: PrMerged) -> Violation | None:
-    if card.state != "OPEN" or not card.unticked_acceptance or UNMET_LABEL in card.labels:
+    if card.state != "OPEN" or card.child_refs or not card.unticked_acceptance or UNMET_LABEL in card.labels:
         return None
     merged = [url for url in card.pull_request_urls if pr_merged(url)]
     if merged:
@@ -158,6 +202,8 @@ RULES = (
     closed_or_open_state_out_of_sync,
     status_label_on_open_issue,
     closed_issue_with_unticked_comment_box,
+    parent_with_every_slice_delivered_left_open,
+    closed_parent_with_open_child,
 )
 
 
