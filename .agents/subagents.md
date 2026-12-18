@@ -42,7 +42,7 @@ Subagent delegation in this ecosystem is primarily targeted towards the **Antigr
 Pick the recipe matching the orchestrating agent's runtime. All recipes share the same contract: fresh context per
 child, the skill's brief as the child prompt, the child writes its artifact to the on-disk path named in the brief
 (report-first), and the orchestrator reads the verdict from that file, never from chat. On local runtimes (see
-[coordination.md §4](coordination.md#4-dispatch-concurrency-local-vs-hosted-runtimes)) children run strictly one at a
+[coordination.md §6](coordination.md#6-dispatch-concurrency-local-vs-hosted-runtimes)) children run strictly one at a
 time; on hosted runtimes they may run concurrently.
 
 | Runtime                                          | Spawn mechanism            | Concrete form                                                                                                                                                                                 |

@@ -9,7 +9,7 @@ the orchestrator's context window is finite and **will** compact mid-loop.
 ## 1. Detecting a local runtime
 
 Classify the parent runtime **before the first fanout**, per
-[coordination.md §4](../../coordination.md#4-dispatch-concurrency-local-vs-hosted-runtimes). It is local when any of
+[coordination.md §6](../../coordination.md#6-dispatch-concurrency-local-vs-hosted-runtimes). It is local when any of
 these hold:
 
 - `$PI_PROVIDER` (or the harness's equivalent) is `vmlx`, `ollama`, `lmstudio`, `mlx`, `llama.cpp`, or similar.
