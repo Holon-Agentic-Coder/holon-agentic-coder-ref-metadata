@@ -778,3 +778,15 @@ def test_a_measurement_exclusion_with_no_what_is_refused(tmp_path: Path) -> None
     ISSUE_COMMENTS[REF_574] = ["post-merge measurement: x"]
     refusal = intent_coverage.coverage_refusal(intent_with_second_only(), REF_574, root)
     assert refusal is not None and "reason must be" in refusal
+
+
+def test_a_wrapped_ticked_item_counts_as_delivered_in_the_body_and_by_prefix_in_a_comment(tmp_path: Path) -> None:
+    body = (
+        "## Acceptance\n\n- [x] a long criterion that wraps\n  onto a second line\n- [ ] open alpha bravo\n"
+        "- [ ] another long criterion that wraps\n  onto a second line\n"
+    )
+    root = harness(tmp_path, REF_574, body)
+    intent = {"acceptance_criteria": ["open alpha bravo"]}
+    assert intent_coverage.coverage_refusal(intent, REF_574, root) is not None
+    ISSUE_COMMENTS[REF_574] = ["- [x] another long criterion that wraps"]
+    assert intent_coverage.coverage_refusal(intent, REF_574, root) is None

@@ -66,6 +66,7 @@ SECTION_HEADING = re.compile(r"^(#{2,4})\s+(.*?)\s*$")
 
 
 TICKED_LINE = re.compile(r"^\s*(?:[-*]|\d+[.)])\s+\[[xX]\]\s*(.*\S)\s*$")
+MIN_WRAPPED_TICK_CHARS = 25
 BOX_PREFIX = re.compile(r"^\[[ xX]\]\s*")
 
 
@@ -88,13 +89,6 @@ def ticked_item_keys(markdown: str) -> set[str]:
         if match:
             keys.add(item_key(match.group(1)))
     return keys
-
-
-def ticked_acceptance_items(acceptance_list: list[str], body: str, comments: Iterable[str] | None) -> list[str]:
-    ticked = ticked_item_keys(body)
-    for comment in comments or ():
-        ticked |= ticked_item_keys(comment)
-    return [item for item in acceptance_list if item_key(item) in ticked]
 
 
 def is_section_heading(heading: str) -> bool:
@@ -129,26 +123,47 @@ def _continues_last_item(line: str, items: list[str]) -> bool:
     return bool(items) and bool(line.strip()) and line.startswith((" ", "\t")) and not line.lstrip().startswith("|")
 
 
-def _collect_section_line(line: str, items: list[str]) -> None:
+def _collect_section_line(line: str, items: list[str], ticks: list[bool]) -> None:
     item = LIST_ITEM.match(line)
     if item:
         items.append(item.group(1).strip())
+        ticks.append(TICKED_LINE.match(line) is not None)
     elif _is_table_row(line):
         items.append(_table_row_text(line))
+        ticks.append(False)
     elif _continues_last_item(line, items):
         items[-1] = f"{items[-1]} {line.strip()}"
 
 
-def acceptance_items(markdown: str) -> list[str]:
+def acceptance_entries(markdown: str) -> list[tuple[str, bool]]:
     items: list[str] = []
+    ticks: list[bool] = []
     section_level: int | None = None
     for line in markdown.splitlines():
         heading = SECTION_HEADING.match(line)
         if heading:
             section_level = _section_level_after(heading, section_level)
         elif section_level is not None:
-            _collect_section_line(line, items)
-    return items
+            _collect_section_line(line, items, ticks)
+    return list(zip(items, ticks, strict=True))
+
+
+def acceptance_items(markdown: str) -> list[str]:
+    return [item for item, _ in acceptance_entries(markdown)]
+
+
+def _comment_tick_covers(item: str, comment_keys: set[str]) -> bool:
+    key = item_key(item)
+    return any(
+        key == ticked or (len(ticked) >= MIN_WRAPPED_TICK_CHARS and key.startswith(ticked)) for ticked in comment_keys
+    )
+
+
+def ticked_acceptance_items(markdown: str, comments: Iterable[str] | None) -> list[str]:
+    comment_keys: set[str] = set()
+    for comment in comments or ():
+        comment_keys |= ticked_item_keys(comment)
+    return [item for item, ticked in acceptance_entries(markdown) if ticked or _comment_tick_covers(item, comment_keys)]
 
 
 def intent_items(intent: Mapping[str, object]) -> list[str]:

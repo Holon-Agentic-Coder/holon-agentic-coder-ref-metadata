@@ -171,7 +171,7 @@ def coverage_refusal(
     if not all_items:
         return f"Issue {issue} lists no acceptance items in its acceptance section."
     comments = issue_comment_bodies(issue)
-    ticked = set(ticked_acceptance_items(all_items, markdown, comments))
+    ticked = set(ticked_acceptance_items(markdown, comments))
     acceptance_list = [item for item in all_items if item not in ticked]
     if not acceptance_list:
         return f"Issue {issue}: every acceptance box is already ticked, so nothing remains for an intent to deliver."
