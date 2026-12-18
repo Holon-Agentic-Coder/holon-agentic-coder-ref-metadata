@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -60,6 +61,17 @@ def _gh_issue_field(ref: str, field: str, cwd: Path | None, jq: str | None = Non
 
 def gh_issue_body(ref: str) -> str | None:
     return _gh_issue_field(ref, "body", None)
+
+
+def gh_issue_comments(ref: str) -> list[str] | None:
+    raw = _gh_issue_field(ref, "comments", None, jq="[.comments[].body]")
+    if raw is None:
+        return None
+    try:
+        bodies = json.loads(raw)
+    except ValueError:
+        return None
+    return [str(body) for body in bodies] if isinstance(bodies, list) else None
 
 
 def gh_issue_labels(ref: str) -> tuple[str, ...]:

@@ -129,12 +129,15 @@ def test_a_mapping_to_an_item_the_intent_lacks_does_not_cover() -> None:
 
 
 ISSUE_BODIES: dict[str, str] = {}
+ISSUE_COMMENTS: dict[str, list[str] | None] = {}
 
 
 @pytest.fixture(autouse=True)
 def github_issue_bodies(monkeypatch: pytest.MonkeyPatch) -> None:
     ISSUE_BODIES.clear()
+    ISSUE_COMMENTS.clear()
     monkeypatch.setattr(issue_ref, "gh_issue_body", lambda ref: ISSUE_BODIES.get(ref))
+    monkeypatch.setattr(issue_ref, "gh_issue_comments", lambda ref: ISSUE_COMMENTS.get(ref, []))
 
 
 def harness(tmp_path: Path, issue: str, issue_markdown: str, mapping: dict[str, object] | None = None) -> Path:
@@ -668,3 +671,110 @@ def test_legacy_coverage_file_without_scores_or_ledger_remains_compatible(tmp_pa
     intent = {"slug": "legacy", "acceptance_criteria": [rephrased]}
     assert intent_coverage.coverage_refusal(intent, REF_574, root) is None
     assert intent_coverage.full_suite_refusal(intent, REF_574, root) is None
+
+
+NINE_NAMES = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india"]
+BODY_NINE = "## Acceptance\n\n" + "".join(
+    f"- [{'x' if n < 7 else ' '}] {name} widget\n" for n, name in enumerate(NINE_NAMES)
+)
+
+
+def test_ticked_boxes_in_the_body_need_no_coverage_and_the_half_rule_counts_unticked_only(tmp_path: Path) -> None:
+    root = harness(tmp_path, REF_574, BODY_NINE)
+    items = intent_coverage.acceptance_items(BODY_NINE)
+    assert intent_coverage.coverage_refusal({"acceptance_criteria": items[7:]}, REF_574, root) is None
+
+
+def test_an_unticked_box_with_no_coverage_is_still_refused(tmp_path: Path) -> None:
+    root = harness(tmp_path, REF_574, BODY_NINE)
+    items = intent_coverage.acceptance_items(BODY_NINE)
+    refusal = intent_coverage.coverage_refusal({"acceptance_criteria": items[7:8]}, REF_574, root)
+    assert refusal is not None and items[8] in refusal
+
+
+def test_the_half_rule_still_refuses_when_unticked_boxes_are_mostly_uncited(tmp_path: Path) -> None:
+    body = "## Acceptance\n\n- [x] done one\n- [ ] first open alpha\n- [ ] second open beta\n- [ ] third open gamma\n"
+    root = harness(tmp_path, REF_574, body, {"excluded": {"second open beta": {"reason": "out of scope: later"}}})
+    refusal = intent_coverage.coverage_refusal({"acceptance_criteria": ["first open alpha"]}, REF_574, root)
+    assert refusal is not None and "third open gamma" in refusal
+
+
+def test_a_box_ticked_in_a_comment_counts_as_delivered(tmp_path: Path) -> None:
+    body = "## Acceptance\n\n- [ ] first open alpha\n1. [ ] second open beta\n"
+    root = harness(tmp_path, REF_574, body)
+    intent = {"acceptance_criteria": ["first open alpha"]}
+    assert intent_coverage.coverage_refusal(intent, REF_574, root) is not None
+    ISSUE_COMMENTS[REF_574] = ["Verified:\n- [x] second open beta\n"]
+    assert intent_coverage.coverage_refusal(intent, REF_574, root) is None
+
+
+def test_a_numbered_ticked_box_and_a_superseded_box_count_as_delivered(tmp_path: Path) -> None:
+    body = "## Acceptance\n\n1. [x] numbered done\n- [x] ~~replaced box~~ superseded by a decision\n- [ ] open alpha\n"
+    root = harness(tmp_path, REF_574, body)
+    assert intent_coverage.coverage_refusal({"acceptance_criteria": ["open alpha"]}, REF_574, root) is None
+
+
+def test_an_issue_with_every_box_ticked_leaves_nothing_to_deliver(tmp_path: Path) -> None:
+    root = harness(tmp_path, REF_574, "## Acceptance\n\n- [x] only one\n")
+    refusal = intent_coverage.coverage_refusal({"acceptance_criteria": ["only one"]}, REF_574, root)
+    assert refusal is not None and "already ticked" in refusal
+
+
+@pytest.mark.parametrize(
+    ("reason", "repo"),
+    [
+        ("delivered by hac#361", "Holon-Agentic-Coder/holon-agentic-coder"),
+        ("delivered by PR coh#12", "Holon-Agentic-Coder/holon-coherence"),
+        ("delivered by meta#421", "Holon-Agentic-Coder/holon-agentic-coder-ref-metadata"),
+        ("delivered by PR #7", "Holon-Agentic-Coder/holon-agentic-coder"),
+    ],
+)
+def test_an_exclusion_cites_a_merged_pr_in_any_managed_repo_and_is_checked_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reason: str, repo: str
+) -> None:
+    item = intent_coverage.acceptance_items(BODY_0574)[0]
+    root = exclusion_root(tmp_path, {item: {"reason": reason}})
+    seen: list[tuple[int, str | None]] = []
+    monkeypatch.setattr(
+        intent_coverage, "pr_merged", lambda number, repo_name=None: seen.append((number, repo_name)) or True
+    )
+    assert intent_coverage.coverage_refusal(intent_with_second_only(), REF_574, root) is None
+    assert seen == [(int(reason.rsplit("#", 1)[1]), repo)]
+
+
+def test_a_cited_pr_that_is_not_merged_in_its_repo_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    item = intent_coverage.acceptance_items(BODY_0574)[0]
+    root = exclusion_root(tmp_path, {item: {"reason": "delivered by meta#999"}})
+    monkeypatch.setattr(intent_coverage, "pr_merged", lambda number, repo_name=None: False)
+    refusal = intent_coverage.coverage_refusal(intent_with_second_only(), REF_574, root)
+    assert refusal is not None and "PR #999 is not merged" in refusal
+
+
+@pytest.mark.parametrize(
+    ("reason", "phrase"),
+    [
+        ("needs maintainer decision: cap on concurrent reviews", "needs maintainer decision"),
+        ("post-merge measurement: four-flow batch timing", "post-merge measurement"),
+    ],
+)
+def test_a_measurement_or_decision_exclusion_needs_a_comment_asking_and_prints_refs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], reason: str, phrase: str
+) -> None:
+    item = intent_coverage.acceptance_items(BODY_0574)[0]
+    root = exclusion_root(tmp_path, {item: {"reason": reason}})
+    refusal = intent_coverage.coverage_refusal(intent_with_second_only(), REF_574, root)
+    assert refusal is not None and "no comment asking for it" in refusal
+    ISSUE_COMMENTS[REF_574] = None
+    unreadable = intent_coverage.coverage_refusal(intent_with_second_only(), REF_574, root)
+    assert unreadable is not None and "could not be read" in unreadable
+    ISSUE_COMMENTS[REF_574] = [f"Please record: {phrase}: details"]
+    assert intent_coverage.coverage_refusal(intent_with_second_only(), REF_574, root) is None
+    assert "must say Refs" in capsys.readouterr().err
+
+
+def test_a_measurement_exclusion_with_no_what_is_refused(tmp_path: Path) -> None:
+    item = intent_coverage.acceptance_items(BODY_0574)[0]
+    root = exclusion_root(tmp_path, {item: {"reason": "post-merge measurement:"}})
+    ISSUE_COMMENTS[REF_574] = ["post-merge measurement: x"]
+    refusal = intent_coverage.coverage_refusal(intent_with_second_only(), REF_574, root)
+    assert refusal is not None and "reason must be" in refusal

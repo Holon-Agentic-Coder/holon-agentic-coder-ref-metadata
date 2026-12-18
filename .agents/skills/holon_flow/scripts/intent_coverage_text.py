@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TypeGuard
 
@@ -65,8 +65,36 @@ TABLE_SEPARATOR = re.compile(r"^\s*\|?\s*:?-{2,}")
 SECTION_HEADING = re.compile(r"^(#{2,4})\s+(.*?)\s*$")
 
 
+TICKED_LINE = re.compile(r"^\s*(?:[-*]|\d+[.)])\s+\[[xX]\]\s*(.*\S)\s*$")
+BOX_PREFIX = re.compile(r"^\[[ xX]\]\s*")
+
+
 def issue_acceptance_markdown(issue: str) -> str | None:
     return issue_ref.gh_issue_body(issue)
+
+
+def issue_comment_bodies(issue: str) -> list[str] | None:
+    return issue_ref.gh_issue_comments(issue)
+
+
+def item_key(text: str) -> str:
+    return " ".join(BOX_PREFIX.sub("", text.strip()).replace("~~", "").lower().split())
+
+
+def ticked_item_keys(markdown: str) -> set[str]:
+    keys: set[str] = set()
+    for line in markdown.splitlines():
+        match = TICKED_LINE.match(line)
+        if match:
+            keys.add(item_key(match.group(1)))
+    return keys
+
+
+def ticked_acceptance_items(acceptance_list: list[str], body: str, comments: Iterable[str] | None) -> list[str]:
+    ticked = ticked_item_keys(body)
+    for comment in comments or ():
+        ticked |= ticked_item_keys(comment)
+    return [item for item in acceptance_list if item_key(item) in ticked]
 
 
 def is_section_heading(heading: str) -> bool:
