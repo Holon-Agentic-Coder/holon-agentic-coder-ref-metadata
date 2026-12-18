@@ -243,14 +243,14 @@ def _prototype_base(args: argparse.Namespace, slug: str) -> str:
 
 
 def prototype_refusals(args: argparse.Namespace, slug: str, local: Path | None, held: dict[str, set[str]]) -> list[str]:
-    patch = args.prototype or HARNESS_ROOT / "todo" / f"prototype-{slug}.patch"
+    patch = args.prototype
     refusals: list[str] = []
     warnings: list[str] = []
-    if args.intent is None:
+    if args.intent is None or patch is None:
         return refusals
     if not patch.is_file():
         refusals = (
-            [f"Refused (prototype): no prototype patch at {patch}; save the prototype diff there."]
+            [f"Refused (prototype): no prototype patch at {patch}."]
             if args.issue
             else []
         )

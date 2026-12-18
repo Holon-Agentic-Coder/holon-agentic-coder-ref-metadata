@@ -525,7 +525,6 @@ def test_a_covered_intent_with_a_passing_full_suite_and_no_overlap_exits_zero(
     tmp_path: Path, fake_gh: Callable[..., None], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     intent = issue_harness(tmp_path, monkeypatch, {"full_suite": PASSING_SUITE})
-    (tmp_path / "harness" / "todo" / "prototype-mutants.patch").write_text(NEW_FILE_PATCH)
     repo = make_repo(tmp_path / "apps" / "target" / "main").parent
     assert (
         launch_readiness.main(["--repo", str(repo), "--intent", str(intent), "--issue", ISSUE_876, "--base", "HEAD"])
@@ -533,14 +532,16 @@ def test_a_covered_intent_with_a_passing_full_suite_and_no_overlap_exits_zero(
     )
 
 
-def test_cf_0192_issue_refuses_an_intent_without_its_prototype_patch(
+def test_cf_0192_issue_refuses_a_given_missing_patch_and_never_reads_the_slug_named_one(
     tmp_path: Path, fake_gh: Callable[..., None], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     intent = issue_harness(tmp_path, monkeypatch, {"full_suite": PASSING_SUITE})
     repo = make_repo(tmp_path / "apps" / "target" / "main").parent
-    args = ["--repo", str(repo), "--intent", str(intent), "--issue", ISSUE_876]
-    assert launch_readiness.main([*args, "--full-suite"]) == 1
+    args = ["--repo", str(repo), "--intent", str(intent), "--issue", ISSUE_876, "--full-suite"]
+    assert launch_readiness.main([*args, "--prototype", str(tmp_path / "absent.patch")]) == 1
     assert "Refused (prototype): no prototype patch" in capsys.readouterr().out
+    (tmp_path / "harness" / "todo" / "prototype-mutants.patch").write_text(PRIVATE_USE_PATCH)
+    assert launch_readiness.main([*args, "--base", "HEAD"]) == 0 and "prototype" not in capsys.readouterr().out
 
 
 def test_cf_0192_the_prototype_patch_is_checked_against_the_intent_scope(
