@@ -28,7 +28,7 @@ external docs). Follow these rules:
 - **Specialization**: Spawning a specialized agent (e.g. "PR Reviewer", "Security Auditor", "Lint Fixer") to execute a
   narrow, focused task.
 - **Parallel Work**: Running independent tasks concurrently (e.g. 3-agent ensemble review), subject to the dispatch
-  concurrency policy in section 5 -- on a local model runtime this collapses to serial dispatch.
+  concurrency policy in section 6 -- on a local model runtime this collapses to serial dispatch.
 
 ### 2. Review Loop Delegation
 
@@ -45,7 +45,7 @@ so that long-running multi-iteration review loops never hijack the user's primar
 - **Tier 2 (`PR Review Loop Orchestrator` Subagent -> Per-Pass Reviewer & Resolver Subagents)**: The background
   `PR Review Loop Orchestrator` subagent owns the entire loop lifecycle across all iterations (up to
   `max_iterations: 25`). Per iteration, it spawns the isolated dry-run reviewer, the 3 parallel `pr-reviewer` ensemble
-  subagents (serial on local runtimes per section 5), and 1 `pr-review-resolver` subagent when `CHANGES_REQUESTED`,
+  subagents (serial on local runtimes per section 6), and 1 `pr-review-resolver` subagent when `CHANGES_REQUESTED`,
   tracks state in `.subagent/<repo>_pr<N>_state.json`, verifies CI checks, posts the final consensus review to GitHub
   upon `APPROVED`, runs Stage 5 `holon calibrate` for Holon flow PRs, and notifies the Tier 1 parent agent via
   `send_message` **only once** on terminal completion (`APPROVED` + calibrated) or a terminal stop
@@ -140,6 +140,33 @@ interactive session remains responsive:
     and budget checks only when `--prototype <patch>` names it. Readiness also refuses (`scope-path`) a scope path that
     is neither on `origin/main` nor a new file under a directory that exists there (a wrong path such as
     `tests/flow/x.py` for `apps/sandbox-executor/tests/flow/x.py`).
+  - **Ledger rules CF-0134..CF-0141 point at the script (holon-agentic-coder-ref-metadata#270)**: the ledger is
+    append-only, so these pointers live here instead of in the rows. Each rule is enforced by a named check that
+    `run_holon_flow.py` runs on every launch or resume:
+    - CF-0134 (resume must name the plan branch to retire): `plan_branch_pick_refusal` in `launch_readiness_resume.py`
+      prints the newest complete plan branch on `--from-stage plan` and refuses without `--confirm-adopt-plan` or
+      `--retire-plan <branch>`.
+    - CF-0135 (an edited intent JSON is not on the I-branch): `intent_branch_scope_refusal` in
+      `launch_readiness_resume.py` refuses with "re-cut from intent" when the JSON scope differs from the I-branch
+      `intents.jsonl` row.
+    - CF-0136 (file-shape changes and tests keyed on a file kind): `launch_advisories` in `launch_readiness_checks.py`
+      lists the target's tests that read `__init__.py` files (advisory).
+    - CF-0137 (maintainer-only acceptance items): `maintainer_only_acceptance_refusal` in `launch_readiness_checks.py`
+      refuses a `--bean` launch whose unchecked acceptance names a maintainer-only path with no recorded maintainer
+      instruction.
+    - CF-0138 (public name under the HAC `flow` package): `launch_advisories` prints the `lazy_exports.json`
+      regeneration advisory.
+    - CF-0139 (pinned Prettier on the flow's plans and executions): `prettier_check_refusal` in
+      `launch_readiness_resume.py` runs after Stage 2 and Stage 3 (`launch_readiness.py --check-prettier` runs it
+      directly).
+    - CF-0141 (network read in a PipelineEngine path): `launch_advisories` lists the `_FEATURE_WORKTREE_CWD_TESTS`
+      entries from the target's `tests/conftest.py` (advisory).
+    - Overlapping cards from the holon-agentic-coder-ref-metadata#270 table, looked up 2026-12-18:
+      holon-agentic-coder-ref-metadata#237, #240, #244 and #267 and holon-agentic-coder#1222 and #859 are CLOSED
+      (COMPLETED), their work delivered separately and referenced from holon-agentic-coder-ref-metadata#270;
+      holon-agentic-coder-ref-metadata#268 was closed NOT_PLANNED as a duplicate of #270;
+      holon-agentic-coder-ref-metadata#243 stays OPEN as its own parent card (its remaining slice is
+      holon-agentic-coder-ref-metadata#461) and is linked here, not closed into #270.
   - **The opt-in prototype gate (holon-agentic-coder-ref-metadata#301; CF-0178, CF-0192, CF-0196, CF-0202; opt-in only
     since #406)**: with `--full-suite` and a patch passed as `--prototype <patch>`, `launch_readiness` applies it in
     memory at `--base` (default the coverage file's `full_suite.base_sha`, else `origin/main`; `--prototype <patch>`
@@ -298,7 +325,7 @@ The rule:
   first is still up", which is what turns one flaky pass into a wedged machine. See principle 9 of
   [`pr-review-loop`](skills/pr_review_loop/SKILL.md).
 
-### 6. Monitoring & Completion
+### 6a. Monitoring & Completion
 
 - Review the subagent's report upon reactive resumption.
 - In multi-turn workflows, inspect output artifacts (e.g. `.subagent/<repo>_pr<N>_dry_run_review_iter_*.md`, namespaced
@@ -438,4 +465,4 @@ with `uv run python .agents/scripts/check_failure_ledger.py`.
 
 After every subagent returns, run `uv run python .agents/scripts/check_main_worktrees.py`; a non-zero exit is a
 coordinator failure to record in the ledger and report at once. The git-safety rules are enforced by a hook and a PATH
-wrapper (see [worktrees-and-git.md](worktrees-and-git.md#enforcement-not-briefs)).
+wrapper (see [worktrees-and-git.md](worktrees-and-git.md#-enforcement-not-briefs)).

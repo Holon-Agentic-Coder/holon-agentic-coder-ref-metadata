@@ -56,8 +56,7 @@ gh pr diff <pr_url_or_number>
 
 ### Step 2a: Determine the Review Scope (Full vs Increment-Scoped Mode)
 
-Under `pr-review-loop`, the scope is set by [principle 12](../pr_review_loop/SKILL.md#12-convergence-rules)
-(holon-agentic-coder#1001):
+Under `pr-review-loop`, the scope is set by [principle 12](../pr_review_loop/SKILL.md) (holon-agentic-coder#1001):
 
 - **Full mode** (no `voted_head` in `<repo>_pr<N>_state.json`, or a standalone review): review the whole PR.
 - **Increment-Scoped Mode** (a `voted_head` exists, the head of the last complete 3-reviewer ensemble): each reviewer
@@ -78,7 +77,7 @@ To eliminate single-pass LLM variance, flakiness, and missed edge cases, execute
 subagents or isolated subagent contexts):
 
 > [!IMPORTANT] **Dispatch order depends on the runtime; independence never does.** Classify the parent's model runtime
-> per [coordination.md section 4](../../coordination.md#4-dispatch-concurrency-local-vs-hosted-runtimes): on a
+> per [coordination.md section 6](../../coordination.md#6-dispatch-concurrency-local-vs-hosted-runtimes): on a
 > **hosted** runtime the three passes are spawned concurrently; on a **local** runtime (`vmlx`, `ollama`, `lmstudio`,
 > `mlx`, `localhost` model endpoint, or `$PI_PROVIDER` pointing at one) they are dispatched **strictly one at a time**,
 > each pass completing before the next launches, because all three children share one local inference backend and
@@ -94,7 +93,7 @@ subagents or isolated subagent contexts):
    - Spawn subagents (`Reviewer Subagent 1`, `Reviewer Subagent 2`, `Reviewer Subagent 3`) using your coding agent's
      native subagent delegation mechanism -- **concurrently on a hosted runtime, one-at-a-time on a local runtime** (see
      the note above and
-     [coordination.md section 4](../../coordination.md#4-dispatch-concurrency-local-vs-hosted-runtimes)). The concrete
+     [coordination.md section 6](../../coordination.md#6-dispatch-concurrency-local-vs-hosted-runtimes)). The concrete
      spawn mechanism depends on the orchestrating runtime; use the matching recipe from
      [subagents.md Dispatch Recipes](../../subagents.md#dispatch-recipes-per-runtime):
      - **In Antigravity (AGY)**: Call `invoke_subagent` with 3 entries, using `TypeName: "self"` (or
@@ -103,7 +102,7 @@ subagents or isolated subagent contexts):
      - **In Claude Code**: One Task per reviewer with a write-capable `subagent_type` and the distinct roles as agent
        names.
      - **In Codex, pi, or any CLI-only agent**: Spawn 3 isolated child sessions as one-shot print-mode processes per the
-       [pi child sessions recipe](../../subagents.md#pi-child-sessions-and-other-cli-only-agents)
+       [pi child sessions recipe](../../subagents.md#pi-print-mode-children-fallback-for-runtimes-without-a-subagent-tool)
        (`timeout <budget_s> pi -p --model <model> --provider <provider> --session-dir <session_dir> "<brief>" </dev/null`),
        serially on a local runtime.
    - Each reviewer subagent receives the PR Title, Description, Code Diff, and system prompt from
@@ -216,9 +215,8 @@ Check if **Dry-Run Mode** is enabled (e.g. via `--dry-run` parameter or loop ins
   - Skip posting comments to GitHub to prevent PR discussion thread clutter during intermediate loop iterations.
   - Output the structured review findings and verdict strictly to local context/logs for the resolver subagent.
   - **A dry run still keeps its files.** Write the report above and update the per-PR resume file
-    `.subagent/<repo>_pr<N>_state.json` (Principle 10 of
-    [`pr-review-loop`](../pr_review_loop/SKILL.md#10-every-pass-leaves-a-file-the-next-agent-can-read-cold)) exactly as
-    a real pass does: report path, `status`, verdict, finding counts, `done`, `remaining`, `next_action`. The only thing
+    `.subagent/<repo>_pr<N>_state.json` (Principle 10 of [`pr-review-loop`](../pr_review_loop/SKILL.md)) exactly as a
+    real pass does: report path, `status`, verdict, finding counts, `done`, `remaining`, `next_action`. The only thing
     dry-run mode suppresses is the GitHub write -- a dry run that leaves nothing durable behind is re-run from zero by
     whoever picks the work up next.
 
