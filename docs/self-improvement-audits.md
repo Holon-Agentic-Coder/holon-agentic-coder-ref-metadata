@@ -3,6 +3,26 @@
 This log is written by the self-improvement audit described in `.agents/self-improvement-audit.md`; the newest entry is
 first.
 
+### 2026-12-18T09:25:24Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
+
+- **Trigger:** requested audit via the ecosystem-audit skill; overdue (10 harness merges since the
+  `2026-12-18T03:52:05Z` entry). Measured at `holon-agentic-coder` `73c58a2b6`, `holon-coherence` `65e021ae7` and
+  harness `8525a1295`, all `origin/main`. Last merged: HAC #1556 (after measurement) and #1555, COH #330, harness #450.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-18T09-25-24Z.md](../docs/ecosystem-audit-report-2026-12-18T09-25-24Z.md) (HAC
+  9.06 (-0.17); COH 9.33 (-0.19); harness 8.42 (-0.20)).
+- **Headline:** the means moved through Aspect 12 only (HAC 5.8, COH 6.1, harness 6.8; -2.3 to -2.4) because idle
+  slot-hours rose from 2.2 to 30.03 of 44.4 (67.6%) with three pi flows live; HAC Aspect 11 +0.3 (9.3). HAC halt rate
+  0.308 (small band 0.25). Held-out pass@1 unchanged (41/49, 49/54). Harness `run_flow` is still CC 162.
+- **Issues created:** holon-agentic-coder-ref-metadata#451 (post_pr_merge uses bare python3; ModuleNotFoundError
+  harness_lock), #452 (intent_coverage --check-closure with two merged PRs), #453 (transient recovery always resumes
+  --from-stage review; CF-0247), holon-agentic-coder#1558 (bare pre-flight "Connection error" without HOLON_LOCAL_LLM=1;
+  CF-0247).
+- **Commented on:** holon-agentic-coder-ref-metadata#440, #81, #393, #369, #350, #111, #432, #371;
+  holon-agentic-coder#873, #887, #843.
+- **NOT_MEASURED:** harness budgets, knowledge, gh timeline, held-out, ratchet; windowed queue wait, ready-to-queue and
+  review iterations; context compaction loss; diff package dispersion; intent concerns; COH wrapper ratchet.
+
 ### 2026-12-18T03:52:05Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
 - **Trigger:** fifth-merge count due (6 merges since the `2026-12-18T02:49:09Z` entry). Measured at
