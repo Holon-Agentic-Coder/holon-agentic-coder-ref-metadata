@@ -311,6 +311,10 @@ If `holon flow` exits with an error:
    intent itself is wrong; maintainer, 2026-12-18). Pass `--max-review-iterations <n>` on a resume only when the
    checkpoint already recorded more iterations than the default, so the resumed loop keeps the cap it started under.
 
+   To let the engine amend the intent of a flow in place of a re-cut, add `--amend-intent` to the resume; the launcher
+   forwards it to `holon flow` after `--checkpoint`, records the run as a resume and refuses it (exit 2, before any slot
+   claim) when `--checkpoint` is missing.
+
 ---
 
 ### Step 4: Verify Pull Request & Stage 5 Calibration Inclusion

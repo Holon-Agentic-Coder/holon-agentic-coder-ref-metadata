@@ -958,6 +958,7 @@ def run_flow(
     detach: bool = False,
     exclusive_host_slot: bool = False,
     transient_retry_cap: int = DEFAULT_TRANSIENT_RETRY_CAP,
+    amend_intent: bool = False,
 ) -> int:
     outcome = outcome if outcome is not None else {}
     outcome.setdefault("intent", str(intent_path))
@@ -966,6 +967,9 @@ def run_flow(
     fg_refusal = foreground_run_refusal(foreground=foreground, detach=detach, dry_run=dry_run)
     if fg_refusal:
         log_error(fg_refusal)
+        return 2
+    if amend_intent and checkpoint is None:
+        log_error("--amend-intent only applies to a resume: pass --checkpoint with the flow's checkpoint file.")
         return 2
     flag_refusal = forbidden_flag_refusal(
         {"skip_review": skip_review, "skip_preflight": skip_preflight, "allow_overlap": allow_overlap}
@@ -1232,6 +1236,8 @@ def run_flow(
                 cmd.extend(["--from-stage", current_from_stage])
             if current_checkpoint:
                 cmd.extend(["--checkpoint", str(current_checkpoint)])
+            if amend_intent and current_checkpoint:
+                cmd.append("--amend-intent")
             if current_allow_overlap:
                 cmd.append("--allow-overlap")
             for number in supersedes:
@@ -1830,6 +1836,11 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Path to checkpoint JSON file to resume from.",
     )
     parser.add_argument(
+        "--amend-intent",
+        action="store_true",
+        help="Resume with the engine allowed to amend the intent in place of a re-cut; needs --checkpoint.",
+    )
+    parser.add_argument(
         "--no-fallback",
         action="store_true",
         help="Disable automatic model fallback on quota exhaustion.",
@@ -2040,6 +2051,7 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         detach=bool(getattr(args, "detach", False)),
         exclusive_host_slot=bool(getattr(args, "exclusive_host_slot", False)),
         transient_retry_cap=int(getattr(args, "transient_retry_cap", DEFAULT_TRANSIENT_RETRY_CAP)),
+        amend_intent=bool(getattr(args, "amend_intent", False)),
     )
     outcome["step_log"].close_open("stopped")
     outcome.setdefault("intent", str(args.intent))
