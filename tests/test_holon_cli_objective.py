@@ -14,6 +14,7 @@ FROZEN_WRAPPER_FLAGS = frozenset(
         "--accept-resume-failure",
         "--agent",
         "--allow-overlap",
+        "--amend-intent",
         "--attach",
         "--checkpoint",
         "--confirm-adopt-plan",
