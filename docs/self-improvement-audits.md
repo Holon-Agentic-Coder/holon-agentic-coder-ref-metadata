@@ -3,6 +3,27 @@
 This log is written by the self-improvement audit described in `.agents/self-improvement-audit.md`; the newest entry is
 first.
 
+### 2026-12-18T03:52:05Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
+
+- **Trigger:** fifth-merge count due (6 merges since the `2026-12-18T02:49:09Z` entry). Measured at
+  `holon-agentic-coder` `dd35ad90b`, `holon-coherence` `3ad9b8bd6` (no merges since the last audit) and harness
+  `b3201487a`. Last merged HAC: feat(hac): flow guide concepts (#1533); harness #437.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-18T03-52-05Z.md](../docs/ecosystem-audit-report-2026-12-18T03-52-05Z.md) (HAC
+  9.23 (-0.05); COH 9.52 (-0.06); harness 8.62 (-0.03)).
+- **Headline:** every mean moved only through Aspect 12 (HAC 8.2 -0.4, COH 8.4 -0.7, harness 9.2 -0.3) and HAC Aspect 11
+  (9.0, -0.1); all other aspects unchanged. HAC import cycles fell from the 14-module cycle to 2 cycles but Aspect 1
+  holds at 8.9. HAC halt rate 0.294 (small band 0.238), COH EV per slot-hour -0.178 (#400). Slow-improvement flags:
+  hac#1448 (11 attempts, 7.86 slot-hours, 0 merged; CF-0241/CF-0242), hac#818, hac#1514. Held-out pass@1 unchanged
+  (41/49, 49/54).
+- **Issues created:** holon-agentic-coder-ref-metadata#439 (launch readiness fails on a scoped module carrying a budget
+  override; CF-0243; HAC home: `holon admission-check`), #440 (launch guard against a running install_holon rebuild;
+  CF-0239; HAC home: `holon launch-check` / slot orchestrator, coordinate with meta#438).
+- **Commented on:** holon-agentic-coder-ref-metadata#414; holon-agentic-coder#873. Not duplicated: epic hac#1535 and
+  meta#438, #431, #432, #400, #350, #351.
+- **NOT_MEASURED:** harness budgets, knowledge, gh timeline, held-out, ratchet; windowed queue wait, ready-to-queue and
+  review iterations; context compaction loss; diff package dispersion; intent concerns.
+
 ### 2026-12-18T02:49:09Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
 - **Trigger:** fifth-merge count due (7 merges since the `2026-12-18T00:31:38Z` entry). Measured at
