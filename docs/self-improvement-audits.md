@@ -3,6 +3,24 @@
 This log is written by the self-improvement audit described in `.agents/self-improvement-audit.md`; the newest entry is
 first.
 
+### 2026-12-18T02:49:09Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
+
+- **Trigger:** fifth-merge count due (7 merges since the `2026-12-18T00:31:38Z` entry). Measured at
+  `holon-agentic-coder` `6febbd2a0`, `holon-coherence` `3ad9b8bd6` and harness `49ba9fd1e`. Last merged: HAC #1531
+  (promotion) and #1526, COH none since the last audit, harness #428.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-18T02-46-02Z.md](../docs/ecosystem-audit-report-2026-12-18T02-46-02Z.md) (HAC
+  9.28 (-0.05); COH 9.58 (+0.01); harness 8.65 (=)).
+- **Headline:** HAC Aspect 1 fell to 8.9 (-0.5) on a new 14-module import cycle through `entrypoint.executor`/`planner`;
+  the new `unlogged_broad_except` signal reads HAC 1, COH 0, harness 3. HAC halt rate 0.278 (small band 0.254) is above
+  the 0.25 watch line (COH 0.182). Two scope-omission halts today (CF-0242, hac#1448 v3 and hac#1514, about 3.5
+  slot-hours) have only a prose rule. Held-out pass@1 unchanged (41/49, 49/54).
+- **Issues created:** holon-agentic-coder-ref-metadata#431 (harness unlogged broad except handlers), #432 (launch
+  readiness fails on scope that omits import-graph neighbours; CF-0242).
+- **Commented on:** holon-agentic-coder#873, #1439; holon-agentic-coder-ref-metadata#414, #369, #383, #351.
+- **NOT_MEASURED:** harness budgets, knowledge, gh timeline, held-out, ratchet; windowed queue wait, ready-to-queue and
+  review iterations; context compaction loss; diff package dispersion; intent concerns.
+
 ### 2026-12-18T00:31:38Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
 - **Trigger:** requested audit; check_audit_log reported it due only because the `2026-12-17T23:31:27Z` entry was not
