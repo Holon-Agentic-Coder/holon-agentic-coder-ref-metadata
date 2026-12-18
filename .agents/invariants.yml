@@ -978,3 +978,26 @@ invariants:
       - "test:tests/test_delegation_authorisation.py::test_the_delegation_authorisation_rule_is_stated_in_every_governing_doc"
       - "test:tests/test_delegation_authorisation.py::test_model_tiers_requires_the_dedicated_subagent_when_the_probe_cannot_rank"
       - "test:tests/test_delegation_authorisation.py::test_the_inline_on_probe_failure_sanction_is_gone"
+  - id: "resume-preflight"
+    agents_rules: []
+    status: "enforced"
+    issues: []
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/resume_preflight.py"
+      - "test:tests/test_resume_preflight.py::test_plan_tip_predating_origin_main_refuses_stage_three_resume_and_allows_review"
+      - "test:tests/test_resume_preflight.py::test_out_of_scope_ruff_and_prettier_failures_are_refused_and_in_scope_allowed"
+      - "test:tests/test_resume_preflight.py::test_run_flow_invokes_resume_preflight_on_checkpoint_resume"
+  - id: "audit-llm-synthesis-is-opt-in"
+    agents_rules: []
+    status: "enforced"
+    issues: []
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "script:.agents/skills/ecosystem_audit/scripts/ecosystem_audit_render.py"
+      - "test:tests/test_ecosystem_audit_render.py::test_the_routine_audit_records_zero_llm_and_synthesis_is_recorded_only_when_requested"
+      - "test:tests/test_ecosystem_audit_render.py::test_the_renderer_makes_no_llm_call_and_the_docs_state_synthesis_is_opt_in"
