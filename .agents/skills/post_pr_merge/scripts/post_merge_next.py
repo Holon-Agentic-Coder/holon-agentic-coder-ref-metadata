@@ -14,6 +14,8 @@ import gh_card_parse
 import merge_queue_watcher_post as watcher_post
 import post_merge_cards
 import project_cards
+import slot_keeper_launch_log
+import slot_keeper_queue
 from project_cards import GhRunner
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,6 +27,32 @@ DEFAULT_REPOS: tuple[str, ...] = (
 PrListFetcher = Callable[[str, str], list[dict[str, Any]]]
 ContainerLister = Callable[[], list[str]]
 CardFetcher = Callable[[], list[dict[str, Any]]]
+LiveIntents = Callable[[], set[str]]
+
+
+def live_intent_paths() -> set[str]:
+    return slot_keeper_queue.live_flow_keys(slot_keeper_queue.list_process_lines())
+
+
+def apply_launch_log(
+    recommendations: list[dict[str, Any]], picks: list[slot_keeper_launch_log.LaunchPick], live: set[str]
+) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    latest = slot_keeper_launch_log.latest_by_issue(picks)
+    refusals = slot_keeper_launch_log.last_refusal_by_issue(picks)
+    kept: list[dict[str, Any]] = []
+    skipped: list[dict[str, str]] = []
+    for rec in recommendations:
+        last = latest.get(rec["issue"])
+        if last and last.decision == "launched" and last.intent_path in live:
+            skipped.append(
+                {"issue": rec["issue"], "reason": f"launched {last.timestamp} and still running ({last.intent_path})"}
+            )
+            continue
+        refusal = refusals.get(rec["issue"])
+        kept.append(
+            {**rec, "last_refusal": {"blocker": refusal.blocker, "timestamp": refusal.timestamp}} if refusal else rec
+        )
+    return kept, skipped
 
 
 def fetch_prs(repo: str, state: str) -> list[dict[str, Any]]:
@@ -90,6 +118,8 @@ def build_recommendations(
     pr_fetcher: PrListFetcher = fetch_prs,
     container_lister: ContainerLister = list_running_containers,
     card_fetcher: CardFetcher = post_merge_cards.fetch_cards,
+    live_intents: LiveIntents = live_intent_paths,
+    launch_log: Path | None = None,
 ) -> dict[str, Any]:
     merged_by_repo = {repo: pr_fetcher(repo, "merged") for repo in repos}
     open_by_repo = {repo: pr_fetcher(repo, "open") for repo in repos}
@@ -109,9 +139,14 @@ def build_recommendations(
     )
     buckets = _bucket_cards(root, open_cards, context)
     recommendations = [*sorted(buckets["resume"], key=_priority_order), *sorted(buckets["next"], key=_priority_order)]
+    picks = slot_keeper_launch_log.read_picks(launch_log or slot_keeper_launch_log.launch_log_path(root))
+    kept, skipped_launched = apply_launch_log(
+        [asdict(r) for r in recommendations], picks, live_intents() if picks else set()
+    )
     return {
-        "recommendations": [asdict(r) for r in recommendations],
+        "recommendations": kept,
         "skipped_merged": buckets["skipped_merged"],
+        "skipped_launched": skipped_launched,
         "running": buckets["running"],
     }
 
@@ -126,8 +161,12 @@ def format_recommendations(report: dict[str, Any]) -> str:
         slug_part = f" ({rec['slug']})" if rec.get("slug") else ""
         lines.append(f"{prefix} issue {rec['issue']}{slug_part} [{rec['priority']}]: {rec['title']}")
         lines.append(f"  evidence: {rec['evidence']}")
+        if refusal := rec.get("last_refusal"):
+            lines.append(f"  last refusal: {refusal['blocker']} at {refusal['timestamp']}")
     for skipped in report.get("skipped_merged", []):
         lines.append(f"SKIPPED (merged) issue {skipped['issue']}: evidence: {skipped['reason']}")
+    for skipped in report.get("skipped_launched", []):
+        lines.append(f"SKIPPED (launched) issue {skipped['issue']}: {skipped['reason']}")
     return "\n".join(lines)
 
 
@@ -175,6 +214,7 @@ def main(
     pr_fetcher: PrListFetcher = fetch_prs,
     container_lister: ContainerLister = list_running_containers,
     card_fetcher: CardFetcher = post_merge_cards.fetch_cards,
+    live_intents: LiveIntents = live_intent_paths,
     gh: GhRunner = project_cards.run_gh,
 ) -> int:
     args = build_parser().parse_args(list(argv) if argv is not None else None)
@@ -191,6 +231,7 @@ def main(
         pr_fetcher=pr_fetcher,
         container_lister=container_lister,
         card_fetcher=card_fetcher,
+        live_intents=live_intents,
     )
     if args.json:
         print(json.dumps(report, indent=2))
