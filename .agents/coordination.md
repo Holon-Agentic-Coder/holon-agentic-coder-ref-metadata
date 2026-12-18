@@ -170,6 +170,11 @@ interactive session remains responsive:
     direct callers and callees inside the same package (`git grep <name> origin/main`) and adds each to scope or states
     in the intent why it stays unchanged; a halt for a file outside scope is resumed or parked, never re-cut, and is
     reported with the missing file named. HAC home: holon-agentic-coder#1514 and the plan-stage scope guard.
+  - **Excluded-companion acks are narrow (CF-0244)**: `--ack-excluded-companions` never covers a test file that imports
+    or exercises a scoped module's changed symbol, nor a generated manifest (for example `flow/lazy_exports.json`) that
+    lists a scoped module; those go in scope. Every intent drafted before a new ledger rule is re-checked against it
+    (CF-0242 caller/callee list included) before launch. HAC home: `holon admission-check` and the slot orchestrator
+    eligibility check (holon-agentic-coder#1536); holon-agentic-coder#1514.
   - **Budget overrides are named in the intent (CF-0243)**: when an intent edits a module that has an entry in the
     target's module budget file, the drafter states in the intent either that the override stays exactly as it is (and
     why the checker still passes) or that the maintainer's quoted instruction allows the change via
