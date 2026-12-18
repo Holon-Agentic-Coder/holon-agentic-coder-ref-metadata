@@ -148,6 +148,7 @@ def _aggregate_files(records: list[dict[str, Any]]) -> dict[str, Any]:
         "bare_except": _total(records, "bare_except"),
         "broad_except": _total(records, "broad_except"),
         "silent_except_pass": _total(records, "silent_except_pass"),
+        "unlogged_broad_except": _total(records, "unlogged_broad_except"),
         "sys_exit_calls": _total(records, "sys_exit_calls"),
         "direct_env_reads": _total(records, "direct_env_reads"),
         "docstrings_module": doc_mod,

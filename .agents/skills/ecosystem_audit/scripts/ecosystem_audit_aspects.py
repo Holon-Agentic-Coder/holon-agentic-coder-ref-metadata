@@ -233,7 +233,8 @@ def build_aspect_summary(repo_result: dict[str, Any]) -> list[dict[str, str]]:
         ),
         (
             f"bare_except={src['bare_except']}, broad_except={src['broad_except']}, "
-            f"silent_pass={src['silent_except_pass']}"
+            f"silent_pass={src['silent_except_pass']}, "
+            f"unlogged_broad={src.get('unlogged_broad_except', 0)}"
         ),
         (
             f"unpinned_actions={tooling['unpinned_github_actions_count']}, "
