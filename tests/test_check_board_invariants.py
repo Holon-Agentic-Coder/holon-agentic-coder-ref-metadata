@@ -203,3 +203,16 @@ def test_the_partial_merge_rule_accepts_both_the_legacy_and_the_parent_shape() -
     )
     found = board.violations([legacy, parent], pr_merged=lambda url: True)
     assert [(v.rule, v.ref) for v in found] == [("partial-merge-unmet-acceptance", "r#1")]
+
+
+def test_a_blocked_card_without_a_blocked_section_is_flagged() -> None:
+    found = board.violations([board.BoardCard("r#9", "OPEN", "Blocked", (), 0, has_blocked_section=False)])
+    assert [violation.rule for violation in found] == ["blocked-card-explains-itself"]
+
+
+def test_a_blocked_card_with_a_blocked_section_passes_and_the_section_is_read_from_the_body() -> None:
+    explained = board.card_from_item(item(1, "OPEN", "Blocked", [], "## Blocked\n\nWaiting on r#2.\n\n## Problem\n"))
+    bare = board.card_from_item(item(2, "OPEN", "Blocked", [], "## Problem\n"))
+    assert explained is not None and bare is not None
+    assert board.violations([explained]) == []
+    assert [violation.rule for violation in board.violations([bare])] == ["blocked-card-explains-itself"]

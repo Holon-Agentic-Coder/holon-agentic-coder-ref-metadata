@@ -81,7 +81,7 @@ def test_plan_tip_predating_origin_main_refuses_stage_three_resume_and_allows_re
     refusal = resume_preflight.resume_preflight_refusal(wt, "demo", intent, chk, from_stage=None, state_dir=state_dir)
     assert refusal is not None
     assert "Refused (plan-tip-ancestry)" in refusal
-    assert "re-cut" in refusal
+    assert "never re-cut" in refusal
     report = json.loads((state_dir / "flow_demo_resume_preflight.json").read_text())
     assert report["ok"] is False
 

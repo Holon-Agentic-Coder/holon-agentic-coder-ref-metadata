@@ -186,8 +186,8 @@ def intent_branch_scope_refusal(
     diff = ", ".join(part for part in parts if part)
     return (
         f"Refused (intent-scope-freshness): intent JSON scope differs from I-branch '{branch}' intents row scope "
-        f"({diff}); re-cut from intent (--from-stage intent, or fresh launch after retiring {branch}) rather than "
-        "--from-stage plan."
+        f"({diff}); amend the intent and resume from the intent stage on the same branch and PR "
+        "(--from-stage intent --amend-intent; never re-cut) rather than --from-stage plan."
     )
 
 

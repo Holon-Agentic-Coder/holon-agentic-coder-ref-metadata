@@ -49,6 +49,26 @@ These apply to every task. Each links to the file that holds the full rule.
   add a new wrapper-only capability: a missing capability is filed as a `holon-agentic-coder` issue under the epic. Once
   the epic closes, agents use `holon` for every flow operation and never run the wrapper. See
   [holon-flow.md](.agents/holon-flow.md#holon-cli-is-the-sole-flow-entry-point).
+- **Never re-cut; amend the intent** (general principle; maintainer, 2026-12-18: "don't recut any intent from now on,
+  amend the intent for all cards"; "recutting just doubles up on effort wasting tokens"): a flow is never re-cut, for
+  any card. Every halt, park or refused resume continues on the existing branch and PR. When the intent needs changing
+  (scope, an excluded file the change needs, a missing field such as `module_budget_change`), edit the git-ignored
+  intent and resume from the halted stage with `holon flow ... --amend-intent`, launched through
+  `run_holon_flow.py --checkpoint <checkpoint> --amend-intent` (`holon-agentic-coder#1604`). `--accept-resume-failure`
+  values need the maintainer's approval per flow. If the engine refuses an amended resume, park the flow with its PR
+  kept as an on-hold draft, report it and file an engine issue (`holon-agentic-coder#1514`); never re-cut. Reasons:
+  [holon-flow.md](.agents/holon-flow.md#never-re-cut-amend-the-intent).
+- **Unblock the original card first** (general principle; maintainer, 2026-12-18: "when things are blocked we should be
+  creating new cards and put all our effort into unblocking the original issue ... we should try to finish as many
+  original cards without picking up other cards even though that may seem more efficient use of llm"): a blocked card
+  gets a `## Blocked` section at the top of its body naming the exact blocker, why it blocks and what unblocks it (kept,
+  struck through, after the block clears). Every blocker that work can remove becomes a NEW unblocking card at once
+  (child or linked card, with a GitHub "blocked by" dependency from the original), picked right after `unmet-acceptance`
+  cards and ahead of every new card; all available effort goes into it until the original is unblocked. Never pick up
+  unrelated cards to keep slots or the LLM busy: a slot with nothing that advances an original card may idle. A blocker
+  only the maintainer can clear becomes a `type:task` card naming the decision, and is reported. Full rule and the
+  reconciliation with "Merges never hold slots":
+  [coordination.md](.agents/coordination.md#unblock-the-original-card-first).
 - **Sole change path**: every change to `holon-agentic-coder` or `holon-coherence` is produced by the 5-stage Holon
   flow, driven with `holon flow <intent.json>`; never hand-patch a target repository outside it. The harness files in
   this repository (`.agents/`, `AGENTS.md`) stay directly editable. See [holon-flow.md](.agents/holon-flow.md).
@@ -75,12 +95,12 @@ These apply to every task. Each links to the file that holds the full rule.
   (maintainer, 2026-12-07; engine automation tracked in `holon-agentic-coder#1337`). Once such a PR is ready to merge
   (approved, calibrated, CI green, MERGEABLE/CLEAN, not draft), whoever reports it ready also posts a "Ready to merge"
   comment naming the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold comment for
-  history (maintainer, 2026-12-09). A re-cut happens only when the intent itself is wrong (maintainer, 2026-12-18), and
-  it records why in the coordinator-failure ledger. When a re-cut's NEW PR opens, link both sides: the old PR gets a
-  "Superseded by hac#<new>" comment with the new PR URL, the new PR body says "Supersedes hac#<old>", and the old PR
-  stays an open draft until the new one merges, then post-merge closes it with a final comment linking the merged PR;
-  the coordinator does this when it finds the new PR, until `holon-agentic-coder#1477` automates it (maintainer,
-  2026-12-17). See [holon-flow.md](.agents/holon-flow.md).
+  history (maintainer, 2026-12-09). A flow is never re-cut (maintainer, 2026-12-18): the halted PR stays the flow's PR
+  and resumes on its branch after the intent is amended. When a maintainer decision nevertheless replaces a PR with a
+  new one, link both sides: the old PR gets a "Superseded by hac#<new>" comment with the new PR URL, the new PR body
+  says "Supersedes hac#<old>", and the old PR stays an open draft until the new one merges, then post-merge closes it
+  with a final comment linking the merged PR (until `holon-agentic-coder#1477` automates it; maintainer, 2026-12-17).
+  See [holon-flow.md](.agents/holon-flow.md).
 - **One worktree per agent**, named for the flow or issue; the `main` worktrees are off-limits (never edit, stage,
   commit or build in them). Hand-authored harness branches: squash once at the very end, never over commits you did not
   author; never rewrite or force-push a flow branch. See [worktrees-and-git.md](.agents/worktrees-and-git.md).
@@ -171,19 +191,17 @@ These apply to every task. Each links to the file that holds the full rule.
   decision `#1406`). See [coordination.md](.agents/coordination.md).
 - **Finish more than you start**: always prioritise resuming and finishing existing in-flight, parked, or halted issues
   and PRs ahead of starting new issues. Never start a new issue while any existing in-flight, parked, or halted flow can
-  be resumed, unblocked, or re-scoped into an open slot. When a Holon flow breaks mid-lifecycle, manually kick off its
+  be resumed, unblocked, or amended into an open slot. When a Holon flow breaks mid-lifecycle, manually kick off its
   resume on its existing branch and PR until all 5 stages complete, until the flow engine self-recovers automatically
-  (maintainer, 2026-11-27). **Re-cut only for a wrong intent (maintainer, 2026-12-18)**: a re-cut (new intent, fresh
-  slug) is allowed ONLY when the intent itself is wrong; every other halt (file missing from scope, failed or stale
-  plan, review fix needing more files, conflict, transient failure) is resumed on the existing branch and PR, and if the
-  launcher cannot resume it (e.g. a scope omission, until `holon-agentic-coder#1514` lands) the flow is PARKED with its
-  PR kept as an on-hold draft and the coordinator reports it; never re-cut on its own. Any card that has already been
-  worked on counts as started and is picked up before an untouched card: a card with a drafted or launch-ready intent,
-  an earlier flow attempt (worktree, checkpoint or closed PR), a parent card with undelivered boxes, a merged legacy
-  partial slice (`unmet-acceptance`), or an open PR. The pick order is: `unmet-acceptance` cards and parents with
-  undelivered boxes (drafted from for the next child), then resumable or halted flows, then cards with a launch-ready
-  intent, then cards with earlier attempts, and only then untouched cards; a drafter is never started for a new card
-  while a launch-ready intent waits (maintainer, 2026-12-17). See [coordination.md](.agents/coordination.md).
+  (maintainer, 2026-11-27). **Never re-cut (maintainer, 2026-12-18)**: every halt, park or refused resume continues on
+  the existing branch and PR after the intent is amended; see the "Never re-cut; amend the intent" hard rule. Any card
+  that has already been worked on counts as started and is picked up before an untouched card: a card with a drafted or
+  launch-ready intent, an earlier flow attempt (worktree, checkpoint or closed PR), a parent card with undelivered
+  boxes, a merged legacy partial slice (`unmet-acceptance`), or an open PR. The pick order is: `unmet-acceptance` cards
+  and parents with undelivered boxes (drafted from for the next child), then unblocking cards for a blocked original
+  card (see "Unblock the original card first"), then resumable or halted flows, then cards with a launch-ready intent,
+  then cards with earlier attempts, and only then untouched cards; a drafter is never started for a new card while a
+  launch-ready intent waits (maintainer, 2026-12-17). See [coordination.md](.agents/coordination.md).
 - **Port harness learnings into HAC**: what the harness has learnt (coordinator-failure ledger rules, invariants and
   their checks, brief rules, readiness and coverage gates, the `.agents/` knowledge) is ported into the target
   repositories themselves when they are ready, as part of the bootstrapping hand-over; each harness audit finding and
@@ -192,8 +210,9 @@ These apply to every task. Each links to the file that holds the full rule.
 - **Merges never hold slots**: waiting on a merge never holds a flow slot; only a file overlap with an open PR blocks an
   issue, every other issue is drafted and launched at once as the largest separately mergeable slice with the highest
   risk-adjusted EV per slot-hour (never the smallest; see "Self-improvement is ambitious"), and a drafter runs whenever
-  fewer than 8 flows run and fewer than 3 drafted intents wait (maintainer, 2026-12-10; CF-0182). See
-  [coordination.md](.agents/coordination.md).
+  fewer than 8 flows run and fewer than 3 drafted intents wait, but only for original cards and their unblocking cards,
+  never to keep a slot or the local LLM busy with an unrelated card (maintainer, 2026-12-10; CF-0182; limited by
+  "Unblock the original card first", 2026-12-18). See [coordination.md](.agents/coordination.md).
 - **Merge-queue watcher** (the queue itself is disabled since 2026-12-14; the maintainer merges directly once checks are
   green and the PR is MERGEABLE/CLEAN): a low-tier watcher subagent always runs, polling both targets about every 4 min
   for merged PRs and queue length and running `post-pr-merge` per batch at once, without waiting for the maintainer or
