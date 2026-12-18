@@ -1,6 +1,7 @@
 import difflib
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import resolve_known
@@ -53,6 +54,48 @@ def test_valid_jsonl_no_markers_and_diff_only_adds() -> None:
     diff = list(difflib.unified_diff(main_text.splitlines(), out.splitlines(), lineterm="", n=0))
     assert not [d for d in diff if d.startswith("-") and not d.startswith("---")]
     assert [d for d in diff if d.startswith("+") and not d.startswith("+++")]
+
+
+CANONICAL = "holon-knowledge/ledger/intents.jsonl"
+FRAGMENT = "holon-knowledge/ledger/pending/intents/I-1-x.jsonl"
+
+
+def run_main(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], conflicted: list[str]) -> str:
+    stages = {2: text(*MAIN, row(7, "2026-04-01T00:00:00Z")), 3: text(*MAIN)}
+    added: list[str] = []
+
+    def fake_git(cwd: str, *args: str, check: bool = False) -> SimpleNamespace:
+        if args[0] == "add":
+            added.append(args[1])
+        return SimpleNamespace(stdout=" ".join(conflicted))
+
+    monkeypatch.setattr(resolve_known, "git", fake_git)
+    monkeypatch.setattr(resolve_known, "stage", lambda n, path, cwd: stages[n])
+    monkeypatch.setattr(resolve_known, "merge_jsonl", lambda path, cwd, base_stage=3: (3, 1))
+    monkeypatch.setattr("sys.argv", ["resolve_known.py", "--repo", "."])
+    assert resolve_known.main() == 0
+    assert added == conflicted
+    return capsys.readouterr().out
+
+
+def test_canonical_ledger_conflict_takes_the_announced_legacy_path(monkeypatch, capsys) -> None:
+    out = run_main(monkeypatch, capsys, [CANONICAL])
+    assert f"{resolve_known.LEGACY_PATH_NOTICE}: {CANONICAL}" in out
+    assert resolve_known.SKIPPED_NOTICE not in out
+    assert f"resolved {CANONICAL}" in out
+
+
+def test_new_flow_branch_without_canonical_conflict_skips_the_interleave(monkeypatch, capsys) -> None:
+    out = run_main(monkeypatch, capsys, [FRAGMENT])
+    assert resolve_known.SKIPPED_NOTICE in out
+    assert resolve_known.LEGACY_PATH_NOTICE not in out
+
+
+def test_no_conflicts_at_all_skips_the_interleave(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(resolve_known, "git", lambda *a, **k: SimpleNamespace(stdout=""))
+    monkeypatch.setattr("sys.argv", ["resolve_known.py", "--repo", "."])
+    assert resolve_known.main() == 0
+    assert resolve_known.SKIPPED_NOTICE in capsys.readouterr().out
 
 
 def test_base_stage_flip(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

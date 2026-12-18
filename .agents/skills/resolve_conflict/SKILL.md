@@ -13,8 +13,10 @@ description:
 > found by probing the harness as described in [`.agents/model-tiers.md`](../../model-tiers.md). Do not hard-code a
 > model name here.
 
-Most conflicts here are mechanical: concurrent PRs each append rows to the same ledgers, or each add a line to the same
-list. This skill handles those cheaply and hands back anything that needs a decision.
+Most conflicts here are mechanical: concurrent PRs each add a line to the same list or file. Ledger-row conflicts belong
+to legacy branches only: new flows append to per-flow pending fragments (`holon-knowledge/ledger/pending/`), promoted
+into the canonical ledgers later, so they never conflict on the canonical ledgers. This skill handles those cheaply and
+hands back anything that needs a decision.
 
 ---
 
@@ -60,10 +62,12 @@ uv run python .agents/skills/resolve_conflict/scripts/resolve_known.py --repo <w
 
 It handles, and stages:
 
-- **`holon-knowledge/ledger/*.jsonl`** (`intents`, `plans`, `executions`): keeps every row from both sides: the base
-  branch's rows exactly in main's order, then this branch's own rows appended (ordered by `created_at` among
-  themselves); a row already on main is never moved. Nothing is de-duplicated or dropped, and no file is ever created
-  beyond the three ledgers.
+- **`holon-knowledge/ledger/*.jsonl`** (`intents`, `plans`, `executions`), **legacy branches only** (branches that
+  predate per-flow pending fragments and still carry rows in the canonical files; the script prints `legacy path: ...`
+  when it takes this path and `ledger interleave skipped: ...` when no canonical ledger is conflicted, which is the
+  normal case for a new flow): keeps every row from both sides: the base branch's rows exactly in main's order, then
+  this branch's own rows appended (ordered by `created_at` among themselves); a row already on main is never moved.
+  Nothing is de-duplicated or dropped, and no file is ever created beyond the three ledgers.
 - **`holon-knowledge/kb/**/index.json`**: union of `entries` by `kb_id`, the later `updated_ts`.
 
 Any other conflicted path prints `NEEDS-JUDGEMENT <path>`.

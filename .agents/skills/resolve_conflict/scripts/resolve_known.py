@@ -7,8 +7,15 @@ from datetime import UTC, datetime
 
 from harness_shell import git
 
+CANONICAL_LEDGERS = frozenset(f"holon-knowledge/ledger/{name}.jsonl" for name in ("intents", "plans", "executions"))
+LEGACY_PATH_NOTICE = "legacy path: canonical ledger conflict, this branch predates per-flow pending ledger fragments"
+SKIPPED_NOTICE = "ledger interleave skipped: no canonical ledger conflict (new flow, per-flow pending fragments)"
+
 CLI_DESCRIPTION = """\
 Resolve the append-only conflicts that need no judgement, inside a merge in progress.
+
+The canonical-ledger interleave is a legacy path: new flows append to per-flow pending fragments and never conflict
+there, so it runs only when a canonical ledger file is actually conflicted (a branch that predates the fragments).
 
 Handles ``*.jsonl`` ledgers (the base branch's file kept byte for byte, only the branch's new rows appended by
 ``created_at``), the knowledge-base and wisdom ``index.json`` files (union of ``entries`` by ``kb_id`` or
@@ -102,6 +109,10 @@ def _resolve_path(path: str, repo: str, base_stage: int) -> tuple[int, int] | No
     return None
 
 
+def is_legacy_ledger_conflict(path: str) -> bool:
+    return path in CANONICAL_LEDGERS
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("--repo", default=".", help="worktree with a merge in progress")
@@ -115,7 +126,11 @@ def main() -> int:
     args = parser.parse_args()
     conflicted = git(args.repo, "diff", "--name-only", "--diff-filter=U", check=True).stdout.split()
     left = []
+    if not any(is_legacy_ledger_conflict(path) for path in conflicted):
+        print(SKIPPED_NOTICE)
     for path in conflicted:
+        if is_legacy_ledger_conflict(path):
+            print(f"{LEGACY_PATH_NOTICE}: {path}")
         counts = _resolve_path(path, args.repo, args.base_stage)
         if counts is None:
             left.append(path)
