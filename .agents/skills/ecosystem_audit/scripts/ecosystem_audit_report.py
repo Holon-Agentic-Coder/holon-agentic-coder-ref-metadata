@@ -235,6 +235,7 @@ def render_markdown(
                 f"{r['codebase']['src']['silent_except_pass']}"
             ),
         ),
+        ("Unlogged broad except", lambda r: str(r["codebase"]["src"].get("unlogged_broad_except", 0))),
         (
             "Docstrings / `# why:` / prose",
             lambda r: (

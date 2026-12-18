@@ -7,6 +7,7 @@ import tokenize
 from pathlib import Path
 from typing import Any
 
+from ast_metrics_except import is_unlogged_broad_handler
 from ast_metrics_import_graph import build_internal_import_graph as build_internal_import_graph
 from ast_metrics_import_graph import collect_imports, module_name_for_path
 from ast_metrics_import_graph import compute_hub_and_dead_modules as compute_hub_and_dead_modules
@@ -122,6 +123,7 @@ def _empty_file_result(relpath: str, loc: int, text: str) -> dict[str, Any]:
         "bare_except": 0,
         "broad_except": 0,
         "silent_except_pass": 0,
+        "unlogged_broad_except": 0,
         "sys_exit_calls": 0,
         "direct_env_reads": 0,
         "docstrings_module": 0,
@@ -168,6 +170,8 @@ def _record_except_handler(result: dict[str, Any], node: ast.ExceptHandler) -> N
         result["broad_except"] += 1
     if len(node.body) == 1 and isinstance(node.body[0], ast.Pass):
         result["silent_except_pass"] += 1
+    if is_unlogged_broad_handler(node):
+        result["unlogged_broad_except"] += 1
 
 
 def _record_call(result: dict[str, Any], node: ast.Call) -> None:
