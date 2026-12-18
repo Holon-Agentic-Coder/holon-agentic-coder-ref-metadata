@@ -446,11 +446,20 @@ After Step 3 verifies every acceptance checkbox on the linked GitHub Issue:
    edit that is not a pure append is refused and left alone.
 3. Derive next and resume recommendations from live PR, checkpoint, and container state (never from stale issue comments
    or state files alone):
+
    ```bash
    uv run python .agents/skills/post_pr_merge/scripts/post_merge_next.py
    ```
+
    An issue whose PR is already merged is never recommended, and each recommendation states the evidence line it rests
    on. Also review the `Ready` column of Project #2.
+
+   The script also reads the slot keeper's launch log, `.subagent/launch-log.jsonl` (runtime state, git-ignored), which
+   holds one append-only entry per pick: `issue`, `intent_path`, `decision` (`launched`, `refused` or `waiting`),
+   `blocker` and a clock-read UTC `timestamp`. An issue whose latest entry is `launched` and whose intent is still
+   running is skipped (listed as `SKIPPED (launched)`), and a recommendation shows the last `refused` blocker as
+   `last refusal`. The per-pass `todo/slot-keeper.log` line stays as it was (hac#1222).
+
 4. **Backfill up to 8 concurrent `holon-flow` subagents (hosted runtimes; maintainer, 2026-11-24)**: first list parked
    flows (issues commented `parked <date>`) whose blocker was this PR or whose files this PR released, and recommend
    resuming them from checkpoint (`--checkpoint`) before any new issue (maintainer, 2026-11-26). Then count currently

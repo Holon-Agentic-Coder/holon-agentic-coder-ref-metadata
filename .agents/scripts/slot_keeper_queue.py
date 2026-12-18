@@ -18,6 +18,7 @@ from pathlib import Path
 import harness_bootstrap
 import flow_fallback
 import issue_ref
+from slot_keeper_launch_log import LaunchPick, PickRecording
 
 HARNESS_ROOT = harness_bootstrap.ROOT
 
@@ -192,13 +193,14 @@ class Holder:
 
 
 @dataclass
-class PassResult:
+class PassResult(PickRecording):
     timestamp: str
     live: int
     cap: int
     launched: list[str] = field(default_factory=list)
     held: list[tuple[str, str]] = field(default_factory=list)
     dropped: list[tuple[str, str]] = field(default_factory=list)
+    picks: list[LaunchPick] = field(default_factory=list)
 
     def log_line(self) -> str:
         launched = ",".join(self.launched) or "-"
@@ -254,6 +256,10 @@ def read_queue(path: Path) -> list[Entry]:
     if not path.exists():
         return []
     return parse_queue(path.read_text())
+
+
+def effective_pr_files(environment: Environment) -> OpenPrFiles:
+    return environment.open_pr_files_by_repo() if environment.open_pr_files_by_repo else environment.open_pr_files()
 
 
 def write_queue(path: Path, entries: Iterable[Entry]) -> None:

@@ -10,6 +10,7 @@ from typing import Any
 import flow_gates
 import flow_registry
 import project_cards
+import slot_keeper_launch_log
 import slot_keeper_lifecycle
 from harness_shell import utc_now
 from slot_keeper_holds import (
@@ -65,6 +66,7 @@ from slot_keeper_queue import (
     build_parser,
     check_heartbeat,
     default_model,
+    effective_pr_files,
     flow_fallback,
     flow_finished_since,
     flow_key,
@@ -188,10 +190,6 @@ def _with_wake_resumes(
     return [*wake_entries, *active], wake_pids
 
 
-def _effective_pr_files(environment: Environment) -> OpenPrFiles:
-    return environment.open_pr_files_by_repo() if environment.open_pr_files_by_repo else environment.open_pr_files()
-
-
 def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult, list[Entry]]:
     live_keys = flow_registry.filter_active_flow_keys(
         environment.root / ".subagent",
@@ -200,14 +198,14 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
         exclude_released=True,
     )
     result = PassResult(stamp(environment.now()), len(live_keys), environment.cap)
-    pr_files = _effective_pr_files(environment)
+    pr_files = effective_pr_files(environment)
     pr_heads = environment.open_pr_heads() if environment.open_pr_heads else {}
     merged_heads = environment.merged_pr_heads() if environment.merged_pr_heads else {}
     active: list[Entry] = []
     for entry in ordered(entries):
         dropped = fulfilled_reason(environment.root, entry, merged_heads)
         if dropped:
-            result.dropped.append((entry.issue, dropped))
+            result.drop(entry, dropped)
             continue
         active.append(entry)
     work_list, wake_pids = _with_wake_resumes(environment, active, live_keys, pr_heads, pr_files, merged_heads)
@@ -229,7 +227,7 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
             if "disk-parked:" in reason and chain_head:
                 reason = f"{reason} ({chain_head})"
                 print(f"{entry.issue}: {reason}", file=sys.stderr)
-            result.held.append((entry.issue, reason))
+            result.hold(entry, reason)
             if not is_wake:
                 remaining.append(entry)
             continue
@@ -243,7 +241,7 @@ def run_pass(environment: Environment, entries: list[Entry]) -> tuple[PassResult
             slug_name, dead_pid = wake_pids[entry.intent_path]
             mark_wake_resumed(environment.root / ".subagent", slug_name, dead_pid, environment.now())
         launched_count += 1
-        result.launched.append(entry.issue)
+        result.launch(entry)
         reserved.append(
             Holder(f"launched:{entry.issue}", frozenset(flow_files(environment.root, Path(entry.intent_path))))
         )
@@ -306,6 +304,7 @@ def pass_once(environment: Environment, queue_path: Path, log_path: Path, dry_ru
         return result
     if not dry_run:
         write_queue(queue_path, remaining)
+        slot_keeper_launch_log.append_picks(slot_keeper_launch_log.launch_log_path(environment.root), result.picks)
     append_log(log_path, result.log_line())
     return result
 
