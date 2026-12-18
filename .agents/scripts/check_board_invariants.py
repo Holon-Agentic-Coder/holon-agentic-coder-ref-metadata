@@ -127,7 +127,9 @@ def fetch_cards(gh: project_cards.GhRunner, project_id: str = project_cards.PROJ
 
 def blocked_without_blocked_section(card: BoardCard) -> Violation | None:
     if card.status == "Blocked" and card.state == "OPEN" and not card.has_blocked_section:
-        return Violation("blocked-card-explains-itself", card.ref, "in Blocked without a '## Blocked' section in its body")
+        return Violation(
+            "blocked-card-explains-itself", card.ref, "in Blocked without a '## Blocked' section in its body"
+        )
     return None
 
 

@@ -9,7 +9,8 @@ INSTRUCTION_FILES = [
 ]
 RECUT_INSTRUCTION = re.compile(r"\b(?:re-?cut|re-?cutting)\b", re.IGNORECASE)
 PROHIBITION = re.compile(
-    r"never|halt|amend|wastes|throws away|orphans|splits|costs|zeroes|no flow|not |without|replace|superseded|supersedes|\brate\b|counts?\b|credit|drafters|history|ledger|1\[",
+    r"never|halt|amend|wastes|throws away|orphans|splits|costs|zeroes|no flow|not |"
+    r"without|replace|superseded|supersedes|\brate\b|counts?\b|credit|drafters|history|ledger|1\[",
     re.IGNORECASE,
 )
 
