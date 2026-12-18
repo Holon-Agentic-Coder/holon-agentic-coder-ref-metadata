@@ -83,7 +83,7 @@ def violations_for(
         if section is None or str(pr["url"]) not in section:
             found.append(Violation(where, ref, f"issue body lacks a '## Pull request' section naming {pr['url']}"))
             continue
-        unticked = card.unticked_acceptance if card is not None else 0
+        unticked = card.unticked_acceptance + card.unticked_comment_boxes if card is not None else 0
         if closing and not unticked:
             continue
         if not PARTIAL_RE.search(section):

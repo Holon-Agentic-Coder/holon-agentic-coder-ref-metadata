@@ -108,3 +108,17 @@ def test_draft_and_non_clean_prs_are_skipped(capsys: pytest.CaptureFixture[str])
 
 def test_partial_line_inside_a_sentence_is_accepted() -> None:
     assert ready.PARTIAL_RE.search("https://x/pull/1 (head abc). Partial: 1 of 2 boxes met.")
+
+
+def test_an_unticked_comment_box_needs_a_partial_explanation_like_a_body_box(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    items = [item(5, "In review")]
+    items[0]["content"]["comments"] = {"nodes": [{"body": "verification\n- [ ] still open"}]}
+    code, out = run([pr(1, "Closes #5")], items, capsys)
+    assert code == 1
+    assert "Partial" in out[0]["detail"]
+    body = SECTION + "Partial: 1 of 2 boxes met\n- comment box: delivered by a follow-up\n\n" + ACCEPTED
+    items[0]["content"]["body"] = body
+    code, out = run([pr(1, "Refs #5")], items, capsys)
+    assert (code, out) == (0, [])

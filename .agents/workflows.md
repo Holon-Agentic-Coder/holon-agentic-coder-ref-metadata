@@ -29,8 +29,9 @@ column is the single source of truth for workflow status: `Ready`, `In progress`
   `In review` once the PR is ready, with every box the PR delivers verified and ticked against its diff, a
   `## Pull request` section (URL + head SHA) at the top of the issue body, and either `Closes #N` (all boxes met) or
   `Refs #N` plus `Partial: N of M boxes met` with a reason and delivery point per unmet box; `Done` only when every
-  acceptance box is ticked, the change is merged and CI is green on the merged head. The issue state (`OPEN`/`CLOSED`)
-  must agree with the column.
+  acceptance box (body and comments alike; a comment-only criterion is copied into the body's `## Acceptance`, or marked
+  `- [x] ~~<text>~~ superseded by <decision/PR>`) is ticked, the change is merged and CI is green on the merged head.
+  The issue state (`OPEN`/`CLOSED`) must agree with the column.
 - **Timestamps**: when a harness file needs one, run `uv run python .agents/scripts/stamp.py now`; ledger rows are added
   with `uv run python .agents/scripts/stamp.py ledger-append <category> ...`. Never type a time.
 - **Committing harness files**: commit only through

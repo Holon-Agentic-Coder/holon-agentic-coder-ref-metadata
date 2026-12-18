@@ -62,7 +62,8 @@ the code itself). The audit is read-only and may fan out to lower-tier subagents
   exists.
 - **Partly solved**: keep it open and rewrite its remaining scope in a comment.
 - When the evidence is unclear, keep the issue open. Close an issue only with concrete evidence for every item, and
-  **never while any acceptance checkbox is unticked**; the script refuses in that case.
+  **never while any acceptance checkbox is unticked** in the body or in any comment (audit and verification comments
+  carry criteria too; verify and tick them or mark them superseded first); the script refuses in that case.
 
 Close a solved or superseded issue (dry-run unless `--apply` is given; it also moves the card to `Done`):
 
