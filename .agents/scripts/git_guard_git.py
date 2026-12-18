@@ -9,6 +9,9 @@ TARGET_SUBDIR = re.compile(r"(?:^|/)apps/(?:holon-agentic-coder|holon-coherence)
 HARNESS_COMMIT_BYPASS_ENV = "HOLON_HARNESS_COMMIT"
 FLOW_BRANCH = re.compile(r"^(?:[IPE]-|flow-)")
 FORCE_PUSH_CLUSTER = re.compile(r"^-[A-Za-z]*f[A-Za-z]*$")
+CALIBRATED_LEASE = re.compile(
+    r"^--force-with-lease=(?:refs/heads/)?(?:[^/:=\s]+/)*(?:[IPE]-[^/:=\s]+)(?:/[^/:=\s]+)*/calibrated:[0-9a-fA-F]{7,64}$"
+)
 OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 MUTATING_SUBCOMMANDS = {
     "add",
@@ -107,9 +110,23 @@ def _history_refusal(subcommand: str, arguments: list[str]) -> str | None:
         return "--no-verify is forbidden: fix the hook failure or stop and report"
     if subcommand == "add" and any(argument in STAGE_EVERYTHING for argument in arguments):
         return "git add -A / --all / . is forbidden: stage explicit paths only"
-    if subcommand == "push" and any(_is_force_push_argument(argument) for argument in arguments):
+    if subcommand == "push" and _forces_beyond_calibrated_lease(arguments):
         return "force-push is forbidden: never rewrite published history"
     return None
+
+
+# why: a resumed Stage 5 refreshes its own generated /calibrated ref with an explicit lease, rewriting no history
+def _forces_beyond_calibrated_lease(arguments: list[str]) -> bool:
+    forcing = [argument for argument in arguments if _is_force_push_argument(argument)]
+    if not forcing:
+        return False
+    if len(forcing) != 1 or not CALIBRATED_LEASE.match(forcing[0]):
+        return True
+    return any(_names_main(argument) for argument in arguments if not argument.startswith("-"))
+
+
+def _names_main(argument: str) -> bool:
+    return argument.rsplit(":", 1)[-1].removeprefix("refs/heads/") == "main"
 
 
 def _is_force_push_argument(argument: str) -> bool:
