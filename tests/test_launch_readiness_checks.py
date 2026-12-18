@@ -151,6 +151,7 @@ def test_cf_0137_maintainer_only_unchecked_acceptance_is_refused_unless_authoris
                 "# Budgets\n\n## Acceptance Criteria\n\n"
                 "- [x] scripts/check_module_budgets.py fails on missing path.\n"
                 "- [ ] Prune stale overrides from `holon-config/hygiene/module_budgets.json`.\n"
+                "- [ ] Document the budget pruning rule in the README.\n"
             )
         },
     )
@@ -175,7 +176,7 @@ def test_cf_0137_maintainer_only_unchecked_acceptance_is_refused_unless_authoris
         "slug": "budgets",
         "goal": "Update checks.",
         "scope": ["src/a.py"],
-        "acceptance_criteria": ["scripts/check_module_budgets.py fails on missing path."],
+        "acceptance_criteria": ["Document the budget pruning rule in the README."],
     }
     intent_path.write_text(json.dumps(intent_data))
     (root / "todo" / "prototype-budgets.patch").write_text(

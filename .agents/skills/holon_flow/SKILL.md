@@ -215,12 +215,17 @@ one-token match is refused), or explicitly excluded in the same file:
 `{"excluded": {issue_item: {"reason": "delivered by PR #N" | "out of scope: <why>", "pr": N, "intent": "todo/intent-..."}}}`.
 An exclusion must name an existing sibling intent file, a verified merged PR (`delivered by PR #N`), or (legacy)
 `out of scope: <why>`; a "delivered by PR #N" claim is checked merged via `gh` (skipped with a warning when offline), a
-named sibling intent must exist in `todo/`, and every exclusion is listed in the launch log. An intent covering fewer
-than half of the issue's acceptance items is refused unless every remaining sibling intent is queued in
-`todo/slot-queue.json`. Never map an already-delivered or out-of-scope item to an unrelated criterion; exclude it. An
-uncovered item exits 2 and lists it; fix the intent or the file, never bypass. `intent_coverage.py` requires `--issue`
-on both launch and `--resume`, and `post-pr-merge` blocks closing the issue until every acceptance item has a merged PR.
-Never write harness paths into any target-repo intent.
+named sibling intent must exist in `todo/`, and every exclusion is listed in the launch log. A claim may cite a merged
+PR of any managed repository as `delivered by hac#N`, `coh#N` or `meta#N` (checked in that repository; a bare `PR #N`
+still means the default target repository). A box already ticked `[x]` on the issue, in the body or a comment, counts as
+delivered: it needs no coverage entry and is left out of the counts below. An unticked box that only a measurement or a
+maintainer decision can meet is excluded with `needs maintainer decision: <what>` or `post-merge measurement: <what>`;
+the check then requires an issue comment containing that phrase and prints that the PR must say `Refs`, never `Closes`.
+An intent covering fewer than half of the issue's unticked acceptance items is refused unless every remaining sibling
+intent is queued in `todo/slot-queue.json`. Never map an already-delivered or out-of-scope item to an unrelated
+criterion; exclude it. An uncovered item exits 2 and lists it; fix the intent or the file, never bypass.
+`intent_coverage.py` requires `--issue` on both launch and `--resume`, and `post-pr-merge` blocks closing the issue
+until every acceptance item has a merged PR. Never write harness paths into any target-repo intent.
 
 Drafters never run the target's full suite (meta#374) and never build a prototype worktree, `proto-*` branch or patch
 (they read `origin/main` read-only): launch readiness defaults to static-only and Stage 3 runs the suite. The record

@@ -6,14 +6,18 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
 import issue_ref
+from intent_coverage_reasons import (
+    DEFAULT_PR_REPO,
+    followup_kind,
+    pr_number_for_exclusion,
+    pr_repo_for_exclusion,
+)
 from intent_coverage_text import (
     RESERVED_COVERAGE_KEYS,
     all_coverage_paths,
     read_json_dict,
 )
 
-DEFAULT_PR_REPO = "Holon-Agentic-Coder/holon-agentic-coder"
-PR_REASON = re.compile(r"delivered by PR\s*#(\d+)", re.IGNORECASE)
 SIBLING_INTENT_REF = re.compile(r"(?:todo/)?(intent-[A-Za-z0-9_.-]+\.json)")
 EMPTY_MAPPING: Mapping[str, Mapping[str, object]] = {}
 EMPTY_MATCHES: Mapping[str, tuple[str, float]] = {}
@@ -69,15 +73,6 @@ def sibling_is_queued(ref: str, root: Path, queued: set[str] | None = None) -> b
     return _normalize_intent_rel(ref) in entries
 
 
-def pr_number_for_exclusion(entry: Mapping[str, object]) -> int | None:
-    pr_value = entry.get("pr")
-    if isinstance(pr_value, int) and not isinstance(pr_value, bool):
-        return pr_value
-    reason = str(entry.get("reason") or "")
-    match = PR_REASON.search(reason)
-    return int(match.group(1)) if match else None
-
-
 def half_coverage_refusal(
     issue: str,
     acceptance_list: list[str],
@@ -90,7 +85,7 @@ def half_coverage_refusal(
     queued = queued_intent_paths(root)
     unqueued: list[str] = []
     for item, entry in valid_excluded.items():
-        if pr_number_for_exclusion(entry) is not None:
+        if pr_number_for_exclusion(entry) is not None or followup_kind(entry) is not None:
             continue
         sibling = sibling_intent_ref(entry)
         if not sibling or not sibling_is_queued(sibling, root, queued):
@@ -142,7 +137,7 @@ def _item_merged_pr_in_file(
     if isinstance(raw_excluded, Mapping) and isinstance(raw_excluded.get(item), Mapping):
         exc = raw_excluded[item]
         exc_pr = pr_number_for_exclusion(exc)
-        return _verified_pr(exc_pr, str(exc.get("repo") or DEFAULT_PR_REPO), pr_check)
+        return _verified_pr(exc_pr, pr_repo_for_exclusion(exc), pr_check)
     return None
 
 

@@ -8,17 +8,22 @@ from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 
 from intent_coverage_ledger import (
-    DEFAULT_PR_REPO,
-    PR_REASON,
     half_coverage_refusal,
     issue_ledger,
-    pr_number_for_exclusion,
     record_pr_merge,
     sibling_intent_exists,
     sibling_intent_ref,
     write_coverage_record,
 )
 from intent_coverage_ledger import issue_closure_refusal as _ledger_closure_refusal
+from intent_coverage_reasons import (
+    DEFAULT_PR_REPO,
+    PR_REASON,
+    followup_exclusion_result,
+    followup_kind,
+    pr_number_for_exclusion,
+    pr_repo_for_exclusion,
+)
 from intent_coverage_text import (
     ACCEPTANCE_SECTIONS,
     COMMIT_SHA,
@@ -51,9 +56,11 @@ from intent_coverage_text import (
     is_count,
     is_section_heading,
     issue_acceptance_markdown,
+    issue_comment_bodies,
     similarity,
     stem,
     target_coverage_path,
+    ticked_acceptance_items,
     tokens,
 )
 
@@ -76,34 +83,42 @@ def pr_merged(number: int, repo: str = DEFAULT_PR_REPO) -> bool | None:
 
 
 def _exclusion_problem(
-    item: str, entry: Mapping[str, object], root: Path, strict: bool
+    item: str, entry: Mapping[str, object], root: Path, strict: bool, comments: list[str] | None = None
 ) -> tuple[str | None, str | None]:
     reason = str(entry.get("reason") or "").strip()
     if not reason:
         return "exclusion has no reason", None
     if (number := pr_number_for_exclusion(entry)) is not None:
-        merged = pr_merged(number, str(entry.get("repo") or DEFAULT_PR_REPO))
+        merged = pr_merged(number, pr_repo_for_exclusion(entry))
         if merged is False:
             return f"PR #{number} is not merged", None
         if merged is None:
             return None, f"WARNING: could not verify PR #{number} offline; excluded {item} -- {reason}"
         return None, f"excluded (PR #{number} merged): {item} -- {reason}"
+    if (kind := followup_kind(entry)) is not None:
+        return followup_exclusion_result(item, entry, kind, comments)
     if sibling := sibling_intent_ref(entry):
         if not sibling_intent_exists(sibling, root):
             return f"sibling intent {sibling} does not exist", None
         return None, f"excluded (sibling intent {sibling}): {item} -- {reason}"
     if not strict and reason.lower().startswith("out of scope:") and len(reason) > len("out of scope:") + 1:
         return None, f"excluded (out of scope): {item} -- {reason}"
-    return "reason must be an existing sibling intent, 'delivered by PR #N', or 'out of scope: <why>'", None
+    return (
+        "reason must be an existing sibling intent, 'delivered by PR #N' (or hac#N, coh#N, meta#N), "
+        "'needs maintainer decision: <what>', 'post-merge measurement: <what>' or 'out of scope: <why>'"
+    ), None
 
 
 def excluded_refusals(
-    excluded: Mapping[str, Mapping[str, object]], root: Path = HARNESS_ROOT, strict: bool = False
+    excluded: Mapping[str, Mapping[str, object]],
+    root: Path = HARNESS_ROOT,
+    strict: bool = False,
+    comments: list[str] | None = None,
 ) -> tuple[dict[str, str], list[str]]:
     invalid: dict[str, str] = {}
     notes: list[str] = []
     for item, entry in excluded.items():
-        error, note = _exclusion_problem(item, entry, root, strict)
+        error, note = _exclusion_problem(item, entry, root, strict, comments)
         if error is not None:
             invalid[item] = error
         elif note is not None:
@@ -152,13 +167,18 @@ def coverage_refusal(
         return f"Issue {issue} could not be read from GitHub, so its acceptance items cannot be checked."
     if not has_acceptance_section(markdown):
         return f"Issue {issue}: issue has no acceptance section ({SECTION_LIST})."
-    acceptance_list = acceptance_items(markdown)
-    if not acceptance_list:
+    all_items = acceptance_items(markdown)
+    if not all_items:
         return f"Issue {issue} lists no acceptance items in its acceptance section."
+    comments = issue_comment_bodies(issue)
+    ticked = set(ticked_acceptance_items(all_items, markdown, comments))
+    acceptance_list = [item for item in all_items if item not in ticked]
+    if not acceptance_list:
+        return f"Issue {issue}: every acceptance box is already ticked, so nothing remains for an intent to deliver."
     slug = str(intent.get("slug") or "")
     coverage_name = f"todo/{coverage_path(issue, root, slug).name}"
     raw_exclusions = exclusions(issue, root, slug)
-    invalid, notes = excluded_refusals(raw_exclusions, root=root, strict=strict_exclusions)
+    invalid, notes = excluded_refusals(raw_exclusions, root=root, strict=strict_exclusions, comments=comments)
     for note in notes:
         print(note, file=sys.stderr)
     if invalid:
@@ -289,6 +309,8 @@ __all__ = [
     "all_coverage_paths",
     "issue_closure_refusal",
     "issue_acceptance_markdown",
+    "issue_comment_bodies",
+    "ticked_acceptance_items",
     "acceptance_items",
     "issue_ledger",
     "code_spans_present",
