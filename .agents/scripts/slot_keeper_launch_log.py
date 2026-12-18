@@ -12,8 +12,13 @@ REFUSAL_PREFIXES = ("check:", "fulfilled:")
 
 
 class PickedEntry(Protocol):
-    issue: str
-    intent_path: str
+    @property
+    def issue(self) -> str:
+        raise NotImplementedError
+
+    @property
+    def intent_path(self) -> str:
+        raise NotImplementedError
 
 
 @dataclass(frozen=True)
