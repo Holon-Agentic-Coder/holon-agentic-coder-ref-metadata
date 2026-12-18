@@ -125,7 +125,10 @@ The git-safety and worktree rules are enforced by tooling; the brief text is onl
   branches (`I-*`, `P-*`, `E-*`, `flow-*`), and any mutating command (commit, checkout, switch, reset, merge, rebase,
   add, restore, clean, cherry-pick, revert, am, rm, mv, pull) whose `-C` path or cwd is a `main` worktree. The only
   allowed moves there are `git merge --ff-only` and `git pull --ff-only`. Rules are checked inside `cd`, `bash -c`,
-  `eval` and `$(...)`; quoted text such as commit messages is never matched.
+  `eval` and `$(...)`; quoted text such as commit messages is never matched. One narrow exception: the engine's
+  generated `<execution-branch>/calibrated` ref under an `I-*`/`P-*`/`E-*` flow branch may be refreshed with
+  `--force-with-lease=<ref>:<sha>` (explicit lease value required, no other force form on the command, no `main`
+  target), because a resumed Stage 5 replaces its own generated ref with a descendant head and rewrites no history.
 - **PATH wrapper**: `.agents/bin/git` applies the same rules for flow runners and non-Claude agents, then execs the real
   git. Put it first on `PATH` (`PATH="$REPO/.agents/bin:$PATH"`). Remaining: `run_holon_flow.py` should prepend that
   directory to the `PATH` it gives the runner process; it is not wired yet.

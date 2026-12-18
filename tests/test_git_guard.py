@@ -36,6 +36,18 @@ BLOCKED = [
     "git push --force-with-lease=branch origin branch",
     "git push origin +branch",
     "git push -fu origin branch",
+    "git push --force-with-lease origin I-a/E-b/calibrated",
+    "git push --force-with-lease=I-a/E-b/calibrated origin I-a/E-b/calibrated",
+    "git push --force-with-lease=I-a/E-b/calibrated: origin I-a/E-b/calibrated",
+    "git push --force-with-lease=I-a/E-b/other:113e893fdc1d origin I-a/E-b/other",
+    "git push --force-with-lease=calibrated:113e893fdc1d origin calibrated",
+    "git push --force-with-lease=main:113e893fdc1d origin main",
+    "git push --force-with-lease=feature/calibrated:113e893fdc1d origin feature/calibrated",
+    "git push --force-with-lease=I-a/E-b/calibrated:113e893fdc1d --force origin I-a/E-b/calibrated",
+    "git push -f --force-with-lease=I-a/E-b/calibrated:113e893fdc1d origin I-a/E-b/calibrated",
+    "git push --force-with-lease=I-a/E-b/calibrated:113e893fdc1d origin +I-a/E-b/calibrated",
+    "git push --force-with-lease=I-a/E-b/calibrated:113e893fdc1d origin HEAD:main",
+    "git push --force-with-lease=I-a/E-b/calibrated:113e893fdc1d origin main",
     "bash -c 'git stash'",
     "echo ok; git stash",
     "echo $(git stash)",
@@ -52,6 +64,9 @@ BLOCKED = [
 ]
 
 ALLOWED = [
+    "git push --force-with-lease=I-a/E-b/calibrated:113e893fdc1d origin HEAD:I-a/E-b/calibrated",
+    "git push --force-with-lease=refs/heads/P-a/E-b/calibrated:113e893fdc1d12 origin HEAD:P-a/E-b/calibrated",
+    "git push --force-with-lease=origin/I-a/E-b/calibrated:113e893 origin 206248c67eb8:I-a/E-b/calibrated",
     "git status",
     "git diff --stat",
     "git add .agents/scripts/git_guard.py tests/test_git_guard.py",
