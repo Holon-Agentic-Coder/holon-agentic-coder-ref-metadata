@@ -95,23 +95,18 @@ def test_antigravity_falls_back_to_agents_md_hard_rule_only_when_probe_exits_one
     monkeypatch.setattr(flow_fallback, "probe_runner_tiers", lambda r, tier="top": None)
     assert flow_fallback.ANTIGRAVITY_HARD_RULE_LADDER == (
         "gemini-4-neon",
-        "gemini-4-argon",
+        "gemini-4-carbon",
         "gemini-4-hydrogen",
-        "gemini-3.8-flash",
     )
     assert run_holon_flow.resolve_next_model("antigravity-agent", "gemini-4-neon") == (
         "antigravity-agent",
-        "gemini-4-argon",
+        "gemini-4-carbon",
     )
-    assert run_holon_flow.resolve_next_model("antigravity-agent", "gemini-4-argon") == (
+    assert run_holon_flow.resolve_next_model("antigravity-agent", "gemini-4-carbon") == (
         "antigravity-agent",
         "gemini-4-hydrogen",
     )
-    assert run_holon_flow.resolve_next_model("antigravity-agent", "gemini-4-hydrogen") == (
-        "antigravity-agent",
-        "gemini-3.8-flash",
-    )
-    assert run_holon_flow.resolve_next_model("antigravity-agent", "gemini-3.8-flash") is None
+    assert run_holon_flow.resolve_next_model("antigravity-agent", "gemini-4-hydrogen") is None
 
 
 def test_antigravity_prefers_probed_ladder_when_probe_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -148,10 +143,9 @@ def test_probe_runner_tiers_returns_none_on_exit_one() -> None:
 @pytest.mark.parametrize(
     ("suffixed_model", "expected_next"),
     [
-        ("gemini-4-neon-medium", ("antigravity-agent", "gemini-4-argon")),
-        ("gemini-4-argon-medium", ("antigravity-agent", "gemini-4-hydrogen")),
-        ("gemini-4-hydrogen-medium", ("antigravity-agent", "gemini-3.8-flash")),
-        ("gemini-3.8-flash-medium", None),
+        ("gemini-4-neon-medium", ("antigravity-agent", "gemini-4-carbon")),
+        ("gemini-4-carbon-medium", ("antigravity-agent", "gemini-4-hydrogen")),
+        ("gemini-4-hydrogen-medium", None),
     ],
 )
 def test_antigravity_step_down_normalises_effort_suffixes(

@@ -128,7 +128,7 @@ def test_a_quota_exit_still_steps_down(tmp_path: Path, monkeypatch: pytest.Monke
     stub_run(monkeypatch, tmp_path, iter([(1, QUOTA_SUMMARY), (0, "")]), calls)
     code = run_holon_flow.run_flow(intent_in(tmp_path), tmp_path, "antigravity-agent", "gemini-4-neon")
     assert code == 0
-    assert "gemini-4-argon" in calls[1]
+    assert "gemini-4-carbon" in calls[1]
 
 
 def test_the_state_file_reports_a_code_halt(tmp_path: Path) -> None:

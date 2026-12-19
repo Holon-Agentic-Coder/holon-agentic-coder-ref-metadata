@@ -227,7 +227,7 @@ def test_0575_default_runner_off_ladder_model_refused_unless_authorised(
     )
     assert (
         flow_gates.non_default_runner_refusal(
-            "antigravity-agent", model="gemini-4-argon-medium", environ={}, home=tmp_path
+            "antigravity-agent", model="gemini-4-carbon-medium", environ={}, home=tmp_path
         )
         is None
     )
