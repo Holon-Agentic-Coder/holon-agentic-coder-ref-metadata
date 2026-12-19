@@ -3,6 +3,28 @@
 This log is written by the self-improvement audit described in `.agents/self-improvement-audit.md`; the newest entry is
 first.
 
+### 2026-12-18T22:14:37Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
+
+- **Trigger:** fifth-merge count due (8 PRs merged: HAC #1603, #1606, #1608, #1609, #1610; COH #338; harness #476,
+  #477). Measured at `holon-agentic-coder` `282f59696`, `holon-coherence` `075c02c32` and harness `70ec0217a`, all
+  `origin/main`. Last merged: HAC #1620, COH #338, harness #477.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-18T22-14-37Z.md](../docs/ecosystem-audit-report-2026-12-18T22-14-37Z.md) (HAC
+  9.18 (+0.12); COH 9.37 (+0.04); harness 8.43 (+0.01)).
+- **Headline:** HAC Aspect 1 9.9 (+1.0), Aspect 6 8.0 (+0.4), Aspect 12 6.2 (+0.4), Aspect 2 7.5 (-0.3); COH Aspect 12
+  6.6 (+0.5); harness Aspect 3 1.7 (-0.2, `run_flow` CC 166, nesting 7) and Aspect 12 7.1 (+0.3). Idle slot-hours 60.9%
+  (62.4 of 102.5). HAC patch-to-verdict median 224.5s (129.0s before), one CI flake (1/872). Held-out pass@1 unchanged
+  (41/49, 49/54).
+- **Issues created:** holon-agentic-coder#1623 (engine PR body closes the parent named by a child intent; hac#1598
+  closed hac#874), #1624 (HAC patch-to-verdict latency); holon-agentic-coder-ref-metadata#478 (merged flows' leftover
+  intent files read as holders), #479 (post-merge-verifiable acceptance boxes), #480 (acceptance-box checkable-form
+  lint; hac#1595 box 1), #481 (wrapper dirties the main harness checkout through batch-readiness.jsonl).
+- **Already covered, not refiled:** harness `run_flow` CC (meta#350), harness NOT_MEASURED gaps (meta#351, #383, #413),
+  unlogged broad excepts (meta#431), idle slot-hours (meta#369, #393), held-out pass@1 identical (meta#371), halt-rate
+  watch (meta#414), HAC module split (hac#892).
+- **NOT_MEASURED:** harness budgets, knowledge, gh timeline, held-out, ratchet; windowed queue wait, ready-to-queue;
+  context compaction loss; diff package dispersion; intent concerns; COH wrapper ratchet.
+
 ### 2026-12-18T09:25:24Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
 - **Trigger:** requested audit via the ecosystem-audit skill; overdue (10 harness merges since the
