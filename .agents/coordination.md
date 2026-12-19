@@ -348,19 +348,28 @@ seem more efficient use of LLM."
   sub-issue, or a linked card) and add a GitHub "blocked by" dependency from the original card to it.
 - **Pick unblocking cards first.** They rank directly after `unmet-acceptance` cards and ahead of resumable flows,
   launch-ready intents and every new card; all available effort goes into them until the original card is unblocked.
-- **Finish original cards; never fill slots with unrelated work.** Do not pick up unrelated cards to keep slots or the
-  LLM busy, even when that looks like a more efficient use of the LLM. A slot with nothing that advances an original
-  card may idle; drafting and running unblocking work comes first.
+- **Keep slots busy, never with work that could get in the way of the original cards** (maintainer, 2026-12-19: "Put
+  simply: keep the slots busy, but never with work that could get in the way of finishing the original cards"). Pick
+  order is unchanged: original-card and unblocking work first. When none can run, a slot takes **low-tangle filler**: a
+  card whose touch set shares no file with a live flow or open PR and holds no whole-tree file (`module_budgets.json`,
+  the test-gate ratchet tests such as `test_complexity_gate.py`, or a hub such as `cli/commands/flow.py`). Examples:
+  small bug and flaky-test fixes, test-only cards, holon-coherence cards. Filler never launches with `--allow-overlap`.
+  A slot idles only when nothing qualifies. Reason: on 2026-12-19 unrelated module splits holding
+  `test_complexity_gate.py` and `module_budgets.json` under `--allow-overlap` deadlocked every original-card launch for
+  about 3 hours.
+- **Local slots stay full.** The local slots (pi-agent, up to 3) are always kept full this way, with a buffer of 2 or 3
+  drafted local intents; a drafter runs for filler only to maintain that buffer.
 - **Maintainer-only blockers.** A blocker only a maintainer can clear becomes a `type:task` card that names the
   decision, and is reported.
 - **Reconciles with "Merges never hold slots" (7a), "Finish more than you start" and keeping the local LLM busy.**
   Merges still never hold a slot: an open PR blocks only a card whose files it overlaps, and that card gets an
-  unblocking card or waits. The drafter rule (fewer than 3 drafted intents) and the local-LLM buffer apply only to
-  original cards and their unblocking cards; they never justify starting an unrelated card. Where the older wording says
-  "fill every slot", this principle limits it.
+  unblocking card or waits. The drafter rule (fewer than 3 drafted intents) and the local-LLM buffer apply to original
+  cards, their unblocking cards and, for a free local slot, low-tangle filler as defined above; they never justify
+  starting a card that could get in the way of an original card. Where the older wording says "fill every slot", this
+  principle limits it to filler that cannot tangle.
 
-HAC home: the slot orchestrator (`holon-agentic-coder#1535`) picks unblocking cards first and refuses to fill a slot
-from an unrelated card.
+HAC home: the slot orchestrator (`holon-agentic-coder#1535`) picks unblocking cards first and fills a free slot only
+with low-tangle filler.
 
 ### 7. Skill Subagents and Delegation (maintainer rules)
 

@@ -64,10 +64,14 @@ These apply to every task. Each links to the file that holds the full rule.
   gets a `## Blocked` section at the top of its body naming the exact blocker, why it blocks and what unblocks it (kept,
   struck through, after the block clears). Every blocker that work can remove becomes a NEW unblocking card at once
   (child or linked card, with a GitHub "blocked by" dependency from the original), picked right after `unmet-acceptance`
-  cards and ahead of every new card; all available effort goes into it until the original is unblocked. Never pick up
-  unrelated cards to keep slots or the LLM busy: a slot with nothing that advances an original card may idle. A blocker
-  only the maintainer can clear becomes a `type:task` card naming the decision, and is reported. Full rule and the
-  reconciliation with "Merges never hold slots":
+  cards and ahead of every new card; all available effort goes into it until the original is unblocked. Slots stay busy,
+  but never with work that could get in the way of finishing the original cards (maintainer, 2026-12-19: "keep the slots
+  busy, but never with work that could get in the way of finishing the original cards"): original-card work comes first
+  (pick order unchanged); when none can run, a slot takes low-tangle filler, a card whose touch set shares no file with
+  a live flow or open PR and holds no whole-tree file (`module_budgets.json`, the test-gate ratchet tests, or a hub such
+  as `cli/commands/flow.py`), for example small bug and flaky-test fixes, test-only cards and holon-coherence cards; a
+  slot idles only when nothing qualifies. A blocker only the maintainer can clear becomes a `type:task` card naming the
+  decision, and is reported. Full rule and the reconciliation with "Merges never hold slots":
   [coordination.md](.agents/coordination.md#unblock-the-original-card-first).
 - **Sole change path**: every change to `holon-agentic-coder` or `holon-coherence` is produced by the 5-stage Holon
   flow, driven with `holon flow <intent.json>`; never hand-patch a target repository outside it. The harness files in
@@ -210,9 +214,10 @@ These apply to every task. Each links to the file that holds the full rule.
 - **Merges never hold slots**: waiting on a merge never holds a flow slot; only a file overlap with an open PR blocks an
   issue, every other issue is drafted and launched at once as the largest separately mergeable slice with the highest
   risk-adjusted EV per slot-hour (never the smallest; see "Self-improvement is ambitious"), and a drafter runs whenever
-  fewer than 8 flows run and fewer than 3 drafted intents wait, but only for original cards and their unblocking cards,
-  never to keep a slot or the local LLM busy with an unrelated card (maintainer, 2026-12-10; CF-0182; limited by
-  "Unblock the original card first", 2026-12-18). See [coordination.md](.agents/coordination.md).
+  fewer than 8 flows run and fewer than 3 drafted intents wait, for original cards, their unblocking cards and, for a
+  free local slot, low-tangle filler, never an unrelated card that could get in the way of an original card (maintainer,
+  2026-12-10; CF-0182; limited by "Unblock the original card first", 2026-12-18, 2026-12-19). See
+  [coordination.md](.agents/coordination.md).
 - **Merge-queue watcher** (the queue itself is disabled since 2026-12-14; the maintainer merges directly once checks are
   green and the PR is MERGEABLE/CLEAN): a low-tier watcher subagent always runs, polling both targets about every 4 min
   for merged PRs and queue length and running `post-pr-merge` per batch at once, without waiting for the maintainer or
