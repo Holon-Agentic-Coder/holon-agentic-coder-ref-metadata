@@ -43,7 +43,7 @@ OPTIONS_WITH_VALUE = frozenset(
     }
 )
 DEFAULT_CAP = 8
-LOCAL_CAP = 2
+LOCAL_CAP = 3
 CAP_ENV_VAR = "HOLON_FLOW_CAP"
 LOCAL_RUNTIMES = frozenset({"local", "pi-agent", "vmlx", "ollama", "lmstudio", "mlx", "llama.cpp"})
 SLOT_KEEPER_CAP_RE = re.compile(r"\bcap=(\d+)\b")

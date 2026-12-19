@@ -61,6 +61,12 @@ def test_nothing_is_forwarded_for_a_hosted_run_without_the_flag(
     assert FLAG not in launch(tmp_path, monkeypatch)
 
 
+def test_the_slot_keeper_local_cap_agrees_with_the_forwarded_local_cap() -> None:
+    import slot_keeper_queue
+
+    assert slot_keeper_queue.LOCAL_CAP == LOCAL_FLOW_CAP
+
+
 def test_the_resolver_ignores_a_falsy_local_llm_value() -> None:
     assert effective_max_concurrent_flows(None, {"HOLON_LOCAL_LLM": "0"}) is None
     assert effective_max_concurrent_flows(None, {"HOLON_LOCAL_LLM": "true"}) == LOCAL_FLOW_CAP

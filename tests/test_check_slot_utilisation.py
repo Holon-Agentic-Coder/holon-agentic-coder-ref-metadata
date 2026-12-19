@@ -215,9 +215,9 @@ def test_resolve_runtime_cap_local_vs_hosted_and_overrides(tmp_path: Path) -> No
     logs = tmp_path / "todo"
     logs.mkdir()
     assert slot_keeper_queue.resolve_runtime_cap(environ={}, platform="linux") == 8
-    assert slot_keeper_queue.resolve_runtime_cap(environ={}, platform="darwin") == 2
-    assert slot_keeper_queue.resolve_runtime_cap(environ={"HOLON_RUNTIME": "pi-agent"}, platform="linux") == 2
-    assert slot_keeper_queue.resolve_runtime_cap(environ={"PI_PROVIDER": "vmlx"}, platform="linux") == 2
+    assert slot_keeper_queue.resolve_runtime_cap(environ={}, platform="darwin") == 3
+    assert slot_keeper_queue.resolve_runtime_cap(environ={"HOLON_RUNTIME": "pi-agent"}, platform="linux") == 3
+    assert slot_keeper_queue.resolve_runtime_cap(environ={"PI_PROVIDER": "vmlx"}, platform="linux") == 3
 
     (logs / "slot-keeper.log").write_text("2026-12-13T12:00:00Z live=2 cap=2 launched=- held=-\n", encoding="utf-8")
     assert slot_keeper_queue.resolve_runtime_cap(logs_dir=logs, environ={}, platform="linux") == 2
