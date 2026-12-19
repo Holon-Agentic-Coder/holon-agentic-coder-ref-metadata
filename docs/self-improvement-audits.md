@@ -5625,3 +5625,28 @@ Commented on existing issues: `holon-agentic-coder-ref-metadata#369`, `#371`, `#
 
 NOT_MEASURED: harness budgets, knowledge, gh timeline, held-out and ratchet; context compaction loss; diff package
 dispersion; intent concerns; merge-queue wait in the window.
+
+## 2026-12-19T10:08:59Z Self-improvement audit (ecosystem audit, 12 aspects)
+
+Trigger: due (12 hac merges since the 2026-12-19T02:12:58Z audit). Report:
+[ecosystem-audit-report-2026-12-19T10-02-30Z.md](ecosystem-audit-report-2026-12-19T10-02-30Z.md). Mean of 12 aspects:
+HAC 9.20 (-0.09), Coherence 9.38 (-0.09), harness 8.44 (-0.09). Largest movers: Aspect 12 HAC 6.5 (-1.1), Coherence 6.8
+(-1.0), harness 7.3 (-1.0), from a 3 hour whole-tree ratchet deadlock, the local flow cap mismatch and idle slots
+measured against cap 8 (56.2% idle); Aspect 11 HAC 9.1 (-0.3, slow improvements 1 to 4). Qualitative review of aspects
+6, 8, 9, 10, 11 and 12 is in the report.
+
+Issues filed (Project #2, Ready, Status and Priority set):
+
+- `holon-agentic-coder-ref-metadata#497` (P1): refuse `--allow-overlap` on whole-tree ratchet files and report
+  whole-tree holds that block launches.
+- `holon-agentic-coder#1693` (P1): Stage 4 halts when the same CI checks fail on consecutive iterations with unanimous
+  approval and no findings.
+- `holon-agentic-coder-ref-metadata#498` (P2): launch readiness runs the live module-budget check when the scope names
+  the budget file.
+- `holon-agentic-coder-ref-metadata#499` (P1): one source for the local and hosted flow caps.
+
+Commented on existing issues: `holon-agentic-coder#1655`, `#1669`, `#1578`, `#887`;
+`holon-agentic-coder-ref-metadata#369`.
+
+NOT_MEASURED: harness budgets, knowledge, gh timeline and held-out; context compaction loss; diff package dispersion;
+intent concerns; merge-queue wait in the window.
