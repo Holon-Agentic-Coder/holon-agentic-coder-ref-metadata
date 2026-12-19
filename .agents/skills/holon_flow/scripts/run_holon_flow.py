@@ -39,6 +39,7 @@ from flow_failure import CODE_HALT_MESSAGE, exit_failure_text, is_code_halt
 from flow_fallback import resolve_model_arg
 from flow_fallback import resolve_next_model as fallback_next_model
 from flow_gates import budget_change_refusal, forbidden_flag_refusal, foreground_run_refusal, non_default_runner_refusal
+from flow_holon_check import holon_launch_check
 from flow_local_cap import effective_max_concurrent_flows
 from flow_outage import (
     OUTAGE_RETRY_EXIT_CODE,
@@ -88,7 +89,6 @@ from gh_retry import gh_error_tail, run_gh_with_retry
 from harness_shell import utc_stamp, without_guard
 from host_power import host_kept_awake
 from host_sleep import FlowHeartbeat, battery_power_warning, dead_run_message, mark_dead_run_interrupted
-from flow_holon_check import holon_launch_check
 from intent_coverage import coverage_refusal, full_suite_refusal
 from launch_readiness import (
     assumption_schema_refusal,
