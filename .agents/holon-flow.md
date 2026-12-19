@@ -186,6 +186,12 @@ updates; merging harness branches into `main` is an infrequent maintainer checkp
 
 Maintainer rules that every session follows when writing or running a flow:
 
+- **Issue-only launch is the default for a whole card** (meta#465; hac#1498 delivered the engine side):
+  `run_holon_flow.py --issue <repo>#<N>` with no intent path forwards `--issue` to `holon flow` and Stage 1 builds the
+  intent from the issue. A hand-written intent is for partial slices and amendments (every resume takes the intent
+  path). The wrapper skips its intent-file checks with a log line; the engine refuses blocked-by links and overlaps at
+  Stage 1.
+
 - **Intent `scope` lists files, never directories** (maintainer, 2026-11-20): name each source and test file, plus new
   files by name or their exact parent package file. A directory becomes planner touch-set globs, and Stage 3 admission
   then refuses every unrelated concurrent flow. `run_holon_flow.py` refuses an intent whose scope has such an entry.

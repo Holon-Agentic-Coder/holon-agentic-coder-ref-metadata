@@ -39,7 +39,8 @@ from flow_failure import CODE_HALT_MESSAGE, exit_failure_text, is_code_halt
 from flow_fallback import resolve_model_arg
 from flow_fallback import resolve_next_model as fallback_next_model
 from flow_gates import budget_change_refusal, forbidden_flag_refusal, foreground_run_refusal, non_default_runner_refusal
-from flow_holon_check import holon_launch_check
+from flow_holon_check import holon_launch_check, qualified_issue
+from flow_issue_only import discovered_slug, issue_number, launch_clock, provisional_slug
 from flow_local_cap import effective_max_concurrent_flows
 from flow_outage import (
     OUTAGE_RETRY_EXIT_CODE,
@@ -936,7 +937,7 @@ def _is_post_execution_resume(from_stage: str | None, checkpoint: Path | None) -
 
 # why: above the complexity limit until its port into holon-agentic-coder lands
 def run_flow(
-    intent_path: Path,
+    intent_path: Path | None,
     target_worktree: Path,
     agent: str,
     model: str,
@@ -965,9 +966,21 @@ def run_flow(
     max_review_iterations: int | None = None,
 ) -> int:
     outcome = outcome if outcome is not None else {}
-    outcome.setdefault("intent", str(intent_path))
+    issue_only = intent_path is None
+    outcome.setdefault("intent", None if issue_only else str(intent_path))
     steps = outcome.setdefault("step_log", StepLog())
     steps.start("preflight")
+    launched_at = launch_clock()
+    issue_text = issue or ""
+    if issue_only and issue is None:
+        log_error("An issue-only launch needs --issue <repo>#<number> when no intent file is given.")
+        return 2
+    if issue_only and repairs_base is not None:
+        log_error("--repairs-base needs the intent file; pass the intent path.")
+        return 2
+    if issue_only and (checkpoint is not None or from_stage is not None):
+        log_error("A resume needs the intent file (slug and amendments); pass the intent path with --checkpoint.")
+        return 2
     fg_refusal = foreground_run_refusal(foreground=foreground, detach=detach, dry_run=dry_run)
     if fg_refusal:
         log_error(fg_refusal)
@@ -981,7 +994,9 @@ def run_flow(
     if flag_refusal:
         log_error(flag_refusal)
         return 2
-    intent_data = parse_intent_file(intent_path)
+    intent_data: dict[str, Any] = (
+        {"slug": provisional_slug(issue_text)} if intent_path is None else parse_intent_file(intent_path)
+    )
     slug: str = intent_data["slug"]
     if not dry_run:
         with steps.step("preflight:active-runner"):
@@ -989,7 +1004,7 @@ def run_flow(
         if active_err:
             log_error(active_err)
             return 2
-    directories = directory_scope_entries(intent_data.get("scope"), target_worktree)
+    directories = [] if issue_only else directory_scope_entries(intent_data.get("scope"), target_worktree)
     if directories:
         log_error(
             "Intent scope must list files, never directories (a directory becomes broad touch-set globs that block "
@@ -997,7 +1012,7 @@ def run_flow(
         )
         return 2
     log_info(target_description(target_worktree))
-    mismatch = target_mismatch_refusal(intent_data.get("scope"), target_worktree)
+    mismatch = None if issue_only else target_mismatch_refusal(intent_data.get("scope"), target_worktree)
     if mismatch:
         log_error(mismatch)
         return 2
@@ -1005,7 +1020,8 @@ def run_flow(
     modified = False
 
     if (
-        checkpoint is None
+        not issue_only
+        and checkpoint is None
         and from_stage is None
         and (auto_chk := resumable_checkpoint_for_launch(target_worktree, slug))
     ):
@@ -1033,6 +1049,11 @@ def run_flow(
         if resume_err:
             log_error(resume_err)
             return 2
+    elif issue_only:
+        log_info(
+            "Issue-only launch: the wrapper's intent coverage, hygiene and scope checks are skipped (no intent "
+            "file); Stage 1 builds the intent from the issue and refuses open blocked-by links and overlaps."
+        )
     elif issue is None:
         log_warn(
             "No --issue given: the intent is NOT checked against an issue's acceptance items. Pass "
@@ -1054,7 +1075,9 @@ def run_flow(
             log_error(coverage)
             return 2
 
-    if not resuming:
+    if issue_only:
+        log_info("Issue-only launch: intent hygiene, assumption, compatibility and reserved-path checks are skipped.")
+    elif not resuming:
         with steps.step("preflight:hygiene"):
             hygiene_err = (
                 slug_length_refusal(intent_data)
@@ -1121,11 +1144,13 @@ def run_flow(
             return 2
 
     base_branch = flow_base_branch(intent_data)
-    if not resuming:
+    if not resuming and not issue_only:
         with steps.step("preflight:worktree-refresh"):
             refresh_stale_flow_worktree(target_worktree, slug, base_branch=base_branch, dry_run=dry_run, log=log_info)
 
-    if not (dry_run or allow_overlap or _is_post_execution_resume(from_stage, checkpoint)):
+    if issue_only:
+        log_info("Issue-only launch: the wrapper overlap preflight is skipped; the engine checks overlap at Stage 1.")
+    if not (issue_only or dry_run or allow_overlap or _is_post_execution_resume(from_stage, checkpoint)):
         with steps.step("preflight:overlap"):
             overlap, overlap_outage = retry_preflight_check(
                 lambda: launch_refusal(target_worktree, intent_data, supersedes),
@@ -1177,14 +1202,15 @@ def run_flow(
         intent_data["repairs_base"] = True
         modified = True
 
-    if modified:
+    if modified and intent_path is not None:
         temp_intent_path = intent_path.parent / f"intent-modified-{slug}.json"
         with open(temp_intent_path, "w", encoding="utf-8") as f:
             json.dump(intent_data, f, indent=2)
         effective_intent_path = temp_intent_path
 
-    with steps.step("preflight:worktree"):
-        target_worktree = resolve_flow_worktree(target_worktree, slug, dry_run=dry_run)
+    if not issue_only:
+        with steps.step("preflight:worktree"):
+            target_worktree = resolve_flow_worktree(target_worktree, slug, dry_run=dry_run)
     if not dry_run:
         if not outcome.get("dead_run_logged"):
             if dead_msg := dead_run_message(_effective_state_dir(), slug):
@@ -1237,7 +1263,8 @@ def run_flow(
         overlap_retry = False
         transient_retries_used = 0
         while True:
-            cmd = ["holon", "flow", str(effective_intent_path)]
+            cmd = ["holon", "flow"]
+            cmd.extend(["--issue", qualified_issue(issue_text)] if issue_only else [str(effective_intent_path)])
             cmd.extend(["--target-worktree", str(target_worktree)])
             cmd.extend(["--agent", current_agent])
             cmd.extend(["--model", current_model])
@@ -1341,8 +1368,18 @@ def run_flow(
                 if not dry_run:
                     clear_run_record(target_worktree, slug, state_dir=_effective_state_dir())
                 log_success(f"Holon flow for '{slug}' completed successfully!")
+                verify_slug = slug
+                if issue_only and not dry_run:
+                    verify_slug = discovered_slug(target_worktree, issue_text, launched_at) or ""
+                    if not verify_slug:
+                        log_error(
+                            f"The flow exited 0 but no checkpoint for issue #{issue_number(issue_text)} was found, "
+                            "so its PR and calibration cannot be verified; check the flow worktree by hand."
+                        )
+                        return 1
+                    outcome.update(slug=verify_slug, slug_discovered=True)
                 with steps.step("verify"):
-                    verification = verify_pr_and_calibration(target_worktree, slug, dry_run=dry_run)
+                    verification = verify_pr_and_calibration(target_worktree, verify_slug, dry_run=dry_run)
                 outcome["verification"] = verification
                 if not verification["ok"]:
                     log_error(
@@ -1562,10 +1599,13 @@ def _calibration_done(target_worktree: Path, slug: str) -> bool:
 
 
 def _notify_outcome(intent_path: Path, exit_code: int, target_worktree: Path) -> None:
+    _notify_calibrated(parse_intent_file(intent_path)["slug"], exit_code, target_worktree)
+
+
+def _notify_calibrated(slug: str, exit_code: int, target_worktree: Path) -> None:
     with contextlib.suppress(Exception):  # why: a notification must never break a flow
         from notify_ntfy import notify
 
-        slug = parse_intent_file(intent_path)["slug"]
         if exit_code == 0 and _calibration_done(target_worktree, slug):
             try:
                 pr = find_flow_pr(target_worktree, slug)
@@ -1985,14 +2025,30 @@ def _open_main_flow_log(args: argparse.Namespace, log_slug: str | None, outcome:
         return None
 
 
+def _launch_log_slug(args: argparse.Namespace) -> str | None:
+    if args.intent is None:
+        return provisional_slug(args.issue)
+    return flow_log_slug(args.intent)
+
+
+def _recorded_slug_and_worktree(args: argparse.Namespace, outcome: dict) -> tuple[str, Path]:
+    if args.intent is not None:
+        slug = parse_intent_file(args.intent)["slug"]
+        return slug, resolve_flow_worktree(args.target_worktree, slug)
+    slug = outcome.get("slug") or provisional_slug(args.issue)
+    if outcome.get("slug_discovered"):
+        return slug, resolve_flow_worktree(args.target_worktree, slug)
+    return slug, args.target_worktree
+
+
 def main() -> None:
     parser = _build_arg_parser()
     args = parser.parse_args()
 
     if (ctrl_rc := _handle_control_flags(args)) is not None:
         sys.exit(ctrl_rc)
-    if args.intent is None:
-        parser.error("the following arguments are required: intent")
+    if args.intent is None and not args.issue:
+        parser.error("an intent file or --issue <repo>#<number> is required")
 
     # why: redirected to a file, stdout is block-buffered and the log stays empty until exit
     enable_line_buffering()
@@ -2011,7 +2067,7 @@ def main() -> None:
         sys.exit(2)
     args.model = resolved_model
 
-    log_slug = None if args.dry_run else flow_log_slug(args.intent)
+    log_slug = None if args.dry_run else _launch_log_slug(args)
     if log_slug is not None and (
         active_err := active_runner_refusal(args.target_worktree, log_slug, _effective_state_dir())
     ):
@@ -2092,10 +2148,9 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         max_review_iterations=getattr(args, "max_review_iterations", None),
     )
     outcome["step_log"].close_open("stopped")
-    outcome.setdefault("intent", str(args.intent))
+    outcome.setdefault("intent", None if args.intent is None else str(args.intent))
     if not args.dry_run:
-        slug = parse_intent_file(args.intent)["slug"]
-        flow_worktree = resolve_flow_worktree(args.target_worktree, slug)
+        slug, flow_worktree = _recorded_slug_and_worktree(args, outcome)
         try:
             if exit_code != 0 and not outcome.get("verification") and not outcome.get("live_pr"):
                 live_pr = find_live_branch_pr(flow_worktree, slug)
@@ -2106,7 +2161,10 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
             record_flow_run(state_dir, json.loads(state_path.read_text()), bool(args.checkpoint or args.from_stage))
         except Exception as exc:  # noqa: BLE001  # why: the state file must not change the exit code
             log_warn(f"Could not write the flow state file or its run row: {exc}")
-        _notify_outcome(args.intent, exit_code, flow_worktree)
+        if args.intent is None:
+            _notify_calibrated(slug, exit_code, flow_worktree)
+        else:
+            _notify_outcome(args.intent, exit_code, flow_worktree)
     return exit_code
 
 

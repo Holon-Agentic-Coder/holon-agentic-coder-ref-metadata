@@ -183,6 +183,24 @@ uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> 
   --model <model>
 ```
 
+Issue-only launch is the default for a whole card (meta#465): with no intent path the wrapper forwards
+`--issue <owner>/<repo>#<N>` to `holon flow` and Stage 1 builds the intent from the issue, refusing open blocked-by
+links and overlaps itself.
+
+```bash
+uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py \
+  --issue <repo>#<N> \
+  --target-worktree <target_worktree> \
+  --agent <agent> \
+  --model <model>
+```
+
+The wrapper skips the checks that need an intent file (coverage delegation to `holon launch-check`, hygiene, scope and
+overlap preflight) with a log line, claims the flow under the provisional slug `issue-<repo>-<N>`, and after a clean
+exit finds the real slug from the flow checkpoint whose `work_item` is the issue number; with none found it exits 1
+rather than skip PR and calibration verification. A hand-written intent file is for partial slices and amendments; a
+resume (`--checkpoint`, `--from-stage`, `--amend-intent`) always takes the intent path.
+
 ### GitHub Issue & Project #2 Lifecycle (`Ready -> In progress -> In review`)
 
 1. **Pick up work from the top of `Ready`**: Select the highest-priority disjoint card from Project #2
