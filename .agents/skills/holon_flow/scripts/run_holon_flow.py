@@ -35,11 +35,11 @@ from flow_docker import (
     wait_for_docker_daemon,
 )
 from flow_env import AuthRouteMissing, build_flow_env
-from flow_local_cap import effective_max_concurrent_flows
 from flow_failure import CODE_HALT_MESSAGE, exit_failure_text, is_code_halt
 from flow_fallback import resolve_model_arg
 from flow_fallback import resolve_next_model as fallback_next_model
 from flow_gates import budget_change_refusal, forbidden_flag_refusal, foreground_run_refusal, non_default_runner_refusal
+from flow_local_cap import effective_max_concurrent_flows
 from flow_outage import (
     OUTAGE_RETRY_EXIT_CODE,
     PREFLIGHT_PROBE_CACHE_SECONDS,
