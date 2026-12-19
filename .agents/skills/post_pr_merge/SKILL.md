@@ -451,7 +451,10 @@ After Step 3 verifies every acceptance checkbox on the linked GitHub Issue:
    uv run python .agents/scripts/harness_commit.py "docs(post-merge): complete <repo>#<N> following PR #<N> merge" <each harness file edited this run>
    ```
 2. Settle the batch-readiness rows the combined checks appended to the main checkout's ledger
-   (holon-agentic-coder-ref-metadata#403):
+   (holon-agentic-coder-ref-metadata#403). This now runs automatically at the end of every real (non-dry)
+   `post_merge_prune.py` run, which prints its output line (the PR URL, or "clean: nothing to commit"); a failure prints
+   `BATCH-READINESS ROWS NOT SETTLED` and does not undo the prune. Run it by hand only as a fallback when that line is
+   absent or reports a failure:
    ```bash
    uv run python .agents/scripts/batch_readiness_commit.py
    ```
