@@ -3,6 +3,33 @@
 This log is written by the self-improvement audit described in `.agents/self-improvement-audit.md`; the newest entry is
 first.
 
+### 2026-12-19T13:15:47Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
+
+- **Trigger:** fifth-merge count due (15 HAC PRs merged: #1688, #1689, #1690, #1692, #1694, #1700, #1701, #1704, #1705,
+  #1706, #1707, #1709, #1710, #1713, #1714; harness #501 to #506; no COH merges). Measured at `holon-agentic-coder`
+  `b8df96720`, `holon-coherence` `075c02c32` and harness `90c256f62`, all `origin/main`. Last merged: HAC #1714, harness
+  #506.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-19T13-15-47Z.md](../docs/ecosystem-audit-report-2026-12-19T13-15-47Z.md) (HAC
+  9.19 (-0.01); COH 9.38 (=); harness 8.46 (+0.02), against the 2026-12-19T10:02:30Z report).
+- **Headline:** HAC Aspect 11 8.7 (-0.4; 8 slow-improvement flags, bug drag 23); Aspect 12 HAC 6.8 (+0.3), COH 6.7
+  (-0.1), harness 7.5 (+0.2). Patch-to-verdict median HAC 183.0s, no flakes. Idle slot-hours 50.8% (44.88 of 88.4).
+  Held-out pass@1 unchanged (41/49, 49/54). Harness `run_flow` CC 168.
+- **Coordinator failures reviewed:** CF-0269 to CF-0272 appended (old hygiene run re-run cancelled the labelled run;
+  second hac#1693 driver; readiness output piped through `tail -12`; meta#505 reported ready before CI), plus the review
+  budget not reset across resumes and the drafter refusal patterns (whole-tree budget-file hold, coverage-half rule with
+  harness-side criteria).
+- **Issues created:** holon-agentic-coder#1719 (review budget across resumes), #1720 (hygiene run cancelled by an older
+  re-run); holon-agentic-coder-ref-metadata#509 (budget-file hold per key), #510 (harness-side exclusion form), #511
+  (one live driver per issue), #512 (CI re-run guard), #513 (readiness verdict line), #514 (ready report CI verdict).
+- **Already covered, not refiled:** whole-tree overlap refusal (meta#497), idle slot-hours (meta#369, #393), harness
+  `run_flow` CC (meta#350), harness NOT_MEASURED gaps (meta#351), unlogged broad excepts (meta#431), held-out pass@1
+  (meta#371), slow-improvement keys (meta#379), stale budget overrides (hac#1578), wrappers (hac#890), module split
+  (hac#892).
+- **Commented on:** holon-agentic-coder-ref-metadata#350, #371, #379, #497; holon-agentic-coder#857.
+- **NOT_MEASURED:** harness budgets, knowledge, gh timeline, held-out, ratchet; windowed queue wait, ready-to-queue;
+  context compaction loss; diff package dispersion; intent concerns; COH wrapper ratchet.
+
 ### 2026-12-19T02:12:58Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
 - **Trigger:** fifth-merge count due (16 HAC PRs merged: #1616, #1617, #1619, #1627, #1628, #1629, #1631, #1632, #1633,
