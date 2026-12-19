@@ -29,10 +29,10 @@ multi-hour containerised lifecycle, **the flow is executed inside a dedicated ba
    execute the flow inline**. Instead, it delegates to a background `Holon Flow Subagent` (`invoke_subagent` with
    `TypeName: "self"`, `Role: "<repo>#<N> - holon flow <slug>"` (named per
    [subagents.md, "Subagent names"](../../subagents.md#subagent-names)), `Model` = the lowest tier per
-   `.agents/model-tiers.md`) and immediately returns control to the user. Up to **8 concurrent `holon-flow` background
-   subagents** may run at once on hosted runtimes (each in its own `flow-<slug>` worktree; local runtimes stay at 1),
-   with automatic backfill by picking up the next highest-priority card from the top of `Ready` on GitHub Project #2
-   (`Holon Ecosystem`, `PVT_kwDOD5xIM84Bvutc`) once a PR merges per `post-pr-merge`.
+   `.agents/model-tiers.md`) and immediately returns control to the user. Up to **11 concurrent flows (8 hosted plus 3
+   local)** may run at once (each in its own `flow-<slug>` worktree; local runtime cap stays 3), with automatic backfill
+   by picking up the next highest-priority card from the top of `Ready` on GitHub Project #2 (`Holon Ecosystem`,
+   `PVT_kwDOD5xIM84Bvutc`) once a PR merges per `post-pr-merge`.
 2. **Sole Change Path Invariant**: Every target codebase change (`holon-agentic-coder` or `holon-coherence`) MUST
    traverse the 5 containerised stages:
    - **Stage 1 (Intent)**: `I-{ts}-{slug}/_` branch created and logged to `holon-knowledge/ledger/intents.jsonl`.

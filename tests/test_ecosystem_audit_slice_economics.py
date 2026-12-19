@@ -401,7 +401,7 @@ def test_measure_agent_loop_and_aspect_12_report_idle_slot_hours(tmp_path: Path)
     )
     su = measured["slot_utilisation"]
     assert su["status"] == "MEASURED"
-    assert su["slot_cap"] in (2, 8)
+    assert su["slot_cap"] in (2, 3, 11)
     assert su["idle_slot_hours"] > 0
     assert "idle_slot_hours" not in measured["not_measured"]
 

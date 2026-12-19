@@ -42,7 +42,7 @@ OPTIONS_WITH_VALUE = frozenset(
         "--supersedes",
     }
 )
-DEFAULT_CAP = 8
+DEFAULT_CAP = 11
 LOCAL_CAP = 3
 CAP_ENV_VAR = "HOLON_FLOW_CAP"
 LOCAL_RUNTIMES = frozenset({"local", "pi-agent", "vmlx", "ollama", "lmstudio", "mlx", "llama.cpp"})
