@@ -111,6 +111,9 @@ Every subagent brief includes this block verbatim. It overrides any conflicting 
 - Clock-read UTC timestamps only: read every timestamp you write from `date -u +%Y-%m-%dT%H:%M:%SZ` at write time; never
   type, estimate, round or copy one, and never label a local time `Z`. Use `uv run python .agents/scripts/stamp.py`
   (`now`, `ledger-append`) instead of typing a time.
+- Never edit harness files (`.agents/`, `AGENTS.md`, scripts) in the shared checkout; harness changes go through your
+  own worktree, branch and `harness_commit.py`. Report a cap, launch or readiness refusal; never patch the wrapper or a
+  check to get past it.
 - Never restart, quit, update or prune Docker (engine, Desktop, or other flows' containers/images). The engine is shared
   by every running flow; on a daemon failure stop your own flow and report.
 
