@@ -218,16 +218,19 @@ Maintainer rules that every session follows when writing or running a flow:
   [Never re-cut; amend the intent](#never-re-cut-amend-the-intent)): every halt (scope omission, failed or stale plan,
   review fix needing more files, conflict, transient failure) is resumed on the existing branch and PR after the intent
   is amended, or PARKED with the PR kept as an on-hold draft and reported when the engine refuses the resume
-  (`holon-agentic-coder#1514`). **Superseded PRs are linked both ways** (maintainer, 2026-12-17), for the rare case
-  where a maintainer decision replaces a PR: (a) the old PR gets a "Superseded by hac#<new>" comment with the new PR URL
-  as soon as the new PR opens, following the on-hold comment; (b) the new PR body names the PR it replaces ("Supersedes
-  hac#<old>"); (c) the old PR stays open as a draft until the new PR merges (never close it earlier), then post-merge
-  closes it as superseded with a final comment linking the merged PR (`post_merge_prune.py --close-superseded`, comment
-  "Superseded by merged PR #<new>"). Automated today: the engine's `--supersedes` handling reverts the old PR to draft
-  and comments the replacement PR (`holon-agentic-coder#1337`), the wrapper forwards `--supersedes`, and (c) runs in
-  post-merge. Not automated: the "Superseded by hac#<new>" wording with URL and the "Supersedes" line in the new PR body
-  (`holon-agentic-coder#1477`); until it lands the coordinator posts the comment and edits the body (`gh pr edit`) when
-  it finds the new PR.
+  (`holon-agentic-coder#1514`). **Deprecated and superseded PRs are linked both ways and closed immediately**
+  (maintainer, 2026-12-20; supersedes the 2026-12-17 "keep open as draft until merge" rule): whenever a PR is deprecated
+  or replaced by a new PR, (a) the old PR gets a `"Superseded by <repo>#<new>"` comment with the new PR URL as soon as
+  the new PR opens (or a deprecation comment naming the reason if not replaced); (b) the new PR body names the PR it
+  replaces (`"Supersedes <repo>#<old>"`); (c) **close every deprecated/superseded PR immediately**
+  (`gh pr close <old> --comment "Superseded by <new PR URL>"` — never leave deprecated PRs open as drafts), and
+  `post_merge_prune.py --close-superseded` also closes any remaining superseded PRs on merge as a safety net
+  (`"Superseded by merged PR #<new>"`). Automated today: the engine's `--supersedes` handling comments the replacement
+  PR (`holon-agentic-coder#1337`), the wrapper forwards `--supersedes`, and post-merge closes any leftover superseded
+  PRs. Not automated: closing the deprecated PR immediately on creation of the replacement, the
+  `"Superseded by <repo>#<new>"` wording with URL, and the `"Supersedes"` line in the new PR body
+  (`holon-agentic-coder#1477`); until it lands the coordinator closes the deprecated PR, posts the comment, and edits
+  the new PR body (`gh pr edit`) as soon as the replacement opens.
 - **Auto-continue on resourcing failures & clear stale holds on resume** (maintainer, 2026-12-08): when tests or CI fail
   during a flow, inspect the root cause instead of halting — resource/capacity/queue limits (`PENDING_CI`, pre-step
   capacity cancels, runner OOM/timeout) auto-continue/retry, code/test defects stay in the resolver loop to fix, and
