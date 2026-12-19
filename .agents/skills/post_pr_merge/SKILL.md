@@ -210,7 +210,7 @@ Run the automated installation orchestrator (pass `--holon-only --no-sync` when 
 `--all --no-sync` when both repositories merged in the batch; Step 1 already synced `apps/<repo>/main`):
 
 ```bash
-python3 .agents/skills/install_holon/scripts/install_holon.py --holon-only --no-sync
+uv run python .agents/skills/install_holon/scripts/install_holon.py --holon-only --no-sync
 ```
 
 This rebuilds all 8 sandboxed role images (`holon/base`, `holon/orchestrator`, `holon/agent-*`) and reinstalls `holon`
@@ -221,7 +221,7 @@ via `uv tool install --force --reinstall --editable apps/holon-agentic-coder/mai
 Run the coherence install pipeline:
 
 ```bash
-python3 .agents/skills/install_coherence/scripts/install_coherence.py
+uv run python .agents/skills/install_coherence/scripts/install_coherence.py
 ```
 
 This rebuilds `holon-coherence:latest` and reinstalls `holon-coherence` via

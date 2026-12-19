@@ -44,8 +44,8 @@ middle tier.
 
 | Harness                         | Probe                                                                                                                                                                                            |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Antigravity                     | `python3 .agents/scripts/lowest_model.py --probe antigravity --tier <tier>` (reads `agy models`)                                                                                                 |
-| `holon` CLI (`--model`)         | `python3 .agents/scripts/lowest_model.py --probe holon --runner <runner> --tier <tier>` (reads `holon models --json --agent <runner>`)                                                           |
+| Antigravity                     | `uv run python .agents/scripts/lowest_model.py --probe antigravity --tier <tier>` (reads `agy models`)                                                                                                 |
+| `holon` CLI (`--model`)         | `uv run python .agents/scripts/lowest_model.py --probe holon --runner <runner> --tier <tier>` (reads `holon models --json --agent <runner>`)                                                           |
 | Claude Code and other harnesses | Read the model options your own subagent tool offers (for Claude Code, the `model` values of the `Agent` tool; for pi, the `provider/model` ids in its models config), then `--candidates a,b,c` |
 
 `--tier` defaults to `lowest`. The output is JSON: `model` (the tier's first model, or with `--check-available` its

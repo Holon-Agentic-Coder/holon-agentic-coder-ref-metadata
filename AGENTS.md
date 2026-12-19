@@ -262,7 +262,7 @@ These apply to every task. Each links to the file that holds the full rule.
 
 1. **Verify your environment**: check the working directory and locate `.agents`. If `apps/holon-agentic-coder/` or
    `apps/holon-coherence/` is missing, follow the checkout steps in [README.md](README.md). Install the git hooks with
-   `python3 .agents/scripts/install_git_hooks.py` (idempotent). Run `git status --short`, report the count of
+   `uv run python .agents/scripts/install_git_hooks.py` (idempotent). Run `git status --short`, report the count of
    uncommitted harness paths, and commit or name them before starting new work.
 2. **Run the self-improvement audit**: spawn the audit subagent described in
    [.agents/self-improvement-audit.md](.agents/self-improvement-audit.md) and carry on; do not wait for it.
