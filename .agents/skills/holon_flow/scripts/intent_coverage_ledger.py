@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
 import issue_ref
+from intent_coverage_keys import expand_prefix_keys
 from intent_coverage_reasons import (
     DEFAULT_PR_REPO,
     followup_kind,
@@ -260,6 +261,7 @@ def write_coverage_record(
     valid_excluded: Mapping[str, Mapping[str, object]] = EMPTY_MAPPING,
 ) -> dict[str, object]:
     data = read_json_dict(path)
+    data, _ = expand_prefix_keys(data, acceptance_list)
     scores = _existing_scores(data)
     ledger = _existing_ledger(data)
     _apply_matched_rows(data, scores, ledger, matched, intent_ref, pr_number)

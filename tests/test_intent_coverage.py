@@ -790,3 +790,13 @@ def test_a_wrapped_ticked_item_counts_as_delivered_in_the_body_and_by_prefix_in_
     assert intent_coverage.coverage_refusal(intent, REF_574, root) is not None
     ISSUE_COMMENTS[REF_574] = ["- [x] another long criterion that wraps"]
     assert intent_coverage.coverage_refusal(intent, REF_574, root) is None
+
+
+def test_write_coverage_record_adds_the_full_text_key_beside_a_prefix_key(tmp_path: Path) -> None:
+    long_item = "Every acceptance item longer than eighty characters is matched by its full text and never by a prefix"
+    record = tmp_path / "record.json"
+    record.write_text(json.dumps({long_item[:80]: "intent item"}))
+    intent_coverage.write_coverage_record(record, {}, acceptance_list=[long_item, "short item"])
+    written = json.loads(record.read_text())
+    assert written[long_item] == "intent item"
+    assert written[long_item[:80]] == "intent item"
