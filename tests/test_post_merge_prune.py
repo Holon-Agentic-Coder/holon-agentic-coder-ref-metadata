@@ -9,6 +9,7 @@ from typing import Any
 
 import post_merge_prune
 import pytest
+from post_merge_prune_superseded import extract_superseded_numbers
 
 ROOT = Path(__file__).resolve().parent.parent
 MERGED = "I-100-feat-x-v2"
@@ -646,7 +647,7 @@ def test_pr_body_and_checkpoint_supersedes_discover_renamed_v2_slugs(
             7: {
                 "state": "MERGED",
                 "headRefName": HEAD_REF,
-                "body": "Summary\n\nSupersedes #5\n--supersedes 6\n",
+                "body": "Summary\n\nSupersedes #5\nSupersedes: #6\n",
             },
             5: {"state": "CLOSED", "headRefName": b_closed[1]},
             6: {"state": "OPEN", "headRefName": b_open_body[1]},
@@ -785,6 +786,50 @@ def test_close_superseded_refuses_when_primary_is_closed_not_merged(
     assert github_closed.closed == []
     assert f"{EARLIER}/_" in origin_branches(repos)
     assert "not MERGED" in capsys.readouterr().out
+
+
+PROSE_BODY = (
+    "Test: --supersedes 7 --supersedes 9\n\n"
+    "`--supersedes 9`\n\n"
+    "```\nSupersedes #9\n--supersedes 9\n```\n"
+    "see Supersedes #9 in text"
+)
+
+
+def test_flag_prose_and_code_mentions_do_not_declare_a_supersede(
+    repos: Repos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    merged_other, _ = _seed_attempt(repos, "I-75-already-merged", "already-merged")
+    github = FakeGitHub(
+        {
+            7: {"state": "MERGED", "headRefName": HEAD_REF, "body": PROSE_BODY},
+            9: {"state": "MERGED", "headRefName": merged_other[1]},
+        }
+    )
+    assert extract_superseded_numbers(PROSE_BODY) == []
+    assert run(repos, github, extra=["--close-superseded"]) == 0
+    assert "REFUSED" not in capsys.readouterr().out
+    assert set(merged_other) <= origin_branches(repos)
+
+
+def test_structured_declarations_still_count() -> None:
+    assert extract_superseded_numbers("Summary\n\nSupersedes #5") == [5]
+    assert extract_superseded_numbers("Supersedes: #5, #6") == [5, 6]
+    assert extract_superseded_numbers("x <!-- holon-pr-supersedes: #8 --> y") == [8]
+    assert extract_superseded_numbers("prose says Supersedes #5 mid-line") == []
+
+
+def test_a_body_referenced_merged_pr_warns_and_is_skipped(repos: Repos, capsys: pytest.CaptureFixture[str]) -> None:
+    merged_other, _ = _seed_attempt(repos, "I-75-already-merged", "already-merged")
+    github = FakeGitHub(
+        {
+            7: {"state": "MERGED", "headRefName": HEAD_REF, "body": "Supersedes #9"},
+            9: {"state": "MERGED", "headRefName": merged_other[1]},
+        }
+    )
+    assert run(repos, github, extra=["--close-superseded"]) == 0
+    assert "WARNING: PR #9" in capsys.readouterr().out
+    assert set(merged_other) <= origin_branches(repos)
 
 
 def test_supersedes_refuses_when_target_pr_is_already_merged(repos: Repos) -> None:
