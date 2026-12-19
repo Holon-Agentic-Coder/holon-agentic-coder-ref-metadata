@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
 import harness_bootstrap
+import batch_readiness_commit
 import clean_workspace
 import harness_root_guard
 from harness_shell import git
@@ -39,6 +41,8 @@ from post_merge_prune_plans import handle_all
 from post_merge_prune_superseded import PruneContext, PruneOutcome, fetch_open_pulls
 
 ROOT = harness_bootstrap.ROOT
+
+BatchSettle = Callable[[Path], int]
 
 __all__ = [
     "ATTEMPT_SUFFIX",
@@ -214,8 +218,26 @@ def _finish(context: PruneContext, outcome: PruneOutcome, transients_clean: bool
     return 0
 
 
+def settle_batch_rows(root: Path) -> int:
+    return batch_readiness_commit.settle(root)
+
+
+def report_batch_rows(root: Path, settle: BatchSettle) -> None:
+    try:
+        code = settle(root)
+    # why: a failed row landing must be reported but never undo the finished prune
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        print(f"BATCH-READINESS ROWS NOT SETTLED: {error}; run batch_readiness_commit.py by hand")
+        return
+    if code != 0:
+        print(f"BATCH-READINESS ROWS NOT SETTLED: exit {code}; run batch_readiness_commit.py by hand")
+
+
 def main(
-    argv: Sequence[str] | None = None, github: PullSource | None = None, processes: list[str] | None = None
+    argv: Sequence[str] | None = None,
+    github: PullSource | None = None,
+    processes: list[str] | None = None,
+    batch_settle: BatchSettle | None = None,
 ) -> int:
     args = build_parser().parse_args(argv)
     repo = resolve_repo(args.repo)
@@ -240,8 +262,11 @@ def main(
     prune_proto_worktrees(context, outcome, processes)
     skip_reason = sweep_skip_reason(args, outcome.sweep_blocked)
     transients_clean = clean_transients(args, outcome.pr_states, outcome.cleared_slugs, processes, skip_reason)
-    return _finish(context, outcome, transients_clean)
+    code = _finish(context, outcome, transients_clean)
+    if batch_settle is not None and not args.dry_run:
+        report_batch_rows(args.harness_root, batch_settle)
+    return code
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(batch_settle=settle_batch_rows))

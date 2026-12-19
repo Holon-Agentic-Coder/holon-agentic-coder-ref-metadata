@@ -3,7 +3,7 @@ import json
 import os
 import subprocess
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -245,6 +245,60 @@ def test_dry_run_deletes_nothing(repos: Repos, capsys: pytest.CaptureFixture[str
     assert set(MERGED_BRANCHES) <= origin_branches(repos)
     assert set(EARLIER_BRANCHES) <= local_branches(repos)
     assert "would delete" in capsys.readouterr().out
+
+
+def settling_into(calls: list[Path], code: int = 0, error: Exception | None = None) -> Callable[[Path], int]:
+    def settle(root: Path) -> int:
+        calls.append(root)
+        if error is not None:
+            raise error
+        return code
+
+    return settle
+
+
+def run_settling(repos: Repos, settle: Callable[[Path], int], extra: Iterable[str] = ()) -> int:
+    argv = [
+        "--repo",
+        str(repos["local"]),
+        "--pr",
+        "7",
+        "--backup-dir",
+        str(repos["backups"]),
+        "--harness-root",
+        str(repos["harness"]),
+        "--gh-repo",
+        "Holon-Agentic-Coder/holon-coherence",
+        *extra,
+    ]
+    return post_merge_prune.main(argv, github=merged_pull(), processes=[], batch_settle=settle)
+
+
+def test_a_real_prune_settles_the_batch_readiness_rows_once(repos: Repos) -> None:
+    calls: list[Path] = []
+    assert run_settling(repos, settling_into(calls)) == 0
+    assert calls == [repos["harness"]]
+
+
+def test_a_dry_run_never_settles_the_batch_readiness_rows(repos: Repos) -> None:
+    calls: list[Path] = []
+    run_settling(repos, settling_into(calls), extra=["--dry-run"])
+    assert calls == []
+
+
+def test_a_failed_settle_is_reported_without_undoing_the_prune(
+    repos: Repos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run_settling(repos, settling_into([], error=RuntimeError("boom"))) == 0
+    out = capsys.readouterr().out
+    assert "PRUNED CLEAN" in out and "BATCH-READINESS ROWS NOT SETTLED: boom" in out
+    assert not (set(MERGED_BRANCHES) & origin_branches(repos))
+
+
+def test_the_prune_script_entry_point_settles_through_batch_readiness_commit() -> None:
+    source = (ROOT / ".agents/scripts/post_merge_prune.py").read_text(encoding="utf-8")
+    assert "main(batch_settle=settle_batch_rows)" in source
+    assert post_merge_prune.settle_batch_rows.__globals__["batch_readiness_commit"].settle
 
 
 def test_the_post_merge_skill_runs_the_prune_script() -> None:
