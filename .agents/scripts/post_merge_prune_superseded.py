@@ -21,10 +21,11 @@ from post_merge_prune_intents import (
 )
 
 SUPERSEDED_BY_MARKER = re.compile(r"<!--\s*holon-pr-superseded-by:\s*#?(\d+)\s*-->")
-BODY_SUPERSEDES_FLAG = re.compile(r"(?:^|\s)--supersedes(?:=|\s+)#?(\d+)\b")
+CODE_FENCE = re.compile(r"(```|~~~).*?(?:\1|\Z)", re.DOTALL)
+INLINE_CODE = re.compile(r"`[^`\n]*`")
 BODY_SUPERSEDES_CLAUSE = re.compile(
-    r"\bsupersedes\b\s*:?\s*((?:(?:PR\s*)?#\d+(?:\s*(?:,|and)\s*)?)+)",
-    re.IGNORECASE,
+    r"^[ \t]*supersedes\b[ \t]*:?[ \t]*((?:(?:PR[ \t]*)?#\d+(?:[ \t]*(?:,|and)[ \t]*)?)+)",
+    re.IGNORECASE | re.MULTILINE,
 )
 HTML_SUPERSEDES_MARKER = re.compile(r"<!--\s*holon-pr-supersedes:\s*#?(\d+)\s*-->")
 HASH_NUMBER = re.compile(r"#(\d+)")
@@ -68,11 +69,15 @@ def dedup_positive_ints(raw: Iterable[Any]) -> list[int]:
     return result
 
 
+def structured_text(text: str) -> str:
+    return INLINE_CODE.sub("", CODE_FENCE.sub("", text))
+
+
 def extract_superseded_numbers(text: str) -> list[int]:
     if not text:
         return []
+    text = structured_text(text)
     found: list[int] = []
-    found.extend(int(m.group(1)) for m in BODY_SUPERSEDES_FLAG.finditer(text))
     found.extend(int(m.group(1)) for m in HTML_SUPERSEDES_MARKER.finditer(text))
     for clause in BODY_SUPERSEDES_CLAUSE.finditer(text):
         found.extend(int(m.group(1)) for m in HASH_NUMBER.finditer(clause.group(1)))

@@ -159,6 +159,11 @@ def _expand_superseded(
         if s_num in primary_numbers:
             continue
         s_pull = context.cached_pull(s_num)
+        if s_pull.get("state") == "MERGED" and s_num not in set(context.args.supersedes):
+            print(
+                f"WARNING: PR #{s_num} (referenced by PR #{owner_number}) is already MERGED, not superseded by this flow; skipped"
+            )
+            continue
         if s_pull.get("state") == "MERGED":
             print(f"REFUSED: superseded PR #{s_num} (referenced by PR #{owner_number}) is MERGED, not OPEN/CLOSED")
             outcome.failed = True
