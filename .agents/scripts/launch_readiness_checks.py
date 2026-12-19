@@ -14,6 +14,7 @@ import check_slot_utilisation
 import flow_registry
 import intent_coverage
 from harness_shell import git_stdout
+from launch_readiness_budget_check import live_budget_check_refusal
 from launch_readiness_hygiene import (
     budget_headroom_refusal,
     harness_reference_refusal,
@@ -319,6 +320,7 @@ def hygiene_refusals(
         budget_headroom_refusal(intent, repo_dir, prototype_path=prototype_path),
         unverified_ratchet_refusal(intent),
         scope_path_refusal(intent, repo_dir),
+        live_budget_check_refusal(intent, repo_dir),
     )
     return [line for line in checks if line is not None]
 
