@@ -88,6 +88,7 @@ from gh_retry import gh_error_tail, run_gh_with_retry
 from harness_shell import utc_stamp, without_guard
 from host_power import host_kept_awake
 from host_sleep import FlowHeartbeat, battery_power_warning, dead_run_message, mark_dead_run_interrupted
+from flow_holon_check import holon_launch_check
 from intent_coverage import coverage_refusal, full_suite_refusal
 from launch_readiness import (
     assumption_schema_refusal,
@@ -1037,11 +1038,17 @@ def run_flow(
             "--issue <repo>#<number> on every launch; it will become mandatory."
         )
     else:
-        coverage = (
-            coverage_refusal(intent_data, issue)
-            or (full_suite_refusal(intent_data, issue) if _full_suite_opted_in() else None)
-            or maintainer_only_acceptance_refusal(intent_data, issue)
-        )
+        delegated = holon_launch_check(intent_path, target_worktree, issue, slug, agent, model)
+        if delegated.ran:
+            log_info("Issue coverage: delegated to 'holon launch-check --issue'.")
+            coverage = delegated.refusal
+        else:
+            log_warn(f"Issue coverage: holon check unavailable ({delegated.reason}); using the wrapper's own check.")
+            coverage = (
+                coverage_refusal(intent_data, issue)
+                or (full_suite_refusal(intent_data, issue) if _full_suite_opted_in() else None)
+                or maintainer_only_acceptance_refusal(intent_data, issue)
+            )
         if coverage:
             log_error(coverage)
             return 2
