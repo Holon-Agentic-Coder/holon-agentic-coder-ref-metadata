@@ -20,7 +20,9 @@ STATUS_LABELS = frozenset(
 ITEMS_QUERY = (
     "query($id: ID!, $after: String) { node(id: $id) { ... on ProjectV2 { "
     f"items(first: {PAGE_SIZE}, after: $after) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ "
+    "isArchived "
     'fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } '
+    'priority: fieldValueByName(name: "Priority") { ... on ProjectV2ItemFieldSingleSelectValue { name } } '
     "content { ... on Issue { number state stateReason body comments(first: 100) { nodes { body } } "
     "repository { name owner { login } } "
     "labels(first: 50) { nodes { name } } "
@@ -47,6 +49,7 @@ class BoardCard:
     child_refs: tuple[str, ...] = ()
     open_child_refs: tuple[str, ...] = ()
     has_blocked_section: bool = True
+    priority: str = ""
 
 
 @dataclass(frozen=True)
@@ -88,13 +91,21 @@ def card_relations(content: dict) -> tuple[str, tuple[str, ...], tuple[str, ...]
     )
 
 
+def field_name(item: dict, key: str) -> str:
+    return str((item.get(key) or {}).get("name") or "")
+
+
+def is_live_issue_item(item: dict) -> bool:
+    return not item.get("isArchived") and bool((item.get("content") or {}).get("number"))
+
+
 def card_from_item(item: dict) -> BoardCard | None:
     content = item.get("content") or {}
-    if not content.get("number"):
+    if not is_live_issue_item(item):
         return None
     unticked, _ = project_cards.acceptance_checkbox_counts(str(content.get("body") or ""))
     labels = tuple(str(node["name"]) for node in (content.get("labels") or {}).get("nodes") or [])
-    status = str((item.get("fieldValueByName") or {}).get("name") or "")
+    status = field_name(item, "fieldValueByName")
     parent_ref, child_refs, open_child_refs = card_relations(content)
     return BoardCard(
         ref=f"{content['repository']['name']}#{content['number']}",
@@ -109,6 +120,7 @@ def card_from_item(item: dict) -> BoardCard | None:
         child_refs=child_refs,
         open_child_refs=open_child_refs,
         has_blocked_section=BLOCKED_SECTION.search(str(content.get("body") or "")) is not None,
+        priority=field_name(item, "priority"),
     )
 
 
@@ -193,6 +205,25 @@ def closed_parent_with_open_child(card: BoardCard) -> Violation | None:
     return None
 
 
+PRIORITY_LABEL_RE = re.compile(r"^priority:(P\d)$", re.IGNORECASE)
+
+
+def item_without_status(card: BoardCard) -> Violation | None:
+    if not card.status:
+        return Violation("item-without-status", card.ref, "Project #2 item has no Status value")
+    if card.state != "OPEN":
+        return None
+    for label in card.labels:
+        match = PRIORITY_LABEL_RE.match(label)
+        if match and match.group(1).upper() not in card.priority.upper():
+            return Violation(
+                "item-without-status",
+                card.ref,
+                f"label {label} has no matching Priority field value (Priority is '{card.priority}')",
+            )
+    return None
+
+
 PrMerged = Callable[[str], bool]
 
 
@@ -218,6 +249,7 @@ RULES = (
     parent_with_every_slice_delivered_left_open,
     closed_parent_with_open_child,
     blocked_without_blocked_section,
+    item_without_status,
 )
 
 

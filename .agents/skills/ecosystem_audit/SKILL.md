@@ -251,5 +251,5 @@ architectural review is explicitly requested (`--llm-synthesis` or a named instr
    `## Acceptance` (`- [ ]` checkboxes), `Priority`, and `Predicted EV` (or comment on an existing open issue after
    deduplicating against open issues), and add it to GitHub Project #2 (`Holon Ecosystem`, `PVT_kwDOD5xIM84Bvutc`,
    `gh project item-add 2 --owner Holon-Agentic-Coder --url <issue_url>`) with `Status = Ready` (actionable now) or
-   `Backlog` (deferred/parent). Record completed audit log entries in `docs/self-improvement-audits.md` and keep every
-   unmeasured signal marked `NOT_MEASURED`.
+   `Backlog` (deferred/parent), and its Priority field set in the same step. Record completed audit log entries in
+   `docs/self-improvement-audits.md` and keep every unmeasured signal marked `NOT_MEASURED`.

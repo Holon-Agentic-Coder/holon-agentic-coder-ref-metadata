@@ -831,6 +831,17 @@ invariants:
       - "script:.agents/scripts/check_board_invariants.py"
       - "test:tests/test_check_board_invariants.py::test_a_blocked_card_without_a_blocked_section_is_flagged"
       - "test:tests/test_check_board_invariants.py::test_a_blocked_card_with_a_blocked_section_passes_and_the_section_is_read_from_the_body"
+  - id: "board-item-has-status-and-priority"
+    agents_rules:
+      - "Issue state ↔ board column sync"
+    status: "enforced"
+    issues: []
+    runs_at:
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/check_board_invariants.py"
+      - "test:tests/test_check_board_invariants.py::test_an_item_with_no_status_is_flagged"
+      - "test:tests/test_check_board_invariants.py::test_an_open_issue_whose_priority_label_has_no_matching_priority_field_is_flagged"
   - id: "never-recut-amend-the-intent"
     agents_rules:
       - "Never re-cut; amend the intent"
