@@ -29,6 +29,7 @@ FROZEN_WRAPPER_FLAGS = frozenset(
         "--max-concurrent-flows",
         "--list",
         "--main-red-fix",
+        "--max-review-iterations",
         "--model",
         "--no-fallback",
         "--no-follow",

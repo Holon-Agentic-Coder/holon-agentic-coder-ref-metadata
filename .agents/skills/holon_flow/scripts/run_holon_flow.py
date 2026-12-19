@@ -962,6 +962,7 @@ def run_flow(
     transient_retry_cap: int = DEFAULT_TRANSIENT_RETRY_CAP,
     amend_intent: bool = False,
     max_concurrent_flows: int | None = None,
+    max_review_iterations: int | None = None,
 ) -> int:
     outcome = outcome if outcome is not None else {}
     outcome.setdefault("intent", str(intent_path))
@@ -1249,6 +1250,8 @@ def run_flow(
                 cmd.append("--amend-intent")
             if (flow_cap := effective_max_concurrent_flows(max_concurrent_flows)) is not None:
                 cmd.extend(["--max-concurrent-flows", str(flow_cap)])
+            if max_review_iterations is not None:
+                cmd.extend(["--max-review-iterations", str(max_review_iterations)])
             if current_allow_overlap:
                 cmd.append("--allow-overlap")
             for number in supersedes:
@@ -1794,6 +1797,16 @@ def _handle_control_flags(args: argparse.Namespace) -> int | None:
     return None
 
 
+def _at_least_one(raw: str) -> int:
+    try:
+        value = int(raw)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid int value: {raw!r}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return value
+
+
 def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run and monitor the 5-stage Holon flow from a subagent or terminal.")
     parser.add_argument(
@@ -1951,6 +1964,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Forwarded to holon flow; defaults to the local cap when HOLON_LOCAL_LLM=1.",
     )
+    parser.add_argument(
+        "--max-review-iterations",
+        type=_at_least_one,
+        default=None,
+        help="Forwarded to holon flow only when set; raises the review cap on a resume.",
+    )
     return parser
 
 
@@ -2070,6 +2089,7 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         transient_retry_cap=int(getattr(args, "transient_retry_cap", DEFAULT_TRANSIENT_RETRY_CAP)),
         amend_intent=bool(getattr(args, "amend_intent", False)),
         max_concurrent_flows=getattr(args, "max_concurrent_flows", None),
+        max_review_iterations=getattr(args, "max_review_iterations", None),
     )
     outcome["step_log"].close_open("stopped")
     outcome.setdefault("intent", str(args.intent))
