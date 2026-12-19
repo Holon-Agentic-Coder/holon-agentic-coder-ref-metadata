@@ -788,7 +788,12 @@ def test_close_superseded_refuses_when_primary_is_closed_not_merged(
     assert "not MERGED" in capsys.readouterr().out
 
 
-PROSE_BODY = "Test: --supersedes 7 --supersedes 9\n\n`--supersedes 9`\n\n```\nSupersedes #9\n--supersedes 9\n```\nsee Supersedes #9 in text"
+PROSE_BODY = (
+    "Test: --supersedes 7 --supersedes 9\n\n"
+    "`--supersedes 9`\n\n"
+    "```\nSupersedes #9\n--supersedes 9\n```\n"
+    "see Supersedes #9 in text"
+)
 
 
 def test_flag_prose_and_code_mentions_do_not_declare_a_supersede(
