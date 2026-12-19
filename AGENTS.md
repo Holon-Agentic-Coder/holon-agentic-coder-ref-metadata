@@ -100,11 +100,12 @@ These apply to every task. Each links to the file that holds the full rule.
   (approved, calibrated, CI green, MERGEABLE/CLEAN, not draft), whoever reports it ready also posts a "Ready to merge"
   comment naming the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold comment for
   history (maintainer, 2026-12-09). A flow is never re-cut (maintainer, 2026-12-18): the halted PR stays the flow's PR
-  and resumes on its branch after the intent is amended. When a maintainer decision nevertheless replaces a PR with a
-  new one, link both sides: the old PR gets a "Superseded by hac#<new>" comment with the new PR URL, the new PR body
-  says "Supersedes hac#<old>", and the old PR stays an open draft until the new one merges, then post-merge closes it
-  with a final comment linking the merged PR (until `holon-agentic-coder#1477` automates it; maintainer, 2026-12-17).
-  See [holon-flow.md](.agents/holon-flow.md).
+  and resumes on its branch after the intent is amended. When a PR is deprecated or superseded by a replacement PR, link
+  both sides (the old PR gets a `"Superseded by <repo>#<new>"` comment with the new PR URL, and the new PR body says
+  `"Supersedes <repo>#<old>"`) and **close every deprecated/superseded PR immediately**
+  (`gh pr close <old> --comment "Superseded by <new PR URL>"`; never leave deprecated PRs open as drafts, and also
+  verify none remain open during post-merge; maintainer, 2026-12-20; supersedes the 2026-12-17 "keep open as draft until
+  merge" rule; automation tracked in `holon-agentic-coder#1477`). See [holon-flow.md](.agents/holon-flow.md).
 - **One worktree per agent**, named for the flow or issue; the `main` worktrees are off-limits (never edit, stage,
   commit or build in them). Hand-authored harness branches: squash once at the very end, never over commits you did not
   author; never rewrite or force-push a flow branch. See [worktrees-and-git.md](.agents/worktrees-and-git.md).

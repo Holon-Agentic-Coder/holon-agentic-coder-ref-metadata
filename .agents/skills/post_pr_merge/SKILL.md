@@ -334,10 +334,11 @@ prefix, removes the intent's worktrees and `flow-<slug>`, then deletes its `_`, 
 branches locally and on origin. Earlier attempts — matched by `base_slug` (same slug with or without a `-vN` suffix and
 an older intent timestamp), `--supersedes <S>`, `Supersedes #S` / `--supersedes` in the PR body, checkpoint
 `superseded_pull_requests`, or `<!-- holon-pr-superseded-by:#<M> -->` on an open PR, including renamed `-v2` slugs — are
-bundled to `todo/stale-worktree-backups/` first and then deleted the same way. Because Step 1 already verified the
-superseding PR is `MERGED`, `--close-superseded` closes confirmed superseded open PRs via
-`gh pr close <S> --comment "Superseded by merged PR #<M>"` (never `gh pr merge`) before bundling and pruning them. It
-refuses an intent held by a live `holon-flow-run-<slug>.lock` `flock`, a live flow process, a parked or active
+bundled to `todo/stale-worktree-backups/` first and then deleted the same way. Deprecated and superseded PRs must be
+closed immediately when deprecated or replaced (maintainer, 2026-12-20); as a safety net during post-merge, because Step
+1 already verified the superseding PR is `MERGED`, `--close-superseded` closes any remaining confirmed superseded open
+PRs via `gh pr close <S> --comment "Superseded by merged PR #<M>"` (never `gh pr merge`) before bundling and pruning
+them. It refuses an intent held by a live `holon-flow-run-<slug>.lock` `flock`, a live flow process, a parked or active
 checkpoint, or an unclosed open PR, and leaves it in place; an unclosed superseded-attempt open PR does not block
 pruning the merged PR's own branches or running `clean_transients`. It finishes with `fetch --prune` and re-lists local
 refs, origin heads and worktrees.
