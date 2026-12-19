@@ -30,12 +30,14 @@ def stub_launch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[list[l
     return cmds, claims
 
 
-def write_checkpoint(root: Path, slug: str, work_item: int) -> None:
+def engine_checkpoint(slug: str, work_item: int) -> dict[str, object]:
+    return {"intent_slug": slug, "context": {"intent_data": {"slug": slug, "work_item": work_item}}}
+
+
+def write_checkpoint(root: Path, slug: str, work_item: int, shape: dict[str, object] | None = None) -> None:
     folder = root / ".holon" / "flow"
     folder.mkdir(parents=True)
-    (folder / f"checkpoint-{slug}.json").write_text(
-        json.dumps({"intent_slug": slug, "intent": {"work_item": work_item}})
-    )
+    (folder / f"checkpoint-{slug}.json").write_text(json.dumps(shape or engine_checkpoint(slug, work_item)))
 
 
 def issue_only(tmp_path: Path, checkpoint: Path | None = None) -> int:
@@ -101,3 +103,14 @@ def test_discovery_matches_the_issue_number_and_ignores_other_work_items(tmp_pat
     target.mkdir()
     assert flow_issue_only.discovered_slug(target, ISSUE, 0.0) == "slug-a"
     assert flow_issue_only.discovered_slug(target, ISSUE, 9e12) is None
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [{"intent_slug": "older", "intent": {"work_item": 1700}}, {"intent_slug": "oldest", "work_item": 1700}],
+)
+def test_discovery_still_reads_the_older_checkpoint_shapes(tmp_path: Path, shape: dict[str, object]) -> None:
+    write_checkpoint(tmp_path / "flow-a", str(shape["intent_slug"]), 1700, shape)
+    target = tmp_path / "main"
+    target.mkdir()
+    assert flow_issue_only.discovered_slug(target, ISSUE, 0.0) == shape["intent_slug"]

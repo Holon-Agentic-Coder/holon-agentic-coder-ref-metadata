@@ -27,8 +27,13 @@ def provisional_slug(issue: str) -> str:
 
 
 def _checkpoint_work_item(data: dict[str, Any]) -> object:
-    intent = data.get("intent")
-    source = intent if isinstance(intent, dict) else data
+    context = data.get("context")
+    candidates = [
+        context.get("intent_data") if isinstance(context, dict) else None,
+        data.get("intent"),
+        data,
+    ]
+    source = next((candidate for candidate in candidates if isinstance(candidate, dict)), data)
     return source.get("work_item")
 
 
