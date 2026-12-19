@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
-import batch_readiness_commit
 import harness_bootstrap
+import batch_readiness_commit
 import clean_workspace
 import harness_root_guard
 from harness_shell import git
@@ -224,7 +225,8 @@ def settle_batch_rows(root: Path) -> int:
 def report_batch_rows(root: Path, settle: BatchSettle) -> None:
     try:
         code = settle(root)
-    except Exception as error:  # why: a failed row landing must be reported but never undo the finished prune
+    # why: a failed row landing must be reported but never undo the finished prune
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         print(f"BATCH-READINESS ROWS NOT SETTLED: {error}; run batch_readiness_commit.py by hand")
         return
     if code != 0:
