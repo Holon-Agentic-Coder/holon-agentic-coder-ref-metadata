@@ -39,6 +39,7 @@ from flow_failure import CODE_HALT_MESSAGE, exit_failure_text, is_code_halt
 from flow_fallback import resolve_model_arg
 from flow_fallback import resolve_next_model as fallback_next_model
 from flow_gates import budget_change_refusal, forbidden_flag_refusal, foreground_run_refusal, non_default_runner_refusal
+from flow_holon_check import holon_launch_check
 from flow_local_cap import effective_max_concurrent_flows
 from flow_outage import (
     OUTAGE_RETRY_EXIT_CODE,
@@ -1037,11 +1038,17 @@ def run_flow(
             "--issue <repo>#<number> on every launch; it will become mandatory."
         )
     else:
-        coverage = (
-            coverage_refusal(intent_data, issue)
-            or (full_suite_refusal(intent_data, issue) if _full_suite_opted_in() else None)
-            or maintainer_only_acceptance_refusal(intent_data, issue)
-        )
+        delegated = holon_launch_check(intent_path, target_worktree, issue, slug, agent, model)
+        if delegated.ran:
+            log_info("Issue coverage: delegated to 'holon launch-check --issue'.")
+            coverage = delegated.refusal
+        else:
+            log_warn(f"Issue coverage: holon check unavailable ({delegated.reason}); using the wrapper's own check.")
+            coverage = (
+                coverage_refusal(intent_data, issue)
+                or (full_suite_refusal(intent_data, issue) if _full_suite_opted_in() else None)
+                or maintainer_only_acceptance_refusal(intent_data, issue)
+            )
         if coverage:
             log_error(coverage)
             return 2
