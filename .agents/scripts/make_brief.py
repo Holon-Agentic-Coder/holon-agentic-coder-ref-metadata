@@ -53,9 +53,9 @@ WRAPPER_CHECKS = {
     "intents row scope",
     "prettier_check_refusal": "checks the flow's own plans/ and executions/ files with the target's pinned Prettier "
     "after Stage 2 and Stage 3",
-    "launch_admission_refusal": "refuses when 11 live flows are already running (cap=11, CF-0187) or the same intent is "
-    "already live",
-    "registry_admission_refusal": "refuses when 8 live non-waiting engines or an exclusive timing flow holds the "
+    "launch_admission_refusal": "refuses when 11 live flows are already running (cap=11, CF-0187) or the same "
+    "intent is already live",
+    "registry_admission_refusal": "refuses when 11 live non-waiting engines or an exclusive timing flow holds the "
     "workspace-wide .subagent/flows registry",
     "active_runner_refusal": "refuses before preflight or log write when the slug already has a live runner claim or "
     "engine lock",
