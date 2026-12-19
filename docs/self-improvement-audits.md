@@ -3,6 +3,34 @@
 This log is written by the self-improvement audit described in `.agents/self-improvement-audit.md`; the newest entry is
 first.
 
+### 2026-12-19T02:12:58Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
+
+- **Trigger:** fifth-merge count due (16 HAC PRs merged: #1616, #1617, #1619, #1627, #1628, #1629, #1631, #1632, #1633,
+  #1636, #1639, #1642, #1643, #1644, #1646, #1648; harness #482, #483; no COH merges). Measured at `holon-agentic-coder`
+  `e3e83fe6c`, `holon-coherence` `075c02c32` and harness `43ef3041a`, all `origin/main`. Last merged: HAC #1648, harness
+  #483.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-19T02-12-58Z.md](../docs/ecosystem-audit-report-2026-12-19T02-12-58Z.md) (HAC
+  9.29 (+0.11); COH 9.47 (+0.10); harness 8.53 (+0.10), against the 2026-12-18T22:14:37Z report).
+- **Headline:** every mean moved through Aspect 12 only (HAC 7.6 +1.4, COH 7.8 +1.2, harness 8.3 +1.2) because idle
+  slot-hours fell from 60.9% to 29.1% (9.25 of 31.73), not through target changes; HAC Aspect 10 9.8 (-0.1, pending
+  fragments 151 / 1,405 to 157 / 1,457). HAC patch-to-verdict median 323.5s (224.5s before), no flakes (0/864). Held-out
+  pass@1 unchanged (41/49, 49/54). Harness `run_flow` CC 166 (Aspect 3 1.7). Shallow wrappers HAC 188 (ratchet
+  211/5,877).
+- **Shared Stage 3 suite-slot wait (`tests:slot-wait`, measured by hand from `todo/flow-*.log` since
+  2026-12-18T02:00Z):** 144 waits, 2.89 slot-hours (about 9% of the window), median 0 s, 11 waits of 300 s or more, 3 of
+  840 s or more, longest 1,774 s.
+- **Issues created:** holon-agentic-coder#1657 (self-doc behavior check re-runs on PR body edits and flashes BLOCKED),
+  holon-agentic-coder-ref-metadata#484 (audit measures `tests:slot-wait`), #485 (launch readiness refuses a partial
+  intent on a non-child issue; drafters create the child first).
+- **Already covered, not refiled:** amended resume opens a new PR (hac#1655), acceptance-box forms (meta#479, #480),
+  engine child creation (hac#1561), host suite limit (hac#898), patch-to-verdict latency (hac#1624), harness `run_flow`
+  CC (meta#350), harness NOT_MEASURED gaps (meta#351, #383, #413), slow-improvement flag keys (meta#379), held-out
+  pass@1 (meta#371), pending fragments (hac#887), HAC module split (hac#892), wrappers (hac#890).
+- **Commented on:** holon-agentic-coder-ref-metadata#379, #383, #350, #371; holon-agentic-coder#1624, #887.
+- **NOT_MEASURED:** harness budgets, knowledge, gh timeline, held-out, ratchet; windowed queue wait, ready-to-queue;
+  context compaction loss; diff package dispersion; intent concerns; COH wrapper ratchet.
+
 ### 2026-12-18T22:14:37Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
 - **Trigger:** fifth-merge count due (8 PRs merged: HAC #1603, #1606, #1608, #1609, #1610; COH #338; harness #476,
