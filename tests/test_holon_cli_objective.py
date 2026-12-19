@@ -26,6 +26,7 @@ FROZEN_WRAPPER_FLAGS = frozenset(
         "--issue",
         "--json",
         "--lines",
+        "--max-concurrent-flows",
         "--list",
         "--main-red-fix",
         "--model",
