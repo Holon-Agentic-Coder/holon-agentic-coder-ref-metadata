@@ -16,9 +16,8 @@ ALLOWED_EXAMPLES = {
 # why: AGENTS.md hard rule "Default Holon coding model" fallback for codenamed antigravity-agent models
 ALLOWED_FALLBACK_PYTHON = {
     ("skills/holon_flow/scripts/flow_fallback.py", "gemini-4-neon"),
-    ("skills/holon_flow/scripts/flow_fallback.py", "gemini-4-argon"),
+    ("skills/holon_flow/scripts/flow_fallback.py", "gemini-4-carbon"),
     ("skills/holon_flow/scripts/flow_fallback.py", "gemini-4-hydrogen"),
-    ("skills/holon_flow/scripts/flow_fallback.py", "gemini-3.8-flash"),
 }
 SELF_TEST_DEF = re.compile(r"^def _self_test\b")
 TOP_LEVEL_CODE = re.compile(r"^\S")

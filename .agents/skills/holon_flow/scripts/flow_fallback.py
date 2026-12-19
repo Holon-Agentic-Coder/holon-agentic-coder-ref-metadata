@@ -13,9 +13,8 @@ from harness_shell import run_captured
 # why: AGENTS.md hard rule "Default Holon coding model" fallback when lowest_model.py exits 1 on codenamed models
 ANTIGRAVITY_HARD_RULE_LADDER = (
     "gemini-4-neon",
-    "gemini-4-argon",
+    "gemini-4-carbon",
     "gemini-4-hydrogen",
-    "gemini-3.8-flash",
 )
 TIERS = ("top", "middle", "lowest")
 EFFORT_SUFFIX = re.compile(r"-(?:minimal|low|medium|high|xhigh)$")

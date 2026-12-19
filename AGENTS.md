@@ -81,8 +81,8 @@ These apply to every task. Each links to the file that holds the full rule.
 - **Never pass `--skip-review`** (to `holon flow` or any wrapper). No case needs it (maintainer, 2026-11-21); if Stage 4
   fails or stalls, halt and report instead of bypassing review. See [holon-flow.md](.agents/holon-flow.md).
 - **Default Holon coding model**: use `antigravity-agent` with `gemini-4-neon` for all Holon coding tasks until tokens
-  run out, then fall back to `gemini-4-argon` $\rightarrow$ `gemini-4-hydrogen` $\rightarrow$ `gemini-3.8-flash`
-  (maintainer, 2026-11-24). See [holon-flow.md](.agents/holon-flow.md).
+  run out, then fall back to `gemini-4-carbon` $\rightarrow$ `gemini-4-hydrogen` (maintainer, 2026-11-24; ladder
+  corrected to match the code, maintainer, 2026-12-19). See [holon-flow.md](.agents/holon-flow.md).
 - **Drafters never run the target's full test suite**: they write the intent (with work_item) and targeted tests only,
   never a prototype worktree, `proto-*` branch or prototype patch: they read the target read-only from `origin/main`
   (`git show origin/main:<path>`, `git grep <pat> origin/main`), scope exact repo-root-relative paths that exist there,
