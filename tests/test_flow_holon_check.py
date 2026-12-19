@@ -33,6 +33,24 @@ def record_path(root: Path) -> Path:
     return flow_holon_check.coverage_path(REF, root, "slug")
 
 
+LONG_ITEM = (
+    "Every acceptance item longer than eighty characters is matched by its full text and never by a prefix of it"
+)
+OTHER_LONG_ITEM = "Every acceptance item longer than eighty characters is reported once with its own coverage entry"
+BODY = f"## Acceptance\n\n- [ ] {LONG_ITEM}\n- [ ] {OTHER_LONG_ITEM}\n- [ ] short item\n"
+PREFIX_CHARS = 80
+
+
+def holon_item_key(text: str) -> str:
+    return " ".join(text.replace("~~", "").strip().lstrip("-*").strip().lower().split())
+
+
+@pytest.fixture(autouse=True)
+def no_github(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(flow_holon_check, "issue_acceptance_markdown", lambda _: None)
+    monkeypatch.setattr(flow_holon_check, "issue_comment_bodies", lambda _: [])
+
+
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     (tmp_path / "todo").mkdir()
@@ -159,3 +177,65 @@ def test_run_flow_does_not_call_holon_on_a_resume(
         run_holon_flow.run_flow(
             intent_file, tmp_path, "claude-agent", "m", dry_run=True, issue=REF, from_stage="review"
         )
+
+
+class RecordingHolon(FakeHolon):
+    def __init__(self) -> None:
+        super().__init__(completed(0, "ok"))
+        self.seen: list[tuple[Path, dict[str, object]]] = []
+
+    def __call__(self, command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        if "--coverage" in command:
+            path = Path(command[command.index("--coverage") + 1])
+            self.seen.append((path, json.loads(path.read_text())))
+        return super().__call__(command, **kwargs)
+
+
+def with_issue(monkeypatch: pytest.MonkeyPatch, body: str) -> None:
+    monkeypatch.setattr(flow_holon_check, "issue_acceptance_markdown", lambda _: body)
+
+
+def test_a_prefix_key_over_eighty_characters_is_expanded_so_holons_matching_passes(
+    root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with_issue(monkeypatch, BODY)
+    original = {LONG_ITEM[:PREFIX_CHARS]: "intent item", "excluded": {OTHER_LONG_ITEM[:PREFIX_CHARS]: {"reason": "x"}}}
+    record_path(root).write_text(json.dumps(original))
+    fake = RecordingHolon()
+    result = check(root, fake)
+    sent_path, sent = fake.seen[0]
+    excluded = sent["excluded"]
+    assert isinstance(excluded, dict)
+    excluded_keys = {holon_item_key(key) for key in excluded}
+    assert sent_path != record_path(root)
+    assert holon_item_key(LONG_ITEM) in {holon_item_key(key) for key in sent}
+    assert holon_item_key(OTHER_LONG_ITEM) in excluded_keys
+    assert LONG_ITEM[:PREFIX_CHARS] in sent
+    assert result.expanded_keys == 2
+    assert "expanded 2 prefix coverage key(s)" in capsys.readouterr().err
+
+
+def test_the_original_record_is_left_untouched(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with_issue(monkeypatch, BODY)
+    text = json.dumps({LONG_ITEM[:PREFIX_CHARS]: "intent item"})
+    record_path(root).write_text(text)
+    check(root, RecordingHolon())
+    assert record_path(root).read_text() == text
+
+
+def test_an_ambiguous_prefix_is_not_expanded(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with_issue(monkeypatch, BODY)
+    shared = "Every acceptance item longer than eighty characters is"
+    record_path(root).write_text(json.dumps({shared: "intent item"}))
+    fake = RecordingHolon()
+    result = check(root, fake)
+    assert fake.seen[0][0] == record_path(root)
+    assert result.expanded_keys == 0
+
+
+def test_a_full_text_key_is_left_alone(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with_issue(monkeypatch, BODY)
+    record_path(root).write_text(json.dumps({LONG_ITEM: "intent item"}))
+    fake = RecordingHolon()
+    assert check(root, fake).expanded_keys == 0
+    assert fake.seen[0][0] == record_path(root)
