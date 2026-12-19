@@ -315,6 +315,11 @@ If `holon flow` exits with an error:
    forwards it to `holon flow` after `--checkpoint`, records the run as a resume and refuses it (exit 2, before any slot
    claim) when `--checkpoint` is missing.
 
+   Pass `--max-concurrent-flows <n>` to forward the engine's slot-lease cap unchanged to every `holon flow` launch and
+   resume. When `HOLON_LOCAL_LLM=1` and the flag is absent, the launcher forwards `3` (`LOCAL_FLOW_CAP` in
+   `flow_local_cap.py`) so the engine's local default of 1 does not refuse the second and third local flow; hosted runs
+   forward nothing unless the flag is given.
+
 ---
 
 ### Step 4: Verify Pull Request & Stage 5 Calibration Inclusion

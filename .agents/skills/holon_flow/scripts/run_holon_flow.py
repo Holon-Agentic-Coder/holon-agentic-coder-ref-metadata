@@ -35,6 +35,7 @@ from flow_docker import (
     wait_for_docker_daemon,
 )
 from flow_env import AuthRouteMissing, build_flow_env
+from flow_local_cap import effective_max_concurrent_flows
 from flow_failure import CODE_HALT_MESSAGE, exit_failure_text, is_code_halt
 from flow_fallback import resolve_model_arg
 from flow_fallback import resolve_next_model as fallback_next_model
@@ -959,6 +960,7 @@ def run_flow(
     exclusive_host_slot: bool = False,
     transient_retry_cap: int = DEFAULT_TRANSIENT_RETRY_CAP,
     amend_intent: bool = False,
+    max_concurrent_flows: int | None = None,
 ) -> int:
     outcome = outcome if outcome is not None else {}
     outcome.setdefault("intent", str(intent_path))
@@ -1238,6 +1240,8 @@ def run_flow(
                 cmd.extend(["--checkpoint", str(current_checkpoint)])
             if amend_intent and current_checkpoint:
                 cmd.append("--amend-intent")
+            if (flow_cap := effective_max_concurrent_flows(max_concurrent_flows)) is not None:
+                cmd.extend(["--max-concurrent-flows", str(flow_cap)])
             if current_allow_overlap:
                 cmd.append("--allow-overlap")
             for number in supersedes:
@@ -1934,6 +1938,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         default=DEFAULT_TRANSIENT_RETRY_CAP,
         help=f"Maximum transient Stage 4/CI auto-recoveries per run (default: {DEFAULT_TRANSIENT_RETRY_CAP}).",
     )
+    parser.add_argument(
+        "--max-concurrent-flows",
+        type=int,
+        default=None,
+        help="Forwarded to holon flow; defaults to the local cap when HOLON_LOCAL_LLM=1.",
+    )
     return parser
 
 
@@ -2052,6 +2062,7 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         exclusive_host_slot=bool(getattr(args, "exclusive_host_slot", False)),
         transient_retry_cap=int(getattr(args, "transient_retry_cap", DEFAULT_TRANSIENT_RETRY_CAP)),
         amend_intent=bool(getattr(args, "amend_intent", False)),
+        max_concurrent_flows=getattr(args, "max_concurrent_flows", None),
     )
     outcome["step_log"].close_open("stopped")
     outcome.setdefault("intent", str(args.intent))
