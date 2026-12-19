@@ -17,6 +17,7 @@ def card(
     parent_ref: str = "",
     child_refs: tuple[str, ...] = (),
     open_child_refs: tuple[str, ...] = (),
+    priority: str = "",
 ) -> board.BoardCard:
     return board.BoardCard(
         ref,
@@ -30,6 +31,7 @@ def card(
         parent_ref,
         child_refs,
         open_child_refs,
+        priority=priority,
     )
 
 
@@ -68,7 +70,7 @@ def test_a_clean_closed_done_card_passes() -> None:
 
 def test_a_column_name_label_on_an_open_issue_is_flagged_case_insensitively() -> None:
     found = board.violations(
-        [card(labels=("In-Progress", "priority:P1")), card(ref="r#2", state="CLOSED", labels=("done",))]
+        [card(labels=("In-Progress", "priority:P1"), priority="P1"), card(ref="r#2", state="CLOSED", labels=("done",))]
     )
     assert [(v.rule, v.ref) for v in found] == [("no-status-labels", "r#1")]
 
@@ -216,3 +218,29 @@ def test_a_blocked_card_with_a_blocked_section_passes_and_the_section_is_read_fr
     assert explained is not None and bare is not None
     assert board.violations([explained]) == []
     assert [violation.rule for violation in board.violations([bare])] == ["blocked-card-explains-itself"]
+
+
+def test_an_item_with_no_status_is_flagged() -> None:
+    found = board.violations([card(status=""), card(ref="r#2")])
+    assert [(v.rule, v.ref) for v in found] == [("item-without-status", "r#1")]
+
+
+def test_an_open_issue_whose_priority_label_has_no_matching_priority_field_is_flagged() -> None:
+    found = board.violations(
+        [
+            card(labels=("priority:P1",)),
+            card(ref="r#2", labels=("priority:P1",), priority="P2"),
+            card(ref="r#3", labels=("priority:P1",), priority="P1"),
+            card(ref="r#4", state="CLOSED", status="Done", labels=("priority:P1",)),
+        ]
+    )
+    assert [(v.rule, v.ref) for v in found] == [("item-without-status", "r#1"), ("item-without-status", "r#2")]
+
+
+def test_card_from_item_reads_the_priority_field_and_skips_archived_items() -> None:
+    raw = item(1, "OPEN", "Ready", ["priority:P0"], "")
+    raw["priority"] = {"name": "P0"}
+    parsed = board.card_from_item(raw)
+    assert parsed is not None and parsed.priority == "P0"
+    assert board.violations([parsed]) == []
+    assert board.card_from_item({**raw, "isArchived": True}) is None
