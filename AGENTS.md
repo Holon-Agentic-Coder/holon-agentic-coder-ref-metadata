@@ -179,14 +179,14 @@ These apply to every task. Each links to the file that holds the full rule.
   launch; when the probe cannot rank, the child inherits the active model and the report says so). Running the mandated
   task inline is forbidden unless the session roster has no subagent tool, and then the report must say so (maintainer,
   2026-12-15). See [subagents.md](.agents/subagents.md) and [model-tiers.md](.agents/model-tiers.md).
-- **Flow concurrency & merge backfill**: up to **8 concurrent `holon-flow` background subagents** may run at once on
-  hosted runtimes (local runtimes stay at 1). Once a target-repo PR merges and `post-pr-merge` completes, automatically
+- **Flow concurrency & merge backfill**: up to **11 concurrent flows (8 hosted plus 3 local; maintainer, 2026-12-19)**
+  may run at once (local runtime cap stays 3). Once a target-repo PR merges and `post-pr-merge` completes, automatically
   pick up and launch the next highest-priority ready issue (honouring `blocked_by`, solo-sweep rules, and disjoint touch
-  sets) to keep up to 8 flows running (maintainer, 2026-11-24; raised from 4 to 8 on 2026-11-27 because flows run with
-  much less friction). A blocked flow (Stage 3 overlap refusal or waiting on another flow's PR) does not hold a slot:
-  park it, backfill at once, and resume parked flows from their checkpoint ahead of new issues (maintainer, 2026-11-26).
-  Every launcher shares the workspace-wide exclusive-create registry under `.subagent/flows/` (checked by
-  `run_holon_flow.py` across all sessions and runtimes; waiting wrappers do not count against the cap, and
+  sets) to keep up to 11 flows running (maintainer, 2026-11-24; raised from 4 to 8 on 2026-11-27, to 11 on 2026-12-19
+  because flows run with much less friction). A blocked flow (Stage 3 overlap refusal or waiting on another flow's PR)
+  does not hold a slot: park it, backfill at once, and resume parked flows from their checkpoint ahead of new issues
+  (maintainer, 2026-11-26). Every launcher shares the workspace-wide exclusive-create registry under `.subagent/flows/`
+  (checked by `run_holon_flow.py` across all sessions and runtimes; waiting wrappers do not count against the cap, and
   timing-measurement flows take an exclusive host slot). See [coordination.md](.agents/coordination.md) and
   [pr-merging.md](.agents/pr-merging.md).
 - **Unmet-acceptance cards first**: any card labelled `unmet-acceptance` (a pure failure signal since 2026-12-18: a

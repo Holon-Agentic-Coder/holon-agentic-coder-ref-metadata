@@ -97,14 +97,14 @@ checkpoint needing no reaction:
    any related issues the merge unblocks or supersedes.
 2. **Update Project #2**: move the card to `Done` once every acceptance criterion is verified, and read the next work
    item from the top of the `Ready` column on GitHub Project #2.
-3. **Backfill open flow slots (up to 8 concurrent flows; maintainer, 2026-11-27, was 4)**: after updating issues, first
+3. **Backfill open flow slots (up to 11 concurrent flows; maintainer, 2026-12-19, was 8)**: after updating issues, first
    resume parked flows unblocked by this merge from their checkpoint (they take free slots ahead of new issues; parked
-   flows do not count toward the 8; maintainer, 2026-11-26). Then, if fewer than 8 `holon-flow` background subagents are
-   active on hosted runtimes (local runtimes remain capped at 1), automatically pick up and launch the highest-priority
-   card in the `Ready` column (honouring `blocked_by`, solo-sweep rules, and pairwise-disjoint touch sets with active
-   flows; at most one issue touching a shared hotspot such as `flow.py` or `cli.py` per repository unless explicitly
-   allowed) via `holon-flow` in a background subagent. Report both the post-merge summary and the newly launched flow
-   (or explain why no eligible issue could start).
+   flows do not count toward the cap; maintainer, 2026-11-26). Then, if fewer than 11 `holon-flow` background subagents
+   are active on hosted runtimes (local runtimes remain capped at 1), automatically pick up and launch the
+   highest-priority card in the `Ready` column (honouring `blocked_by`, solo-sweep rules, and pairwise-disjoint touch
+   sets with active flows; at most one issue touching a shared hotspot such as `flow.py` or `cli.py` per repository
+   unless explicitly allowed) via `holon-flow` in a background subagent. Report both the post-merge summary and the
+   newly launched flow (or explain why no eligible issue could start).
 4. **Self-improvement audit**: after each merge, count the pull requests merged into `main` of both target repositories
    since the newest entry in `docs/self-improvement-audits.md`. When the count reaches five, launch the self-improvement
    audit subagent per [self-improvement-audit.md](self-improvement-audit.md).

@@ -29,7 +29,7 @@ def test_each_pick_appends_one_entry_with_decision_blocker_and_clock_stamp(tmp_p
     assert rows[1]["blocker"] == "overlap:src/a.py:launched:holon-agentic-coder#1"
     assert rows[2]["blocker"] == "check:intent-missing"
     assert {row["timestamp"] for row in rows} == {"2026-11-27T05:00:00Z"}
-    assert (tmp_path / "todo" / "keeper.log").read_text().startswith("2026-11-27T05:00:00Z live=0 cap=8 launched=")
+    assert (tmp_path / "todo" / "keeper.log").read_text().startswith("2026-11-27T05:00:00Z live=0 cap=11 launched=")
 
 
 def test_dry_run_writes_no_launch_log(tmp_path: Path) -> None:
