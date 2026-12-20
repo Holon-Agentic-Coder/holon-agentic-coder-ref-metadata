@@ -93,6 +93,10 @@ timeout <budget_s> pi -p --model <model> --provider <provider> --session-dir <se
   not a vote.
 - Substitute the equivalent one-shot print mode of any other CLI-only agent (for example `claude -p`, `gemini -p`,
   `opencode run`); the contract above is unchanged.
+- A `claude -p` child started from a shell outside a Claude Code session of this repository does not read
+  `.claude/settings.json`: export `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=${CLAUDE_CODE_EXPERIMENTAL_CODE_MODE:-1}` first
+  (`0` switches code mode off). Agent-tool subagents inherit it from the session settings. The `run_247` limit probe
+  (`claude -p "reply ok"`) is excluded: it only checks that the account answers.
 
 ## Standing git-safety preamble
 
