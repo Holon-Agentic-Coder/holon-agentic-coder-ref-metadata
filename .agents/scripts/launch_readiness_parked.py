@@ -25,16 +25,16 @@ def checkpoint_files(worktree: Path) -> list[Path]:
     return sorted(flow_dir.glob("checkpoint-*.json")) if flow_dir.is_dir() else []
 
 
-def disk_plan_touch_set(worktree: Path) -> set[str] | None:
+def disk_plan_touch_set(worktree: Path, slug: str | None = None) -> set[str] | None:
     plans_dir = worktree / "plans"
-    if not plans_dir.is_dir():
+    effective_slug = slug or (worktree.name.removeprefix("flow-") if worktree.name.startswith("flow-") else "")
+    if not plans_dir.is_dir() or not effective_slug:
         return None
+    pattern = re.compile(rf"I-\d+-{re.escape(effective_slug)}")
     for plan_md in sorted(plans_dir.glob("I-*/P-*.md"), reverse=True):
-        if plan_md.name.endswith("_calibration.md"):
+        if plan_md.name.endswith("_calibration.md") or not pattern.fullmatch(plan_md.parent.name):
             continue
-        parsed = parse_touch_set(plan_md.read_text(encoding="utf-8"))
-        if parsed:
-            return parsed
+        return parse_touch_set(plan_md.read_text(encoding="utf-8")) or None
     return None
 
 

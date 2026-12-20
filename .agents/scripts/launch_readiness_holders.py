@@ -117,7 +117,21 @@ def _superseded_prs_from_worktrees(local: Path | None) -> set[int]:
     return found
 
 
-def _checkpoint_plan_touch_set(worktree: Path, data: dict) -> set[str] | None:
+def _checkpoint_slug(worktree: Path, data: dict, slug: str | None = None) -> str | None:
+    if slug:
+        return slug
+    raw_slug = data.get("intent_slug")
+    if isinstance(raw_slug, str) and raw_slug:
+        return raw_slug
+    ctx = data.get("context")
+    intent_data = ctx.get("intent_data") if isinstance(ctx, dict) else None
+    intent_slug = intent_data.get("slug") if isinstance(intent_data, dict) else None
+    if isinstance(intent_slug, str) and intent_slug:
+        return intent_slug
+    return worktree.name.removeprefix("flow-") if worktree.name.startswith("flow-") else None
+
+
+def _checkpoint_plan_touch_set(worktree: Path, data: dict, slug: str | None = None) -> set[str] | None:
     raw_ctx = data.get("context")
     ctx = raw_ctx if isinstance(raw_ctx, dict) else {}
     plan_branch = ctx.get("plan_branch")
@@ -126,19 +140,12 @@ def _checkpoint_plan_touch_set(worktree: Path, data: dict) -> set[str] | None:
         plan_file = f"plans/{parts[0]}/{parts[1]}.md"
         for ref in (plan_branch, f"refs/remotes/origin/{plan_branch}"):
             markdown = git_stdout(worktree, "show", f"{ref}:{plan_file}")
-            if markdown and (parsed := parse_touch_set(markdown)):
-                return parsed
+            if markdown:
+                return parse_touch_set(markdown) or None
         disk_plan = worktree / plan_file
-        if disk_plan.is_file() and (parsed := parse_touch_set(disk_plan.read_text(encoding="utf-8"))):
-            return parsed
-    plans_dir = worktree / "plans"
-    if plans_dir.is_dir():
-        for plan_md in sorted(plans_dir.glob("I-*/P-*.md"), reverse=True):
-            if not plan_md.name.endswith("_calibration.md"):
-                parsed = parse_touch_set(plan_md.read_text(encoding="utf-8"))
-                if parsed:
-                    return parsed
-    return None
+        if disk_plan.is_file():
+            return parse_touch_set(disk_plan.read_text(encoding="utf-8")) or None
+    return disk_plan_touch_set(worktree, slug=_checkpoint_slug(worktree, data, slug))
 
 
 def _checkpoint_scope_files(data: dict) -> set[str]:
@@ -170,7 +177,7 @@ def flow_holdings(worktree: Path) -> tuple[str, set[str]]:
     cp_held = _checkpoint_holdings(worktree)
     if cp_held is not None:
         return cp_held
-    disk_touch = disk_plan_touch_set(worktree)
+    disk_touch = disk_plan_touch_set(worktree, slug=slug)
     if disk_touch is not None:
         return "disk plan touch set", disk_touch
     return "diff vs origin/main", diff_files(worktree)
@@ -274,7 +281,7 @@ def _standalone_checkpoint_holdings(
         slug = str(data.get("intent_slug") or cp.stem.removeprefix("checkpoint-"))
         if slug in excluded or slug in seen_slugs or finished(slug, prs):
             continue
-        files = _checkpoint_plan_touch_set(local, data) or _checkpoint_scope_files(data)
+        files = _checkpoint_plan_touch_set(local, data, slug=slug) or _checkpoint_scope_files(data)
         if files:
             held[f"parked checkpoint {slug}"] = files
     return held
