@@ -203,6 +203,35 @@ Overall Flow Orchestrator LLM context or spending high-tier tokens inline.
 | `retro_analyst`         | `mid` (periodic)   | `holon slot-metrics` report      | Analyze `holon slot-metrics` and `coordinator-failures.jsonl` to surface top token sinks, waste drivers, and preventive rules/issues.   |
 | `pr_review_coordinator` | `low`              | Event Hub PR review events       | Handle harness PR reviews, post-Stage-4 human review comments while `In review`, and close deprecated/superseded PRs immediately.       |
 
+### 3.3 Negative-EV Post-Mortem & Closed-Loop Intake Learning (`hac#1859`)
+
+Empirical analysis across `920` `*_calibration.md` reports on `origin/main` (`844` parsed) found `39` `EV_observed < 0`
+(`4.6%`), `22` `EV_clean < 0` (`2.6%`), `18/39` scoring `p_actual == 0.0` despite `merged_commits > 0`, and `396/844`
+(`46.9%`) carrying a nonzero `EV_pred` residual averaging **`+10.09`** (masking raw negative-EV micro-slices).
+
+Every negative-EV PR is classified into one of five root-cause buckets and fed back into intake, slicing, routing, and
+calibration:
+
+- **`wrong_problem`** (low intrinsic value / premature churn) → tighten `backlog_triager` & `solution_architect`
+  reject/defer rules.
+- **`under_bundled`** (fixed 5-stage overhead dominates small `Impact <= 15` edits) → bundle sibling hygiene/sweep items
+  in `intent_drafter` & `backlog_triager`.
+- **`wrong_tier_or_runner`** (slow local or heavy frontier model on mechanical work) → adjust tier/runner routing.
+- **`execution_drag`** (high rework/tokens/runtime or failure drag on a valid high-impact card) → trigger earlier
+  decomposition/preflight checks and tighter stage budgets.
+- **`ev_model_distortion`** (phantom `+10.09` `EV_pred` residual, `p_actual == 0.0` on merged commits, or overly broad
+  failure drag) → fix calibration physics/scoring so `EV_pred` and `EV_actual` match.
+
+Three closed-loop mechanisms enforce this:
+
+1. **Stage 2 pre-execution gate (`raw EV_pred <= 0`):** Refuse/pause Stage 3 when raw `p*I + μL − λS − C <= 0` unless
+   bundled or explicitly overridden.
+2. **Stage 5 (`calibrate`) `negative_ev_review` record:** Append structured JSONL (`issue_origin`, `why_suggested`,
+   `ev_pred`, `ev_pred_raw`, `ev_actual_clean`, `ev_actual_observed`, `root_cause_bucket`, `preventive_action`) and
+   render `## Negative-EV Post-Mortem` in `*_calibration.md` and the PR summary.
+3. **`retro_analyst` (`#1854`) aggregation:** Periodically rolls up negative-EV records by origin and bucket to tune
+   bundling thresholds, intake filters, runner routing, and calibration bug reports.
+
 ---
 
 ## 4. Plane, Model-Tier & Runtime Telemetry Model
@@ -290,10 +319,12 @@ them independently; `apps/slot-orchestrator` invokes only the relevant ones as s
 |     8 | [hac#1848](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1848) | P1       | Per-slot ordered agent/LLM fallback chains across hosted and local runners                                | `#1786`, `#1787`, `#1793` |
 |     9 | [hac#1850](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1850) | P1       | Per-slot orchestrator LLM with isolated context and interactive `holon slot ask` / `holon slot steer`     | `#1786`, `#1787`          |
 |    10 | [hac#1854](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1854) | P1       | 12 dedicated specialist subagents under Overall Flow Orchestrator (deterministic-first, bounded sessions) | `#1786`, `#1787`, `#1850` |
-|    11 | [hac#1794](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1794) | P1       | Port `flow_progress*` (16) into `holon slot-status` & retire superseded harness scripts                   | Cards 2–10, `#824`        |
+|    11 | [hac#1859](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1859) | P1       | Negative-EV PR post-mortem rationalisation, Stage 2 `EV<=0` gate, and closed-loop intake learning         | `#1786`, `#1792`, `#1854` |
+|    12 | [hac#1794](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1794) | P1       | Port `flow_progress*` (16) into `holon slot-status` & retire superseded harness scripts                   | Cards 2–11, `#824`        |
 
 Cards 2, 3, 5, and 7 can run in parallel immediately after Card 1 (`#1786`) lands. Card 4 runs in parallel once `#1786`
 and `#824` Event Hub land. Card 6 runs once `#1786` and `#1787` land. Card 8 (`#1848`) runs once `#1786`, `#1787`, and
 `#1793` land. Card 9 (`#1850`) runs once `#1786` and `#1787` land (integrating with `#1792` and `#1848`). Card 10
 (`#1854`) runs once `#1786`, `#1787`, and `#1850` land (integrating with `#1789`, `#1790`, `#1792`, and `#1848`). Card
-11 (`#1794`) closes out the migration once parity is verified in CI.
+11 (`#1859`) runs once `#1786`, `#1792`, and `#1854` land (related to `#899`). Card 12 (`#1794`) closes out the
+migration once parity is verified in CI.
