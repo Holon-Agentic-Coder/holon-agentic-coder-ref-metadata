@@ -362,9 +362,7 @@ def test_0628_parked_worktree_touch_set_without_queue_or_branch_prints_oldest_ch
     assert "flow older-head" in out and "Oldest unblocked chain head: flow older-head" in out
 
 
-def test_empty_worktree_ignores_merged_plans_from_other_slugs(
-    tmp_path: Path, fake_gh: Callable[..., None]
-) -> None:
+def test_empty_worktree_ignores_merged_plans_from_other_slugs(tmp_path: Path, fake_gh: Callable[..., None]) -> None:
     fake_gh()
     apps = tmp_path / "apps" / "target"
     main = make_repo(apps / "main")
@@ -407,9 +405,7 @@ def test_checkpoint_with_empty_touch_set_plan_does_not_fall_through_to_other_slu
     assert refusal is not None and "flow deferred (parked checkpoint)" in refusal
 
 
-def test_worktree_own_slug_disk_plan_still_blocks_overlap(
-    tmp_path: Path, fake_gh: Callable[..., None]
-) -> None:
+def test_worktree_own_slug_disk_plan_still_blocks_overlap(tmp_path: Path, fake_gh: Callable[..., None]) -> None:
     fake_gh()
     apps = tmp_path / "apps" / "target"
     main = make_repo(apps / "main")
