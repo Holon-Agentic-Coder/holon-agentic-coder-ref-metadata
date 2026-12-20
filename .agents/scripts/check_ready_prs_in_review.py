@@ -19,7 +19,7 @@ LINK_RE = re.compile(
 CLOSING_KEYWORDS = frozenset({"closes", "close", "closed", "fixes", "fixed", "resolves", "resolved"})
 HEADING_RE = re.compile(r"^#{1,6}\s+(.*?)\s*$")
 BULLET_RE = re.compile(r"^\s*[-*]\s+(?!\[[ xX]\])\S")
-PARTIAL_RE = re.compile(r"\bPartial:\s*\d+ of \d+ boxes met")
+PARTIAL_RE = re.compile(r"\bPartial:\s*\d+ of \d+ (?:acceptance criteria|boxes) met")
 PR_FIELDS = "number,url,body,isDraft,mergeable,mergeStateStatus"
 
 
@@ -89,9 +89,11 @@ def violations_for(
         if closing and not unticked:
             continue
         if not PARTIAL_RE.search(section):
-            found.append(Violation(where, ref, "partial PR lacks a 'Partial: N of M boxes met' line"))
+            found.append(Violation(where, ref, "partial PR lacks a 'Partial: N of M acceptance criteria met' line"))
         elif reason_lines(section) < unticked:
-            found.append(Violation(where, ref, f"fewer than {unticked} reason line(s) for unmet box(es)"))
+            found.append(
+                Violation(where, ref, f"fewer than {unticked} reason line(s) for unmet acceptance criterion/criteria")
+            )
     return found
 
 

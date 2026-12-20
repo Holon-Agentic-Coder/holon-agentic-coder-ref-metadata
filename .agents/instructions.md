@@ -44,9 +44,9 @@ system safety, and clean documentation. Follow these core guidelines in every se
     return the card to `Ready` and queue follow-up slices.
 11. **Issue State ↔ Board Column Sync**: The GitHub Issue state (`OPEN`/`CLOSED`) must agree with the Project #2 column.
     A `CLOSED` issue with unticked acceptance criteria (auto-closed by `Closes #NNN` in a merged PR) belongs in **In
-    progress**, not `Done`. Only move a card to `Done` when all acceptance boxes are ticked **and** verified against the
-    merged diff. If an issue is `CLOSED` but acceptance is unverified, reopen it or tick the boxes with a resolution
-    comment citing the PR and merge commit before moving the card.
+    progress**, not `Done`. Only move a card to `Done` when all acceptance criteria are ticked **and** verified against
+    the merged diff. If an issue is `CLOSED` but acceptance is unverified, reopen it or tick the criteria with a
+    resolution comment citing the PR and merge commit before moving the card.
 12. **No Status Labels**: Never use `in-progress`, `done`, `ready`, `blocked`, or any other Project #2 column name as a
     GitHub Issue label. The board column is the single source of truth for workflow status; labels are for metadata
     (priority, type, area, component). Remove any stale status label when moving a card between columns.
@@ -55,6 +55,10 @@ system safety, and clean documentation. Follow these core guidelines in every se
     probe cannot rank, the child inherits the active model and the report says so. Never run a tier-mandated task inline
     unless the session roster has no subagent tool (see [subagents.md](subagents.md) and
     [model-tiers.md](model-tiers.md)).
+14. **Terminology — "Acceptance Criteria" (never "boxes")**: always refer to issue checklist items as **acceptance
+    criteria** (singular: **acceptance criterion**) in replies, PR notes, issue comments, and documentation. Never call
+    them "boxes" (legacy `Partial: N of M boxes met` lines stay accepted by `check_ready_prs_in_review.py` for backward
+    compatibility; write `Partial: N of M acceptance criteria met` going forward).
 
 ---
 

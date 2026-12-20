@@ -65,6 +65,12 @@ def test_a_ready_pr_whose_card_is_in_progress_fails(capsys: pytest.CaptureFixtur
 
 
 def test_unticked_boxes_with_a_partial_explanation_and_refs_pass(capsys: pytest.CaptureFixture[str]) -> None:
+    body = SECTION + "Partial: 1 of 2 acceptance criteria met\n- b: only verifiable after merge\n\n" + PARTIAL
+    code, out = run([pr(1, "Refs #5")], [item(5, "In review", body)], capsys)
+    assert (code, out) == (0, [])
+
+
+def test_legacy_partial_boxes_met_line_remains_accepted(capsys: pytest.CaptureFixture[str]) -> None:
     body = SECTION + "Partial: 1 of 2 boxes met\n- b: only verifiable after merge\n\n" + PARTIAL
     code, out = run([pr(1, "Refs #5")], [item(5, "In review", body)], capsys)
     assert (code, out) == (0, [])
@@ -73,7 +79,7 @@ def test_unticked_boxes_with_a_partial_explanation_and_refs_pass(capsys: pytest.
 def test_unticked_boxes_without_a_partial_line_fail(capsys: pytest.CaptureFixture[str]) -> None:
     code, out = run([pr(1, "Closes #5")], [item(5, "In review", SECTION + PARTIAL)], capsys)
     assert code == 1
-    assert "Partial" in out[0]["detail"]
+    assert "Partial: N of M acceptance criteria met" in out[0]["detail"]
 
 
 def test_a_partial_line_without_a_reason_per_unmet_box_fails(capsys: pytest.CaptureFixture[str]) -> None:
@@ -107,6 +113,7 @@ def test_draft_and_non_clean_prs_are_skipped(capsys: pytest.CaptureFixture[str])
 
 
 def test_partial_line_inside_a_sentence_is_accepted() -> None:
+    assert ready.PARTIAL_RE.search("https://x/pull/1 (head abc). Partial: 1 of 2 acceptance criteria met.")
     assert ready.PARTIAL_RE.search("https://x/pull/1 (head abc). Partial: 1 of 2 boxes met.")
 
 
