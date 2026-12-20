@@ -165,16 +165,21 @@ def test_other_runners_do_not_get_code_mode(tmp_path: Path) -> None:
     assert "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE" not in env
 
 
-def test_flow_env_prepends_git_guard_bin_to_path(secrets: Path) -> None:
+def test_flow_env_strips_git_guard_bin_and_bypass_from_host_flow_path(secrets: Path) -> None:
     bin_dir = str(flow_env.GIT_GUARD_BIN)
     env = flow_env.build_flow_env(
-        "claude-agent", environ={"PATH": f"/usr/bin{os.pathsep}{bin_dir}"}, secrets_dir=secrets
+        "claude-agent",
+        environ={"PATH": f"{bin_dir}{os.pathsep}/usr/bin{os.pathsep}{bin_dir}", "HOLON_GIT_GUARD_BYPASS": "1"},
+        secrets_dir=secrets,
     )
     parts = env["PATH"].split(os.pathsep)
-    assert parts[0] == bin_dir
-    assert parts.count(bin_dir) == 1
-    agy_env = flow_env.build_flow_env("antigravity-agent", environ={"PATH": "/usr/bin"}, secrets_dir=secrets)
-    assert agy_env["PATH"].split(os.pathsep)[0] == bin_dir
+    assert bin_dir not in parts
+    assert parts == ["/usr/bin"]
+    assert "HOLON_GIT_GUARD_BYPASS" not in env
+    agy_env = flow_env.build_flow_env(
+        "antigravity-agent", environ={"PATH": f"{bin_dir}{os.pathsep}/usr/bin"}, secrets_dir=secrets
+    )
+    assert bin_dir not in agy_env["PATH"].split(os.pathsep)
 
 
 REFUSAL = (
