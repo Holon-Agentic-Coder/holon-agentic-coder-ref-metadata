@@ -68,7 +68,7 @@ flowchart TD
     CORE["core/ (slot table, leases, lifecycle, budgets)"]
     SESS["sessions/ (session_id, dossier, teardown, clean_shutdown)"]
     SA["slot_agent/ (Level 2: Per-Slot Orchestrator LLM, IPC socket)"]
-    SPEC["specialists/ (12 ephemeral fleet specialist subagents)"]
+    SPEC["specialists/ (14 ephemeral fleet specialist subagents)"]
     READ["readiness/ (launch_readiness, resume_preflight)"]
     POST["post_merge/ (post_pr_clean, prune, rebuild)"]
     QUEUE["queue/ (Project #2 sync, slicing, archiving)"]
@@ -97,7 +97,7 @@ holon-agentic-coder/
 │       │   ├── core/                    # Extracted from sandbox_executor/orchestration/ (table, leases, gate, budgets, superseded)
 │       │   ├── sessions/                # Bounded LLM session lifecycle, dossier persistence, teardown, clean_shutdown summary
 │       │   ├── slot_agent/              # Per-Slot Orchestrator LLM (isolated context, IPC socket, ask/steer, dossier Q&A)
-│       │   ├── specialists/             # 12 ephemeral fleet specialist subagents (deterministic-first, independent tiers)
+│       │   ├── specialists/             # 14 ephemeral fleet specialist subagents (deterministic-first, independent tiers)
 │       │   ├── readiness/               # Ported launch_readiness*.py + resume_preflight.py
 │       │   ├── post_merge/              # post_pr_clean stage (ff, CI, acceptance, superseded close, prune, safe rebuild)
 │       │   ├── queue/                   # Project #2 sync, parent/child slicing, Done archiving, pick-order ranking
@@ -172,7 +172,7 @@ Above the ephemeral Stage 1–5 workers (`plane: flow`) and below the fleet-leve
 
 ### 3.2 Dedicated Specialist Subagents Under the Overall Flow Orchestrator (`hac#1854`)
 
-Recurring fleet-level actions are delegated to 12 dedicated specialists in `specialists/` rather than bloating the
+Recurring fleet-level actions are delegated to 14 dedicated specialists in `specialists/` rather than bloating the
 Overall Flow Orchestrator LLM context or spending high-tier tokens inline.
 
 **Shared contract:**
@@ -188,20 +188,22 @@ Overall Flow Orchestrator LLM context or spending high-tier tokens inline.
 - **Slot isolation (`hac#1850`):** Specialists never mutate or pollute any active Per-Slot Orchestrator context or
   interrupt running Stage 1–5 workers.
 
-| Slug                    | Tier               | Deterministic First / Boundary   | Responsibility                                                                                                                          |
-| ----------------------- | ------------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `post_merge_cleanup`    | `lowest` / `low`   | Wraps `post_pr_clean` (`#1789`)  | Post-merge / post-review cleanup; LLM invoked only for unusual merge conflicts, ambiguous superseded PRs, or unexpected CI states.      |
-| `card_steward`          | `lowest` / `low`   | REST / GraphQL card mutations    | Create, edit, close, delete, and archive cards; manage parent/child sub-issue links, labels, Project #2 status/priority, epic rollups.  |
-| `solution_architect`    | `high` (on-demand) | Read-only repo inspection        | Scope ambiguous epics, cross-cutting architecture decisions, compatibility plans, and slice boundaries before drafting.                 |
-| `conflict_resolver`     | `low`              | Mechanical ledger/KB resolver    | Merge `origin/main` into conflicted PR branches (never rebase flow branches), settle ledger/KB and additive conflicts, escalate others. |
-| `intent_drafter`        | `low` / `mid`      | `launch_readiness --static-only` | Read-only `origin/main` recon, disjoint touch-set design, static readiness checks, keeping slots backfilled.                            |
-| `halt_triager`          | `low` / `mid`      | Checkpoint/state classifier      | Diagnose halts, overlaps, and refusals; decide `--amend-intent` vs. `--retire-plan` vs. park vs. engine bug issue (never re-cut).       |
-| `acceptance_auditor`    | `low`              | Terminal acceptance gate `#1502` | Verify body and comment acceptance criteria against PR/merged diffs, catching false positives/negatives before `In review` / `Done`.    |
-| `ci_diagnoser`          | `low`              | Event Hub check-run payloads     | Triggered by red CI checks; separate real regressions from flakes, runner issues, or harness invariant drift.                           |
-| `env_builder`           | `lowest`           | `install-holon` / `holon doctor` | Safe `install-holon` / `install-coherence` rebuilds in clean windows (`meta#81`), `main` worktree sync, local LLM (`omlx-server`) check |
-| `backlog_triager`       | `low`              | Board/label invariant checks     | Classify `Backlog`/untriaged cards, assign priority/labels, group related cards into epics, flag maintainer-decision `type:task` items. |
-| `retro_analyst`         | `mid` (periodic)   | `holon slot-metrics` report      | Analyze `holon slot-metrics` and `coordinator-failures.jsonl` to surface top token sinks, waste drivers, and preventive rules/issues.   |
-| `pr_review_coordinator` | `low`              | Event Hub PR review events       | Handle harness PR reviews, post-Stage-4 human review comments while `In review`, and close deprecated/superseded PRs immediately.       |
+| Slug                     | Tier               | Deterministic First / Boundary   | Responsibility                                                                                                                            |
+| ------------------------ | ------------------ | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `post_merge_cleanup`     | `lowest` / `low`   | Wraps `post_pr_clean` (`#1789`)  | Post-merge / post-review cleanup; LLM invoked only for unusual merge conflicts, ambiguous superseded PRs, or unexpected CI states.        |
+| `card_steward`           | `lowest` / `low`   | REST / GraphQL card mutations    | Create, edit, close, delete, and archive cards; manage parent/child sub-issue links, labels, Project #2 status/priority, epic rollups.    |
+| `solution_architect`     | `high` (on-demand) | Read-only repo inspection        | Scope ambiguous epics, cross-cutting architecture decisions, compatibility plans, and slice boundaries before drafting.                   |
+| `conflict_resolver`      | `low`              | Mechanical ledger/KB resolver    | Merge `origin/main` into conflicted PR branches (never rebase flow branches), settle ledger/KB and additive conflicts, escalate others.   |
+| `intent_drafter`         | `low` / `mid`      | `launch_readiness --static-only` | Read-only `origin/main` recon, disjoint touch-set design, static readiness checks, keeping slots backfilled.                              |
+| `halt_triager`           | `low` / `mid`      | Checkpoint/state classifier      | Diagnose halts, overlaps, and refusals; decide `--amend-intent` vs. `--retire-plan` vs. park vs. engine bug issue (never re-cut).         |
+| `acceptance_auditor`     | `low`              | Terminal acceptance gate `#1502` | Verify body and comment acceptance criteria against PR/merged diffs, catching false positives/negatives before `In review` / `Done`.      |
+| `ci_diagnoser`           | `low`              | Event Hub check-run payloads     | Triggered by red CI checks; separate real regressions from flakes, runner issues, or harness invariant drift.                             |
+| `env_builder`            | `lowest`           | `install-holon` / `holon doctor` | Safe `install-holon` / `install-coherence` rebuilds in clean windows (`meta#81`), `main` worktree sync, local LLM (`omlx-server`) check   |
+| `backlog_triager`        | `low`              | Board/label invariant checks     | Classify `Backlog`/untriaged cards, assign priority/labels, group related cards into epics, flag maintainer-decision `type:task` items.   |
+| `negative_ev_analyser`   | `low` / `mid`      | Calibration EV trigger (`#1859`) | Forensic read-only trace across Intent → Plan → Execution → Review for each negative-EV PR; emits `negative_ev_trace` JSONL + section.    |
+| `self_improvement_agent` | `mid` / `high`     | After `negative_ev_analyser`     | Prescriptive review of `negative_ev_trace` + ledger history proposing improvements mapped to owners/draft issues (no silent target edit). |
+| `retro_analyst`          | `mid` (periodic)   | `holon slot-metrics` report      | Periodic fleet-wide rollup of `holon slot-metrics`, `coordinator-failures.jsonl`, and `negative_ev_trace` trends into rules/issues.       |
+| `pr_review_coordinator`  | `low`              | Event Hub PR review events       | Handle harness PR reviews, post-Stage-4 human review comments while `In review`, and close deprecated/superseded PRs immediately.         |
 
 ### 3.3 Negative-EV Post-Mortem & Closed-Loop Intake Learning (`hac#1859`)
 
@@ -222,15 +224,22 @@ calibration:
 - **`ev_model_distortion`** (phantom `+10.09` `EV_pred` residual, `p_actual == 0.0` on merged commits, or overly broad
   failure drag) → fix calibration physics/scoring so `EV_pred` and `EV_actual` match.
 
-Three closed-loop mechanisms enforce this:
+Closed-loop pipeline:
 
 1. **Stage 2 pre-execution gate (`raw EV_pred <= 0`):** Refuse/pause Stage 3 when raw `p*I + μL − λS − C <= 0` unless
    bundled or explicitly overridden.
-2. **Stage 5 (`calibrate`) `negative_ev_review` record:** Append structured JSONL (`issue_origin`, `why_suggested`,
-   `ev_pred`, `ev_pred_raw`, `ev_actual_clean`, `ev_actual_observed`, `root_cause_bucket`, `preventive_action`) and
-   render `## Negative-EV Post-Mortem` in `*_calibration.md` and the PR summary.
-3. **`retro_analyst` (`#1854`) aggregation:** Periodically rolls up negative-EV records by origin and bucket to tune
-   bundling thresholds, intake filters, runner routing, and calibration bug reports.
+2. **Step 1 — `negative_ev_analyser` (forensic, read-only, `low`/`mid` tier):** On every negative-EV PR
+   (`EV_observed < 0` or `EV_clean < 0`), traces all four upstream stages (**Intent → Plan → Execution → Review**) to
+   attribute where and why value turned negative, appending a `negative_ev_trace` JSONL record under `holon-knowledge/`
+   and rendering `## Negative-EV Post-Mortem` in `*_calibration.md` and the PR summary.
+3. **Step 2 — `self_improvement_agent` (prescriptive, `mid`/`high` tier):** Consumes the `negative_ev_trace` plus recent
+   ledger history (separating recurring defects from one-offs) and recommends concrete improvements (_what we could have
+   done better_) mapped to owners — intake/bundling rules (`backlog_triager` / `intent_drafter`), EV gates, tier/runner
+   routing, preflight checks, or draft `holon-agentic-coder` issues routed via `card_steward` (never silently mutating
+   target code).
+4. **Periodic fleet rollup (`retro_analyst`, `#1854`):** Aggregates `negative_ev_trace` records and
+   `self_improvement_agent` proposals by origin and root-cause bucket to tune fleet thresholds, routing, and calibration
+   bug filings.
 
 ---
 
@@ -318,8 +327,8 @@ them independently; `apps/slot-orchestrator` invokes only the relevant ones as s
 |     7 | [hac#1793](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1793) | P1       | Port `run_247`, quota/outage recovery, suite lock, host power & notifications into `resilience/`          | `#1786`                   |
 |     8 | [hac#1848](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1848) | P1       | Per-slot ordered agent/LLM fallback chains across hosted and local runners                                | `#1786`, `#1787`, `#1793` |
 |     9 | [hac#1850](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1850) | P1       | Per-slot orchestrator LLM with isolated context and interactive `holon slot ask` / `holon slot steer`     | `#1786`, `#1787`          |
-|    10 | [hac#1854](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1854) | P1       | 12 dedicated specialist subagents under Overall Flow Orchestrator (deterministic-first, bounded sessions) | `#1786`, `#1787`, `#1850` |
-|    11 | [hac#1859](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1859) | P1       | Negative-EV PR post-mortem rationalisation, Stage 2 `EV<=0` gate, and closed-loop intake learning         | `#1786`, `#1792`, `#1854` |
+|    10 | [hac#1854](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1854) | P1       | 14 dedicated specialist subagents under Overall Flow Orchestrator (deterministic-first, bounded sessions) | `#1786`, `#1787`, `#1850` |
+|    11 | [hac#1859](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1859) | P1       | Negative-EV analyser (Intent→Plan→Exec→Review) + self-improvement agent & Stage 2 `EV<=0` gate            | `#1786`, `#1792`, `#1854` |
 |    12 | [hac#1794](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1794) | P1       | Port `flow_progress*` (16) into `holon slot-status` & retire superseded harness scripts                   | Cards 2–11, `#824`        |
 
 Cards 2, 3, 5, and 7 can run in parallel immediately after Card 1 (`#1786`) lands. Card 4 runs in parallel once `#1786`
