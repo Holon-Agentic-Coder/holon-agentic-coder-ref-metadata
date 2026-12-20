@@ -3,6 +3,36 @@
 This log is written by the self-improvement audit described in `.agents/self-improvement-audit.md`; the newest entry is
 first.
 
+### 2026-12-20T23:36:07Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
+
+Trigger: due (37 merges since the 2026-12-20T13:38:23Z audit: hac#1783 to hac#1840, coh#343, meta#532, meta#533). Last
+merged PRs: holon-agentic-coder#1860, holon-coherence#343, harness#533. Report:
+[ecosystem-audit-report-2026-12-20T23-36-07Z.md](ecosystem-audit-report-2026-12-20T23-36-07Z.md). Mean of 12 aspects:
+HAC 9.33 (+0.10), Coherence 9.45 (+0.12), harness 8.38 (+0.11). Largest mover: Aspect 12 HAC 7.1 (+1.4), Coherence 7.3
+(+1.5), harness 7.9 (+1.4), with idle slots at 39.3% (31.3 of 79.7 slot-hours) against a cap of 8, not 11. HAC Aspect 2
+9.0 (-0.1) and Aspect 10 9.9 (-0.1). Harness Aspect 3 stays 0.3 (`run_flow` CC 194, was 162); harness Aspect 10 stays
+7.0.
+
+Run findings: (a) uncommitted harness-root edits (coordinator-failure rows including CF-0275, a `run_holon_flow.py`
+edit, files 200 and 250) were lost when the batch-readiness step restored a file to HEAD; (b) post-merge of the 37-PR
+batch took 34 minutes because it processes PRs serially while concurrent runs race (meta#529); (c) 7 legacy
+Refs-partials remain `unmet-acceptance`: holon-agentic-coder#1440, #901, #850, #860 (open) and #855, #1801, #1502
+(closed, which breaks the closed-issue rule).
+
+Issues filed (Project #2, Ready, Priority P1):
+
+- `holon-agentic-coder-ref-metadata#541`: post-merge and batch-readiness must never restore files in the shared root
+  checkout (CF-0275).
+- `holon-agentic-coder-ref-metadata#542`: batch post-merge in one pass, parallel per repository, one install and one
+  ledger append.
+- `holon-agentic-coder-ref-metadata#543`: reconcile the seven legacy unmet-acceptance partials into parent and child
+  cards.
+
+Commented on existing issues: `holon-agentic-coder-ref-metadata#350`, `#351`, `#379`, `#393`, `#481`, `#499`, `#529`.
+
+NOT_MEASURED: harness budgets, knowledge, gh timeline, held-out and ratchet; context compaction loss; diff package
+dispersion; intent concerns; merge-queue and ready-to-queue wait in the window.
+
 ### 2026-12-20T13:41:32Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
 - **Trigger:** fifth-merge count due (latest merges hac#1779, hac#1778, hac#1772, meta#523). Measured at
