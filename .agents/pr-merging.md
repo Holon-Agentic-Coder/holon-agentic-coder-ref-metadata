@@ -92,7 +92,7 @@ PRs are exempt: harness branches are the operational logbook and their merge to 
 checkpoint needing no reaction:
 
 1. **Update the issues**: comment on the issue(s) the PR delivered with a summary (PR number, merge commit, review id,
-   calibration commit and EV predicted vs actual), confirm the acceptance boxes are already ticked (the coordinator
+   calibration commit and EV predicted vs actual), confirm the acceptance criteria are already ticked (the coordinator
    ticks them while the card is `In review`, see below; tick any the merged diff delivers that are missing), and refresh
    any related issues the merge unblocks or supersedes.
 2. **Update Project #2**: move the card to `Done` once every acceptance criterion is verified, and read the next work
@@ -158,35 +158,39 @@ maintainer to say PRs merged or for the coordinator. A merge-queue watcher alway
 - **Batch**: every PR merged since the last poll is one batch per repo; run the `post-pr-merge` skill once per batch at
   once (in its own lowest-tier subagent, or inline when the watcher is itself that subagent), passing the PR facts.
 - **Ticks before merge (maintainer, 2026-12-17; hac#1406, engine home hac#1502)**: when a flow reports its PR ready, the
-  coordinator verifies each acceptance box of the linked issue against the PR diff and ticks it with a comment citing PR
+  coordinator verifies each acceptance criterion of the linked issue against the PR diff and ticks it with a comment
+  citing PR
   - head SHA before moving the card to `In review`, because a merged PR's `Closes #N` sends the card straight to `Done`.
-    The card goes to `In review` even when only some boxes are met, so the maintainer has one view of what needs
-    merging: the issue body starts with a `## Pull request` section (full PR URL + head SHA, kept current). All boxes
-    met: PR body `Closes #N`. Otherwise the section says `Partial: N of M boxes met` with, per unmet box, why this PR
-    cannot meet it and where it will be delivered (follow-up slice/flow or post-merge step), the PR body says `Refs #N`
-    (merging does not close it) and repeats the reason, and the same text is posted as an issue comment. Post-merge then
-    only confirms the ticks. This single-card form is the legacy shape; a deliberate slice runs on a child card whose PR
-    says `Closes #<child>` and `Refs #<parent>` (see
-    [Parent and child cards](#parent-and-child-cards-for-slices-maintainer-2026-12-18)), and the parent's
-    `## Pull request` section is not required.
+    The card goes to `In review` even when only some acceptance criteria are met, so the maintainer has one view of what
+    needs merging: the issue body starts with a `## Pull request` section (full PR URL + head SHA, kept current). All
+    acceptance criteria met: PR body `Closes #N`. Otherwise the section says `Partial: N of M acceptance criteria met`
+    (legacy `boxes met` still accepted) with, per unmet criterion, why this PR cannot meet it and where it will be
+    delivered (follow-up slice/flow or post-merge step), the PR body says `Refs #N` (merging does not close it) and
+    repeats the reason, and the same text is posted as an issue comment. Post-merge then only confirms the ticks. This
+    single-card form is the legacy shape; a deliberate slice runs on a child card whose PR says `Closes #<child>` and
+    `Refs #<parent>` (see [Parent and child cards](#parent-and-child-cards-for-slices-maintainer-2026-12-18)), and the
+    parent's `## Pull request` section is not required.
 - **Ready-PR drift check**: every pass the watcher also runs
   `uv run python .agents/scripts/check_ready_prs_in_review.py --json` (read-only); it exits 1 for each open non-draft
   MERGEABLE/CLEAN PR whose linked issue (`Closes`/`Refs #N`) is not `In review`, lacks a `## Pull request` section
-  naming the PR URL, or (with `Refs` or any unticked box) lacks a `Partial:` line with a reason per unmet box; unticked
-  boxes alone never fail it. A linked issue that is a parent (has sub-issues) is skipped; its child is checked as a
-  normal `Closes` card. The coordinator fixes each at once (PRs with no linked issue are skipped).
-- **Comment boxes count (maintainer, 2026-12-17)**: every `- [ ]` / `N. [ ]` box in an issue comment (audit,
-  verification, maintainer or re-scope comments) is an acceptance criterion like a body box: verify and tick it by
-  editing the comment (`gh api -X PATCH repos/<o>/<r>/issues/comments/<id>`, appending the evidence), or mark it
-  `- [x] ~~<text>~~ superseded by <decision/PR>`; copy a comment-added criterion into the body's `## Acceptance`. A
-  closed issue (not not-planned) never has an unticked comment box (`check_board_invariants.py`
-  `closed-issue-comment-acceptance`); `check_ready_prs_in_review.py` counts comment boxes toward the `Partial:` line.
+  naming the PR URL, or (with `Refs` or any unticked acceptance criterion) lacks a `Partial:` line with a reason per
+  unmet criterion; unticked acceptance criteria alone never fail it. A linked issue that is a parent (has sub-issues) is
+  skipped; its child is checked as a normal `Closes` card. The coordinator fixes each at once (PRs with no linked issue
+  are skipped).
+- **Comment acceptance criteria count (maintainer, 2026-12-17)**: every `- [ ]` / `N. [ ]` item in an issue comment
+  (audit, verification, maintainer or re-scope comments) is an acceptance criterion like a body acceptance criterion:
+  verify and tick it by editing the comment (`gh api -X PATCH repos/<o>/<r>/issues/comments/<id>`, appending the
+  evidence), or mark it `- [x] ~~<text>~~ superseded by <decision/PR>`; copy a comment-added criterion into the body's
+  `## Acceptance`. A closed issue (not not-planned) never has an unticked comment acceptance criterion
+  (`check_board_invariants.py` `closed-issue-comment-acceptance`); `check_ready_prs_in_review.py` counts comment
+  acceptance criteria toward the `Partial:` line.
 - **Issue close vs note**: close an issue only when every Acceptance item is delivered; a multi-slice issue is a parent
   with child cards (below) and is never reopened by a slice merge; a legacy single-card partial (not yet converted)
-  whose slice merged (partial PR: `Refs #N`, `Partial: N of M boxes met`) gets a comment naming the PR and what remains,
-  and is reopened if the merge closed it, labelled `unmet-acceptance` with its card at the top of `In progress` (next
-  slice drafted or launching) or `Ready` otherwise (maintainer, 2026-12-17; drift rule `partial-merge-unmet-acceptance`
-  in `check_board_invariants.py`) (a closed issue is always in `Done`, an open one never is).
+  whose slice merged (partial PR: `Refs #N`, `Partial: N of M acceptance criteria met`) gets a comment naming the PR and
+  what remains, and is reopened if the merge closed it, labelled `unmet-acceptance` with its card at the top of
+  `In progress` (next slice drafted or launching) or `Ready` otherwise (maintainer, 2026-12-17; drift rule
+  `partial-merge-unmet-acceptance` in `check_board_invariants.py`) (a closed issue is always in `Done`, an open one
+  never is).
 - **Ledger promotion**: after each batch the post-merge run also executes `ledger_promotion.py` for that repo (see
   [Step 1e](skills/post_pr_merge/SKILL.md)): when no `holon-ledger-promote/*` PR is open and pending fragments exist, it
   opens one ledger-only promotion PR with the operator's `gh` login. This is the only PR the watcher opens; it never
@@ -205,30 +209,32 @@ maintainer to say PRs merged or for the coordinator. A merge-queue watcher alway
 
 Deliberate partial slices stop living on one card. The card tree mirrors the intent tree (fractal intent framework): the
 parent card is the parent intent's full acceptance, each child card is the slice intent (child sub-intent) and holds a
-slice of the parent's boxes.
+slice of the parent's acceptance criteria.
 
-- **Parent**: keeps the full `## Acceptance`, stays OPEN until every box is delivered, is never launched. Each box is
-  annotated `- [ ] <text> (slice: <repo>#<child>)` and ticked when that child's PR merges, with a resolution comment
-  citing child, PR and merge commit. It closes when every box is ticked.
+- **Parent**: keeps the full `## Acceptance`, stays OPEN until every acceptance criterion is delivered, is never
+  launched. Each acceptance criterion is annotated `- [ ] <text> (slice: <repo>#<child>)` and ticked when that child's
+  PR merges, with a resolution comment citing child, PR and merge commit. It closes when every acceptance criterion is
+  ticked.
 - **Child**: a GitHub sub-issue of the parent, created by the drafter WHEN it cuts the slice (never pre-split
-  speculatively), holding only that slice's boxes copied verbatim, with the parent's `type:` and `priority:` labels and
-  Priority field, on Project #2. The flow runs with `--issue <child>`; the PR says `Closes #<child>` and
-  `Refs #<parent>`; the child follows the normal definition of done and goes to `Done` on merge.
-- **Unmeetable boxes** (post-merge measurements, maintainer-run actions) get their own child of `type:task`, so they are
-  visible instead of silently blocking the parent.
+  speculatively), holding only that slice's acceptance criteria copied verbatim, with the parent's `type:` and
+  `priority:` labels and Priority field, on Project #2. The flow runs with `--issue <child>`; the PR says
+  `Closes #<child>` and `Refs #<parent>`; the child follows the normal definition of done and goes to `Done` on merge.
+- **Unmeetable acceptance criteria** (post-merge measurements, maintainer-run actions) get their own child of
+  `type:task`, so they are visible instead of silently blocking the parent.
 - **Progress**: Project #2 already has the built-in "Sub-issues progress" field (and "Parent issue"); show it on the
-  board view, together with the annotated boxes.
-- **Board**: a parent with an open child sits in `In progress`; with undelivered boxes and no child in flight it sits at
-  the TOP of `Ready`. Drafters draft the next child from parents with undelivered boxes before touching untouched cards.
-  Post-merge of a child PR: close the child and move it to `Done`, tick the parent's box(es), set the parent's column,
-  and close the parent when all boxes are ticked.
-- **`unmet-acceptance`** is a pure failure signal: only for a merged PR that said `Closes` and did not deliver every box
-  of ITS card. A parent with remaining slices never carries it.
-- **Compatibility**: existing single-card partials (`Refs #N`, `Partial: N of M boxes met`, label `unmet-acceptance`)
-  stay valid until converted; the checks accept both shapes and the old shape retires in a later slice.
-- **Checks**: `check_board_invariants.py` rules `parent-complete-open` (every child closed and every box ticked, yet the
-  parent is OPEN) and `open-child-closed-parent`; `partial-merge-unmet-acceptance` skips parents;
-  `check_ready_prs_in_review.py` skips a parent linked by `Refs`.
+  board view, together with the annotated acceptance criteria.
+- **Board**: a parent with an open child sits in `In progress`; with undelivered acceptance criteria and no child in
+  flight it sits at the TOP of `Ready`. Drafters draft the next child from parents with undelivered acceptance criteria
+  before touching untouched cards. Post-merge of a child PR: close the child and move it to `Done`, tick the parent's
+  acceptance criterion/criteria, set the parent's column, and close the parent when all acceptance criteria are ticked.
+- **`unmet-acceptance`** is a pure failure signal: only for a merged PR that said `Closes` and did not deliver every
+  acceptance criterion of ITS card. A parent with remaining slices never carries it.
+- **Compatibility**: existing single-card partials (`Refs #N`, `Partial: N of M acceptance criteria met` / legacy
+  `boxes met`, label `unmet-acceptance`) stay valid until converted; the checks accept both shapes and the old shape
+  retires in a later slice.
+- **Checks**: `check_board_invariants.py` rules `parent-complete-open` (every child closed and every acceptance
+  criterion ticked, yet the parent is OPEN) and `open-child-closed-parent`; `partial-merge-unmet-acceptance` skips
+  parents; `check_ready_prs_in_review.py` skips a parent linked by `Refs`.
 - **HAC home**: the engine should create and close child cards itself when it slices (hac#1561, under
   holon-agentic-coder-ref-metadata#353); `Closes` on the child also makes the engine's Refs-versus-Closes choice from
   the coverage file (hac#1502) unnecessary for sliced work.
