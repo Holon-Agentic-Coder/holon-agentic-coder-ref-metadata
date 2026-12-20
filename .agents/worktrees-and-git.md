@@ -129,9 +129,10 @@ The git-safety and worktree rules are enforced by tooling; the brief text is onl
   generated `<execution-branch>/calibrated` ref under an `I-*`/`P-*`/`E-*` flow branch may be refreshed with
   `--force-with-lease=<ref>:<sha>` (explicit lease value required, no other force form on the command, no `main`
   target), because a resumed Stage 5 replaces its own generated ref with a descendant head and rewrites no history.
-- **PATH wrapper**: `.agents/bin/git` applies the same rules for flow runners and non-Claude agents, then execs the real
-  git. Put it first on `PATH` (`PATH="$REPO/.agents/bin:$PATH"`). Remaining: `run_holon_flow.py` should prepend that
-  directory to the `PATH` it gives the runner process; it is not wired yet.
+- **PATH wrapper**: `.agents/bin/git` applies the same rules for non-Claude agent shells, then execs the real git. Put
+  it first on an agent shell's `PATH` (`PATH="$REPO/.agents/bin:$PATH"`). Programmatic `holon flow` launches must never
+  inherit it (`build_flow_env` strips `.agents/bin` and `HOLON_GIT_GUARD_BYPASS`), because host-side git and test
+  subprocesses inside `holon flow` run on the host while role agents run in isolated containers.
 - **Agent-shell-only, runner-agnostic**: the guard governs what an agent types, in every runner (Claude hook, PATH
   wrapper for pi, Antigravity and Codex). Programs that run git or tests themselves (test runners and their fixtures,
   the harness launchers) never inherit it: every harness launcher (`suite_lock.py run`, `harness_shell.run_captured` and

@@ -86,7 +86,10 @@ def build_flow_env(
     secrets_dir: Path | None = None,
 ) -> dict[str, str]:
     env = dict(os.environ if environ is None else environ)
-    env["PATH"] = prepend_git_guard_bin(env.get("PATH", ""))
+    guard = str(GIT_GUARD_BIN)
+    parts = [part for part in env.get("PATH", "").split(os.pathsep) if part and part != guard]
+    env["PATH"] = os.pathsep.join(parts)
+    env.pop("HOLON_GIT_GUARD_BYPASS", None)
     env.setdefault("PYTHONUNBUFFERED", "1")
     env.setdefault("HOLON_TOKEN_REDUCE", "0")
     env.setdefault(EXECUTE_BUDGET_VARIABLE, EXECUTE_BUDGET_MINUTES)
