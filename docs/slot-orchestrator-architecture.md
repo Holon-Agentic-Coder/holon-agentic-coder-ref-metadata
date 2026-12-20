@@ -1,0 +1,221 @@
+# `apps/slot-orchestrator` Architecture & Script Porting Blueprint
+
+> **Parent Epic:** [holon-agentic-coder#1773](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1773) —
+> _Slot as a first-class Holon flow citizen (bounded LLM sessions, post-PR clean stage, end-to-end token/time
+> efficiency)_
+>
+> **Related Epics:** [holon-agentic-coder#1535](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1535)
+> (deterministic slot orchestrator),
+> [holon-agentic-coder#824](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/824) (push-first GitHub
+> Event Hub),
+> [holon-agentic-coder-ref-metadata#353](https://github.com/Holon-Agentic-Coder/holon-agentic-coder-ref-metadata/issues/353)
+> (`holon` CLI sole entry point)
+
+---
+
+## 1. Executive Summary & Design Principles
+
+Today, slot management is split across three places:
+
+1. **Engine (`apps/sandbox-executor`)** — 43 modules in `sandbox_executor/orchestration/` and 28 CLI/helper modules in
+   `cli/commands/` mixed inside the single-flow executor.
+2. **Harness control plane (`holon-agentic-coder-ref-metadata`)** — **100** Python files in `.agents/scripts/` and
+   **98** Python files in `.agents/skills/*/scripts/` holding the real `slot_keeper`, `launch_readiness`,
+   `resume_preflight`, `post_merge_prune`, `flow_progress`, `clean_workspace`, `run_247`, `prioritise_issues`, and
+   `ecosystem_audit` logic.
+3. **Target CI/hygiene scripts (`holon-agentic-coder/scripts/`)** — **54** repo-local CI, ratchet, and bookkeeping
+   scripts that belong in `scripts/` (not inside a slot daemon).
+
+Promoting slot management into a dedicated workspace package **`apps/slot-orchestrator`** beside `apps/sandbox-executor`
+turns the **slot** into a first-class citizen of Holon flow with five core principles:
+
+1. **Bounded LLM sessions:** Every slot run owns a unique `session_id` and tears down its agent session/conversation,
+   Docker container, and proxy state at terminal hand-off (`In review`, `halted`, `parked`, `failed`) with
+   `clean_shutdown: bool` telemetry. Waiting on human merge holds **0 slots** and **0 open LLM sessions**.
+2. **Deterministic zero-token control plane:** Queueing, readiness, board sync, post-PR cleanup (`post_pr_clean`), quota
+   scheduling, and status rendering execute with **0 LLM tokens**.
+3. **Push-first GitHub events:** Driven by
+   [holon-agentic-coder#824](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/824) (`gh event listen` +
+   `gh webhook forward` + REST+ETag cache), never `gh project item-list` or `gh pr view` polling loops.
+4. **End-to-end plane/model/tier/runtime attribution:** Every attempt/turn tags `plane` (`orchestration`, `flow`,
+   `other_chat`), `stage`, `agent`, `model`, `model_tier`, and `runtime` (`hosted`, `local`) so cheap low-tier
+   orchestration tokens are never mixed with frontier coding tokens or slower high-tier local LLMs.
+5. **Compatibility built in:** Existing `sandbox_executor.orchestration` imports stay as thin re-exports and harness
+   scripts stay intact until each corresponding `apps/slot-orchestrator` subpackage reaches CI parity; legacy scripts
+   retire only in Card 8 (`holon-agentic-coder#1794`).
+
+---
+
+## 2. Target Workspace & Package Architecture
+
+```mermaid
+flowchart TD
+  GH["GitHub (PRs, Issues, Project #2)"] -->|"gh event listen + gh webhook forward"| HUB["Event Hub Daemon (hac#824)"]
+  HUB -->|"REST + ETag cache"| SO["apps/slot-orchestrator"]
+  HUB -->|"Read-only /run/holon/event-hub.sock"| SE["apps/sandbox-executor (Stages 1-5)"]
+
+  subgraph SO["apps/slot-orchestrator (uv workspace member)"]
+    direction TB
+    CORE["core/ (slot table, leases, lifecycle, budgets)"]
+    SESS["sessions/ (session_id, teardown, clean_shutdown)"]
+    READ["readiness/ (launch_readiness, resume_preflight)"]
+    POST["post_merge/ (post_pr_clean, prune, rebuild)"]
+    QUEUE["queue/ (Project #2 sync, slicing, archiving)"]
+    TEL["telemetry/ (plane/tier/runtime, cost, TPS, waste)"]
+    RES["resilience/ (quota, reset, outage, suite lock, power)"]
+    STAT["status/ (holon slot-status, zero-token progress)"]
+  end
+
+  SO -->|"dispatch / monitor / shutdown"| SE
+  SO <-->|"proxy session + TTFT/TPS/cache telemetry"| COH["holon-coherence MITM sidecar"]
+  SO -->|"repo CI & ratchet checks (subprocess)"| SCRIPTS["holon-agentic-coder/scripts/"]
+```
+
+### Target Directory Layout
+
+```text
+holon-agentic-coder/
+├── pyproject.toml                       # [tool.uv.workspace] members = ["apps/sandbox-executor", "apps/slot-orchestrator"]
+├── scripts/                             # 54 repo-local CI, hygiene, and ratchet scripts (stay here)
+├── apps/
+│   ├── sandbox-executor/                # Single-flow executor (Stages 1-5) + compatibility re-exports
+│   └── slot-orchestrator/
+│       ├── pyproject.toml
+│       ├── src/slot_orchestrator/
+│       │   ├── cli/                     # watch-slots, slot-metrics, slot-status, watch-merges, launch-check, admission-check
+│       │   ├── core/                    # Extracted from sandbox_executor/orchestration/ (table, leases, gate, budgets, superseded)
+│       │   ├── sessions/                # Bounded LLM session lifecycle, teardown, clean_shutdown summary
+│       │   ├── readiness/               # Ported launch_readiness*.py + resume_preflight.py
+│       │   ├── post_merge/              # post_pr_clean stage (ff, CI, acceptance, superseded close, prune, safe rebuild)
+│       │   ├── queue/                   # Project #2 sync, parent/child slicing, Done archiving, pick-order ranking
+│       │   ├── telemetry/               # Plane/model/tier/runtime ledger, hosted pricing, local TPS, waste/yield
+│       │   ├── resilience/              # Quota/reset scheduler (run_247), outage recovery, suite lock, host power, ntfy
+│       │   └── status/                  # Live zero-token status renderer (flow_progress* port)
+│       └── tests/
+```
+
+---
+
+## 3. Bounded Slot Session Lifecycle & `post_pr_clean` Stage
+
+```mermaid
+stateDiagram-v2
+  [*] --> Queued
+  Queued --> Drafting: "Slot claims card (new session_id)"
+  Drafting --> Preflight: "Intent + coverage written"
+  Preflight --> Drafting: "Refused (bounded redraft cap)"
+  Preflight --> Parked: "Over retry cap / budget / overlap"
+  Preflight --> Running: "Stages 1-5 (intent, plan, execute, review, calibrate)"
+  Running --> SessionShutdown: "Terminal exit (ready / halted / parked / failed)"
+  SessionShutdown --> InReview: "PR ready (0 slots, 0 LLM sessions held)"
+  SessionShutdown --> Parked: "Halted / parked (0 open LLM sessions)"
+  InReview --> PostPrClean: "Event Hub merge event (0 LLM tokens)"
+  PostPrClean --> Done: "main ff + CI green + boxes verified + pruned + safe rebuild"
+  PostPrClean --> Queued: "Unmet acceptance box (reopen + unmet-acceptance)"
+  Done --> [*]
+```
+
+Every transition into `SessionShutdown` explicitly closes the agent conversation/process, stops and removes the Docker
+container, flushes `holon-coherence` proxy session state, and writes a session-summary row (`clean_shutdown: bool`,
+cleanup errors, leaked container/process counts).
+
+Every transition into `PostPrClean` executes deterministically with **0 LLM tokens**:
+
+1. Fast-forward `apps/<target>/main` and verify CI green on the merge commit.
+2. Verify every body + comment acceptance checkbox against the merged diff (reopen with `unmet-acceptance` if any is
+   unmet; otherwise close issue, tick parent slice box, and move card to `Done`).
+3. Close deprecated/superseded PRs immediately with linking comments.
+4. Prune the merged flow worktree, local/hierarchy branches (`I-...`, `P-...`, `E-...`), and stale flow artifacts
+   (`todo/`, `.subagent/`).
+5. Trigger safe image rebuilds when image inputs changed, without disrupting running slots (`meta#81`).
+6. Emit a `StageAttempt` row breaking down wall-clock time per step (`tokens_in: 0`, `tokens_out: 0`).
+
+---
+
+## 4. Plane, Model-Tier & Runtime Telemetry Model
+
+Every row appended to the unified `StageMetricsLog` carries:
+
+| Field             | Values / Meaning                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `session_id`      | Unique identifier binding all turns and teardown of one slot run                                                                                                                                                                                                                                                                                                                     |
+| `plane`           | `orchestration`, `flow`, or `other_chat` (never collapsed into one unweighted sum)                                                                                                                                                                                                                                                                                                   |
+| `stage`           | `triage`, `draft`, `preflight_bootstrap`, `intent`, `plan`, `execute`, `review_ensemble`, `review_resolve`, `review_ci_wait`, `calibrate`, `conflict_resolve`, `resume_amend`, `acceptance_verify`, `post_pr_clean`, `orchestration`, `self_improvement`, `other_chats`, plus typed waits (`quota_cooldown`, `ci_wait`, `human_wait`, `overlap_slot_wait`, `github_rate_limit_wait`) |
+| `agent` / `model` | Exact runner and model id                                                                                                                                                                                                                                                                                                                                                            |
+| `model_tier`      | `lowest`, `low`, `mid`, or `high`                                                                                                                                                                                                                                                                                                                                                    |
+| `runtime`         | `hosted` or `local`                                                                                                                                                                                                                                                                                                                                                                  |
+| Token anatomy     | `tokens_in`, `tokens_out`, `cached_read_tokens`, `cache_write_tokens`, `reasoning_tokens`, peak context, compactions, coherence proxy savings                                                                                                                                                                                                                                        |
+| Speed & compute   | TTFT, decode time, prefill TPS, output TPS, tool-exec time split, active LLM vs. wait time                                                                                                                                                                                                                                                                                           |
+| Cost & yield      | Hosted USD/quota-unit cost (per-model, per-token-type), local inference compute-time, wasted-token %, first-pass yield, spend per merged PR / checkbox / net LOC                                                                                                                                                                                                                     |
+| System health     | Calibration predicted vs. actual, tool failure rate, GitHub GraphQL/REST calls, quota hits, fallbacks, `clean_shutdown: bool`                                                                                                                                                                                                                                                        |
+
+---
+
+## 5. Complete Script-by-Script Audit & Porting Matrix
+
+### 5.1 Existing Engine Modules (`apps/sandbox-executor`, 43 + 28 files) → Extract in Card 1 (`hac#1786`)
+
+| Source Path                                                                                                                                                                                                                                                                                                                                                             | Action                                                               | Destination                                                                                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `orchestration/slot_*.py`, `work_queue.py`, `card_moves.py`, `flow_exit.py`, `flow_lease.py`, `flow_supervision.py`, `github_budget.py`, `host_limits.py`, `launch_ledger.py`, `stage_budgets.py`, `stage_metrics.py`, `metrics_summary.py`, `token_telemetry.py`, `transient_recovery.py`, `superseded_*.py`, `issue_coverage.py`, `static_launch_check.py` (43 files) | Extract (keep compat re-exports in `sandbox_executor.orchestration`) | `apps/slot-orchestrator/src/slot_orchestrator/core/`, `telemetry/`, `readiness/`, `post_merge/` |
+| `cli/commands/watch_slots*.py`, `slot_metrics.py`, `watch_merges.py`, `launch_check.py`, `admission_check.py`, `_launch_check_gates.py`, `flow_runs.py`, `flow_status.py`, `flow_watchdog.py`                                                                                                                                                                           | Move CLI wiring (delegate via `holon` top-level entry point)         | `apps/slot-orchestrator/src/slot_orchestrator/cli/`                                             |
+| `cli/commands/flow*.py`, `_flow_*.py` (single-flow Stages 1–5)                                                                                                                                                                                                                                                                                                          | Stay in `apps/sandbox-executor`                                      | `apps/sandbox-executor`                                                                         |
+
+### 5.2 Harness `.agents/scripts/` (100 files)
+
+| Group (Count)                       | Files                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Action                                                                        | Destination / Card                             |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | ---------------------------------------------- |
+| Launch readiness (17)               | `launch_readiness.py`, `launch_readiness_assumptions.py`, `launch_readiness_budget_check.py`, `launch_readiness_checks.py`, `launch_readiness_companions.py`, `launch_readiness_compatibility.py`, `launch_readiness_gates.py`, `launch_readiness_holders.py`, `launch_readiness_hygiene.py`, `launch_readiness_parked.py`, `launch_readiness_paths.py`, `launch_readiness_prototype.py`, `launch_readiness_prototype_report.py`, `launch_readiness_ratchets.py`, `launch_readiness_reserved.py`, `launch_readiness_resume.py`, `launch_readiness_scope.py`, `launch_readiness_symbols.py` _(18 incl. entrypoint)_ | **Port**                                                                      | `readiness/` — Card 3 (`hac#1788`)             |
+| Resume preflight (1)                | `resume_preflight.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | **Port**                                                                      | `readiness/` — Card 3 (`hac#1788`)             |
+| Prototype helpers (4)               | `prototype_imports.py`, `prototype_patch.py`, `prototype_references.py`, `local_proto_runner.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | **Retire** (superseded by static-only drafting rule, `meta#374`)              | Retire in Card 8 (`hac#1794`)                  |
+| Post-merge prune & sync (7)         | `post_merge_prune.py`, `post_merge_prune_heads.py`, `post_merge_prune_intents.py`, `post_merge_prune_plans.py`, `post_merge_prune_superseded.py`, `sync_main.py`, `image_build_guard.py`                                                                                                                                                                                                                                                                                                                                                                                                                           | **Port**                                                                      | `post_merge/` — Card 4 (`hac#1789`)            |
+| PR/CI/batch readiness (11)          | `combined_check.py`, `combined_check_ci.py`, `combined_check_classify.py`, `main_ci_check.py`, `main_ci_check_issues.py`, `main_ci_check_model.py`, `main_ci_check_runs.py`, `pr_readiness.py`, `pr_readiness_evaluate.py`, `pr_readiness_report.py`, `batch_ledger.py`                                                                                                                                                                                                                                                                                                                                            | **Port**                                                                      | `post_merge/` — Card 4 (`hac#1789`)            |
+| Batch ledger commit (1)             | `batch_readiness_commit.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | **Retire / Harness-only** (writes harness batch ledger)                       | Stays in harness until retirement              |
+| Board, cards & invariants (9)       | `archive_old_project_done.py`, `check_board_invariants.py`, `check_ready_prs_in_review.py`, `flow_card.py`, `gh_card_intent.py`, `gh_card_parse.py`, `gh_cross_host_checkpoint.py`, `issue_ref.py`, `project_cards.py`                                                                                                                                                                                                                                                                                                                                                                                             | **Port**                                                                      | `queue/` — Card 5 (`hac#1790`)                 |
+| Slot keeper (6)                     | `slot_keeper.py`, `slot_keeper_holds.py`, `slot_keeper_launch_log.py`, `slot_keeper_lifecycle.py`, `slot_keeper_queue.py`, `slot_keeper_wake.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | **Retire** (superseded by `apps/slot-orchestrator` core + `queue/`)           | Retire in Card 8 (`hac#1794`)                  |
+| Polling watchers (6)                | `event_watcher.py`, `event_watcher_github.py`, `event_watcher_log.py`, `merge_queue_watcher.py`, `merge_queue_watcher_gh.py`, `merge_queue_watcher_post.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                        | **Replace** with Event Hub (`hac#824`)                                        | Retire in Card 8 (`hac#1794`)                  |
+| Utilisation, suite lock & wait (3)  | `check_slot_utilisation.py`, `suite_lock.py`, `wait_for.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | **Port**                                                                      | `telemetry/` (Card 6) & `resilience/` (Card 7) |
+| Model probe & briefs (3)            | `lowest_model.py`, `make_brief.py`, `check_flow_states.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | **Port** subset (`lowest_model`, flow state check) / retire `make_brief`      | `core/` & `sessions/` (Cards 1–2)              |
+| Git guards & ledger (6)             | `git_guard.py`, `git_guard_git.py`, `git_guard_main_worktree.py`, `git_guard_repl.py`, `audit_git_safety.py`, `ledger_promotion.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | **Port** git guard to sandbox-only (`hac#1462`); promotion stays in `hac#887` | `hac#1462` / `hac#887`                         |
+| Harness repo-local meta checks (25) | `check_audit_log.py`, `check_code_shape.py`, `check_coding_model.py`, `check_commit_replay.py`, `check_commit_trailers.py`, `check_failure_ledger.py`, `check_hac_home.py`, `check_main_worktrees.py`, `check_required_checks.py`, `check_self_explaining.py`, `check_test_commands.py`, `check_ty_pins.py`, `harness_bootstrap.py`, `harness_build.py`, `harness_commit.py`, `harness_lock.py`, `harness_root_guard.py`, `harness_shell.py`, `install_git_hooks.py`, `invariant_registry.py`, `pre_commit_check.py`, `staged_validation.py`, `stamp.py`, `timestamps.py`                                          | **Stay in harness** (govern harness git/docs/commits only)                    | Harness repo                                   |
+
+### 5.3 Harness `.agents/skills/*/scripts/` (98 files)
+
+| Skill (Count)                                | Files / Scope                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Action                                                   | Destination / Card                  |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------- |
+| `clean_workspace` (7)                        | `clean_workspace*.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | **Port** flow-artifact cleanup                           | `post_merge/` — Card 4 (`hac#1789`) |
+| `post_pr_merge` (2)                          | `post_merge_cards.py`, `post_merge_next.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | **Port**                                                 | `post_merge/` — Card 4 (`hac#1789`) |
+| `flow_progress` (16)                         | `flow_progress*.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | **Port** (`holon slot-status`, Event Hub backed)         | `status/` — Card 8 (`hac#1794`)     |
+| `prioritise_issues` (6)                      | `prioritise_issues*.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | **Port**                                                 | `queue/` — Card 5 (`hac#1790`)      |
+| `run_247` (2)                                | `limit_reset.py`, `watch_limits.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | **Port**                                                 | `resilience/` — Card 7 (`hac#1793`) |
+| `holon_flow` (34)                            | `flow_quota*.py`, `flow_outage.py`, `flow_fallback.py`, `flow_recovery.py`, `flow_transient_recovery.py`, `host_power.py`, `host_sleep.py`, `notify_ntfy.py` (9) → **Port** to `resilience/`; `flow_registry.py`, `flow_control.py`, `flow_state.py`, `flow_process.py`, `flow_docker.py`, `flow_env.py`, `flow_gates.py`, `flow_base_ci.py`, `flow_batch_readiness.py`, `flow_failure.py`, `flow_holon_check.py`, `flow_issue_only.py`, `flow_local_cap.py`, `flow_resume_hint.py`, `flow_runs.py`, `flow_target.py`, `flow_worktree.py`, `gh_retry.py`, `runner_image.py` (19) → **Merge into `core/` & `sessions/`**, retiring `run_holon_flow.py` (`meta#353`); `intent_coverage*.py` (5) → **Unify** with `readiness/` | **Port / Merge / Retire**                                | Cards 1, 2, 3, 7, 8                 |
+| `ecosystem_audit` (28)                       | `orchestrator_tokens.py`, `flow_attempts.py`, `flow_log_signals.py`, `measure_slice_economics.py`, `gh_pr_timeline.py` (5) → **Port** to `telemetry/` (Card 6); remaining 23 audit/AST/report scripts → **Stay in harness** (or port later under `meta#526`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                | **Partial Port**                                         | Card 6 (`hac#1792`) / `meta#526`    |
+| `install_holon` (1), `install_coherence` (1) | `install_holon.py`, `install_coherence.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | **Invoke** safely from `post_merge/` (`meta#81`)         | Invoked by Card 4 (`hac#1789`)      |
+| `resolve_conflict` (1)                       | `resolve_known.py`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | **Stay / Reuse** by engine conflict resolver (`hac#889`) | `apps/sandbox-executor`             |
+
+### 5.4 Target `holon-agentic-coder/scripts/` (54 files)
+
+All 54 files in `holon-agentic-coder/scripts/` are **repo-local CI, hygiene, and ratchet tools** (module budgets,
+self-explaining diffs, shallow wrappers, bookkeeping gates, CI durations/timings, macOS relevance, ledger checks,
+prettier pins, sharding, pre-commit checks). They **stay in `scripts/`** so CI workflows and local contributors can run
+them independently; `apps/slot-orchestrator` invokes only the relevant ones as subprocesses during `readiness/` and
+`post_merge/` (e.g., `check_module_budgets.py`, `check_ledger_rows_append_only.py`, `ci_timing_gate.py`).
+
+---
+
+## 6. Sequenced Roadmap (Cards under `holon-agentic-coder#1773`)
+
+| Order | Card                                                                               | Priority | Deliverable                                                                                        | Depends On        |
+| ----: | ---------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------- | ----------------- |
+|     1 | [hac#1786](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1786) | P0       | Scaffold `apps/slot-orchestrator` workspace package & extract `sandbox_executor/orchestration`     | —                 |
+|     2 | [hac#1787](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1787) | P0       | Bounded LLM session lifecycle (`session_id`, explicit teardown, `clean_shutdown`)                  | `#1786`           |
+|     3 | [hac#1788](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1788) | P0       | Port `launch_readiness*` (18) & `resume_preflight` into `readiness/`                               | `#1786`           |
+|     4 | [hac#1789](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1789) | P0       | Promote `post-pr-merge` & workspace cleanup into deterministic `post_pr_clean` stage               | `#1786`, `#824`   |
+|     5 | [hac#1790](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1790) | P1       | Port Project #2 board sync, slicing, Done archiving & `prioritise_issues*` into `queue/`           | `#1786`           |
+|     6 | [hac#1792](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1792) | P1       | Unified `plane`/`model`/`tier`/`runtime` telemetry, hosted cost, local TPS & waste in `telemetry/` | `#1786`, `#1787`  |
+|     7 | [hac#1793](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1793) | P1       | Port `run_247`, quota/outage recovery, suite lock, host power & notifications into `resilience/`   | `#1786`           |
+|     8 | [hac#1794](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1794) | P1       | Port `flow_progress*` (16) into `holon slot-status` & retire superseded harness scripts            | Cards 2–7, `#824` |
+
+Cards 2, 3, 5, and 7 can run in parallel immediately after Card 1 (`#1786`) lands. Card 4 runs in parallel once `#1786`
+and `#824` Event Hub land. Card 6 runs once `#1786` and `#1787` land. Card 8 closes out the migration once parity is
+verified in CI.
