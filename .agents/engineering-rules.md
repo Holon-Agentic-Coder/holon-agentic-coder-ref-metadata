@@ -92,3 +92,20 @@ sizing. Moved verbatim from `AGENTS.md`.
     show." Self-doc or comment-removal intents also state that every non-obvious rationale must be kept as `# why:` and
     execution notes / PR bodies must report counts of reasons kept as `# why:` vs deleted as shown by the code. The
     review flags a docstring or a non-`# why:` explanatory comment added in the diff as an Important finding.
+
+---
+
+## GitHub API & PR Event Listening
+
+19. **Push Events for Open PRs; GraphQL Only When Strictly Necessary** (maintainer, 2026-12-20; tracked in
+    `holon-agentic-coder#824`):
+    - **Once a PR is open, watch updates via `gh event listen`**, not polling loops. Subscribe to the PR events needed
+      (`review.submitted.v1`, `comment.created.v1`, `state.changed.v1`, `head.changed.v1`, `merge_conflict.v1`,
+      `check_suite.status.changed.v1`), read current state once after attach (earlier events are not replayed) and once
+      after each event, and keep only a slow ETag/`If-None-Match` backoff fallback for broken streams or timeouts.
+    - **Prefer REST (`gh api repos/<owner>/<repo>/...`) for issue and PR reads** over `gh pr view --json`,
+      `gh pr list --json`, and `gh issue view --json` (which consume GraphQL quota under the hood).
+    - **Reserve GraphQL strictly for operations with no REST or event equivalent** (Projects V2 board reads/mutations,
+      `subIssues`, `blockedBy`). Never run GraphQL in tight polling loops; throttle and cache Project V2 refreshes (for
+      example, `watch-slots` must refresh on a slow interval and skip refreshes when all slots are busy or GraphQL
+      budget is low).
