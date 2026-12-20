@@ -58,6 +58,7 @@ flowchart TD
   OP["Human Operator (holon slot ask / steer)"] -->|"ask / steer (read-only vs audited)"| SA
   OP -->|"fleet Q&A / policy"| OFO["Level 1: Overall Flow Orchestrator LLM (plane: flow_orchestrator)"]
   OFO -->|"query slot detail (no raw diffs in fleet ctx)"| SA
+  OFO -->|"dispatch ephemeral specialists (0-token first)"| SPEC
   GH["GitHub (PRs, Issues, Project #2)"] -->|"gh event listen + gh webhook forward"| HUB["Event Hub Daemon (hac#824)"]
   HUB -->|"REST + ETag cache"| SO["Level 0: apps/slot-orchestrator (0 LLM tokens)"]
   HUB -->|"Read-only /run/holon/event-hub.sock"| SE["Level 3: apps/sandbox-executor (plane: flow, Stages 1-5)"]
@@ -67,6 +68,7 @@ flowchart TD
     CORE["core/ (slot table, leases, lifecycle, budgets)"]
     SESS["sessions/ (session_id, dossier, teardown, clean_shutdown)"]
     SA["slot_agent/ (Level 2: Per-Slot Orchestrator LLM, IPC socket)"]
+    SPEC["specialists/ (12 ephemeral fleet specialist subagents)"]
     READ["readiness/ (launch_readiness, resume_preflight)"]
     POST["post_merge/ (post_pr_clean, prune, rebuild)"]
     QUEUE["queue/ (Project #2 sync, slicing, archiving)"]
@@ -95,6 +97,7 @@ holon-agentic-coder/
 │       │   ├── core/                    # Extracted from sandbox_executor/orchestration/ (table, leases, gate, budgets, superseded)
 │       │   ├── sessions/                # Bounded LLM session lifecycle, dossier persistence, teardown, clean_shutdown summary
 │       │   ├── slot_agent/              # Per-Slot Orchestrator LLM (isolated context, IPC socket, ask/steer, dossier Q&A)
+│       │   ├── specialists/             # 12 ephemeral fleet specialist subagents (deterministic-first, independent tiers)
 │       │   ├── readiness/               # Ported launch_readiness*.py + resume_preflight.py
 │       │   ├── post_merge/              # post_pr_clean stage (ff, CI, acceptance, superseded close, prune, safe rebuild)
 │       │   ├── queue/                   # Project #2 sync, parent/child slicing, Done archiving, pick-order ranking
@@ -167,24 +170,57 @@ Above the ephemeral Stage 1–5 workers (`plane: flow`) and below the fleet-leve
   ([hac#1848](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1848)), reusing the same cooldown/outage
   registry and auto-promotion semantics.
 
+### 3.2 Dedicated Specialist Subagents Under the Overall Flow Orchestrator (`hac#1854`)
+
+Recurring fleet-level actions are delegated to 12 dedicated specialists in `specialists/` rather than bloating the
+Overall Flow Orchestrator LLM context or spending high-tier tokens inline.
+
+**Shared contract:**
+
+- **Deterministic first (`0` LLM tokens):** Execute deterministic scripts first; invoke a specialist LLM only when
+  judgment is needed.
+- **Bounded ephemeral session:** Every invocation gets a unique `session_id` and shuts down cleanly
+  (`clean_shutdown: bool`) upon returning its structured result (`hac#1787`).
+- **Independent model tier & fallback chain:** Each specialist configures its own tier (`lowest` / `low` / `mid` /
+  `high`) and optional fallback chain (`hac#1848`), decoupled from coding slots.
+- **Telemetry attribution (`hac#1792`):** Metered under `plane: flow_orchestrator`, `stage: specialist_<name>` with
+  `(session_id, card_id, agent, model, model_tier, runtime)`.
+- **Slot isolation (`hac#1850`):** Specialists never mutate or pollute any active Per-Slot Orchestrator context or
+  interrupt running Stage 1–5 workers.
+
+| Slug                    | Tier               | Deterministic First / Boundary   | Responsibility                                                                                                                          |
+| ----------------------- | ------------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `post_merge_cleanup`    | `lowest` / `low`   | Wraps `post_pr_clean` (`#1789`)  | Post-merge / post-review cleanup; LLM invoked only for unusual merge conflicts, ambiguous superseded PRs, or unexpected CI states.      |
+| `card_steward`          | `lowest` / `low`   | REST / GraphQL card mutations    | Create, edit, close, delete, and archive cards; manage parent/child sub-issue links, labels, Project #2 status/priority, epic rollups.  |
+| `solution_architect`    | `high` (on-demand) | Read-only repo inspection        | Scope ambiguous epics, cross-cutting architecture decisions, compatibility plans, and slice boundaries before drafting.                 |
+| `conflict_resolver`     | `low`              | Mechanical ledger/KB resolver    | Merge `origin/main` into conflicted PR branches (never rebase flow branches), settle ledger/KB and additive conflicts, escalate others. |
+| `intent_drafter`        | `low` / `mid`      | `launch_readiness --static-only` | Read-only `origin/main` recon, disjoint touch-set design, static readiness checks, keeping slots backfilled.                            |
+| `halt_triager`          | `low` / `mid`      | Checkpoint/state classifier      | Diagnose halts, overlaps, and refusals; decide `--amend-intent` vs. `--retire-plan` vs. park vs. engine bug issue (never re-cut).       |
+| `acceptance_auditor`    | `low`              | Terminal acceptance gate `#1502` | Verify body and comment acceptance criteria against PR/merged diffs, catching false positives/negatives before `In review` / `Done`.    |
+| `ci_diagnoser`          | `low`              | Event Hub check-run payloads     | Triggered by red CI checks; separate real regressions from flakes, runner issues, or harness invariant drift.                           |
+| `env_builder`           | `lowest`           | `install-holon` / `holon doctor` | Safe `install-holon` / `install-coherence` rebuilds in clean windows (`meta#81`), `main` worktree sync, local LLM (`omlx-server`) check |
+| `backlog_triager`       | `low`              | Board/label invariant checks     | Classify `Backlog`/untriaged cards, assign priority/labels, group related cards into epics, flag maintainer-decision `type:task` items. |
+| `retro_analyst`         | `mid` (periodic)   | `holon slot-metrics` report      | Analyze `holon slot-metrics` and `coordinator-failures.jsonl` to surface top token sinks, waste drivers, and preventive rules/issues.   |
+| `pr_review_coordinator` | `low`              | Event Hub PR review events       | Handle harness PR reviews, post-Stage-4 human review comments while `In review`, and close deprecated/superseded PRs immediately.       |
+
 ---
 
 ## 4. Plane, Model-Tier & Runtime Telemetry Model
 
 Every row appended to the unified `StageMetricsLog` carries:
 
-| Field             | Values / Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session_id`      | Unique identifier binding all turns and teardown of one slot run                                                                                                                                                                                                                                                                                                                                                                                     |
-| `plane`           | `flow_orchestrator`, `slot_orchestrator`, `flow`, or `other_chat` (never collapsed into one unweighted sum; `orchestration` retained as a backward-compatible aggregate rollup)                                                                                                                                                                                                                                                                      |
-| `stage`           | `triage`, `draft`, `preflight_bootstrap`, `intent`, `plan`, `execute`, `review_ensemble`, `review_resolve`, `review_ci_wait`, `calibrate`, `conflict_resolve`, `resume_amend`, `acceptance_verify`, `post_pr_clean`, `slot_supervise`, `slot_triage_amend`, `slot_qa`, `slot_steer`, `orchestration`, `self_improvement`, `other_chats`, plus typed waits (`quota_cooldown`, `ci_wait`, `human_wait`, `overlap_slot_wait`, `github_rate_limit_wait`) |
-| `agent` / `model` | Exact runner and model id                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `model_tier`      | `lowest`, `low`, `mid`, or `high`                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `runtime`         | `hosted` or `local`                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Token anatomy     | `tokens_in`, `tokens_out`, `cached_read_tokens`, `cache_write_tokens`, `reasoning_tokens`, peak context, compactions, coherence proxy savings                                                                                                                                                                                                                                                                                                        |
-| Speed & compute   | TTFT, decode time, prefill TPS, output TPS, tool-exec time split, active LLM vs. wait time                                                                                                                                                                                                                                                                                                                                                           |
-| Cost & yield      | Hosted USD/quota-unit cost (per-model, per-token-type), local inference compute-time, wasted-token %, first-pass yield, spend per merged PR / checkbox / net LOC                                                                                                                                                                                                                                                                                     |
-| System health     | Calibration predicted vs. actual, tool failure rate, GitHub GraphQL/REST calls, quota hits, fallbacks, `clean_shutdown: bool`                                                                                                                                                                                                                                                                                                                        |
+| Field             | Values / Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session_id`      | Unique identifier binding all turns and teardown of one slot run                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `plane`           | `flow_orchestrator`, `slot_orchestrator`, `flow`, or `other_chat` (never collapsed into one unweighted sum; `orchestration` retained as a backward-compatible aggregate rollup)                                                                                                                                                                                                                                                                                           |
+| `stage`           | `triage`, `draft`, `preflight_bootstrap`, `intent`, `plan`, `execute`, `review_ensemble`, `review_resolve`, `review_ci_wait`, `calibrate`, `conflict_resolve`, `resume_amend`, `acceptance_verify`, `post_pr_clean`, `slot_supervise`, `slot_triage_amend`, `slot_qa`, `slot_steer`, `specialist_<name>`, `orchestration`, `self_improvement`, `other_chats`, plus typed waits (`quota_cooldown`, `ci_wait`, `human_wait`, `overlap_slot_wait`, `github_rate_limit_wait`) |
+| `agent` / `model` | Exact runner and model id                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `model_tier`      | `lowest`, `low`, `mid`, or `high`                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `runtime`         | `hosted` or `local`                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Token anatomy     | `tokens_in`, `tokens_out`, `cached_read_tokens`, `cache_write_tokens`, `reasoning_tokens`, peak context, compactions, coherence proxy savings                                                                                                                                                                                                                                                                                                                             |
+| Speed & compute   | TTFT, decode time, prefill TPS, output TPS, tool-exec time split, active LLM vs. wait time                                                                                                                                                                                                                                                                                                                                                                                |
+| Cost & yield      | Hosted USD/quota-unit cost (per-model, per-token-type), local inference compute-time, wasted-token %, first-pass yield, spend per merged PR / checkbox / net LOC                                                                                                                                                                                                                                                                                                          |
+| System health     | Calibration predicted vs. actual, tool failure rate, GitHub GraphQL/REST calls, quota hits, fallbacks, `clean_shutdown: bool`                                                                                                                                                                                                                                                                                                                                             |
 
 ---
 
@@ -242,20 +278,22 @@ them independently; `apps/slot-orchestrator` invokes only the relevant ones as s
 
 ## 6. Sequenced Roadmap (Cards under `holon-agentic-coder#1773`)
 
-| Order | Card                                                                               | Priority | Deliverable                                                                                           | Depends On                |
-| ----: | ---------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------- | ------------------------- |
-|     1 | [hac#1786](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1786) | P0       | Scaffold `apps/slot-orchestrator` workspace package & extract `sandbox_executor/orchestration`        | —                         |
-|     2 | [hac#1787](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1787) | P0       | Bounded LLM session lifecycle (`session_id`, explicit teardown, `clean_shutdown`)                     | `#1786`                   |
-|     3 | [hac#1788](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1788) | P0       | Port `launch_readiness*` (18) & `resume_preflight` into `readiness/`                                  | `#1786`                   |
-|     4 | [hac#1789](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1789) | P0       | Promote `post-pr-merge` & workspace cleanup into deterministic `post_pr_clean` stage                  | `#1786`, `#824`           |
-|     5 | [hac#1790](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1790) | P1       | Port Project #2 board sync, slicing, Done archiving & `prioritise_issues*` into `queue/`              | `#1786`                   |
-|     6 | [hac#1792](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1792) | P1       | Unified `plane`/`model`/`tier`/`runtime` telemetry, hosted cost, local TPS & waste in `telemetry/`    | `#1786`, `#1787`          |
-|     7 | [hac#1793](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1793) | P1       | Port `run_247`, quota/outage recovery, suite lock, host power & notifications into `resilience/`      | `#1786`                   |
-|     8 | [hac#1848](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1848) | P1       | Per-slot ordered agent/LLM fallback chains across hosted and local runners                            | `#1786`, `#1787`, `#1793` |
-|     9 | [hac#1850](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1850) | P1       | Per-slot orchestrator LLM with isolated context and interactive `holon slot ask` / `holon slot steer` | `#1786`, `#1787`          |
-|    10 | [hac#1794](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1794) | P1       | Port `flow_progress*` (16) into `holon slot-status` & retire superseded harness scripts               | Cards 2–9, `#824`         |
+| Order | Card                                                                               | Priority | Deliverable                                                                                               | Depends On                |
+| ----: | ---------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------- | ------------------------- |
+|     1 | [hac#1786](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1786) | P0       | Scaffold `apps/slot-orchestrator` workspace package & extract `sandbox_executor/orchestration`            | —                         |
+|     2 | [hac#1787](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1787) | P0       | Bounded LLM session lifecycle (`session_id`, explicit teardown, `clean_shutdown`)                         | `#1786`                   |
+|     3 | [hac#1788](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1788) | P0       | Port `launch_readiness*` (18) & `resume_preflight` into `readiness/`                                      | `#1786`                   |
+|     4 | [hac#1789](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1789) | P0       | Promote `post-pr-merge` & workspace cleanup into deterministic `post_pr_clean` stage                      | `#1786`, `#824`           |
+|     5 | [hac#1790](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1790) | P1       | Port Project #2 board sync, slicing, Done archiving & `prioritise_issues*` into `queue/`                  | `#1786`                   |
+|     6 | [hac#1792](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1792) | P1       | Unified `plane`/`model`/`tier`/`runtime` telemetry, hosted cost, local TPS & waste in `telemetry/`        | `#1786`, `#1787`          |
+|     7 | [hac#1793](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1793) | P1       | Port `run_247`, quota/outage recovery, suite lock, host power & notifications into `resilience/`          | `#1786`                   |
+|     8 | [hac#1848](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1848) | P1       | Per-slot ordered agent/LLM fallback chains across hosted and local runners                                | `#1786`, `#1787`, `#1793` |
+|     9 | [hac#1850](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1850) | P1       | Per-slot orchestrator LLM with isolated context and interactive `holon slot ask` / `holon slot steer`     | `#1786`, `#1787`          |
+|    10 | [hac#1854](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1854) | P1       | 12 dedicated specialist subagents under Overall Flow Orchestrator (deterministic-first, bounded sessions) | `#1786`, `#1787`, `#1850` |
+|    11 | [hac#1794](https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/1794) | P1       | Port `flow_progress*` (16) into `holon slot-status` & retire superseded harness scripts                   | Cards 2–10, `#824`        |
 
 Cards 2, 3, 5, and 7 can run in parallel immediately after Card 1 (`#1786`) lands. Card 4 runs in parallel once `#1786`
 and `#824` Event Hub land. Card 6 runs once `#1786` and `#1787` land. Card 8 (`#1848`) runs once `#1786`, `#1787`, and
 `#1793` land. Card 9 (`#1850`) runs once `#1786` and `#1787` land (integrating with `#1792` and `#1848`). Card 10
-(`#1794`) closes out the migration once parity is verified in CI.
+(`#1854`) runs once `#1786`, `#1787`, and `#1850` land (integrating with `#1789`, `#1790`, `#1792`, and `#1848`). Card
+11 (`#1794`) closes out the migration once parity is verified in CI.
