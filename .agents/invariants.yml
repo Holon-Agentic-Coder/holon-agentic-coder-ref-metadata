@@ -278,7 +278,7 @@ invariants:
       - "test:tests/test_git_guard.py::test_repl_hook_refuses_forbidden_forms"
       - "test:tests/test_git_guard.py::test_repl_hook_allows_safe_forms"
       - "test:tests/test_git_guard.py::test_session_env_prepends_git_guard_bin_to_path"
-      - "test:tests/test_flow_env.py::test_flow_env_prepends_git_guard_bin_to_path"
+      - "test:tests/test_flow_env.py::test_flow_env_strips_git_guard_bin_and_bypass_from_host_flow_path"
       - "test:tests/test_audit_git_safety.py::test_stash_change_is_flagged_and_recorded_in_ledger"
       - "test:tests/test_audit_git_safety.py::test_flow_branch_history_rewrite_is_flagged"
       - "test:tests/test_audit_git_safety.py::test_forced_update_in_reflog_is_flagged"
