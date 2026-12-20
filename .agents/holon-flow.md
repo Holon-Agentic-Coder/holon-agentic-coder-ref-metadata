@@ -105,9 +105,14 @@ stepping down model tiers, always resume through `holon flow <intent.json> --fro
       effort suffix because `AntigravityRunner` passes `--effort ${HOLON_AGENT_EFFORT:-medium}`).
     - **AGY `invoke_subagent` fallback ladder**: `Model: "inherit"` first, then the same tier ladder with the tool's
       `Model` options passed as `--candidates`.
-  - **No Cross-Runner Switch** (maintainer, 2026-11-23): on a stuck or exhausted runner, stay on that runner's ladder
-    and ask the maintainer before switching `--agent` between `claude-agent` and `antigravity-agent`. Never switch on
-    your own; report the exhausted ladder and wait for the go-ahead.
+  - **No Ad-Hoc Cross-Runner Switch; Configured Per-Slot Fallback Chains** (maintainer, 2026-11-23; updated 2026-12-21):
+    when a slot declares an explicit ordered `fallback_chain` in maintainer-owned `slot-table.json` (for example
+    `antigravity/neon` → `antigravity/carbon` → `claude/opus` → `pi/local`), that configuration pre-authorizes automatic
+    cross-runner fallback on `quota`, `network`, or provider `outage` failures (never on deterministic code, test,
+    overlap, or schema errors), resuming from the existing checkpoint/branch/PR and promoting back to the highest
+    healthy entry at the next stage boundary (and next card) once cooldown/outage clears (tracked in
+    `holon-agentic-coder#1848` under `#1773`). For any slot without a declared `fallback_chain`, stay on the active
+    runner's ladder and ask the maintainer before switching `--agent` between `claude-agent` and `antigravity-agent`.
 - The only permitted exception is an explicit, unambiguous user instruction to make a specific edit outside the flow,
   and that exception must be named in the commit message and in the issue summary.
 
