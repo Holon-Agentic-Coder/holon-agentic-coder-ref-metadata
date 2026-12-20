@@ -360,3 +360,63 @@ def test_0628_parked_worktree_touch_set_without_queue_or_branch_prints_oldest_ch
     assert launch_readiness.main(["--repo", str(apps), "--intent", str(intent_file)]) == 1
     out = capsys.readouterr().out
     assert "flow older-head" in out and "Oldest unblocked chain head: flow older-head" in out
+
+
+def test_empty_worktree_ignores_merged_plans_from_other_slugs(tmp_path: Path, fake_gh: Callable[..., None]) -> None:
+    fake_gh()
+    apps = tmp_path / "apps" / "target"
+    main = make_repo(apps / "main")
+    empty = make_repo(apps / "flow-new-empty")
+    other_plan = empty / "plans" / "I-999-merged-other" / "P-999-CLA.md"
+    other_plan.parent.mkdir(parents=True)
+    other_plan.write_text("# Plan\n\n## Touch Set\n\n- `src/flow/cards.py`\n")
+
+    assert launch_readiness.launch_refusal(main, {"slug": "candidate", "scope": ["src/flow/cards.py"]}) is None
+
+
+def test_checkpoint_with_empty_touch_set_plan_does_not_fall_through_to_other_slug_plans(
+    tmp_path: Path, fake_gh: Callable[..., None]
+) -> None:
+    fake_gh()
+    apps = tmp_path / "apps" / "target"
+    main = make_repo(apps / "main")
+    deferred = make_repo(apps / "flow-deferred")
+    git(deferred, "checkout", "-q", "-b", "I-100-deferred/P-200-PIA/_")
+    commit_file(deferred, "plans/I-100-deferred/P-200-PIA.md", "# Plan\n\n## Touch Set\n\n- none\n")
+    git(deferred, "checkout", "-q", "main")
+    other_plan = deferred / "plans" / "I-999-merged-other" / "P-999-CLA.md"
+    other_plan.parent.mkdir(parents=True)
+    other_plan.write_text("# Plan\n\n## Touch Set\n\n- `src/flow/cards.py`\n")
+    (deferred / ".holon" / "flow").mkdir(parents=True)
+    (deferred / ".holon" / "flow" / "checkpoint-deferred.json").write_text(
+        json.dumps(
+            {
+                "intent_slug": "deferred",
+                "context": {
+                    "plan_branch": "I-100-deferred/P-200-PIA/_",
+                    "intent_data": {"slug": "deferred", "scope": ["src/flow/resume.py"]},
+                },
+            }
+        )
+    )
+
+    assert launch_readiness.launch_refusal(main, {"slug": "candidate", "scope": ["src/flow/cards.py"]}) is None
+    refusal = launch_readiness.launch_refusal(main, {"slug": "candidate", "scope": ["src/flow/resume.py"]})
+    assert refusal is not None and "flow deferred (parked checkpoint)" in refusal
+
+
+def test_worktree_own_slug_disk_plan_still_blocks_overlap(tmp_path: Path, fake_gh: Callable[..., None]) -> None:
+    fake_gh()
+    apps = tmp_path / "apps" / "target"
+    main = make_repo(apps / "main")
+    own = make_repo(apps / "flow-own-slug")
+    other_plan = own / "plans" / "I-999-merged-other" / "P-999-CLA.md"
+    other_plan.parent.mkdir(parents=True)
+    other_plan.write_text("# Plan\n\n## Touch Set\n\n- `src/other.py`\n")
+    own_plan = own / "plans" / "I-100-own-slug" / "P-200-CLA.md"
+    own_plan.parent.mkdir(parents=True)
+    own_plan.write_text("# Plan\n\n## Touch Set\n\n- `src/own.py`\n")
+
+    refusal = launch_readiness.launch_refusal(main, {"slug": "candidate", "scope": ["src/own.py"]})
+    assert refusal is not None and "flow own-slug (disk plan touch set)" in refusal
+    assert launch_readiness.launch_refusal(main, {"slug": "candidate", "scope": ["src/other.py"]}) is None
