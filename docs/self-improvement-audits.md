@@ -3,6 +3,23 @@
 This log is written by the self-improvement audit described in `.agents/self-improvement-audit.md`; the newest entry is
 first.
 
+### 2026-12-20T13:41:32Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
+
+- **Trigger:** fifth-merge count due (latest merges hac#1779, hac#1778, hac#1772, meta#523). Measured at
+  `holon-agentic-coder` `edc2e5a5b`, `holon-coherence` `95d7f999c` and harness `4fb63580c`, all `origin/main`.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-20T13-38-23Z.md](../docs/ecosystem-audit-report-2026-12-20T13-38-23Z.md) (HAC
+  9.23 (+0.04); COH 9.33 (-0.05); harness 8.27 (-0.19), against the 2026-12-19T13:15:47Z report).
+- **Headline:** harness Aspect 3 0.3 (-1.3, max CC 194); Aspect 12 HAC 5.7 (-1.1), COH 5.8 (-0.9), harness 6.5 (-1.0),
+  idle slot-hours 86.6% against cap 8; Aspect 11 HAC 8.8 (+0.1, 7 slow-improvement keys).
+- **Run findings:** install_holon via bare python3 failed on harness_lock (meta#451, recurrence); concurrent post-merge
+  runs both closed hac#1540; post-merge prune marked closed hac#1753, #1770, #1771 unresolved.
+- **Issues created:** holon-agentic-coder-ref-metadata#529 (concurrent post-merge race), #530 (prune reports closed
+  issues unresolved).
+- **Commented on:** holon-agentic-coder-ref-metadata#451, #350, #351, #369, #379.
+- **NOT_MEASURED:** harness budgets, knowledge, gh timeline, held-out, tokens, tool-call failures; windowed queue wait,
+  ready-to-queue; compaction loss; diff package dispersion; intent concerns.
+
 ### 2026-12-19T13:15:47Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
 - **Trigger:** fifth-merge count due (15 HAC PRs merged: #1688, #1689, #1690, #1692, #1694, #1700, #1701, #1704, #1705,
