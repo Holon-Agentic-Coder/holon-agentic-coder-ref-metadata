@@ -5,6 +5,26 @@ first.
 
 ## Entries
 
+### 2026-12-23T09:56:26Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
+
+- **Trigger:** fifth merge since the 2026-12-23T07:03:25Z audit (`0-LLM` deterministic renderer).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-23T09-53-30Z.md](../docs/ecosystem-audit-report-2026-12-23T09-53-30Z.md) (HAC
+  9.38 (+0.03); COH 9.41 (+0.06); Harness 8.33 (+0.06)).
+- **Threshold findings:** 0 filed, 2 deduplicated against open issues (meta#111; the idle-slot match to meta#413 is
+  wrong, meta#554, so it is recorded on meta#553 and meta#369).
+- **Merges since the 2026-12-23T07:03:25Z audit:** holon-agentic-coder 5 (#1926, #1927, #1930, #1942, #1943),
+  holon-coherence 0, harness 4 (#562, #566 to #568). Last merged: holon-agentic-coder#1943, holon-coherence#343,
+  harness#568.
+- **Measured commits:** hac 0c81549d3, coherence bcaadd141, harness 75a071c95 (harness#567 and #568 merged after the
+  harness commit was read).
+- **Movers:** Aspect 12 HAC 6.6 (+0.8), Coherence 6.8 (+0.7), harness 7.5 (+0.8), idle 49.5% / 49.4% / 49.6% at cap 8;
+  HAC Aspect 11 8.4 (-0.3, slow improvements 8 to 11) and Aspect 6 8.5 (-0.1).
+- **Not measured:** harness budgets, knowledge, gh timeline, held-out, tokens, tool failures and wrapper ratchet;
+  coherence wrapper ratchet, orchestrator tokens and stage-4 CI wait; context compaction loss; diff package dispersion;
+  intent concerns; merge-queue and ready-to-queue wait in the window.
+- **Issues filed:** none. **Commented on:** meta#111, meta#369, meta#553, meta#554, hac#887.
+
 ### 2026-12-23T07:03:25Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
 
 - **Trigger:** fifth merge since the 2026-12-23T05:25:02Z audit (`0-LLM` deterministic renderer).
