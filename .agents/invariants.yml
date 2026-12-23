@@ -949,7 +949,8 @@ invariants:
       - "test:tests/test_check_board_invariants.py::test_a_closed_completed_issue_with_an_unticked_comment_box_is_flagged"
       - "test:tests/test_check_board_invariants.py::test_card_from_item_counts_unticked_boxes_in_comments_of_both_list_styles"
   - id: "ready-prs-in-review"
-    agents_rules: []
+    agents_rules:
+      - "When a card enters `In review`"
     status: "enforced"
     issues: []
     runs_at:

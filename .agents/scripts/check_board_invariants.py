@@ -148,7 +148,7 @@ def blocked_without_blocked_section(card: BoardCard) -> Violation | None:
 def done_with_unticked_acceptance(card: BoardCard) -> Violation | None:
     if card.status == project_cards.DONE_STATUS and card.unticked_acceptance:
         return Violation(
-            "definition-of-done", card.ref, f"in Done with {card.unticked_acceptance} unticked acceptance box(es)"
+            "definition-of-done", card.ref, f"in Done with {card.unticked_acceptance} unticked acceptance criteria"
         )
     return None
 
@@ -170,7 +170,7 @@ def closed_issue_with_unticked_comment_box(card: BoardCard) -> Violation | None:
         return Violation(
             "closed-issue-comment-acceptance",
             card.ref,
-            f"issue is CLOSED with {card.unticked_comment_boxes} unticked box(es) in its comments",
+            f"issue is CLOSED with {card.unticked_comment_boxes} unticked acceptance criteria in its comments",
         )
     return None
 
@@ -190,7 +190,7 @@ def parent_with_every_slice_delivered_left_open(card: BoardCard) -> Violation | 
         return Violation(
             "parent-complete-open",
             card.ref,
-            f"all {len(card.child_refs)} child card(s) are closed and every box is ticked but the parent is OPEN",
+            f"all {len(card.child_refs)} child card(s) closed and all criteria ticked but the parent is OPEN",
         )
     return None
 
@@ -235,7 +235,7 @@ def merged_partial_without_unmet_label(card: BoardCard, pr_merged: PrMerged) -> 
         return Violation(
             "partial-merge-unmet-acceptance",
             card.ref,
-            f"open issue with {card.unticked_acceptance} unticked box(es) and merged PR {merged[0]} "
+            f"open issue with {card.unticked_acceptance} unticked acceptance criteria and merged PR {merged[0]} "
             f"lacks label {UNMET_LABEL}",
         )
     return None

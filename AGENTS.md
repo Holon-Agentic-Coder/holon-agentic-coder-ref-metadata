@@ -111,25 +111,29 @@ These apply to every task. Each links to the file that holds the full rule.
   author; never rewrite or force-push a flow branch. See [worktrees-and-git.md](.agents/worktrees-and-git.md).
 - **Tests**: only `uv run pytest`; never `unittest`, bare `pytest` or a `PYTHONPATH` override. See
   [engineering-rules.md](.agents/engineering-rules.md).
+- **When a card enters `In review`** (maintainer, 2026-12-17; confirmed 2026-12-23 on hac#1406, superseding its
+  2026-12-15 wording): A card moves to `In review` when its flow reports the PR ready, even when only some acceptance
+  criteria are met, provided every acceptance criterion has been verified against the PR diff (each met one ticked with
+  a comment citing PR + head SHA), every unmet one is named with why this PR cannot meet it and where it will be
+  delivered, and deliberate slices live on child cards (the parent keeps the full `## Acceptance`). `Done` still
+  requires every acceptance criterion ticked and verified, the change merged to `main` and CI green. See
+  [pr-merging.md](.agents/pr-merging.md).
 - **Definition of done**: `Done` means **all acceptance criteria are ticked off** (each one verified against the merged
   diff), the change is **merged to `main`**, **and** it is **verified** (CI green on the merged head). Never move a
   Project #2 card to `Done` or close the linked GitHub Issue while any acceptance criterion is unticked; reopen it,
   return the card to `Ready` and queue follow-up slices. (Terminology: always say **acceptance criteria**, never
-  "boxes".) Acceptance criteria are ticked while the card is `In review`, before merge (maintainer, 2026-12-17; builds
-  on hac#1406): until hac#1502 lands, when a flow reports its PR ready the coordinator verifies each acceptance
-  criterion against the PR diff and ticks it with a comment citing PR + head SHA before moving the card to `In review`;
-  card to `In review`, even when only some acceptance criteria are met so the maintainer sees everything that needs
-  merging: the issue body starts with a `## Pull request` section (full PR URL + head SHA, kept current; closing
-  keywords alone are not enough); if every acceptance criterion is met the PR body says `Closes #N`; if not, the section
-  says `Partial: N of M acceptance criteria met` (legacy `boxes met` still accepted) with, per unmet criterion, why this
-  PR cannot meet it and where it will be delivered, the PR body says `Refs #N` and repeats the reason, and the same text
-  is posted as an issue comment (maintainer, 2026-12-17). That single-card form is the legacy shape; deliberate slices
-  are child cards (see "Parent and child cards for slices"). Drift check:
-  `.agents/scripts/check_ready_prs_in_review.py`. See [pr-merging.md](.agents/pr-merging.md). Acceptance criteria also
-  live in issue comments (audit or verification comments with `- [ ]` / `N. [ ]` items, maintainer-added criteria,
-  re-scope comments; maintainer, 2026-12-17): every one counts. Before a card moves to `In review` / `Done`, every
-  acceptance criterion in the body AND in any comment is ticked and verified, or marked superseded by editing the
-  comment to `- [x] ~~<text>~~ superseded by <decision/PR>`; a criterion added in a comment is copied into the body's
+  "boxes".) Acceptance criteria are ticked before merge (builds on hac#1406): until hac#1502 lands, when a flow reports
+  its PR ready the coordinator verifies and ticks them as above before moving the card to `In review`. The issue body
+  then starts with a `## Pull request` section (full PR URL + head SHA, kept current; closing keywords alone are not
+  enough); if every acceptance criterion is met the PR body says `Closes #N`; if not, the section says
+  `Partial: N of M acceptance criteria met` (legacy `boxes met` still accepted) with each unmet criterion's reason and
+  delivery point, the PR body says `Refs #N` and repeats the reason, and the same text is posted as an issue comment. A
+  deliberate slice is not a partial on one card: it runs on a child card (see "Parent and child cards for slices").
+  Drift check: `.agents/scripts/check_ready_prs_in_review.py`. Acceptance criteria also live in issue comments (audit or
+  verification comments with `- [ ]` / `N. [ ]` items, maintainer-added criteria, re-scope comments; maintainer,
+  2026-12-17): every one counts. Before a card moves to `In review` / `Done`, every acceptance criterion in the body AND
+  in any comment is ticked and verified, or marked superseded by editing the comment to
+  `- [x] ~~<text>~~ superseded by <decision/PR>`; a criterion added in a comment is copied into the body's
   `## Acceptance`, which stays the canonical list. A closed issue (not not-planned) never has an unticked acceptance
   criterion in its body or any comment (`check_board_invariants.py` `closed-issue-comment-acceptance`;
   `check_ready_prs_in_review.py` counts comment acceptance criteria like body acceptance criteria).

@@ -2,7 +2,7 @@
 name: post-pr-merge
 description: >-
   Automates the complete post-merge lifecycle after a Pull Request merges to main (fast-forwarding main worktree,
-  running install-holon/install-coherence, verifying every GitHub Issue acceptance checkbox against the merged diff,
+  running install-holon/install-coherence, verifying every GitHub Issue acceptance criterion against the merged diff,
   closing the linked GitHub Issue and moving its Project #2 card to Done, pruning worktree/branches, and picking up the
   next Ready card). Activate this skill whenever the user announces a PR has been merged, or requests post-PR merge
   automation.
@@ -40,17 +40,17 @@ This skill orchestrates the end-to-end post-merge lifecycle across the Holon eco
      that repository.
    - **Step 2: Ecosystem Image & CLI Rebuild (`install-holon` / `install-coherence`)**: Rebuild Docker images via Buildx
      Bake and reinstall CLI tools to `~/.local/bin/` so subsequent flows run against latest code.
-   - **Step 3: Verify GitHub Issue Acceptance Checkboxes & Close Issue**: Inspect the linked GitHub Issue's acceptance
+   - **Step 3: Verify GitHub Issue Acceptance Criteria & Close Issue**: Inspect the linked GitHub Issue's acceptance
      checklist (`gh issue view <N> --repo <owner>/<repo> --json body,state`) against the merged PR diff
      (`gh pr diff <N> --repo <owner>/<repo>`). Tick off every criterion verified by the merged diff; if ALL acceptance
      items are satisfied, close the GitHub Issue with a resolution comment naming the PR, merge SHA, and verified
-     criteria. If ANY acceptance checkbox remains unchecked, keep the issue open (or reopen it if auto-closed by
-     `Closes #N`) and queue follow-up slices. Boxes in issue comments count too (see Step 3).
+     criteria. If ANY acceptance criterion remains unticked, keep the issue open (or reopen it if auto-closed by
+     `Closes #N`) and queue follow-up slices. Acceptance criteria in issue comments count too (see Step 3).
    - **Step 4: Clean Up PR Worktree, Flow Branches & Stale Plans (`clean-workspace`)**: Remove the merged PR's worktree,
      its earlier attempts and its flow branches (local and remote), delete every stale plan left by other flows, and
      prune stale tracking refs.
    - **Step 5: Update GitHub Project #2**: Move the delivered card (`PVT_kwDOD5xIM84Bvutc`) to `Done` and clear `Host` /
-     `Lease Until` ONLY once every acceptance checkbox on the linked GitHub Issue is verified and closed (if any item
+     `Lease Until` ONLY once every acceptance criterion on the linked GitHub Issue is verified and closed (if any item
      remains, return the card to `Ready` with `Host`/`Lease Until` cleared and queue follow-up PRs), then pick up the
      next card from the top of the `Ready` column.
    - **Step 6: Commit Harness State, Recommend & Backfill Next Task**: Commit any updated harness files to the current
@@ -172,8 +172,15 @@ It reads the harness `pyproject.toml` and each target's freshly fetched `origin/
 
 Each pass run `uv run python .agents/scripts/check_ready_prs_in_review.py --json` (read-only, report-only): it exits 1
 for each ready-to-merge PR whose issue is not `In review`, lacks a `## Pull request` section naming the PR URL, or (with
-`Refs` or an unticked box) lacks a `Partial:` line with a reason per unmet box (a parent linked by `Refs` is skipped);
-report the findings to the coordinator.
+`Refs` or an unticked acceptance criterion) lacks a `Partial:` line with a reason per unmet one (a parent linked by
+`Refs` is skipped); report the findings to the coordinator.
+
+The rule it checks (maintainer, 2026-12-17; confirmed 2026-12-23 on hac#1406, superseding its 2026-12-15 wording): A
+card moves to `In review` when its flow reports the PR ready, even when only some acceptance criteria are met, provided
+every acceptance criterion has been verified against the PR diff (each met one ticked with a comment citing PR + head
+SHA), every unmet one is named with why this PR cannot meet it and where it will be delivered, and deliberate slices
+live on child cards (the parent keeps the full `## Acceptance`). `Done` still requires every acceptance criterion ticked
+and verified, the change merged to `main` and CI green.
 
 ### Step 1e: Promote Pending Ledger Fragments (holon-agentic-coder-ref-metadata#359)
 
@@ -236,7 +243,7 @@ holon-coherence -h
 
 ---
 
-### Step 3: Verify Acceptance Checkboxes & Close Linked GitHub Issue
+### Step 3: Verify Acceptance Criteria & Close Linked GitHub Issue
 
 Locate the GitHub Issue linked to the merged PR (from PR body `Closes #N`, intent `issue_number`, or Project #2
 `Flow Branch`), and inspect its body and merged diff before closing:
@@ -247,32 +254,33 @@ gh pr diff <pr_number> --repo <owner>/<repo> --name-only
 gh pr diff <pr_number> --repo <owner>/<repo>
 ```
 
-1. **Verify EVERY Acceptance Checkbox Against the Merged Diff**:
+1. **Verify EVERY Acceptance Criterion Against the Merged Diff**:
    - Read the issue comments as well (`gh issue view <N> --repo <owner>/<repo> --json comments`): every `- [ ]` /
-     `N. [ ]` box in a comment is an acceptance criterion. Tick it by editing the comment
+     `N. [ ]` item in a comment is an acceptance criterion. Tick it by editing the comment
      (`gh api -X PATCH repos/<owner>/<repo>/issues/comments/<id>`, appending the evidence) or mark it
      `- [x] ~~<text>~~ superseded by <decision/PR>`; copy a comment-added criterion into the body's `## Acceptance`. A
-     closed issue never keeps an unticked comment box (`check_board_invariants.py` `closed-issue-comment-acceptance`).
+     closed issue never keeps an unticked comment acceptance criterion (`check_board_invariants.py`
+     `closed-issue-comment-acceptance`).
    - Check every `- [ ]` item under `## Acceptance` (or `### Acceptance Criteria`) in the GitHub Issue body directly
      against the merged PR diff and `pr_readiness.py --record` output.
    - Update the issue body (`gh issue edit <issue_number> --repo <owner>/<repo> --body ...`) to check `- [x]` ONLY for
      items strictly delivered by the merged diff (citing the PR `#N` and commit SHA), leaving any unverified or
      out-of-slice item as `- [ ]`.
    - **Child card (a sub-issue; PR says `Closes #<child>` and `Refs #<parent>`)**: verify and close the child as below
-     (it goes to `Done`), then on the parent: tick each box annotated `(slice: <repo>#<child>)` that the merged diff
-     delivers, with a resolution comment citing child, PR and merge commit; leave the parent OPEN without
-     `unmet-acceptance`; close it (resolution comment) only when every box is ticked and every child is closed; never
-     reopen a parent because a slice merged.
+     (it goes to `Done`), then on the parent: tick each acceptance criterion annotated `(slice: <repo>#<child>)` that
+     the merged diff delivers, with a resolution comment citing child, PR and merge commit; leave the parent OPEN
+     without `unmet-acceptance`; close it (resolution comment) only when every acceptance criterion is ticked and every
+     child is closed; never reopen a parent because a slice merged.
 2. **Close Only When 100% Delivered — Otherwise Reopen / Keep Open**:
-   - **All acceptance checkboxes `- [x]`**: post a resolution comment summarizing key deliverables, verification/tests,
+   - **All acceptance criteria `- [x]`**: post a resolution comment summarizing key deliverables, verification/tests,
      Stage 5 calibration status, and merge SHA (`<short_commit_sha>`), then close the issue
      (`gh issue close <issue_number> --repo <owner>/<repo> --comment ...`).
-   - **Any acceptance checkbox still `- [ ]`**: DO NOT leave the issue closed. If GitHub auto-closed it via `Closes #N`,
-     immediately reopen it (`gh issue reopen <issue_number> --repo <owner>/<repo>`), post a progress comment listing
-     delivered vs remaining acceptance items, and ensure follow-up PR slices are queued in `Ready`. For a merged legacy
-     single-card partial PR (`Refs #N`, `Partial: N of M boxes met` in the issue's `## Pull request` section) always
-     keep the issue OPEN (reopen if auto-closed) and label it `unmet-acceptance`
-     (`gh issue edit <N> --add-label unmet-acceptance`).
+   - **Any acceptance criterion still `- [ ]`**: DO NOT leave the issue closed. If GitHub auto-closed it via
+     `Closes #N`, immediately reopen it (`gh issue reopen <issue_number> --repo <owner>/<repo>`), post a progress
+     comment listing delivered vs remaining acceptance items, and ensure follow-up PR slices are queued in `Ready`. For
+     a merged legacy single-card partial PR (`Refs #N`, `Partial: N of M acceptance criteria met` (legacy `boxes met`)
+     in the issue's `## Pull request` section) always keep the issue OPEN (reopen if auto-closed) and label it
+     `unmet-acceptance` (`gh issue edit <N> --add-label unmet-acceptance`).
 3. **Closure check and quoted figures**:
    - Run
      `uv run python .agents/skills/holon_flow/scripts/intent_coverage.py --issue <repo>#<N> --check-closure --pr <N> --slug <slug>`
@@ -423,17 +431,17 @@ was backed up and what was kept in the post-merge report.
 
 ### Step 5: Update GitHub Project #2
 
-After Step 3 verifies every acceptance checkbox on the linked GitHub Issue:
+After Step 3 verifies every acceptance criterion on the linked GitHub Issue:
 
-1. **If ALL acceptance checkboxes are `- [x]` and the issue is `CLOSED`**:
+1. **If ALL acceptance criteria are `- [x]` and the issue is `CLOSED`**:
    - Update the card on GitHub Project #2 (`Holon Ecosystem`, `PVT_kwDOD5xIM84Bvutc`) via `gh project item-edit` /
      `gh api graphql`: set `Status = Done` and clear `Host` and `Lease Until` (`""`).
-2. **If ANY acceptance checkbox remains `- [ ]` (issue open / reopened)**:
+2. **If ANY acceptance criterion remains `- [ ]` (issue open / reopened)**:
    - DO NOT move the card to `Done`. Set Project #2 `Status = In progress` when the next slice is drafted or launching,
      else `Ready` (clearing `Host` and `Lease Until`), and put the card at the TOP of that column (maintainer,
      2026-12-17) so the next free slot takes it ahead of everything else; queue follow-up PR slices for the remaining
-     unchecked criteria. For a parent card: `In progress` while a child is open, else the TOP of `Ready` while boxes
-     remain undelivered, `Done` only when every box is ticked and the parent is closed. Drift check:
+     unchecked criteria. For a parent card: `In progress` while a child is open, else the TOP of `Ready` while
+     acceptance criteria remain undelivered, `Done` only when every one is ticked and the parent is closed. Drift check:
      `check_board_invariants.py` (`partial-merge-unmet-acceptance`).
 3. **Pick Up Next Work from `Ready`**:
    - Inspect the top of the `Ready` column on Project #2 (`Priority=P0` first, highest `Predicted EV`, disjoint `Scope`)

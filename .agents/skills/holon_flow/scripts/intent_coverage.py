@@ -174,7 +174,7 @@ def coverage_refusal(
     ticked = set(ticked_acceptance_items(markdown, comments))
     acceptance_list = [item for item in all_items if item not in ticked]
     if not acceptance_list:
-        return f"Issue {issue}: every acceptance box is already ticked, so nothing remains for an intent to deliver."
+        return f"Issue {issue}: all acceptance criteria are already ticked, so nothing is left for an intent."
     slug = str(intent.get("slug") or "")
     coverage_name = f"todo/{coverage_path(issue, root, slug).name}"
     raw_exclusions = exclusions(issue, root, slug)

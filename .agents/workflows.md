@@ -26,15 +26,18 @@ column is the single source of truth for workflow status: `Ready`, `In progress`
   acceptance checklist and carry a flow's checkpoint between hosts.
 - **Notes**: launch, progress and parked notes are issue comments (`gh issue comment <N> --repo ... --body "<text>"`);
   GitHub stamps them, so no timestamp is typed.
-- **Status**: move the card between Project #2 columns with `gh project item-edit`; `In progress` when work starts,
-  `In review` once the PR is ready, with every box the PR delivers verified and ticked against its diff, a
-  `## Pull request` section (URL + head SHA) at the top of the issue body, and either `Closes #N` (all boxes met) or
-  `Refs #N` plus `Partial: N of M boxes met` with a reason and delivery point per unmet box (legacy; a deliberate slice
-  is a child card whose PR says `Closes #<child>` and `Refs #<parent>`, see
-  [pr-merging.md](pr-merging.md#parent-and-child-cards-for-slices-maintainer-2026-12-18)); `Done` only when every
-  acceptance box (body and comments alike; a comment-only criterion is copied into the body's `## Acceptance`, or marked
-  `- [x] ~~<text>~~ superseded by <decision/PR>`) is ticked, the change is merged and CI is green on the merged head.
-  The issue state (`OPEN`/`CLOSED`) must agree with the column.
+- **Status**: move the card between Project #2 columns with `gh project item-edit`; `In progress` when work starts. A
+  card moves to `In review` when its flow reports the PR ready, even when only some acceptance criteria are met,
+  provided every acceptance criterion has been verified against the PR diff (each met one ticked with a comment citing
+  PR + head SHA), every unmet one is named with why this PR cannot meet it and where it will be delivered, and
+  deliberate slices live on child cards (the parent keeps the full `## Acceptance`). `Done` still requires every
+  acceptance criterion ticked and verified, the change merged to `main` and CI green. The issue body then starts with a
+  `## Pull request` section (URL + head SHA), with either `Closes #N` (all acceptance criteria met) or `Refs #N` plus
+  `Partial: N of M acceptance criteria met` naming each unmet one; a deliberate slice is a child card whose PR says
+  `Closes #<child>` and `Refs #<parent>` (see
+  [pr-merging.md](pr-merging.md#parent-and-child-cards-for-slices-maintainer-2026-12-18)). Before `Done`, a comment-only
+  criterion is copied into the body's `## Acceptance`, or marked `- [x] ~~<text>~~ superseded by <decision/PR>`. The
+  issue state (`OPEN`/`CLOSED`) must agree with the column.
 - **Timestamps**: when a harness file needs one, run `uv run python .agents/scripts/stamp.py now`; ledger rows are added
   with `uv run python .agents/scripts/stamp.py ledger-append <category> ...`. Never type a time.
 - **Committing harness files**: commit only through
@@ -47,7 +50,7 @@ column is the single source of truth for workflow status: `Ready`, `In progress`
 
 - Look at the `Ready` column of Project #2. Select a card, honouring `unmet-acceptance` first; a parent card (full
   acceptance, sub-issues) is never launched itself: take its child, or have the drafter cut the next child from its
-  undelivered boxes.
+  undelivered acceptance criteria.
 - If no card matches the user's request, create a new issue (see above) and add it to the board.
 - Move the card to `In progress`.
 

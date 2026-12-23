@@ -123,8 +123,8 @@ stateDiagram-v2
   SessionShutdown --> InReview: "PR ready (0 slots, 0 LLM sessions held)"
   SessionShutdown --> Parked: "Halted / parked (0 open LLM sessions)"
   InReview --> PostPrClean: "Event Hub merge event (0 LLM tokens)"
-  PostPrClean --> Done: "main ff + CI green + boxes verified + pruned + safe rebuild"
-  PostPrClean --> Queued: "Unmet acceptance box (reopen + unmet-acceptance)"
+  PostPrClean --> Done: "main ff + CI green + acceptance criteria verified + pruned + safe rebuild"
+  PostPrClean --> Queued: "Unmet acceptance criterion (reopen + unmet-acceptance)"
   Done --> [*]
 ```
 
