@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import check_board_invariants as board
+import pytest
 
 
 def card(
@@ -58,6 +59,24 @@ def test_a_done_card_with_unticked_acceptance_is_flagged() -> None:
 def test_a_closed_done_card_with_unverified_acceptance_breaks_state_sync() -> None:
     found = board.violations([card(status="Done", state="CLOSED", unticked_acceptance=1)])
     assert {v.rule for v in found} == {"definition-of-done", "issue-state-board-sync"}
+
+
+@pytest.mark.parametrize("state_reason", ["NOT_PLANNED", "DUPLICATE"])
+def test_an_undelivered_close_in_done_may_keep_unticked_acceptance(state_reason: str) -> None:
+    retired = card(
+        status="Done", state="CLOSED", state_reason=state_reason, unticked_acceptance=2, unticked_comment_boxes=1
+    )
+    assert board.violations([retired]) == []
+
+
+def test_a_completed_close_in_done_with_unticked_acceptance_is_still_flagged() -> None:
+    found = board.violations([card(status="Done", state="CLOSED", state_reason="COMPLETED", unticked_acceptance=1)])
+    assert [v.rule for v in found] == ["definition-of-done", "issue-state-board-sync"]
+
+
+def test_an_open_issue_in_done_with_a_stale_not_planned_reason_is_not_exempt() -> None:
+    found = board.violations([card(status="Done", state_reason="NOT_PLANNED", unticked_acceptance=1)])
+    assert [v.rule for v in found] == ["definition-of-done", "issue-state-board-sync"]
 
 
 def test_an_open_issue_in_done_breaks_state_sync() -> None:

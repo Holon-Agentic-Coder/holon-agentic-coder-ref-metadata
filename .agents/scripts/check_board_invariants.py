@@ -12,6 +12,7 @@ import project_cards
 
 PAGE_SIZE = 100
 UNMET_LABEL = "unmet-acceptance"
+UNDELIVERED_CLOSE_REASONS = frozenset({"NOT_PLANNED", "DUPLICATE"})
 PULL_REQUEST_SECTION_RE = re.compile(r"^## Pull request\b(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL | re.IGNORECASE)
 PR_URL_RE = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+")
 STATUS_LABELS = frozenset(
@@ -50,6 +51,10 @@ class BoardCard:
     open_child_refs: tuple[str, ...] = ()
     has_blocked_section: bool = True
     priority: str = ""
+
+    @property
+    def closed_without_delivery(self) -> bool:
+        return self.state == "CLOSED" and self.state_reason in UNDELIVERED_CLOSE_REASONS
 
 
 @dataclass(frozen=True)
@@ -146,7 +151,7 @@ def blocked_without_blocked_section(card: BoardCard) -> Violation | None:
 
 
 def done_with_unticked_acceptance(card: BoardCard) -> Violation | None:
-    if card.status == project_cards.DONE_STATUS and card.unticked_acceptance:
+    if card.status == project_cards.DONE_STATUS and card.unticked_acceptance and not card.closed_without_delivery:
         return Violation(
             "definition-of-done", card.ref, f"in Done with {card.unticked_acceptance} unticked acceptance criteria"
         )
@@ -158,7 +163,7 @@ def closed_or_open_state_out_of_sync(card: BoardCard) -> Violation | None:
         return None
     if card.state == "OPEN":
         return Violation("issue-state-board-sync", card.ref, "issue is OPEN but its card sits in Done")
-    if card.state == "CLOSED" and card.unticked_acceptance:
+    if card.state == "CLOSED" and card.unticked_acceptance and not card.closed_without_delivery:
         return Violation(
             "issue-state-board-sync", card.ref, "issue is CLOSED with unverified acceptance but sits in Done"
         )
@@ -166,7 +171,7 @@ def closed_or_open_state_out_of_sync(card: BoardCard) -> Violation | None:
 
 
 def closed_issue_with_unticked_comment_box(card: BoardCard) -> Violation | None:
-    if card.state == "CLOSED" and card.state_reason != "NOT_PLANNED" and card.unticked_comment_boxes:
+    if card.state == "CLOSED" and not card.closed_without_delivery and card.unticked_comment_boxes:
         return Violation(
             "closed-issue-comment-acceptance",
             card.ref,
