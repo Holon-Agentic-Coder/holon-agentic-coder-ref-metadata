@@ -38,7 +38,7 @@ def test_an_unlogged_broad_handler_is_reported_with_its_line() -> None:
     assert _unlogged_broad_handlers(source) == [3]
 
 
-@pytest.mark.parametrize("zone", ["Not/AZone", "/etc/localtime", "x" * 5000])
+@pytest.mark.parametrize("zone", ["Not/AZone", "/etc/localtime", "x" * 5000, "a." * 400 + "/b"])
 def test_an_unusable_zone_name_falls_back_to_local_time(zone: str) -> None:
     reset = flow_quota_parse.parse_quota_reset(f"resets 3pm ({zone})", now=NOW)
     assert reset == flow_quota_parse.parse_quota_reset("resets 3pm", now=NOW)
