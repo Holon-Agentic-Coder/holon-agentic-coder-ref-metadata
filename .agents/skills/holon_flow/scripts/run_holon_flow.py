@@ -83,6 +83,7 @@ from flow_resume_hint import stop_hint_lines
 from flow_runs import record_flow_run
 from flow_state import find_live_branch_pr, write_running_state
 from flow_target import target_description, target_mismatch_refusal
+from flow_targeted_tests import targeted_test_flags
 from flow_transient_recovery import DEFAULT_TRANSIENT_RETRY_CAP, attempt_transient_recovery
 from flow_worktree import clean_slug as sanitize_slug
 from flow_worktree import refresh_stale_flow_worktree
@@ -964,6 +965,8 @@ def run_flow(
     amend_intent: bool = False,
     max_concurrent_flows: int | None = None,
     max_review_iterations: int | None = None,
+    targeted_execute_tests: bool = False,
+    targeted_review_tests: bool = False,
 ) -> int:
     outcome = outcome if outcome is not None else {}
     issue_only = intent_path is None
@@ -1282,6 +1285,10 @@ def run_flow(
                 cmd.extend(["--checkpoint", str(current_checkpoint)])
             if amend_intent and current_checkpoint:
                 cmd.append("--amend-intent")
+            resume_checkpoint = current_checkpoint or (
+                target_worktree / f".holon/flow/checkpoint-{slug}.json" if current_from_stage else None
+            )
+            cmd.extend(targeted_test_flags(targeted_execute_tests, targeted_review_tests, resume_checkpoint, log_info))
             if (flow_cap := effective_max_concurrent_flows(max_concurrent_flows)) is not None:
                 cmd.extend(["--max-concurrent-flows", str(flow_cap)])
             if max_review_iterations is not None:
@@ -2017,6 +2024,16 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Forwarded to holon flow only when set; raises the review cap on a resume.",
     )
+    parser.add_argument(
+        "--targeted-execute-tests",
+        action="store_true",
+        help="Forwarded to holon flow; a resume keeps the mode the flow checkpoint records.",
+    )
+    parser.add_argument(
+        "--targeted-review-tests",
+        action="store_true",
+        help="Forwarded to holon flow; a resume keeps the mode the flow checkpoint records.",
+    )
     return parser
 
 
@@ -2153,6 +2170,8 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         amend_intent=bool(getattr(args, "amend_intent", False)),
         max_concurrent_flows=getattr(args, "max_concurrent_flows", None),
         max_review_iterations=getattr(args, "max_review_iterations", None),
+        targeted_execute_tests=bool(getattr(args, "targeted_execute_tests", False)),
+        targeted_review_tests=bool(getattr(args, "targeted_review_tests", False)),
     )
     outcome["step_log"].close_open("stopped")
     outcome.setdefault("intent", None if args.intent is None else str(args.intent))
