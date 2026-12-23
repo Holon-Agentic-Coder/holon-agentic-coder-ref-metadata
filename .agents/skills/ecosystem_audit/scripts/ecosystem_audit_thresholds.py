@@ -68,6 +68,32 @@ def _opt_penalty(value: float | None, scale: float, cap: float, missing: float) 
     return missing if value is None else min(cap, max(0.0, value) * scale)
 
 
+ASPECT_8_FORMULA_CHANGED_ON = "2026-12-23"
+ASPECT_8_LEGACY_FIELD = "aspect_8_legacy_broad_except_score"
+
+
+def _clamp_score(score: float) -> float:
+    return round(max(0.0, min(10.0, score)), 1)
+
+
+def _swallowed_error_base(src: Mapping[str, Any]) -> float:
+    return 10.0 - 0.5 * _num(src, "bare_except") - 0.5 * _num(src, "silent_except_pass")
+
+
+def _legacy_error_handling_raw(src: Mapping[str, Any]) -> float:
+    return _swallowed_error_base(src) - 0.01 * min(_num(src, "broad_except"), 50)
+
+
+def legacy_error_handling_score(src: Mapping[str, Any]) -> float:
+    return _clamp_score(_legacy_error_handling_raw(src))
+
+
+def _error_handling_raw(src: Mapping[str, Any]) -> float:
+    if "unlogged_broad_except" not in src:  # why: an unmeasured signal must not score as zero unlogged handlers
+        return _legacy_error_handling_raw(src)
+    return _swallowed_error_base(src) - 0.5 * _num(src, "unlogged_broad_except")
+
+
 def _codebase_scores(cb: Mapping[str, Any], al: Mapping[str, Any]) -> list[float]:
     src = cb.get("src") or {}
     tests = cb.get("tests") or {}
@@ -92,10 +118,7 @@ def _codebase_scores(cb: Mapping[str, Any], al: Mapping[str, Any]) -> list[float
         10.0 - 0.05 * _num(src, "docstrings_total") - 0.1 * _num(src, "other_prose_comments"),
         9.0 - 0.2 * _num(arch, "import_cycle_count") - 0.02 * min(_num(src, "shallow_wrappers"), 50),
         10.0 - 0.2 * _num(tests, "unittest_imports") - _opt_penalty(flake_val, 20.0, 3.0, 0.4) - lat_pen,
-        10.0
-        - 0.5 * _num(src, "bare_except")
-        - 0.5 * _num(src, "silent_except_pass")
-        - 0.01 * min(_num(src, "broad_except"), 50),
+        _error_handling_raw(src),
         10.0
         - 0.5 * _num(tool, "unpinned_github_actions_count")
         - 0.5 * _num(tool, "unpinned_docker_from_count")
@@ -134,7 +157,7 @@ def _loop_scores(al: Mapping[str, Any]) -> list[float]:
 def score_repo_aspects(repo: Mapping[str, Any]) -> list[float]:
     cb = repo.get("codebase") or {}
     al = repo.get("agent_loop") or {}
-    return [round(max(0.0, min(10.0, s)), 1) for s in [*_codebase_scores(cb, al), *_loop_scores(al)]]
+    return [_clamp_score(s) for s in [*_codebase_scores(cb, al), *_loop_scores(al)]]
 
 
 def _tf(

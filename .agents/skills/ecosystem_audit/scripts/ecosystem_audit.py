@@ -10,6 +10,7 @@ from typing import Any
 from ecosystem_audit_aspects import TARGET_SCORE, build_aspect_summary
 from ecosystem_audit_report import compare_snapshots, render_markdown, timestamped_report_filename
 from ecosystem_audit_scorecard import latest_previous_report, parse_previous_scores
+from ecosystem_audit_thresholds import ASPECT_8_LEGACY_FIELD, legacy_error_handling_score
 from flow_log_signals import window_start
 from held_out_benchmark import (
     OPEN_TASK_FLOORS_RELATIVE_PATH,
@@ -58,6 +59,7 @@ def audit_target(
         "commit_sha": target.commit_sha,
         "codebase": codebase,
         "agent_loop": agent_loop,
+        ASPECT_8_LEGACY_FIELD: legacy_error_handling_score(codebase["src"]),
     }
     repo_result["aspects"] = build_aspect_summary(repo_result)
     return repo_result
