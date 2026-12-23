@@ -201,6 +201,31 @@ exit finds the real slug from the flow checkpoint whose `work_item` is the issue
 rather than skip PR and calibration verification. A hand-written intent file is for partial slices and amendments; a
 resume (`--checkpoint`, `--from-stage`, `--amend-intent`) always takes the intent path.
 
+### Targeted test flags
+
+| Flag                       | Stage   | Effect in the engine (`holon flow`)                                        |
+| -------------------------- | ------- | -------------------------------------------------------------------------- |
+| `--targeted-execute-tests` | execute | Runs only the tests the plan names plus those importing changed modules    |
+| `--targeted-review-tests`  | review  | Runs only the tests the findings name plus those importing changed modules |
+
+Both are off by default and merge-request CI stays the full-suite gate. The wrapper forwards them unchanged.
+
+```bash
+uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> \
+  --issue <repo>#<N> \
+  --target-worktree <target_worktree> \
+  --agent <agent> \
+  --model <model> \
+  --targeted-execute-tests \
+  --targeted-review-tests
+```
+
+On a resume (`--checkpoint`, `--from-stage` or an automatic one) they need not be passed again: the wrapper reads
+`targeted_execute_tests` and `targeted_review_tests` from the flow checkpoint and forwards each one recorded there.
+Passing a flag on a resume turns that mode on; the wrapper has no switch that turns a recorded mode off. Pass the flags
+again when the flow died before writing a checkpoint. A direct `holon flow` resume must repeat them, because the engine
+does not inherit them and then records them as off.
+
 ### GitHub Issue & Project #2 Lifecycle (`Ready -> In progress -> In review`)
 
 1. **Pick up work from the top of `Ready`**: Select the highest-priority disjoint card from Project #2

@@ -35,6 +35,10 @@ sole, complete flow entry point).
 | Overlap and preflight before Stage 1              | `--no-wait-on-overlap`, `--overlap-poll-seconds`, `--repairs-base`   | `holon-agentic-coder#1454` |
 | Detached runs with list, attach and stop          | `--detach`, `--foreground`, `--list`, `--attach`, `--stop`, `--wait` | `holon-agentic-coder#1456` |
 
+Engine pass-through flags the wrapper also accepts (not wrapper-only capabilities; maintainer, 2026-12-24;
+`holon-agentic-coder#1967`): `--targeted-execute-tests` and `--targeted-review-tests`, both off by default, forwarded
+unchanged on launch and resume. Resume behaviour: [SKILL.md](skills/holon_flow/SKILL.md#targeted-test-flags).
+
 ---
 
 ## 🔒 Sole Change Path: The Holon Flow

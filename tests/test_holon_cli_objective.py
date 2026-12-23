@@ -41,6 +41,8 @@ FROZEN_WRAPPER_FLAGS = frozenset(
         "--skip-review",
         "--stop",
         "--supersedes",
+        "--targeted-execute-tests",
+        "--targeted-review-tests",
         "--target-worktree",
         "--transient-retry-cap",
         "--wait",
