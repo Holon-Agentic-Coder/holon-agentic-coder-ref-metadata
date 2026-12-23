@@ -5,6 +5,27 @@ first.
 
 ## Entries
 
+### 2026-12-23T21:01:50Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
+
+- **Trigger:** fifth merge since the 2026-12-23T11:38:19Z audit (`0-LLM` deterministic renderer).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-23T20-58-35Z.md](../docs/ecosystem-audit-report-2026-12-23T20-58-35Z.md) (HAC
+  9.32 (-0.05); COH 9.33 (-0.05); Harness 8.24 (-0.05)).
+- **Threshold findings:** 0 filed, 2 deduplicated against open issues (meta#111; the idle-slot match to meta#413 is
+  wrong, meta#554, so it is recorded on meta#553 and meta#369).
+- **Merges since the 2026-12-23T11:35:35Z snapshot:** holon-agentic-coder 9 (#1948, #1954, #1955, #1959, #1960, #1962,
+  #1966, #1968, #1970), holon-coherence 0, harness 4 (#573 to #576). Last merged: holon-agentic-coder#1970,
+  holon-coherence#343, harness#576.
+- **Measured commits:** hac c4189a124, coherence bcaadd141, harness 4373b3825 (all equal `origin/main`).
+- **Movers:** only Aspect 12: HAC 5.6 (-0.6), Coherence 5.8 (-0.6), harness 6.5 (-0.6), from idle share 81.0% at cap 8
+  over a 9.38 h window (59.8% / 60.2% / 60.2% before), 227 minutes with no live flow.
+- **Not measured:** harness budgets, knowledge, gh timeline, EV and slice economics, held-out, tokens, tool failures and
+  wrapper ratchet; coherence wrapper ratchet, orchestrator tokens, stage-4 CI wait and window review iterations; context
+  compaction loss; diff package dispersion; intent concerns; merge-queue and ready-to-queue wait in the window. HAC
+  orchestrator tokens read 0 from 0 conversations (meta#370).
+- **Coordinator failures since the last audit:** CF-0286 (HAC home holon-agentic-coder#1929) and CF-0287 (meta#577).
+- **Issues filed:** none. **Commented on:** meta#111, meta#369, meta#370, meta#553, meta#554.
+
 ### 2026-12-23T11:38:19Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
 
 - **Trigger:** fifth merge since the 2026-12-23T09:56:26Z audit (`0-LLM` deterministic renderer).
