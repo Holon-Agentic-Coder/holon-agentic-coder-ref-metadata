@@ -99,6 +99,15 @@ def test_the_full_suite_verdict_blocks_only_when_opted_in(root: Path) -> None:
     assert opted_in.refusal is not None and FULL_SUITE_MESSAGE in opted_in.refusal
 
 
+def test_a_red_base_verdict_from_launch_check_never_blocks_a_launch(root: Path) -> None:
+    gate_error = "  error: gate base_ci blocked: base main abc1234 is failed: unit"
+    only_base = FakeHolon(completed(1, f"launch-check intent.json: blocked\n{gate_error}\n"))
+    assert check(root, only_base) == flow_holon_check.HolonCheck(True)
+    with_coverage = FakeHolon(completed(1, f"{gate_error}\n{HOLON_MESSAGE}\n"))
+    result = check(root, with_coverage)
+    assert result.refusal == HOLON_MESSAGE
+
+
 @pytest.mark.parametrize(
     ("which", "fake", "reason"),
     [

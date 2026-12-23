@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import IO, Any
 
-from flow_base_ci import base_ci_refusal, flow_base_branch, starting_base_sha_for_worktree
+from flow_base_ci import base_ci_refusal, declares_repairs_base, flow_base_branch, starting_base_sha_for_worktree
 from flow_batch_readiness import record_batch_readiness
 from flow_control import (
     active_runner_refusal,
@@ -1168,7 +1168,14 @@ def run_flow(
             log_error(overlap)
             return 2
 
-    if not dry_run:
+    launcher_checks_base_ci = (
+        repairs_base is not None
+        or declares_repairs_base(intent_data, checkpoint)
+        or _is_post_execution_resume(from_stage, None if from_stage else checkpoint)
+    )
+    if not (dry_run or launcher_checks_base_ci):
+        log_info("Base CI: launch preflight does not wait; the engine requires a green base before Stage 3.")
+    elif not dry_run:
         starting_base = starting_base_sha_for_worktree(target_worktree, base_branch, slug) if resuming else None
         with steps.step("preflight:base-ci"):
             red_base, base_ci_outage = retry_preflight_check(

@@ -270,7 +270,7 @@ def test_run_flow_refuses_a_stale_image_after_the_base_ci_wait(
 ) -> None:
     calls: Calls = []
     stub_launch(monkeypatch, tmp_path, calls, lambda agent, log: "Refusing launch: runner image stale")
-    code = run_holon_flow.run_flow(intent(tmp_path), tmp_path, "claude-agent", "claude-opus-5-5")
+    code = run_holon_flow.run_flow(intent(tmp_path), tmp_path, "claude-agent", "claude-opus-5-5", repairs_base="repo#1")
     assert code == 2
     assert calls == ["base-ci"]
     assert "Refusing launch: runner image stale" in capsys.readouterr().err
@@ -280,7 +280,7 @@ def test_run_flow_launches_unchanged_when_the_image_matches(tmp_path: Path, monk
     calls: Calls = []
     agents: list[str] = []
     stub_launch(monkeypatch, tmp_path, calls, lambda agent, log: agents.append(agent))
-    code = run_holon_flow.run_flow(intent(tmp_path), tmp_path, "claude-agent", "claude-opus-5-5")
+    code = run_holon_flow.run_flow(intent(tmp_path), tmp_path, "claude-agent", "claude-opus-5-5", repairs_base="repo#1")
     assert code == 0
     assert agents == ["claude-agent"]
     assert calls[0] == "base-ci" and calls[1][:2] == ["holon", "flow"]
@@ -291,7 +291,7 @@ def test_the_image_is_checked_after_base_ci_so_a_wait_cannot_leave_it_stale(
 ) -> None:
     calls: Calls = []
     stub_launch(monkeypatch, tmp_path, calls, lambda agent, log: calls.append("image"))
-    code = run_holon_flow.run_flow(intent(tmp_path), tmp_path, "claude-agent", "claude-opus-5-5")
+    code = run_holon_flow.run_flow(intent(tmp_path), tmp_path, "claude-agent", "claude-opus-5-5", repairs_base="repo#1")
     assert code == 0
     assert calls[:2] == ["base-ci", "image"]
 

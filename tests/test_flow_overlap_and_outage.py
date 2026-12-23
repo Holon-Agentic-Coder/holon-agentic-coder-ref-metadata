@@ -157,7 +157,7 @@ def test_0480_preflight_base_ci_persistent_outage_exits_with_outage_code(
         "base_ci_refusal",
         lambda *a, **k: "Refusing to start: could not read repo main CI (ENOTFOUND api.github.com).",
     )
-    code = rhf.run_flow(intent, worktree, "claude-agent", "claude-opus-5-5")
+    code = rhf.run_flow(intent, worktree, "claude-agent", "claude-opus-5-5", repairs_base="repo#1")
     err = capsys.readouterr().err
     assert code == flow_outage.OUTAGE_RETRY_EXIT_CODE
     assert "relaunch from checkpoint later" in err

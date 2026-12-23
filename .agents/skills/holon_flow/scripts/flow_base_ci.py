@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import re
 import subprocess
@@ -77,6 +78,18 @@ def starting_base_sha_for_worktree(worktree: Path, base: str, slug: str = "") ->
         if sha:
             return sha
     return None
+
+
+def declares_repairs_base(intent_data: Mapping[str, object], checkpoint: Path | None) -> bool:
+    if intent_data.get("repairs_base") is True:
+        return True
+    if checkpoint is None:
+        return False
+    try:
+        recorded = json.loads(checkpoint.read_text(encoding="utf-8"))["intent_data"]["repairs_base"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return recorded is True
 
 
 def open_critical_issue(issue: str) -> bool:

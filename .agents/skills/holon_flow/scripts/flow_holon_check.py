@@ -25,6 +25,7 @@ HOLON_COMMAND = "holon"
 BLOCKED_EXIT_CODE = 1
 FULL_SUITE_OPT_IN_ENV = "HOLON_LAUNCH_FULL_SUITE"
 FULL_SUITE_ERROR_MARKER = "full-suite"
+BASE_CI_GATE_ERROR = "error: gate base_ci blocked:"
 ERROR_LINE_PREFIX = "error:"
 CHECK_TIMEOUT_SECONDS = 120
 
@@ -53,7 +54,9 @@ def _blocking_lines(output: str, full_suite_required: bool) -> list[str]:
     lines = [line for line in output.splitlines() if line.strip()]
     errors = [line for line in lines if line.strip().startswith(ERROR_LINE_PREFIX)]
     # why: drafters never run the full suite, so holon's full-suite verdict only blocks when opted in
-    kept = [line for line in errors if full_suite_required or FULL_SUITE_ERROR_MARKER not in line]
+    # why: the engine requires a green base before Stage 3, so launch-check's base verdict never blocks a launch
+    launch_errors = [line for line in errors if not line.strip().startswith(BASE_CI_GATE_ERROR)]
+    kept = [line for line in launch_errors if full_suite_required or FULL_SUITE_ERROR_MARKER not in line]
     if not kept:
         return []
     return [line for line in lines if not line.strip().startswith(ERROR_LINE_PREFIX) or line in kept]
