@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
@@ -109,7 +110,7 @@ def registry_reachable(url: str = REGISTRY_PROBE_URL) -> bool:
     try:
         with urllib.request.urlopen(url, timeout=REGISTRY_PROBE_SECONDS) as response:
             return response.status == 200
-    except Exception:  # noqa: BLE001  # why: any failure to reach the registry means it is unreachable
+    except (OSError, ValueError, http.client.HTTPException):  # why: each means the registry is unreachable
         return False
 
 

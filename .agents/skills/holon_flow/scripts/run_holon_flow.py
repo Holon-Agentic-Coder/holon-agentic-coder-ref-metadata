@@ -1623,7 +1623,8 @@ def _notify_calibrated(slug: str, exit_code: int, target_worktree: Path) -> None
         if exit_code == 0 and _calibration_done(target_worktree, slug):
             try:
                 pr = find_flow_pr(target_worktree, slug)
-            except Exception:  # noqa: BLE001  # why: the PR number is a nicety; still notify without it
+            except Exception as error:  # noqa: BLE001  # why: the PR number is a nicety; still notify without it
+                print(f"ntfy: PR lookup for {slug} failed: {error}", file=sys.stderr)
                 pr = None
             ref = f"PR #{pr['number']}" if pr else "the PR"
             notify(
