@@ -29,9 +29,10 @@ Subagent delegation in this ecosystem is primarily targeted towards the **Antigr
   target read-only from `origin/main` (`git show origin/main:<path>`, `git grep <pat> origin/main`) and scope exact
   repo-root-relative paths that exist there; launch readiness runs --static-only; Stage 3 writes and tests the code and
   is the full-suite check (maintainer, 2026-12-17; meta#374). When it cuts a slice smaller than its issue's acceptance,
-  it also creates the child card (sub-issue of the parent, only the slice's boxes verbatim, parent's labels and
-  Priority, on Project #2), annotates the parent's boxes `(slice: <repo>#<child>)`, and writes the intent for the child
-  with `Closes #<child>` and `Refs #<parent>`; never a pre-split (maintainer, 2026-12-18; coordination.md 7b).
+  it also creates the child card (sub-issue of the parent, only the slice's acceptance criteria verbatim, parent's
+  labels and Priority, on Project #2), annotates the parent's acceptance criteria `(slice: <repo>#<child>)`, and writes
+  the intent for the child with `Closes #<child>` and `Refs #<parent>`; never a pre-split (maintainer, 2026-12-18;
+  coordination.md 7b).
 - **Subagent names**: see [Subagent names](#subagent-names).
 - **Brief builder**: start launch, resume, post-merge, review and audit briefs from
   `uv run python .agents/scripts/make_brief.py <kind>`; it embeds the preamble below verbatim with live PR state and a

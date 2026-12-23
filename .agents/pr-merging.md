@@ -157,19 +157,21 @@ maintainer to say PRs merged or for the coordinator. A merge-queue watcher alway
   disabled).
 - **Batch**: every PR merged since the last poll is one batch per repo; run the `post-pr-merge` skill once per batch at
   once (in its own lowest-tier subagent, or inline when the watcher is itself that subagent), passing the PR facts.
-- **Ticks before merge (maintainer, 2026-12-17; hac#1406, engine home hac#1502)**: when a flow reports its PR ready, the
-  coordinator verifies each acceptance criterion of the linked issue against the PR diff and ticks it with a comment
-  citing PR
-  - head SHA before moving the card to `In review`, because a merged PR's `Closes #N` sends the card straight to `Done`.
-    The card goes to `In review` even when only some acceptance criteria are met, so the maintainer has one view of what
-    needs merging: the issue body starts with a `## Pull request` section (full PR URL + head SHA, kept current). All
-    acceptance criteria met: PR body `Closes #N`. Otherwise the section says `Partial: N of M acceptance criteria met`
-    (legacy `boxes met` still accepted) with, per unmet criterion, why this PR cannot meet it and where it will be
-    delivered (follow-up slice/flow or post-merge step), the PR body says `Refs #N` (merging does not close it) and
-    repeats the reason, and the same text is posted as an issue comment. Post-merge then only confirms the ticks. This
-    single-card form is the legacy shape; a deliberate slice runs on a child card whose PR says `Closes #<child>` and
-    `Refs #<parent>` (see [Parent and child cards](#parent-and-child-cards-for-slices-maintainer-2026-12-18)), and the
-    parent's `## Pull request` section is not required.
+- **Ticks before merge** (maintainer, 2026-12-17; confirmed 2026-12-23 on hac#1406, superseding its 2026-12-15 wording);
+  engine home hac#1502: A card moves to `In review` when its flow reports the PR ready, even when only some acceptance
+  criteria are met, provided every acceptance criterion has been verified against the PR diff (each met one ticked with
+  a comment citing PR + head SHA), every unmet one is named with why this PR cannot meet it and where it will be
+  delivered, and deliberate slices live on child cards (the parent keeps the full `## Acceptance`). `Done` still
+  requires every acceptance criterion ticked and verified, the change merged to `main` and CI green. The coordinator
+  ticks before moving the card, because a merged PR's `Closes #N` sends it straight to `Done`. The issue body starts
+  with a `## Pull request` section (full PR URL + head SHA, kept current). All acceptance criteria met: PR body
+  `Closes #N`. Otherwise the section says `Partial: N of M acceptance criteria met` (legacy `boxes met` still accepted)
+  with, per unmet criterion, why this PR cannot meet it and where it will be delivered (follow-up slice/flow or
+  post-merge step), the PR body says `Refs #N` (merging does not close it) and repeats the reason, and the same text is
+  posted as an issue comment. Post-merge then only confirms the ticks. A deliberate slice is not a partial on one card:
+  it runs on a child card whose PR says `Closes #<child>` and `Refs #<parent>` (see
+  [Parent and child cards](#parent-and-child-cards-for-slices-maintainer-2026-12-18)), and the parent's
+  `## Pull request` section is not required.
 - **Ready-PR drift check**: every pass the watcher also runs
   `uv run python .agents/scripts/check_ready_prs_in_review.py --json` (read-only); it exits 1 for each open non-draft
   MERGEABLE/CLEAN PR whose linked issue (`Closes`/`Refs #N`) is not `In review`, lacks a `## Pull request` section

@@ -96,7 +96,7 @@
       "impact": "High",
       "sizing": "S",
       "domain": "Flow: In-review gate",
-      "notes": "Decision: gate In-review on 100% verified acceptance so reviewed and merged cards are complete."
+      "notes": "Decision (amended 2026-12-23): In review may be partly met, with every acceptance criterion verified, unmet ones named and slices on child cards; Done needs all of them."
     },
     "holon-agentic-coder#1493": {
       "priority": "P1",
@@ -964,7 +964,7 @@
       "impact": "High",
       "sizing": "M",
       "domain": "Flow: PR closing refs",
-      "notes": "Maintainer decision (2026-12-17): tick acceptance boxes while In review, before merge, and use Refs not Closes; builds on hac#1406 (In-review gate on verified acceptance), which nothing enforces yet. 6 boxes open."
+      "notes": "Maintainer decision (2026-12-17): tick acceptance criteria while In review, before merge, and use Refs not Closes; builds on hac#1406 (every acceptance criterion verified before In review), which nothing enforces yet. 6 acceptance criteria open."
     },
     "holon-agentic-coder#1236": {
       "priority": "P2",

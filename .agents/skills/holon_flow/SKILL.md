@@ -210,20 +210,23 @@ resume (`--checkpoint`, `--from-stage`, `--amend-intent`) always takes the inten
 2. **Claim and move to `In progress`**: Set Project #2 `Status = In progress`, `Host = <hostname>`, and `Lease Until`
    before launching the flow (`slot_keeper.py` does this on launch; by hand:
    `uv run python .agents/scripts/flow_card.py claim <repo>#<N>`); read the acceptance checklist (`## Acceptance` /
-   `- [ ]` checkboxes) directly from the GitHub issue body
-   (`gh issue view <N> --repo <owner/repo> --json title,body,state`).
+   `- [ ]` items) directly from the GitHub issue body (`gh issue view <N> --repo <owner/repo> --json title,body,state`).
 3. **Move to `In review` when PR opens**: Once Stage 3/4 opens the PR, transition Project #2 `Status = In review` (or
    `Blocked` with a comment on halt), (`slot_keeper.py` does this when the flow exits; by hand:
    `flow_card.py review|block <repo>#<N>`), leaving `Done` for `post-pr-merge` after the human maintainer merges the PR.
-   A ready PR's card is `In review` even when partial: put a `## Pull request` section (URL + head SHA) at the top of
-   the issue body; `Closes #N` when every box is met, else `Refs #N` with `Partial: N of M boxes met` and a reason and
-   delivery point per unmet box, also posted as an issue comment (legacy single-card shape). A deliberate slice runs
-   with `--issue <child>`: the PR says `Closes #<child>` and `Refs #<parent>`, and the parent needs no `## Pull request`
-   section.
+   A card moves to `In review` when its flow reports the PR ready, even when only some acceptance criteria are met,
+   provided every acceptance criterion has been verified against the PR diff (each met one ticked with a comment citing
+   PR + head SHA), every unmet one is named with why this PR cannot meet it and where it will be delivered, and
+   deliberate slices live on child cards (the parent keeps the full `## Acceptance`). `Done` still requires every
+   acceptance criterion ticked and verified, the change merged to `main` and CI green. Put a `## Pull request` section
+   (URL + head SHA) at the top of the issue body; `Closes #N` when every acceptance criterion is met, else `Refs #N`
+   with `Partial: N of M acceptance criteria met` and a reason and delivery point per unmet one, also posted as an issue
+   comment. A deliberate slice runs with `--issue <child>`: the PR says `Closes #<child>` and `Refs #<parent>`, and the
+   parent needs no `## Pull request` section.
 
 Build the driver's launch or resume brief with `uv run python .agents/scripts/make_brief.py launch|resume` (see
 [coordination.md](../../coordination.md)); it lists the checks below so a brief never repeats them as preconditions. On
-a fresh launch, verify coverage of every acceptance checkbox from the linked GitHub issue (pass `--issue <repo>#<N>`).
+a fresh launch, verify coverage of every acceptance criterion from the linked GitHub issue (pass `--issue <repo>#<N>`).
 `scripts/intent_coverage.py` extracts Acceptance, Check, Common acceptance, Gaps to close, Next step and Done when items
 (headings match case-insensitively by prefix at any level from `##` to `####`, so `### Acceptance Criteria` counts, and
 a section ends at the next heading of the same or higher level) and requires each to be covered by an intent
@@ -237,15 +240,15 @@ An exclusion must name an existing sibling intent file, a verified merged PR (`d
 `out of scope: <why>`; a "delivered by PR #N" claim is checked merged via `gh` (skipped with a warning when offline), a
 named sibling intent must exist in `todo/`, and every exclusion is listed in the launch log. A claim may cite a merged
 PR of any managed repository as `delivered by hac#N`, `coh#N` or `meta#N` (checked in that repository; a bare `PR #N`
-still means the default target repository). A box already ticked `[x]` on the issue, in the body or a comment, counts as
-delivered: it needs no coverage entry and is left out of the counts below. An unticked box that only a measurement or a
-maintainer decision can meet is excluded with `needs maintainer decision: <what>` or `post-merge measurement: <what>`;
-the check then requires an issue comment containing that phrase and prints that the PR must say `Refs`, never `Closes`.
-An intent covering fewer than half of the issue's unticked acceptance items is refused unless every remaining sibling
-intent is queued in `todo/slot-queue.json`. Never map an already-delivered or out-of-scope item to an unrelated
-criterion; exclude it. An uncovered item exits 2 and lists it; fix the intent or the file, never bypass.
-`intent_coverage.py` requires `--issue` on both launch and `--resume`, and `post-pr-merge` blocks closing the issue
-until every acceptance item has a merged PR. Never write harness paths into any target-repo intent.
+still means the default target repository). An acceptance criterion already ticked `[x]` on the issue, in the body or a
+comment, counts as delivered: it needs no coverage entry and is left out of the counts below. An unticked acceptance
+criterion that only a measurement or a maintainer decision can meet is excluded with `needs maintainer decision: <what>`
+or `post-merge measurement: <what>`; the check then requires an issue comment containing that phrase and prints that the
+PR must say `Refs`, never `Closes`. An intent covering fewer than half of the issue's unticked acceptance items is
+refused unless every remaining sibling intent is queued in `todo/slot-queue.json`. Never map an already-delivered or
+out-of-scope item to an unrelated criterion; exclude it. An uncovered item exits 2 and lists it; fix the intent or the
+file, never bypass. `intent_coverage.py` requires `--issue` on both launch and `--resume`, and `post-pr-merge` blocks
+closing the issue until every acceptance item has a merged PR. Never write harness paths into any target-repo intent.
 
 Drafters never run the target's full suite (meta#374) and never build a prototype worktree, `proto-*` branch or patch
 (they read `origin/main` read-only): launch readiness defaults to static-only and Stage 3 runs the suite. The record
