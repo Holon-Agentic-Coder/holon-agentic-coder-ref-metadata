@@ -24,6 +24,7 @@ invariants:
       - "test:tests/test_check_code_shape.py::test_a_silent_except_pass_is_reported_with_its_line"
       - "test:tests/test_check_code_shape.py::test_ruff_bans_blind_and_silent_excepts_and_unittest"
       - "test:tests/test_check_code_shape.py::test_pre_commit_refuses_a_staged_silent_handler_and_reads_the_staged_blob"
+      - "test:tests/test_broad_except_visibility.py::test_harness_python_has_no_unlogged_broad_handlers"
   - id: "complexity-limits"
     agents_rules: []
     status: "partial"

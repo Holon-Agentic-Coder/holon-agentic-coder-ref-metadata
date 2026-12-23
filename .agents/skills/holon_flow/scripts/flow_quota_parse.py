@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime, timedelta
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 QUOTA_SCAN_TAIL_LINES = 200
 
@@ -60,7 +60,7 @@ def _parse_clock_match(match: re.Match[str], now: datetime | None = None) -> dat
     hour = hour % 12 + (12 if ampm == "pm" else 0)
     try:
         tz = ZoneInfo(tz_name) if tz_name else None
-    except Exception:  # noqa: BLE001  # why: an unknown zone name falls back to local time
+    except (ZoneInfoNotFoundError, ValueError, OSError, RecursionError):  # why: a bad zone falls back to local time
         tz = None
     base = now.astimezone(tz) if now is not None else datetime.now(tz)
     reset = base.replace(hour=hour, minute=minute, second=0, microsecond=0)
