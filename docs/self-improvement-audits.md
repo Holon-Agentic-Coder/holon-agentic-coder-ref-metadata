@@ -3,6 +3,10 @@
 This log is written by the self-improvement audit described in `.agents/self-improvement-audit.md`; the newest entry is
 first.
 
+**Scoring change, 2026-12-23:** Aspect 8 now scores unlogged broad except handlers (0.5 each) instead of the
+`broad_except` count (formerly 0.01 each, capped at 50). Its scores, and the means that include them, show a
+discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_legacy_broad_except_score`.
+
 ## Entries
 
 ### 2026-12-23T21:01:50Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)

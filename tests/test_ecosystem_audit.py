@@ -840,3 +840,6 @@ def test_ecosystem_audit_main_emits_deterministic_scorecard_and_deltas(tmp_path:
     assert "| 1 | Clean Architecture & Layer Boundaries | 9.9 (+0.9) |" in markdown
     assert "| | **Mean (12 aspects)** |" in markdown
     assert markdown.count("## Deterministic 12-Aspect Scorecard") == 1
+    assert "- Aspect 8 formula changed 2026-12-23" in markdown
+    (snapshot,) = out_dir.glob("ecosystem-audit-report-*.json")
+    assert json.loads(snapshot.read_text("utf-8"))["repos"][0]["aspect_8_legacy_broad_except_score"] == 10.0

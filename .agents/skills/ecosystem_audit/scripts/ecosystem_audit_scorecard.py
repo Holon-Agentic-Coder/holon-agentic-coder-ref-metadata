@@ -6,7 +6,14 @@ from pathlib import Path
 from typing import Any
 
 from ecosystem_audit_aspects import ASPECT_TITLES
-from ecosystem_audit_thresholds import repo_aliases, repo_label, score_repo_aspects
+from ecosystem_audit_thresholds import (
+    ASPECT_8_FORMULA_CHANGED_ON,
+    ASPECT_8_LEGACY_FIELD,
+    legacy_error_handling_score,
+    repo_aliases,
+    repo_label,
+    score_repo_aspects,
+)
 
 REPORT_NAME_RE = re.compile(r"^ecosystem-audit-report-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)\.md$")
 SCORE_CELL_RE = re.compile(r"^\s*\*{0,2}(\d+(?:\.\d+)?)\*{0,2}")
@@ -81,6 +88,18 @@ def delta_label(current: float, previous: float | None, precision: int = 1) -> s
     return f"{current:.{precision}f} ({sign}{diff:.{precision}f})"
 
 
+def _aspect_8_formula_note(repos: list[Mapping[str, Any]]) -> str:
+    legacy = ", ".join(
+        f"{repo_label(r['name'])} {legacy_error_handling_score((r.get('codebase') or {}).get('src') or {}):.1f}"
+        for r in repos
+    )
+    return (
+        f"- Aspect 8 formula changed {ASPECT_8_FORMULA_CHANGED_ON}: it scores unlogged broad except handlers "
+        "(0.5 each) instead of the broad_except count, so its earlier scores and the means that include them are "
+        f"not directly comparable. Former formula (`{ASPECT_8_LEGACY_FIELD}`): {legacy}."
+    )
+
+
 def render_scorecard_section(
     report: Mapping[str, Any],
     prev_report: Path | None,
@@ -114,4 +133,5 @@ def render_scorecard_section(
     }
     mean_cells = [f"**{delta_label(c, p, 2)}**" for c, p in means.values()]
     lines.append("| | **Mean (12 aspects)** | " + " | ".join(mean_cells) + " |")
+    lines.extend(["", _aspect_8_formula_note(repos)])
     return lines, means
