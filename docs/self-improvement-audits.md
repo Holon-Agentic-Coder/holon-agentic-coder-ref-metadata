@@ -3,6 +3,29 @@
 This log is written by the self-improvement audit described in `.agents/self-improvement-audit.md`; the newest entry is
 first.
 
+## Entries
+
+### 2026-12-23T05:25:02Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
+
+- **Trigger:** maintainer invoked /ecosystem_audit; also due after more than five merges (`0-LLM` deterministic
+  renderer).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-23T05-20-20Z.md](../docs/ecosystem-audit-report-2026-12-23T05-20-20Z.md) (HAC
+  9.32 (-0.01); COH 9.33 (-0.12); Harness 8.25 (-0.13)).
+- **Threshold findings:** 0 filed, 2 deduplicated against open issues. The idle-slot match to meta#413 is wrong
+  (meta#554).
+- **Merges since the 2026-12-20T23:36:07Z audit:** holon-agentic-coder 33, holon-coherence 0, harness 14. Last merged:
+  holon-agentic-coder#1905, holon-coherence#343, harness#552.
+- **Measured commits:** hac 8497a8155, coherence bcaadd141, harness a95968b94.
+- **Baselines:** score deltas are against the 2026-12-20T23:36:07Z report; its snapshot is missing, so the audit window
+  starts at 2026-12-20T13:38:23Z and overlaps that audit (meta#556).
+- **Largest movers:** Aspect 12 HAC 5.6 (-1.5), Coherence 5.8 (-1.5), harness 6.5 (-1.4): idle slot-hours 83.8% at cap 8
+  (meta#369). HAC Aspect 2 9.9 (+0.9) and Aspect 6 8.6 (+0.6): audit shallow wrappers 268 to 21, ratchet 306 to 0.
+- **Not measured:** harness budgets, knowledge, gh timeline, held-out, tokens, tool failures and wrapper ratchet;
+  context compaction loss; diff package dispersion; intent concerns; merge-queue and ready-to-queue wait in the window.
+- **Issues filed (Project #2, Ready):** meta#553 (P1), meta#554, meta#555, meta#556, meta#557 (P2).
+- **Commented on:** meta#369, meta#379, meta#414, hac#887.
+
 ### 2026-12-20T23:36:07Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness)
 
 Trigger: due (37 merges since the 2026-12-20T13:38:23Z audit: hac#1783 to hac#1840, coh#343, meta#532, meta#533). Last
