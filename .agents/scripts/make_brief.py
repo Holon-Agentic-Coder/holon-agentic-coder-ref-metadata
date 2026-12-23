@@ -68,8 +68,8 @@ WRAPPER_CHECKS = {
     "reserved_path_refusal": "neither the intent scope nor an explicitly passed patch touches a maintainer-reserved "
     "path in .agents/reserved_paths.json (new launches, even with --allow-overlap)",
     "stale_runner_image_refusal": "the runner image is rebuilt when it is older than the installed engine",
-    "base_ci_refusal": "waits for the base branch CI to settle, then refuses a red base or one still pending after "
-    "the wait budget",
+    "base_ci_refusal": "on repair launches and resumes entering at review or calibrate only, waits for the base branch "
+    "CI to settle, then refuses a red base or one still pending after the wait budget (the engine gates Stage 3)",
     "resume_preflight_refusal": "on resume, checks plan-tip ancestry against origin/main before Stage 3 and checks "
     "ruff and Prettier on branch-changed files outside scope and touch set",
     "slug_length_refusal": "refuses new intents whose slug exceeds 32 characters (CF-0104)",

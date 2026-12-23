@@ -206,11 +206,79 @@ def red_base_run(
     return run_holon_flow.run_flow(intent_path, tmp_path, "claude-agent", "claude-opus-5-5", **kwargs), launched
 
 
+def write_checkpoint(tmp_path: Path, **fields: object) -> Path:
+    path = tmp_path / "checkpoint-demo.json"
+    path.write_text(json.dumps(fields))
+    return path
+
+
+def run_resume(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **kwargs: Any) -> tuple[int, list[str]]:
+    monkeypatch.setattr(run_holon_flow, "resume_preflight_refusal", lambda *a, **k: None)
+    monkeypatch.setattr(run_holon_flow, "plan_branch_pick_refusal", lambda *a: (None, None))
+    monkeypatch.setattr(run_holon_flow, "intent_branch_scope_refusal", lambda *a: None)
+    monkeypatch.setattr(run_holon_flow, "build_flow_env", lambda agent: {})
+    monkeypatch.setattr(run_holon_flow, "verify_pr_and_calibration", lambda *a, **k: {"ok": True, "problems": []})
+    return red_base_run(tmp_path, monkeypatch, **kwargs)
+
+
+@pytest.mark.parametrize("conclusion", ["red", "pending"])
+@pytest.mark.parametrize(
+    ("from_stage", "checkpoint"),
+    [
+        (None, None),
+        ("intent", None),
+        ("plan", None),
+        ("execute", None),
+        (None, {"current_stage": "plan", "completed_stages": ["intent"]}),
+        (None, {"current_stage": "execute", "completed_stages": ["intent", "plan"]}),
+        ("plan", {"current_stage": "review", "completed_stages": ["intent", "plan", "execute"]}),
+    ],
+)
+def test_a_launch_or_resume_up_to_stage_3_reaches_the_engine_without_reading_base_ci(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    conclusion: str,
+    from_stage: str | None,
+    checkpoint: dict[str, object] | None,
+) -> None:
+    def refusing_gate(worktree: Path, base: str, issue: str | None) -> str:
+        return f"{base} is {conclusion}"
+
+    saved = None if checkpoint is None else write_checkpoint(tmp_path, **checkpoint)
+    code, launched = run_resume(tmp_path, monkeypatch, gate=refusing_gate, from_stage=from_stage, checkpoint=saved)
+    assert code == 0
+    assert launched == ["worktree", "run"]
+    assert "the engine requires a green base before Stage 3" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("from_stage", "checkpoint"),
+    [
+        ("review", None),
+        ("calibrate", None),
+        (None, {"current_stage": "review", "completed_stages": ["intent", "plan", "execute"]}),
+        (None, {"current_stage": "calibrate", "completed_stages": []}),
+        (None, {"current_stage": "plan", "intent_data": {"repairs_base": True}}),
+    ],
+)
+def test_a_resume_the_engine_does_not_gate_is_still_refused_on_a_red_base(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, from_stage: str | None, checkpoint: dict[str, object] | None
+) -> None:
+    saved = None if checkpoint is None else write_checkpoint(tmp_path, **checkpoint)
+    code, launched = run_resume(tmp_path, monkeypatch, from_stage=from_stage, checkpoint=saved)
+    assert code == 2
+    assert launched == []
+
+
 @pytest.mark.parametrize(
     "kwargs",
-    [{}, {"checkpoint": Path("checkpoint-demo.json")}, {"from_stage": "review"}, {"repairs_base": REPAIR_ISSUE}],
+    [
+        {"repairs_base": REPAIR_ISSUE},
+        {"intent": {"slug": "demo", "goal": "g", "scope": ["a.py"], "repairs_base": True}},
+    ],
 )
-def test_run_flow_refuses_a_red_base_before_any_work_on_launch_and_resume(
+def test_run_flow_refuses_an_unauthorised_repair_exemption_before_any_work(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kwargs: dict[str, Any]
 ) -> None:
     code, launched = red_base_run(tmp_path, monkeypatch, **kwargs)

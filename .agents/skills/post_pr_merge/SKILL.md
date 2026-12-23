@@ -117,9 +117,9 @@ The script waits (bounded, `--timeout` seconds per commit, default 900) for the 
   names the repository and every failing job (or the open issue carrying the same breaking commit), or the issue given
   with `--known-issue <repo>#<N>`, it comments the new evidence (head, failing jobs, sweep) on that issue and reports it
   instead. Copy its `HOLD LAUNCHES: <repo>` line into the report: the coordinator launches no new flow on that
-  repository until the issue is fixed, and Step 6 does not backfill on it. `run_holon_flow.py` enforces the hold: it
-  refuses every launch and resume on a red `main` except the repair flow (`--repairs-base <repo>#<N>`). Still finish
-  Steps 2 to 5 and report the new issue in Step 6.
+  repository until the issue is fixed, and Step 6 does not backfill on it. The engine refuses Stage 3 on a red `main`,
+  and `run_holon_flow.py` refuses resumes that enter at review or calibrate, except for the repair flow
+  (`--repairs-base <repo>#<N>`). Still finish Steps 2 to 5 and report the new issue in Step 6.
 - `main CI not confirmed` (exit 2): the head is still pending at the deadline. Never report it green; re-run the check
   before Step 6 and report the pending state if it persists.
 - `MAIN CI CAPACITY-CANCELLED` (exit 2, printed at once, no wait): a job on the head completed as `cancelled` before it

@@ -454,13 +454,17 @@ a new file under an existing directory), or when a patch passed with `--prototyp
 naming the check; 0 clear; 2 when `gh` fails). The opt-in prototype checks are described in
 [coordination.md](../../coordination.md) (holon-agentic-coder-ref-metadata#301).
 
-Pre-flight (step `preflight:base-ci`) refuses (exit 2, before any worktree is made) to launch or resume a flow,
-including `--checkpoint` and `--from-stage`, while the latest CI of the flow's base branch is red, naming the failing
-jobs; a base still pending after 1200 s (override: `HOLON_BASE_CI_PENDING_SECONDS`) is refused too, and CI it cannot
-read fails closed. The base is the intent's `target_branch` (a decomposed child's parent plan branch), else `main`; a
-`--target-worktree` alone does not change it. Only the repair flow starts on a red base: pass `--repairs-base <issue>`
-naming the open `critical` issue for the red base (`--main-red-fix` is a hidden deprecated alias kept for resumes of
-flows launched before the rename). Park refused flows; resume them once the base is green.
+Base CI: a new launch, and a resume that enters at Stage 1, 2 or 3, neither waits for nor refuses on a pending or red
+base. The launcher logs one line and the engine requires a green base before Stage 3 (`holon-agentic-coder#1939`); a
+`base_ci` verdict from `holon launch-check` is ignored for the same reason. Pre-flight (step `preflight:base-ci`) still
+refuses (exit 2, before any worktree is made) where the engine does not gate or the repair exemption needs authorising:
+a resume that enters at review or calibrate, a launch or resume with `--repairs-base`, and an intent or checkpoint that
+declares `repairs_base: true`. There a red base is refused naming the failing jobs, a base still pending after 1200 s
+(override: `HOLON_BASE_CI_PENDING_SECONDS`) is refused too, and CI it cannot read fails closed. The base is the intent's
+`target_branch` (a decomposed child's parent plan branch), else `main`; a `--target-worktree` alone does not change it.
+Only the repair flow starts Stage 3 on a red base: pass `--repairs-base <issue>` naming the open `critical` issue for
+the red base (`--main-red-fix` is a hidden deprecated alias kept for resumes of flows launched before the rename). A
+flow the engine refuses at Stage 3 resumes from its checkpoint once the base is green.
 
 Pre-flight also runs `preflight:launch-cap` (refusing exit 2 when 8 live flows are already running, CF-0187) and
 `preflight:quota` (`scripts/flow_quota.py`, exit 2, skipped on `--dry-run`, `--skip-preflight`,
