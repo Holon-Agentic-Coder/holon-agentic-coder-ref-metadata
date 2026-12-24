@@ -61,11 +61,10 @@ These apply to every task. Each links to the file that holds the full rule.
 - **Finish started work before starting more** (maintainer, 2026-12-24: "the delivery efficiency principals are we pick
   up unmet criteria first / we pick up work that unblocks blocked work / we limit the number of in progress to the
   number of slots"): (1) unmet acceptance criteria are picked first; (2) then work that unblocks blocked work; (3) the
-  number of cards In progress never exceeds the number of slots, read from the configured cap
-  (`slot_keeper_queue.DEFAULT_CAP`; 8 hosted plus 3 local by default). At the limit no card enters In progress, so a
-  free slot idles, and an idle slot is preferred to a new card. A card is In progress while it has a running flow, an
-  open PR not yet In review (on hold included) or an active measurement or harness edit. This rule overrides any older
-  wording about busy slots or backfill. See
+  number of cards In progress never exceeds the number of slots (see "Flow concurrency & merge backfill"). At the limit
+  no card enters In progress, so a free slot idles, and an idle slot is preferred to a new card. A card is In progress
+  while it has a running flow, an open PR not yet In review (on hold included) or an active measurement or harness edit.
+  This rule overrides any older wording about busy slots or backfill. See
   [coordination.md](.agents/coordination.md#finish-started-work-before-starting-more).
 - **Unblock the original card first** (general principle; maintainer, 2026-12-18: "when things are blocked we should be
   creating new cards and put all our effort into unblocking the original issue ... we should try to finish as many
@@ -191,16 +190,18 @@ These apply to every task. Each links to the file that holds the full rule.
   launch; when the probe cannot rank, the child inherits the active model and the report says so). Running the mandated
   task inline is forbidden unless the session roster has no subagent tool, and then the report must say so (maintainer,
   2026-12-15). See [subagents.md](.agents/subagents.md) and [model-tiers.md](.agents/model-tiers.md).
-- **Flow concurrency & merge backfill**: up to **11 concurrent flows (8 hosted plus 3 local; maintainer, 2026-12-19)**
-  may run at once (local runtime cap stays 3). Once a target-repo PR merges and `post-pr-merge` completes, launch the
-  next card in the pick order that "Finish started work before starting more" admits (honouring `blocked_by`, solo-sweep
-  rules, and disjoint touch sets) (maintainer, 2026-11-24; raised from 4 to 8 on 2026-11-27, to 11 on 2026-12-19 because
-  flows run with much less friction). A blocked flow (Stage 3 overlap refusal or waiting on another flow's PR) does not
-  hold a slot: park it (it still counts as In progress) and resume parked flows from their checkpoint ahead of new
-  issues (maintainer, 2026-11-26). Every launcher shares the workspace-wide exclusive-create registry under
-  `.subagent/flows/` (checked by `run_holon_flow.py` across all sessions and runtimes; waiting wrappers do not count
-  against the cap, and timing-measurement flows take an exclusive host slot). See
-  [coordination.md](.agents/coordination.md) and [pr-merging.md](.agents/pr-merging.md).
+- **Flow concurrency & merge backfill**: there are **8 slots** in total, hosted or local alike, with no separate cap for
+  either (`slot_keeper_queue.DEFAULT_CAP`; maintainer, 2026-12-24). The maintainer may order the number up or down at
+  any time: an ordered change applies to that session unless they say it is permanent (`HOLON_FLOW_CAP` or
+  `--max-concurrent-flows`), takes effect for the next launch and never stops a running flow (when shrinking, slots
+  drain). Once a target-repo PR merges and `post-pr-merge` completes, launch the next card in the pick order that
+  "Finish started work before starting more" admits (honouring `blocked_by`, solo-sweep rules, and disjoint touch sets).
+  A blocked flow (Stage 3 overlap refusal or waiting on another flow's PR) does not hold a slot: park it (it still
+  counts as In progress) and resume parked flows from their checkpoint ahead of new issues (maintainer, 2026-11-26).
+  Every launcher shares the workspace-wide exclusive-create registry under `.subagent/flows/` (checked by
+  `run_holon_flow.py` across all sessions and runtimes; waiting wrappers do not count against the cap, and
+  timing-measurement flows take an exclusive host slot). See [coordination.md](.agents/coordination.md) and
+  [pr-merging.md](.agents/pr-merging.md).
 - **Unmet-acceptance cards first**: any card labelled `unmet-acceptance` (a pure failure signal since 2026-12-18: a
   merged `Closes` PR that did not deliver every acceptance criterion of ITS card, or a not-yet-converted legacy partial;
   never a parent with remaining slices) MUST be placed at the very top of its Project #2 column and picked up first

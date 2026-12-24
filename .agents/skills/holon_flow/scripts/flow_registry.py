@@ -12,7 +12,7 @@ from typing import Any
 import flow_recovery
 import issue_ref
 from harness_shell import utc_stamp
-from slot_keeper_queue import DEFAULT_CAP
+from slot_keeper_queue import configured_cap
 
 FLOWS_SUBDIR = "flows"
 RELEASED_SLOTS_SUBDIR = "released_slots"
@@ -256,7 +256,7 @@ def registry_admission_refusal(
     state_dir: Path,
     slug: str,
     *,
-    cap: int = DEFAULT_CAP,
+    cap: int | None = None,
     timing_exclusive: bool = False,
     current_pid: int | None = None,
     is_dead: Callable[[int], bool] | None = None,
@@ -281,6 +281,7 @@ def registry_admission_refusal(
             f"Refusing timing-measurement launch '{slug}': exclusive host slot requires no other live engine "
             f"(blocked by {len(running)}: {summary})."
         )
+    cap = configured_cap(cap)
     if len(running) >= cap:
         summary = ", ".join(
             f"{item.get('slug')} (pid={item.get('pid')}, session={item.get('session')}, {item.get('runtime')})"

@@ -301,7 +301,7 @@ def launch_admission_refusal(
 ) -> str | None:
     lines = list(process_lines) if process_lines is not None else _other_process_lines()
     live = _exclude_waiting_keys(check_slot_utilisation.live_flow_keys(lines))
-    resolved_cap = check_slot_utilisation.DEFAULT_CAP if cap is None else cap
+    resolved_cap = check_slot_utilisation.configured_cap(cap)
     candidate = str(candidate_intent) if candidate_intent else None
     decision = check_slot_utilisation.check_launch_admission(live, candidate, cap=resolved_cap)
     return None if decision.admitted else decision.reason

@@ -9,6 +9,7 @@ from workspace_guard import RealWorkspaceGuard
 @pytest.fixture(autouse=True)
 def no_real_runner_image_check(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # why: run_flow inspects the real runner image, host processes, quota probes and GH batch state; isolate tests
+    monkeypatch.delenv("HOLON_FLOW_CAP", raising=False)
     monkeypatch.setenv("HOLON_QUOTA_MARKER_DIR", str(tmp_path / "quota-markers"))
     monkeypatch.setenv("HOLON_FLOW_STATE_DIR", str(tmp_path / ".subagent"))
     wrapper = sys.modules.get("run_holon_flow")

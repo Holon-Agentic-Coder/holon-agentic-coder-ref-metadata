@@ -109,7 +109,7 @@ def test_live_4_cap_8_launches_disjoint_until_cap_and_logs_reason_for_each_held(
 
 def test_cap_reached_holds_the_rest_with_reason_cap(tmp_path: Path) -> None:
     harness = Harness(tmp_path)
-    harness.live = [harness.live_line(harness.intent(f"live{i}", [f"src/live{i}.py"])) for i in range(10)]
+    harness.live = [harness.live_line(harness.intent(f"live{i}", [f"src/live{i}.py"])) for i in range(7)]
     entries = [
         harness.entry(ref(1), "n1", ["a.py"]),
         harness.entry(ref(2), "n2", ["b.py"]),
@@ -335,12 +335,12 @@ def test_log_line_lists_only_this_pass_and_queue_drops_launched(tmp_path: Path) 
     slot_keeper.pass_once(harness.environment, queue, log)
     lines = log.read_text().splitlines()
     assert (
-        lines[0] == "2026-11-27T05:00:00Z live=0 cap=11 launched=holon-agentic-coder#1 "
+        lines[0] == "2026-11-27T05:00:00Z live=0 cap=8 launched=holon-agentic-coder#1 "
         "held=holon-agentic-coder#2:overlap:src/a.py:launched:holon-agentic-coder#1"
     )
     assert (
         lines[1]
-        == "2026-11-27T05:00:00Z live=1 cap=11 launched=- held=holon-agentic-coder#2:overlap:src/a.py:live:intent-n1"
+        == "2026-11-27T05:00:00Z live=1 cap=8 launched=- held=holon-agentic-coder#2:overlap:src/a.py:live:intent-n1"
     )
 
 

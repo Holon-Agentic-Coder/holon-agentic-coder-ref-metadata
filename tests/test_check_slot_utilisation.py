@@ -51,7 +51,7 @@ def test_flagged_when_fewer_than_8_live_no_drafter_and_fewer_than_3_waiting(
     assert payload["live_count"] == 1
     assert payload["drafter_running"] is False
     assert payload["waiting_drafted"] == [waiting]
-    assert "under-utilised: 1/11 live flows, no drafter running" in payload["reasons"][0]
+    assert "under-utilised: 1/8 live flows, no drafter running" in payload["reasons"][0]
 
 
 def test_clean_when_drafter_running_or_3_waiting_or_at_cap(
@@ -70,7 +70,7 @@ def test_clean_when_drafter_running_or_3_waiting_or_at_cap(
     rc = check_slot_utilisation.main(["--root", str(tmp_path)])
     out = capsys.readouterr().out
     assert rc == 0
-    assert "[CLEAN] live=1/11 drafter_running=False waiting_drafted=3" in out
+    assert "[CLEAN] live=1/8 drafter_running=False waiting_drafted=3" in out
 
     (tmp_path / "todo" / "intent-holon-agentic-coder-903-draft.json").unlink()
     monkeypatch.setattr(
@@ -80,7 +80,7 @@ def test_clean_when_drafter_running_or_3_waiting_or_at_cap(
     )
     assert check_slot_utilisation.main(["--root", str(tmp_path)]) == 0
 
-    full = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(11)]
+    full = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(8)]
     monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: full)
     assert check_slot_utilisation.main(["--root", str(tmp_path)]) == 0
 
@@ -88,35 +88,35 @@ def test_clean_when_drafter_running_or_3_waiting_or_at_cap(
 def test_over_cap_is_flagged(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    nine = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(12)]
+    nine = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(9)]
     monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: nine)
     rc = check_slot_utilisation.main(["--root", str(tmp_path)])
     err = capsys.readouterr().err
     assert rc == 1
-    assert "over-cap: 12/11 live flows running (CF-0187)" in err
+    assert "over-cap: 9/8 live flows running (CF-0187)" in err
 
 
-def test_launch_cap_refuses_twelfth_and_admits_eleventh(
+def test_launch_cap_refuses_ninth_and_admits_eighth(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    eight = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(11)]
+    eight = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(8)]
     monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: eight)
     rc_refused = check_slot_utilisation.main(
         ["--root", str(tmp_path), "--check-launch-cap", "todo/intent-0999-new.json"]
     )
     refused_err = capsys.readouterr().err
     assert rc_refused == 1
-    assert "Refusing launch: 11/11 live flows already running" in refused_err
-    assert "flow #12" in refused_err
+    assert "Refusing launch: 8/8 live flows already running" in refused_err
+    assert "flow #9" in refused_err
 
-    seven = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(10)]
+    seven = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(7)]
     monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: seven)
     rc_admitted = check_slot_utilisation.main(
         ["--root", str(tmp_path), "--check-launch-cap", "todo/intent-0999-new.json"]
     )
     admitted_out = capsys.readouterr().out
     assert rc_admitted == 0
-    assert "Admitted launch: 10/11 live flows running (next slot 11/11)" in admitted_out
+    assert "Admitted launch: 7/8 live flows running (next slot 8/8)" in admitted_out
 
 
 def test_queued_intents_record_hold_reasons_and_ignore_closed_issues(
@@ -166,15 +166,15 @@ def test_launch_admission_wired_into_launch_readiness_and_run_flow(
     import launch_readiness
     import run_holon_flow
 
-    eight = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(11)]
-    seven = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(10)]
+    eight = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(8)]
+    seven = [_flow_cmd(f"todo/intent-09{i}-live.json") for i in range(7)]
 
     assert launch_readiness.launch_admission_refusal("todo/intent-0999-new.json", process_lines=eight) is not None
     assert launch_readiness.launch_admission_refusal("todo/intent-0999-new.json", process_lines=seven) is None
 
     monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: eight)
     assert launch_readiness.main(["--repo", "owner/target", "--check-launch-cap"]) == 1
-    assert "Refusing launch: 11/11 live flows already running" in capsys.readouterr().out
+    assert "Refusing launch: 8/8 live flows already running" in capsys.readouterr().out
 
     monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: seven)
     assert launch_readiness.main(["--repo", "owner/target", "--check-launch-cap"]) == 0
@@ -202,36 +202,30 @@ def test_launch_admission_wired_into_launch_readiness_and_run_flow(
     monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: eight)
     assert run_holon_flow.run_flow(intent, worktree, "claude-agent", "claude-opus-5-5") == 2
     assert executed == []
-    assert "Refusing launch: 11/11 live flows already running" in capsys.readouterr().err
+    assert "Refusing launch: 8/8 live flows already running" in capsys.readouterr().err
 
     monkeypatch.setattr(check_slot_utilisation, "list_process_lines", lambda: seven)
     assert run_holon_flow.run_flow(intent, worktree, "claude-agent", "claude-opus-5-5") == 0
     assert len(executed) == 1
 
 
-def test_resolve_runtime_cap_local_vs_hosted_and_overrides(tmp_path: Path) -> None:
+def test_resolve_runtime_cap_default_and_overrides(tmp_path: Path) -> None:
     import slot_keeper_queue
 
     logs = tmp_path / "todo"
     logs.mkdir()
-    assert slot_keeper_queue.resolve_runtime_cap(environ={}, platform="linux") == 11
-    assert slot_keeper_queue.resolve_runtime_cap(environ={}, platform="darwin") == 3
-    assert slot_keeper_queue.resolve_runtime_cap(environ={"HOLON_RUNTIME": "pi-agent"}, platform="linux") == 3
-    assert slot_keeper_queue.resolve_runtime_cap(environ={"PI_PROVIDER": "vmlx"}, platform="linux") == 3
+    assert slot_keeper_queue.resolve_runtime_cap(environ={}) == slot_keeper_queue.DEFAULT_CAP == 8
+    assert slot_keeper_queue.resolve_runtime_cap(environ={"PI_PROVIDER": "vmlx"}) == 8
 
     (logs / "slot-keeper.log").write_text("2026-12-13T12:00:00Z live=2 cap=2 launched=- held=-\n", encoding="utf-8")
-    assert slot_keeper_queue.resolve_runtime_cap(logs_dir=logs, environ={}, platform="linux") == 2
-    assert slot_keeper_queue.resolve_runtime_cap(logs_dir=logs, environ={"HOLON_FLOW_CAP": "6"}, platform="linux") == 6
-    assert (
-        slot_keeper_queue.resolve_runtime_cap(cap=4, logs_dir=logs, environ={"HOLON_FLOW_CAP": "6"}, platform="linux")
-        == 4
-    )
+    assert slot_keeper_queue.resolve_runtime_cap(logs_dir=logs, environ={}) == 2
+    assert slot_keeper_queue.resolve_runtime_cap(logs_dir=logs, environ={"HOLON_FLOW_CAP": "6"}) == 6
+    assert slot_keeper_queue.resolve_runtime_cap(cap=4, logs_dir=logs, environ={"HOLON_FLOW_CAP": "6"}) == 4
 
 
-def test_measure_idle_slot_hours_local_cap_2_vs_hosted_cap_8_and_cli_json(
+def test_measure_idle_slot_hours_logged_cap_2_vs_given_cap_8_and_cli_json(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    import slot_keeper_queue
 
     logs = tmp_path / "todo"
     logs.mkdir()
@@ -262,7 +256,6 @@ def test_measure_idle_slot_hours_local_cap_2_vs_hosted_cap_8_and_cli_json(
     assert hosted_metrics.idle_share_pct == 75.0
     assert hosted_metrics.under_cap_minutes == 60
 
-    monkeypatch.setattr(slot_keeper_queue.sys, "platform", "linux")
     monkeypatch.setattr(check_slot_utilisation, "utc_now", lambda: end)
     assert check_slot_utilisation.main(["--root", str(tmp_path), "--measure-idle", "--hours", "1", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
