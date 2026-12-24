@@ -29,12 +29,11 @@ multi-hour containerised lifecycle, **the flow is executed inside a dedicated ba
    execute the flow inline**. Instead, it delegates to a background `Holon Flow Subagent` (`invoke_subagent` with
    `TypeName: "self"`, `Role: "<repo>#<N> - holon flow <slug>"` (named per
    [subagents.md, "Subagent names"](../../subagents.md#subagent-names)), `Model` = the lowest tier per
-   `.agents/model-tiers.md`) and immediately returns control to the user. Up to **11 concurrent flows (up to 11 hosted;
-   local runtime cap stays 3 and local flows count inside the 11)** may run at once (each in its own `flow-<slug>`
-   worktree), with automatic backfill, within
-   [the In progress limit](../../coordination.md#finish-started-work-before-starting-more), by picking up the next card
-   in the pick order from `Ready` on GitHub Project #2 (`Holon Ecosystem`, `PVT_kwDOD5xIM84Bvutc`) once a PR merges per
-   `post-pr-merge`.
+   `.agents/model-tiers.md`) and immediately returns control to the user. Up to **11 concurrent flows (8 hosted plus 3
+   local)** may run at once (each in its own `flow-<slug>` worktree; local runtime cap stays 3), with automatic
+   backfill, within [the In progress limit](../../coordination.md#finish-started-work-before-starting-more), by picking
+   up the next card in the pick order from `Ready` on GitHub Project #2 (`Holon Ecosystem`, `PVT_kwDOD5xIM84Bvutc`) once
+   a PR merges per `post-pr-merge`.
 2. **Sole Change Path Invariant**: Every target codebase change (`holon-agentic-coder` or `holon-coherence`) MUST
    traverse the 5 containerised stages:
    - **Stage 1 (Intent)**: `I-{ts}-{slug}/_` branch created and logged to `holon-knowledge/ledger/intents.jsonl`.
@@ -365,9 +364,8 @@ If `holon flow` exits with an error:
 
    Pass `--max-concurrent-flows <n>` to forward the engine's slot-lease cap unchanged to every `holon flow` launch and
    resume. When `HOLON_LOCAL_LLM=1` and the flag is absent, the launcher forwards `3` (`LOCAL_FLOW_CAP` in
-   `flow_local_cap.py`) so the engine's local default of 1 does not refuse the second and third local flow. A hosted run
-   without the flag forwards `11` (`HOSTED_FLOW_CAP`) so the engine's hosted default of 8 does not refuse the ninth
-   flow; it forwards nothing when `HOLON_HOSTED_FLOW_CAP` is set, which the engine then reads.
+   `flow_local_cap.py`) so the engine's local default of 1 does not refuse the second and third local flow; hosted runs
+   forward nothing unless the flag is given.
 
 ---
 
