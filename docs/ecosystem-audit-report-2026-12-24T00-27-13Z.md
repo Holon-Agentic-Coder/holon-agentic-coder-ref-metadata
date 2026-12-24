@@ -367,3 +367,70 @@
   the wrong issue (meta#554); recorded on meta#553 (cap handling: meta#369).
 - `holon-agentic-coder-ref-metadata` files_over_350=1 (`run_holon_flow.py`, 2,199 lines): owned by open meta#350
   (meta#111 was closed as its duplicate); nothing new filed.
+
+## 2026-12-24T00:41:51Z Qualitative review: Aspect 6, Extensibility and plug-in seams (holon-agentic-coder, LLM synthesis)
+
+Opt-in review requested by the maintainer (ecosystem-audit skill section 3) for `holon-agentic-coder#1440`. Read-only,
+at `origin/main` 3c5cc5e8e; non-test Python only. Paths are under `apps/sandbox-executor/src/sandbox_executor/` unless
+stated. The score stays 8.5.
+
+### Runner-id dispatch sites outside the runner registry: 5
+
+Searches: an AST scan of every non-test `.py` file for comparisons, `match` cases, dict keys, collections and
+`startswith`/`get` calls holding a runner id or alias, then a text search for quoted runner ids outside `runners/`.
+
+| Site                                      | What branches                                                                   |
+| :---------------------------------------- | :------------------------------------------------------------------------------ |
+| `claude_credential.py:93`                 | `!= "claude"` comparison; the ratchet test exempts the file                     |
+| `budget_limits.py:48`                     | membership of `_LONG_THINKING_AGENTS` (antigravity, codex; line 11)             |
+| `review_ensemble_isolation.py:78`, `:124` | lookup in `_AGENT_STATES`, keyed by five runner ids (lines 51-74); counted once |
+| `flow_observability.py:144`               | membership of `_RUNNERS` (line 19)                                              |
+| `turns.py:55` (used at `:85`, `:105`)     | `WRAPPED_AGENT_PROCESS_NAMES = {"codex"}`                                       |
+
+Not counted: the instance registry `agent_runner_variants.py:202-208` (gap 2); `credential_kind(...) == "claude"` at
+`preflight.py:75` and `credential_source.py:17` (a capability value from the spec, though the only non-generic kind);
+the default ids at `agent_defaults.py:24`, `e2e_harness.py:71` and `launcher/role_dispatch.py:11` (values, not
+branches).
+
+Other dispatch kinds:
+
+- CLI command registration: no hand-kept table; `cli/commands/discovery.py:14-28` and `cli/commands/ledger.py:39-43`
+  discover modules.
+- Stage dispatch: one handler table (`flow/pipeline.py:66-73`), with the stage order restated elsewhere (gap 4).
+- Role switches: `launcher/containers.py:293` compares the literal `"intent-creator"`; `launcher/role_dispatch.py:22`,
+  `:37` and `launcher/role_session_mounts.py:10` use the constant.
+- Reviewer tables: none keyed by runner apart from `_AGENT_STATES` above.
+- Config switches: the `mode`, `provider` and `kind` comparisons found are value handling, not plug-in selection.
+
+### The zero-allowance test (PR #1785)
+
+`apps/sandbox-executor/tests/test_runner_id_switch_ratchet.py::test_no_literal_runner_id_switches_outside_runners`
+asserts an empty violation list, so it fails when a comparison such as `agent_id == "claude"` is added. Its detector,
+run on snippets, reports 1 hit for that line and 0 for each of: the same comparison on a variable named `agent`;
+`runner in {"claude"}`; `agent_id in X` for a named literal set; `match agent_id: case "claude"`;
+`agent_id.startswith("claude")`; `T.get(agent_id)` on an id-keyed dict; an alias such as `"claude-agent"`. It reads only
+the `sandbox_executor` package and exempts `runners/`, `claude_credential.py` and `local_llm.py`. Its count of 0 is
+correct for what it matches and does not cover the 5 sites above.
+
+### Seams that exist
+
+- `RunnerSpec` and `RUNNER_SPECS` (`runners/spec.py`, `runners/registry.py:12`), queried through
+  `agent_capabilities.py`; defaults, images, tickers and harness markers derive from it.
+- `AgentRunner` base class (`agent_runner_base.py:52`) and the instance table `runners`
+  (`agent_runner_variants.py:202`).
+- Discovered CLI and ledger subcommands.
+- Protocols including `GitForge` (`flow/github/forge.py:11`), `CheckpointStore` (`flow/checkpoint_store.py:11`),
+  `CardMover`, `FlowLauncher`, `CardLauncher`, `DraftDispatcher` and `JobQueue` (`orchestration/`).
+- Tables: `PipelineEngine.STAGE_HANDLERS`, `CHECKPOINT_MIGRATION_REGISTRY`, the held-out benchmark handler maps.
+
+### Largest remaining gaps
+
+|  #  | Gap                                                                                                                         | Next step                                            | Card       |
+| :-: | :-------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------- | :--------- |
+|  1  | The 5 sites above and the test's blind spots                                                                                | move them to `RunnerSpec` fields, widen the detector | `hac#2005` |
+|  2  | Second runner table, and pi-specific local-model preparation behind a generic capability (`launcher/containers.py:256-290`) | derive both from the spec                            | `hac#2006` |
+|  3  | Per-runner stream decoding in shared modules (`flow_observability.py:24-26`, `:193-232`; `turn_telemetry.py:295`)           | a decoding Protocol per runner                       | `hac#2007` |
+|  4  | Stage order written out in six modules                                                                                      | one definition beside `FlowStage`                    | `hac#2008` |
+
+Deduplication: REST searches of open issues for each module name, `RunnerSpec`, `FlowStage` and "extensibility" found no
+card for these. `hac#820` covers only dynamic model discovery, and `hac#876` covers the mount re-export shims.
