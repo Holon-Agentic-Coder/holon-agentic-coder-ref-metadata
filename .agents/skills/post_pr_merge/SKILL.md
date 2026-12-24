@@ -40,6 +40,8 @@ This skill orchestrates the end-to-end post-merge lifecycle across the Holon eco
      that repository.
    - **Step 2: Ecosystem Image & CLI Rebuild (`install-holon` / `install-coherence`)**: Rebuild Docker images via Buildx
      Bake and reinstall CLI tools to `~/.local/bin/` so subsequent flows run against latest code.
+   - **Step 2b: List and Resync Stale Open PRs**: Re-check every open PR into `main` against the merged result and
+     resync the ones the merge left stale.
    - **Step 3: Verify GitHub Issue Acceptance Criteria & Close Issue**: Inspect the linked GitHub Issue's acceptance
      checklist (`gh issue view <N> --repo <owner>/<repo> --json body,state`) against the merged PR diff
      (`gh pr diff <N> --repo <owner>/<repo>`). Tick off every criterion verified by the merged diff; if ALL acceptance
@@ -240,6 +242,50 @@ Verify installed tools:
 holon --version
 holon-coherence -h
 ```
+
+---
+
+### Step 2b: List and Resync the Open PRs the Merge Left Stale (holon-agentic-coder#861)
+
+A PR can stay `MERGEABLE`/`CLEAN` with green CI from its old base and still turn `main` red once merged. Run once per
+merged target repository per batch, after Step 2 (so the installed `holon` is current). Set `OLD_BASE` to the parent of
+the batch's first merge commit on that repository (`<mergeCommit>^`):
+
+```bash
+REPO=holon-agentic-coder
+GIT_DIR_OF_REPO=apps/$REPO/.git
+git -C "$GIT_DIR_OF_REPO" fetch --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main
+gh pr list --repo Holon-Agentic-Coder/$REPO --state open --base main --limit 100 \
+  --json number,headRefOid,isDraft,mergeable > todo/open-prs-$REPO.json
+PR_ARGS=()
+for pr in $(jq -r '.[].number' todo/open-prs-$REPO.json); do
+  git -C "$GIT_DIR_OF_REPO" fetch --no-write-fetch-head origin "refs/pull/$pr/head"
+  PR_ARGS+=(--pr "$pr:$(jq -r --argjson n "$pr" '.[] | select(.number == $n) | .headRefOid' todo/open-prs-$REPO.json)")
+done
+holon recheck-budget-prs --target-worktree "$GIT_DIR_OF_REPO" "${PR_ARGS[@]}"
+git -C "$GIT_DIR_OF_REPO" diff --name-only "$OLD_BASE" origin/main -- holon-config/hygiene \
+  '*pyproject.toml' '*ruff.toml' '*.pre-commit-config.yaml' '*.prettierrc*' '*.prettierignore'
+```
+
+`recheck-budget-prs` reads fetched refs only (no checkout, no restart, no comment) and measures the module budget of
+each head merged with `origin/main`. Never pass it `--old-base` here: a PR can exceed a budget after a merge that
+changed no hygiene configuration. It exits 1 when any PR is not `clean`; that is a finding, not a failed run. It is slow
+(about a minute per open PR on `holon-agentic-coder`), so give the command a long timeout.
+
+List every stale PR in the report with its number, its reason and the action taken. Draft PRs are listed too. Never
+touch the branch of a PR whose flow is still running.
+
+- `conflict`, or `mergeable` is `CONFLICTING`: resync with the [`resolve-conflict`](../resolve_conflict/SKILL.md) skill
+  in its own lowest-tier subagent, then re-run the flow from review.
+- `stale_budget`: merging `main` alone does not fix it. Re-run the flow from review on its existing branch and PR (amend
+  the intent when it must change), and do not report the PR ready until the re-check says `clean`.
+- The `git diff` above prints a path (hygiene or lint configuration changed) and the PR is `clean`: its CI ran against
+  the old configuration. Resync with `gh pr update-branch <N> --repo Holon-Agentic-Coder/$REPO` (a merge commit, never
+  `--rebase`) and wait for CI on the new head; a head that was reported ready is reported again with the new SHA.
+- `error`: the PR was not checked. Report the detail; never count it as clean.
+
+Under the merge-queue watcher, only list: it never comments, re-runs or updates a PR, so the coordinator does the
+resync.
 
 ---
 
