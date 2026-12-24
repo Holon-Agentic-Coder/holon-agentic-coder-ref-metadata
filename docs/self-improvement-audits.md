@@ -9,6 +9,29 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
 
 ## Entries
 
+### 2026-12-24T00:30:06Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
+
+- **Trigger:** routine self-improvement audit after hac#1989 merged; also the Aspect 8 measurement for hac#1571 (`0-LLM`
+  deterministic renderer).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-24T00-27-13Z.md](../docs/ecosystem-audit-report-2026-12-24T00-27-13Z.md) (HAC
+  9.50 (+0.18); COH 9.48 (+0.15); Harness 8.40 (+0.16)). Aspect 8 is not comparable with reports before 2026-12-23
+  (formula changed in harness#583).
+- **Threshold findings:** 0 filed, 2 matched to open issues (meta#350 for the file over 350 lines; idle slots on
+  meta#553, the renderer's meta#413 match being wrong, meta#554).
+- **Merges since the 2026-12-23T20:58:35Z snapshot:** holon-agentic-coder 6 (#1980, #1981, #1984 to #1986, #1989),
+  holon-coherence 0, harness 9 (#578, #579, #581 to #583, #585, #587 to #589). Last merged: holon-agentic-coder#1989,
+  holon-coherence#343, harness#589.
+- **Measured commits:** hac 3c5cc5e8e, coherence bcaadd141, harness 12dfa2ea5 (all equal `origin/main`).
+- **Movers:** Aspect 8 HAC 10.0 (+0.5), Coherence 10.0 (+0.1), harness 10.0 (+0.1) (new formula, 0 unlogged broad
+  handlers); Aspect 12 HAC 7.3 (+1.7), Coherence 7.6 (+1.8), harness 8.3 (+1.8), idle share 29.9% at cap 8 (81.0%
+  before).
+- **Not measured:** harness budgets, knowledge, gh timeline, EV and slice economics, held-out, tokens, tool failures and
+  wrapper ratchet; coherence wrapper ratchet, orchestrator tokens, stage-4 CI wait and window review iterations; context
+  compaction loss; merge-queue and ready-to-queue wait in the window.
+- **Coordinator failures since the last audit:** CF-0288 to CF-0293.
+- **Issues filed:** none. **Commented on:** meta#350, meta#553, hac#1571, hac#1440.
+
 ### 2026-12-23T21:01:50Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
 
 - **Trigger:** fifth merge since the 2026-12-23T11:38:19Z audit (`0-LLM` deterministic renderer).
