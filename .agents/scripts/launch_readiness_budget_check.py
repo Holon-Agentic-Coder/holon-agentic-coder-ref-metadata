@@ -16,12 +16,19 @@ BASE_REF = "origin/main"
 CHECK_SCRIPT_REL = "scripts/check_module_budgets.py"
 CHECK_TIMEOUT_SECONDS = 60
 OUTPUT_LINE_LIMIT = 20
+BASE_FILE_OPTION = re.compile(r"(?<![\w-])--base(?![\w-])")
+BASE_REF_OPTION = re.compile(r"(?<![\w-])--base-ref(?![\w-])")
 DEFAULT_MAX_LINES = 350
 DECLARING_FIELDS = ("module_budget_change", "goal", "description")
 STALE_ENTRY = re.compile(
     r"(?:(?:remove|lower) the override of (?P<a>\S+)|override (?P<b>\S+) (?:names a missing module|"
     r"names an excluded path|is not a discovered source module|\(\d+\) is at or below))"
+    r"|(?:Stale override notice|Ratchet notice): (?P<c>\S+) (?:is|shrunk) "
 )
+
+
+class CheckNotRun(RuntimeError):
+    pass
 
 
 def _base_overrides(repo_dir: Path) -> set[str] | None:
@@ -67,7 +74,38 @@ def _apply_declared_edits(checkout: Path, declared: set[str]) -> None:
     budget_file.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def _run_check_on_base(repo_dir: Path, declared: frozenset[str] = frozenset()) -> tuple[int, str] | None:
+def _run_script(checkout: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(
+            [sys.executable, CHECK_SCRIPT_REL, *arguments],
+            cwd=checkout,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=CHECK_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        raise CheckNotRun(f"the script timed out after {CHECK_TIMEOUT_SECONDS}s") from None
+
+
+def _no_base_arguments(checkout: Path) -> list[str]:
+    asked = _run_script(checkout, "--help")
+    if asked.returncode != 0:
+        raise CheckNotRun(f"--help exited {asked.returncode}: {_last_line(asked.stdout + asked.stderr)}")
+    if BASE_FILE_OPTION.search(asked.stdout):
+        return ["--base", "none"]
+    if BASE_REF_OPTION.search(asked.stdout):
+        # why: this interface compares against a base only when asked, so asking for no base takes no argument
+        return []
+    raise CheckNotRun("unknown interface: --help lists neither --base nor --base-ref")
+
+
+def _last_line(output: str) -> str:
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    return lines[-1] if lines else "no output"
+
+
+def _run_check_on_base(repo_dir: Path, declared: frozenset[str] = frozenset()) -> tuple[int, str]:
     with tempfile.TemporaryDirectory(prefix="launch-budget-") as tmp:
         checkout = Path(tmp) / "base"
         added = subprocess.run(
@@ -77,27 +115,18 @@ def _run_check_on_base(repo_dir: Path, declared: frozenset[str] = frozenset()) -
             check=False,
             env=without_guard(),
         )
-        if added.returncode != 0 or not (checkout / CHECK_SCRIPT_REL).is_file():
-            subprocess.run(
-                ["git", "-C", str(repo_dir), "worktree", "remove", "--force", str(checkout)],
-                check=False,
-                capture_output=True,
-                env=without_guard(),
-            )
-            return None
         try:
+            if added.returncode != 0:
+                raise CheckNotRun(f"cannot check out {BASE_REF}: {_last_line(added.stderr)}")
+            if not (checkout / CHECK_SCRIPT_REL).is_file():
+                raise CheckNotRun(f"{CHECK_SCRIPT_REL} is not on {BASE_REF}")
+            arguments = _no_base_arguments(checkout)
             _apply_declared_edits(checkout, set(declared))
-            done = subprocess.run(
-                [sys.executable, CHECK_SCRIPT_REL, "--base", "none"],
-                cwd=checkout,
-                capture_output=True,
-                text=True,
-                check=False,
-                timeout=CHECK_TIMEOUT_SECONDS,
-            )
-            return done.returncode, (done.stdout + done.stderr).strip()
-        except subprocess.TimeoutExpired:
-            return 1, f"check timed out after {CHECK_TIMEOUT_SECONDS}s"
+            done = _run_script(checkout, *arguments)
+            output = (done.stdout + done.stderr).strip()
+            if done.returncode not in (0, 1) or "Traceback (most recent call last)" in output:
+                raise CheckNotRun(f"the script exited {done.returncode}: {_last_line(output)}")
+            return done.returncode, output
         finally:
             subprocess.run(
                 ["git", "-C", str(repo_dir), "worktree", "remove", "--force", str(checkout)],
@@ -108,7 +137,8 @@ def _run_check_on_base(repo_dir: Path, declared: frozenset[str] = frozenset()) -
 
 
 def _remaining_stale_keys(output: str) -> list[str]:
-    return sorted({match.group("a") or match.group("b") for match in STALE_ENTRY.finditer(output)})
+    matches = STALE_ENTRY.finditer(output)
+    return sorted({match.group("a") or match.group("b") or match.group("c") for match in matches})
 
 
 def _summary(output: str, keys: list[str]) -> str:
@@ -130,10 +160,13 @@ def live_budget_check_refusal(intent: Mapping[str, object] | None, repo_dir: Pat
         return None
     names_budget_file = MODULE_BUDGETS_REL.as_posix() in triggers
     declared = _declared_keys(intent, overrides) if names_budget_file else set()
-    outcome = _run_check_on_base(repo_dir, frozenset(declared))
-    if outcome is None:
-        return None
-    code, output = outcome
+    try:
+        code, output = _run_check_on_base(repo_dir, frozenset(declared))
+    except CheckNotRun as reason:
+        return (
+            f"Refused (live-budget-check): check could not run on {BASE_REF} for scope touching "
+            f"{', '.join(triggers)}: {reason}. This is not a budget violation; fix the check and rerun."
+        )
     remaining = _remaining_stale_keys(output) if names_budget_file else []
     if code == 0 and not remaining:
         return None
