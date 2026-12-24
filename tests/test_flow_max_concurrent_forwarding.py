@@ -61,9 +61,7 @@ def test_the_hosted_default_applies_when_the_flag_is_absent(tmp_path: Path, monk
     assert cmd[cmd.index(FLAG) + 1] == str(HOSTED_FLOW_CAP) == "11"
 
 
-def test_a_hosted_cap_in_the_environment_is_left_to_the_engine(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_hosted_cap_in_the_environment_is_left_to_the_engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("HOLON_LOCAL_LLM", raising=False)
     monkeypatch.setenv("HOLON_HOSTED_FLOW_CAP", "6")
     assert FLAG not in launch(tmp_path, monkeypatch)
