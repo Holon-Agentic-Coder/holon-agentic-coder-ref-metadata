@@ -73,13 +73,13 @@ interactive session remains responsive:
 - **11-Flow Concurrency Cap & Merge Backfill (maintainer, 2026-11-24; 8 since 2026-11-27; 11 since 2026-12-19; up to 11
   hosted since 2026-12-24)**: Up to **11 concurrent flows (up to 11 hosted; local runtime cap stays 3 and local flows
   count inside the 11)** may run at once, each in its own dedicated `flow-<slug>` worktree and honouring dependencies,
-  solo-sweep rules, and disjoint touch sets. Once a target-repo PR merges, backfill open slots up to 11 by launching the
-  next highest-priority ready issue via `holon-flow`.
-  - **Slots must always be doing work (maintainer, 2026-11-26)**: only flows that are executing, reviewing or
-    calibrating count toward the 11-slot cap (`DEFAULT_CAP`); check this on every progress report and after every merge.
-    Multiple sessions share the workspace-wide exclusive-create claim registry under `.subagent/flows/` (each claim
-    records session, PID, runtime, issue, slug, worktree, log path, and phase, is removed on exit, and is taken over
-    when its PID is dead). Waiting wrappers (`phase: waiting`) do not count toward the cap, and timing-measurement flows
+  solo-sweep rules, and disjoint touch sets. Once a target-repo PR merges, open slots take the next card in the pick
+  order via `holon-flow`, within [the In progress limit](#finish-started-work-before-starting-more).
+  - **Only live flows hold a slot (maintainer, 2026-11-26)**: only flows that are executing, reviewing or calibrating
+    count toward the 11-slot cap (`DEFAULT_CAP`); check this on every progress report and after every merge. Multiple
+    sessions share the workspace-wide exclusive-create claim registry under `.subagent/flows/` (each claim records
+    session, PID, runtime, issue, slug, worktree, log path, and phase, is removed on exit, and is taken over when its
+    PID is dead). Waiting wrappers (`phase: waiting`) do not count toward the cap, and timing-measurement flows
     (`--exclusive-host-slot` or timing acceptance) take an exclusive host slot with no other live engine. Use
     `run_holon_flow.py --list`, `--attach <slug>`, and `--stop <slug>` to inspect, tail, or cleanly stop any supervised
     flow across sessions.
@@ -87,10 +87,10 @@ interactive session remains responsive:
     flow's PR, does not hold a slot. Stop only that flow's own wrapper/poll loop, keep its worktree, branches and
     checkpoint, comment on its issue
     `parked <date>: blocked by <PR/flow> on <files>; resume from checkpoint when <condition>`, and end its subagent.
-  - **Backfill at once** with the next highest-priority ready issue whose touch set is disjoint from every live and
-    parked flow — only when no resumable or recoverable existing issue can take the slot. Backfill launches select
-    strictly from prioritised ecosystem-audit self-improvement issues (`P0`–`P2`), never from `OUT_OF_AUDIT_SCOPE` (`P3`
-    deferred; maintainer, 2026-12-07).
+  - **Backfill** within the In progress limit with the next highest-priority ready issue whose touch set is disjoint
+    from every live and parked flow — only when no resumable or recoverable existing issue can take the slot. Backfill
+    launches select strictly from prioritised ecosystem-audit self-improvement issues (`P0`–`P2`), never from
+    `OUT_OF_AUDIT_SCOPE` (`P3` deferred; maintainer, 2026-12-07).
   - **Unmet-acceptance cards top of column and picked up first (maintainer, 2026-12-15; decision `#1406`)**: any GitHub
     Project #2 card labelled `unmet-acceptance` MUST be placed at the very top of its column and picked up first ahead
     of all other queued, resumed, or new work (subject only to file-overlap and solo-ratchet constraints).
@@ -316,7 +316,7 @@ The rule:
 
 - **Hosted runtime** -- dispatch independent children concurrently (the default in `pr-reviewer` and `pr-review-loop`);
   for target-repo `holon-flow` executions, up to **11 concurrent flows (up to 11 hosted; local runtime cap stays 3 and
-  local flows count inside the 11)** are permitted (with automatic highest-priority issue backfill upon PR merge).
+  local flows count inside the 11)** are permitted (with issue backfill upon PR merge, within the In progress limit).
 - **Local runtime** -- dispatch LLM-inference children **serially**: launch one child, wait for it to finish, then
   launch the next. Concurrency for LLM work is capped at 1. Serialising changes **only the launch schedule**:
   - Each pass still runs in its **own fresh child context**, with its own prompt, its own report file and its own vote.
@@ -338,6 +338,26 @@ The rule:
 - In multi-turn workflows, inspect output artifacts (e.g. `.subagent/<repo>_pr<N>_dry_run_review_iter_*.md`, namespaced
   per the `pr-review-loop` skill's artifact convention) and verify commits before proceeding to subsequent phases.
 
+## Finish started work before starting more
+
+Maintainer, 2026-12-24: "the delivery efficiency principals are we pick up unmet criteria first / we pick up work that
+unblocks blocked work / we limit the number of in progress to the number of slots". Also: "we're supposed to finish more
+than we started".
+
+1. **Unmet acceptance criteria first**: `unmet-acceptance` cards, then parents with undelivered acceptance criteria.
+2. **Then unblocking work**: cards that an original card in `Blocked` waits on. The rest of the pick order follows
+   "Finish more than you start".
+3. **In progress never exceeds the slot count** (11). At the limit no card enters `In progress`, not even an
+   `unmet-acceptance` one: the next place that frees goes to it. Above the limit, only cards already `In progress` are
+   worked. A slot idles when the limit is reached.
+
+- **What counts as In progress**: a card with a running flow, an open PR not yet `In review` (on hold included), or an
+  active measurement or harness edit. A card with none of these leaves the column.
+- **Parents** do not sit in `In progress`; see
+  [pr-merging.md](pr-merging.md#parent-and-child-cards-for-slices-maintainer-2026-12-18).
+- **Check**: `check_board_invariants.py` rules `wip-limit` (count above the cap, or an `unmet-acceptance` card waiting
+  in `Ready` while a card started later is In progress) and `parent-in-progress`. Engine home: hac#2030 (epic hac#2029).
+
 ## Unblock the original card first
 
 Maintainer, 2026-12-18: "there are many blocked cards. When things are blocked we should be creating new cards and put
@@ -353,28 +373,9 @@ seem more efficient use of LLM."
   sub-issue, or a linked card) and add a GitHub "blocked by" dependency from the original card to it.
 - **Pick unblocking cards first.** They rank directly after `unmet-acceptance` cards and ahead of resumable flows,
   launch-ready intents and every new card; all available effort goes into them until the original card is unblocked.
-- **Keep slots busy, never with work that could get in the way of the original cards** (maintainer, 2026-12-19: "Put
-  simply: keep the slots busy, but never with work that could get in the way of finishing the original cards"). Pick
-  order is unchanged: original-card and unblocking work first. When none can run, a slot takes **low-tangle filler**: a
-  card whose touch set shares no file with a live flow or open PR and holds no whole-tree file (`module_budgets.json`,
-  the test-gate ratchet tests such as `test_complexity_gate.py`, or a hub such as `cli/commands/flow.py`). Examples:
-  small bug and flaky-test fixes, test-only cards, holon-coherence cards. Filler never launches with `--allow-overlap`.
-  A slot idles only when nothing qualifies. Reason: on 2026-12-19 unrelated module splits holding
-  `test_complexity_gate.py` and `module_budgets.json` under `--allow-overlap` deadlocked every original-card launch for
-  about 3 hours.
-- **Local slots stay full.** The local slots (pi-agent, up to 3) are always kept full this way, with a buffer of 2 or 3
-  drafted local intents; a drafter runs for filler only to maintain that buffer.
 - **Maintainer-only blockers.** A blocker only a maintainer can clear becomes a `type:task` card that names the
-  decision, and is reported.
-- **Reconciles with "Merges never hold slots" (7a), "Finish more than you start" and keeping the local LLM busy.**
-  Merges still never hold a slot: an open PR blocks only a card whose files it overlaps, and that card gets an
-  unblocking card or waits. The drafter rule (fewer than 3 drafted intents) and the local-LLM buffer apply to original
-  cards, their unblocking cards and, for a free local slot, low-tangle filler as defined above; they never justify
-  starting a card that could get in the way of an original card. Where the older wording says "fill every slot", this
-  principle limits it to filler that cannot tangle.
-
-HAC home: the slot orchestrator (`holon-agentic-coder#1535`) picks unblocking cards first and fills a free slot only
-with low-tangle filler.
+  decision, and is reported. HAC home: the slot orchestrator (`holon-agentic-coder#1535`, hac#2030) picks unblocking
+  cards second.
 
 ### 7. Skill Subagents and Delegation (maintainer rules)
 
@@ -393,15 +394,15 @@ with low-tangle filler.
 Waiting on merges is never a reason to hold flow slots (CF-0182).
 
 - An open PR matters only when its files overlap the touch set of a particular issue; that issue alone waits. Every
-  other issue is drafted and launched straight away.
+  other issue the [In progress limit](#finish-started-work-before-starting-more) admits is drafted and launched straight
+  away.
 - A big issue is split into the largest separately mergeable slice with the highest risk-adjusted EV per slot-hour
   (sweeps per 7c for uniform mechanical work) and that slice is launched; it is never skipped.
 - Watching for merged PRs and running post-merge are side jobs and never hold a launch.
 - Start the merge-queue watcher at session start and restart it whenever it stops; it runs post-merge per batch as PRs
   merge ([pr-merging.md](pr-merging.md#merge-queue-watcher-maintainer-2026-12-10)).
-- Keep a drafter running whenever fewer than 11 flows run and fewer than 3 drafted intents wait, drafting only for
-  original cards and their unblocking cards, never for an unrelated card to keep the local LLM busy ("Unblock the
-  original card first"). Start the next drafter as soon as one finishes, and tell it to split big issues rather than
+- Keep a drafter running only while the In progress limit admits another card and fewer than 3 drafted intents wait,
+  following the pick order; never draft to keep a slot or the local LLM busy. Tell it to split big issues rather than
   skip them.
 - Drafters and intent-amending drafters run on the middle tier ([model-tiers.md](model-tiers.md#harness-roles)); an
   amendment of an intent that halted on scope runs one tier up. Brief each drafter for one intent, so its context stays
@@ -414,7 +415,7 @@ Waiting on merges is never a reason to hold flow slots (CF-0182).
   (`Refused (compatibility)`); the wrapper preflight step is holon-agentic-coder-ref-metadata#324. See
   [instructions.md](instructions.md).
 - Automatic check: tracked by holon-agentic-coder-ref-metadata#303 (flag fewer than 11 live flows with no drafter
-  running).
+  running; to be narrowed to flows the In progress limit admits).
 
 ### 7b. How drafters slice self-improvement work (maintainer, 2026-12-10)
 
@@ -492,9 +493,9 @@ size.
 - **Drain:** stop launching new flows whose touch set hits the affected package; let running flows and their open PRs
   finish (never stop a running flow); then launch the whole remaining improvement as one solo flow on fresh
   `origin/main`.
-- **Fill other slots:** while the window drains and the sweep runs, fill every other slot with disjoint work (the other
-  repository or other packages); the window fills other slots only with cards that advance an original card, never with
-  unrelated cards.
+- **Fill other slots:** while the window drains and the sweep runs, other slots take disjoint work (the other repository
+  or other packages) only within [the In progress limit](#finish-started-work-before-starting-more), and only on cards
+  that advance an original card.
 - **Cap:** about 150 files, only when all hold: the change is uniform, Stage 3 passes the full suite, and the PR body
   states the rule applied so reviewers check a pattern, not every line. Otherwise fall back to 7b limits.
 - **Behavioural changes stay small:** one concern; when mixed, 14 or fewer files and 1,000 or fewer lines.

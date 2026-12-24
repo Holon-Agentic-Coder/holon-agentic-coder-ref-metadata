@@ -835,6 +835,20 @@ invariants:
       - "script:.agents/scripts/check_board_invariants.py"
       - "test:tests/test_check_board_invariants.py::test_a_blocked_card_without_a_blocked_section_is_flagged"
       - "test:tests/test_check_board_invariants.py::test_a_blocked_card_with_a_blocked_section_passes_and_the_section_is_read_from_the_body"
+  - id: "finish-started-work-wip-limit"
+    agents_rules:
+      - "Finish started work before starting more"
+    status: "partial"
+    issues:
+      - "holon-agentic-coder#2030"
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/check_board_invariants.py"
+      - "test:tests/test_check_board_invariants.py::test_in_progress_above_the_slot_cap_is_flagged_and_at_the_cap_passes"
+      - "test:tests/test_check_board_invariants.py::test_an_unmet_card_waiting_while_a_later_card_runs_is_flagged"
+      - "test:tests/test_check_board_invariants.py::test_a_parent_with_an_open_child_in_progress_is_flagged"
   - id: "board-item-has-status-and-priority"
     agents_rules:
       - "Issue state ↔ board column sync"

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import dataclasses
 import json
 
 import check_board_invariants as board
 import pytest
+import slot_keeper_queue
 
 
 def card(
@@ -263,3 +265,48 @@ def test_card_from_item_reads_the_priority_field_and_skips_archived_items() -> N
     assert parsed is not None and parsed.priority == "P0"
     assert board.violations([parsed]) == []
     assert board.card_from_item({**raw, "isArchived": True}) is None
+
+
+def running(count: int) -> list[board.BoardCard]:
+    return [card(ref=f"r#{number}", status="In progress") for number in range(count)]
+
+
+def test_in_progress_above_the_slot_cap_is_flagged_and_at_the_cap_passes() -> None:
+    assert board.violations(running(3), cap=3) == []
+    found = board.violations(running(4), cap=3)
+    assert [(v.rule, v.ref) for v in found] == [("wip-limit", "board")]
+
+
+def test_the_default_wip_cap_is_the_slot_cap() -> None:
+    cap = slot_keeper_queue.DEFAULT_CAP
+    assert board.violations(running(cap)) == []
+    assert [v.rule for v in board.violations(running(cap + 1))] == ["wip-limit"]
+
+
+def waiting_and_running(running_since: str, running_labels: tuple[str, ...] = ()) -> list[board.BoardCard]:
+    waiting = dataclasses.replace(card(labels=("unmet-acceptance",)), status_since="2026-01-02T00:00:00Z")
+    other = card(ref="r#2", status="In progress", labels=running_labels)
+    return [waiting, dataclasses.replace(other, status_since=running_since)]
+
+
+def test_an_unmet_card_waiting_while_a_later_card_runs_is_flagged() -> None:
+    found = board.violations(waiting_and_running("2026-01-03T00:00:00Z"))
+    assert [(v.rule, v.ref) for v in found] == [("wip-limit", "r#1")]
+
+
+def test_an_unmet_card_is_not_overtaken_by_earlier_or_unmet_work() -> None:
+    assert board.violations(waiting_and_running("2026-01-01T00:00:00Z")) == []
+    assert board.violations(waiting_and_running("2026-01-03T00:00:00Z", ("unmet-acceptance",))) == []
+
+
+def test_a_parent_with_an_open_child_in_progress_is_flagged() -> None:
+    parent = card(status="In progress", child_refs=("r#2",), open_child_refs=("r#2",), unticked_acceptance=1)
+    assert [v.rule for v in board.violations([parent])] == ["parent-in-progress"]
+    assert board.violations([dataclasses.replace(parent, status="Backlog")]) == []
+
+
+def test_the_status_time_is_read_from_the_board_item() -> None:
+    raw = item(1, "OPEN", "In progress", [], "")
+    raw["fieldValueByName"]["updatedAt"] = "2026-01-02T00:00:00Z"
+    read = board.card_from_item(raw)
+    assert read is not None and read.status_since == "2026-01-02T00:00:00Z"

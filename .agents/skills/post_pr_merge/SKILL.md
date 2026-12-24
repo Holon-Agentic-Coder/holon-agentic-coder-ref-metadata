@@ -490,10 +490,11 @@ After Step 3 verifies every acceptance criterion on the linked GitHub Issue:
    first list parked flows (issues commented `parked <date>`) whose blocker was this PR or whose files this PR released,
    and recommend resuming them from checkpoint (`--checkpoint`) before any new issue (maintainer, 2026-11-26). Then
    count currently active background `holon-flow` subagents that are executing, reviewing or calibrating (parked or
-   blocked flows do not count; fewer than 11 in total; at most 3 of them local). Pick up the highest-priority card in
-   the `Ready` column (honouring `blocked_by`, solo-sweep rules, and pairwise-disjoint touch sets with active flows; at
-   most one issue touching a shared hotspot such as `flow.py` or `cli.py` per target) and launch it in the background
-   via the `holon-flow` skill.
+   blocked flows do not count; fewer than 11 in total; at most 3 of them local). Within
+   [the In progress limit](../../coordination.md#finish-started-work-before-starting-more), pick up the next card in the
+   pick order (honouring `blocked_by`, solo-sweep rules, and pairwise-disjoint touch sets with active flows; at most one
+   issue touching a shared hotspot such as `flow.py` or `cli.py` per target) and launch it in the background via the
+   `holon-flow` skill.
 5. Provide the user with a concise summary of the post-merge actions completed, note any newly launched backfill flow
    (or why none could start), and recommend the next top-priority issues.
 
