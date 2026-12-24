@@ -1,47 +1,5 @@
 [
   {
-    "slot_id": "local-1",
-    "agent": "pi-agent",
-    "model": "Qwen4-35B-A3B-oQ4e-mtp",
-    "runner_class": "local",
-    "env_var_names": [
-      "HOLON_LOCAL_LLM",
-      "HOLON_MAINTAINER_AUTH",
-      "HOLON_MAINTAINER_AUTH_FILE",
-      "HOLON_LOCAL_FLOW_CAP",
-      "HOLON_HOSTED_FLOW_CAP"
-    ],
-    "enabled": true
-  },
-  {
-    "slot_id": "local-2",
-    "agent": "pi-agent",
-    "model": "Qwen4-35B-A3B-oQ4e-mtp",
-    "runner_class": "local",
-    "env_var_names": [
-      "HOLON_LOCAL_LLM",
-      "HOLON_MAINTAINER_AUTH",
-      "HOLON_MAINTAINER_AUTH_FILE",
-      "HOLON_LOCAL_FLOW_CAP",
-      "HOLON_HOSTED_FLOW_CAP"
-    ],
-    "enabled": true
-  },
-  {
-    "slot_id": "local-3",
-    "agent": "pi-agent",
-    "model": "Qwen4-35B-A3B-oQ4e-mtp",
-    "runner_class": "local",
-    "env_var_names": [
-      "HOLON_LOCAL_LLM",
-      "HOLON_MAINTAINER_AUTH",
-      "HOLON_MAINTAINER_AUTH_FILE",
-      "HOLON_LOCAL_FLOW_CAP",
-      "HOLON_HOSTED_FLOW_CAP"
-    ],
-    "enabled": true
-  },
-  {
     "slot_id": "claude-1",
     "agent": "claude-agent",
     "model": "claude-opus-5-6",
