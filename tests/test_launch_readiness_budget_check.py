@@ -8,8 +8,11 @@ import launch_readiness_checks
 import pytest
 
 BUDGETS = "holon-config/hygiene/module_budgets.json"
-STUB_CHECKER = """import json, sys
+STUB_CHECKER = """import argparse, json, sys
 from pathlib import Path
+parser = argparse.ArgumentParser()
+parser.add_argument("--base")
+assert parser.parse_args().base == "none"
 root = Path(__file__).resolve().parent.parent
 overrides = json.loads((root / "holon-config/hygiene/module_budgets.json").read_text())["overrides"]
 failed = False
@@ -22,16 +25,39 @@ for key, limit in overrides.items():
         print(f"::notice::module budget: remove the override of {key} ({limit}): {lines} lines is within the default")
 sys.exit(1 if failed else 0)
 """
+BASE_REF_CHECKER = """import argparse, json, sys
+from pathlib import Path
+parser = argparse.ArgumentParser()
+parser.add_argument("--base-ref")
+parser.add_argument("--verify-base", action="store_true")
+args = parser.parse_args()
+if args.base_ref is not None or args.verify_base:
+    sys.exit(f"ERROR: Failed to compute merge-base with {args.base_ref!r}")
+root = Path(__file__).resolve().parent.parent
+overrides = json.loads((root / "holon-config/hygiene/module_budgets.json").read_text())["overrides"]
+failed = False
+for key, limit in overrides.items():
+    lines = len((root / key).read_text().splitlines())
+    if lines > limit:
+        print(f"ERROR: {key}: {lines} > {limit} lines (frozen override exceeded)", file=sys.stderr)
+        failed = True
+    elif lines <= 350:
+        print(f"Stale override notice: {key} is {lines} lines (<= default 350); remove override")
+    elif lines < limit:
+        print(f"Ratchet notice: {key} shrunk to {lines} lines (< {limit}); lower override to {lines}")
+sys.exit(1 if failed else 0)
+"""
+CHECKERS = pytest.mark.parametrize("checker", [STUB_CHECKER, BASE_REF_CHECKER], ids=["base", "base-ref"])
 
 
 def _git(root: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
 
 
-def _target(root: Path, overrides: dict[str, int], sizes: dict[str, int]) -> Path:
+def _target(root: Path, overrides: dict[str, int], sizes: dict[str, int], checker: str = STUB_CHECKER) -> Path:
     root.mkdir(parents=True)
     (root / "scripts").mkdir()
-    (root / "scripts" / "check_module_budgets.py").write_text(STUB_CHECKER, encoding="utf-8")
+    (root / "scripts" / "check_module_budgets.py").write_text(checker, encoding="utf-8")
     (root / BUDGETS).parent.mkdir(parents=True)
     (root / BUDGETS).write_text(json.dumps({"default_max_lines": 350, "overrides": overrides}), encoding="utf-8")
     for rel, count in sizes.items():
@@ -118,13 +144,66 @@ def test_hygiene_refusals_include_live_budget_check(tmp_path: Path) -> None:
     assert any(line.startswith("Refused (live-budget-check)") for line in lines)
 
 
-REAL_TARGET = Path(__file__).resolve().parent.parent / "apps" / "holon-agentic-coder"
+@CHECKERS
+def test_each_interface_passes_when_the_base_reports_only_notices(tmp_path: Path, checker: str) -> None:
+    repo = _target(tmp_path / "t", {"src/a.py": 400}, {"src/a.py": 100}, checker)
+    assert budget_check.live_budget_check_refusal(_intent("src/a.py"), repo) is None
 
 
-@pytest.mark.skipif(not (REAL_TARGET / ".git").exists(), reason="target checkout not present")
-def test_real_target_script_output_is_parsed() -> None:
-    outcome = budget_check._run_check_on_base(REAL_TARGET)
-    if outcome is None:
-        pytest.skip("target has no origin/main with the budget script")
-    assert "module budget" in outcome[1] or "Module budgets passed" in outcome[1]
-    assert isinstance(budget_check._remaining_stale_keys(outcome[1]), list)
+@CHECKERS
+def test_each_interface_refuses_a_violation_on_the_base(tmp_path: Path, checker: str) -> None:
+    repo = _target(tmp_path / "t", {"src/a.py": 300}, {"src/a.py": 380}, checker)
+    refusal = budget_check.live_budget_check_refusal(_intent("src/a.py"), repo)
+    assert refusal is not None and "flags entries" in refusal and "src/a.py: 380" in refusal
+
+
+@CHECKERS
+def test_each_interface_refuses_unlisted_stale_keys(tmp_path: Path, checker: str) -> None:
+    repo = _target(tmp_path / "t", {"src/a.py": 400, "src/b.py": 500}, {"src/a.py": 100, "src/b.py": 100}, checker)
+    refusal = budget_check.live_budget_check_refusal(_goal(BUDGETS, "Prune."), repo)
+    assert refusal is not None and "remaining entries not in the intent: src/a.py, src/b.py" in refusal
+
+
+def test_base_ref_ratchet_notice_counts_as_an_unlisted_stale_key(tmp_path: Path) -> None:
+    repo = _target(tmp_path / "t", {"src/a.py": 500}, {"src/a.py": 450}, BASE_REF_CHECKER)
+    refusal = budget_check.live_budget_check_refusal(_goal(BUDGETS, "Prune."), repo)
+    assert refusal is not None and "remaining entries not in the intent: src/a.py" in refusal
+
+
+@pytest.mark.parametrize(
+    ("checker", "reason"),
+    [
+        ("import argparse\nargparse.ArgumentParser().parse_args()\n", "unknown interface"),
+        ("raise RuntimeError('boom')\n", "--help exited 1: RuntimeError: boom"),
+        (STUB_CHECKER.replace("failed = False", "raise RuntimeError('boom')"), "exited 1: RuntimeError: boom"),
+        (STUB_CHECKER.replace("failed = False", "sys.exit(2)"), "the script exited 2"),
+    ],
+    ids=["unknown-interface", "help-fails", "crash", "usage-error"],
+)
+def test_check_that_cannot_run_is_not_a_budget_violation(tmp_path: Path, checker: str, reason: str) -> None:
+    repo = _target(tmp_path / "t", {"src/a.py": 400}, {"src/a.py": 400}, checker)
+    refusal = budget_check.live_budget_check_refusal(_intent("src/a.py"), repo)
+    assert refusal is not None and "check could not run" in refusal and reason in refusal
+    assert "flags entries" not in refusal
+
+
+def test_missing_script_on_base_is_reported_not_passed(tmp_path: Path) -> None:
+    repo = _target(tmp_path / "t", {"src/a.py": 400}, {"src/a.py": 400})
+    _git(repo, "rm", "-q", "scripts/check_module_budgets.py")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "drop")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    refusal = budget_check.live_budget_check_refusal(_intent("src/a.py"), repo)
+    assert refusal is not None and "check could not run" in refusal and "is not on origin/main" in refusal
+
+
+APPS = Path(__file__).resolve().parent.parent / "apps"
+
+
+@pytest.mark.parametrize("name", ["holon-agentic-coder", "holon-coherence"])
+def test_real_target_script_interface_is_accepted(name: str) -> None:
+    target = APPS / name / "main"
+    if not (target / ".git").exists():
+        pytest.skip("target checkout not present")
+    code, output = budget_check._run_check_on_base(target)
+    assert code in (0, 1) and "merge-base" not in output
+    assert isinstance(budget_check._remaining_stale_keys(output), list)
