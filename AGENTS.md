@@ -58,20 +58,21 @@ These apply to every task. Each links to the file that holds the full rule.
   values need the maintainer's approval per flow. If the engine refuses an amended resume, park the flow with its PR
   kept as an on-hold draft, report it and file an engine issue (`holon-agentic-coder#1514`); never re-cut. Reasons:
   [holon-flow.md](.agents/holon-flow.md#never-re-cut-amend-the-intent).
+- **Finish started work before starting more** (maintainer, 2026-12-24: "the delivery efficiency principals are we pick
+  up unmet criteria first / we pick up work that unblocks blocked work / we limit the number of in progress to the
+  number of slots"): (1) unmet acceptance criteria are picked first; (2) then work that unblocks blocked work; (3) the
+  number of cards In progress never exceeds the number of slots (11). At the limit no card enters In progress, so a free
+  slot idles, and an idle slot is preferred to a new card. A card is In progress while it has a running flow, an open PR
+  not yet In review (on hold included) or an active measurement or harness edit. This rule overrides any older wording
+  about busy slots or backfill. See [coordination.md](.agents/coordination.md#finish-started-work-before-starting-more).
 - **Unblock the original card first** (general principle; maintainer, 2026-12-18: "when things are blocked we should be
   creating new cards and put all our effort into unblocking the original issue ... we should try to finish as many
   original cards without picking up other cards even though that may seem more efficient use of llm"): a blocked card
   gets a `## Blocked` section at the top of its body naming the exact blocker, why it blocks and what unblocks it (kept,
   struck through, after the block clears). Every blocker that work can remove becomes a NEW unblocking card at once
   (child or linked card, with a GitHub "blocked by" dependency from the original), picked right after `unmet-acceptance`
-  cards and ahead of every new card; all available effort goes into it until the original is unblocked. Slots stay busy,
-  but never with work that could get in the way of finishing the original cards (maintainer, 2026-12-19: "keep the slots
-  busy, but never with work that could get in the way of finishing the original cards"): original-card work comes first
-  (pick order unchanged); when none can run, a slot takes low-tangle filler, a card whose touch set shares no file with
-  a live flow or open PR and holds no whole-tree file (`module_budgets.json`, the test-gate ratchet tests, or a hub such
-  as `cli/commands/flow.py`), for example small bug and flaky-test fixes, test-only cards and holon-coherence cards; a
-  slot idles only when nothing qualifies. A blocker only the maintainer can clear becomes a `type:task` card naming the
-  decision, and is reported. Full rule and the reconciliation with "Merges never hold slots":
+  cards and ahead of every new card; all available effort goes into it until the original is unblocked. A blocker only
+  the maintainer can clear becomes a `type:task` card naming the decision, and is reported. Full rule:
   [coordination.md](.agents/coordination.md#unblock-the-original-card-first).
 - **Sole change path**: every change to `holon-agentic-coder` or `holon-coherence` is produced by the 5-stage Holon
   flow, driven with `holon flow <intent.json>`; never hand-patch a target repository outside it. The harness files in
@@ -158,11 +159,12 @@ These apply to every task. Each links to the file that holds the full rule.
   GitHub sub-issue created by the drafter when it cuts the slice (never pre-split), holds only that slice's acceptance
   criteria verbatim, copies the parent's `type:`/`priority:` labels and Priority field and sits on Project #2; the flow
   runs `--issue <child>` and the PR says `Closes #<child>` and `Refs #<parent>`. An acceptance criterion no PR can meet
-  gets its own `type:task` child. A parent with an open child sits in `In progress`, with undelivered acceptance
-  criteria and no child in flight at the top of `Ready`, and closes when every acceptance criterion is ticked; Project
-  #2's "Sub-issues progress" field tracks it. Legacy single-card partials stay valid until converted. Full rule:
-  [pr-merging.md](.agents/pr-merging.md#parent-and-child-cards-for-slices-maintainer-2026-12-18); drift checks:
-  `check_board_invariants.py` rules `parent-complete-open`, `open-child-closed-parent`; HAC home hac#1561.
+  gets its own `type:task` child. A parent with an open child sits in `Backlog` (its children carry the work), with
+  undelivered acceptance criteria and no open child at the top of `Ready`, and closes when every acceptance criterion is
+  ticked; Project #2's "Sub-issues progress" field tracks it. Legacy single-card partials stay valid until converted.
+  Full rule: [pr-merging.md](.agents/pr-merging.md#parent-and-child-cards-for-slices-maintainer-2026-12-18); drift
+  checks: `check_board_invariants.py` rules `parent-complete-open`, `open-child-closed-parent`, `parent-in-progress`;
+  HAC home hac#1561.
 
 - **No status labels**: Never use `in-progress`, `done`, `ready`, `blocked`, or any other Project #2 column name as a
   GitHub Issue label. The board column is the single source of truth for workflow status; labels are for metadata
@@ -187,14 +189,15 @@ These apply to every task. Each links to the file that holds the full rule.
   launch; when the probe cannot rank, the child inherits the active model and the report says so). Running the mandated
   task inline is forbidden unless the session roster has no subagent tool, and then the report must say so (maintainer,
   2026-12-15). See [subagents.md](.agents/subagents.md) and [model-tiers.md](.agents/model-tiers.md).
-- **Flow concurrency & merge backfill**: up to **11 concurrent flows (8 hosted plus 3 local; maintainer, 2026-12-19)**
-  may run at once (local runtime cap stays 3). Once a target-repo PR merges and `post-pr-merge` completes, automatically
-  pick up and launch the next highest-priority ready issue (honouring `blocked_by`, solo-sweep rules, and disjoint touch
-  sets) to keep up to 11 flows running (maintainer, 2026-11-24; raised from 4 to 8 on 2026-11-27, to 11 on 2026-12-19
-  because flows run with much less friction). A blocked flow (Stage 3 overlap refusal or waiting on another flow's PR)
-  does not hold a slot: park it, backfill at once, and resume parked flows from their checkpoint ahead of new issues
-  (maintainer, 2026-11-26). Every launcher shares the workspace-wide exclusive-create registry under `.subagent/flows/`
-  (checked by `run_holon_flow.py` across all sessions and runtimes; waiting wrappers do not count against the cap, and
+- **Flow concurrency & merge backfill**: up to **11 concurrent flows (up to 11 hosted; local runtime cap stays 3 and
+  local flows count inside the 11; maintainer, 2026-12-24)** may run at once. Once a target-repo PR merges and
+  `post-pr-merge` completes, launch the next card in the pick order that "Finish started work before starting more"
+  admits (honouring `blocked_by`, solo-sweep rules, and disjoint touch sets) (maintainer, 2026-11-24; raised from 4 to 8
+  on 2026-11-27, to 11 on 2026-12-19 because flows run with much less friction; hosted limit raised from 8 to 11 on
+  2026-12-24). A blocked flow (Stage 3 overlap refusal or waiting on another flow's PR) does not hold a slot: park it
+  (it still counts as In progress) and resume parked flows from their checkpoint ahead of new issues (maintainer,
+  2026-11-26). Every launcher shares the workspace-wide exclusive-create registry under `.subagent/flows/` (checked by
+  `run_holon_flow.py` across all sessions and runtimes; waiting wrappers do not count against the cap, and
   timing-measurement flows take an exclusive host slot). See [coordination.md](.agents/coordination.md) and
   [pr-merging.md](.agents/pr-merging.md).
 - **Unmet-acceptance cards first**: any card labelled `unmet-acceptance` (a pure failure signal since 2026-12-18: a
@@ -222,12 +225,11 @@ These apply to every task. Each links to the file that holds the full rule.
   each new ledger rule notes the HAC home it should move to (maintainer, 2026-12-10). See
   [self-improvement-audit.md](.agents/self-improvement-audit.md).
 - **Merges never hold slots**: waiting on a merge never holds a flow slot; only a file overlap with an open PR blocks an
-  issue, every other issue is drafted and launched at once as the largest separately mergeable slice with the highest
-  risk-adjusted EV per slot-hour (never the smallest; see "Self-improvement is ambitious"), and a drafter runs whenever
-  fewer than 8 flows run and fewer than 3 drafted intents wait, for original cards, their unblocking cards and, for a
-  free local slot, low-tangle filler, never an unrelated card that could get in the way of an original card (maintainer,
-  2026-12-10; CF-0182; limited by "Unblock the original card first", 2026-12-18, 2026-12-19). See
-  [coordination.md](.agents/coordination.md).
+  issue, every other issue the In progress limit admits is drafted and launched at once as the largest separately
+  mergeable slice with the highest risk-adjusted EV per slot-hour (never the smallest; see "Self-improvement is
+  ambitious"), and a drafter runs only while that limit admits another card and fewer than 3 drafted intents wait,
+  following the pick order (maintainer, 2026-12-10; CF-0182; limited by "Finish started work before starting more",
+  2026-12-24). See [coordination.md](.agents/coordination.md).
 - **Merge-queue watcher** (the queue itself is disabled since 2026-12-14; the maintainer merges directly once checks are
   green and the PR is MERGEABLE/CLEAN): a low-tier watcher subagent always runs, polling both targets about every 4 min
   for merged PRs and queue length and running `post-pr-merge` per batch at once, without waiting for the maintainer or

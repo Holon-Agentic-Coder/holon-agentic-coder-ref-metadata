@@ -2017,7 +2017,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--max-concurrent-flows",
         type=int,
         default=None,
-        help="Forwarded to holon flow; defaults to the local cap when HOLON_LOCAL_LLM=1.",
+        help="Forwarded to holon flow; defaults to the local cap when HOLON_LOCAL_LLM=1, else the hosted cap.",
     )
     parser.add_argument(
         "--max-review-iterations",

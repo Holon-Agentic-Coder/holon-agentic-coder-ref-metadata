@@ -55,7 +55,7 @@ This skill orchestrates the end-to-end post-merge lifecycle across the Holon eco
      next card from the top of the `Ready` column.
    - **Step 6: Commit Harness State, Recommend & Backfill Next Task**: Commit any updated harness files to the current
      operational harness branch, report next priority cards from Project #2 `Ready`, and automatically launch the next
-     highest-priority ready issue via `holon-flow` whenever active concurrent flows are under 8 on hosted runtimes.
+     highest-priority ready issue via `holon-flow` whenever active concurrent flows are under 11 on hosted runtimes.
 
 ---
 
@@ -486,13 +486,14 @@ After Step 3 verifies every acceptance criterion on the linked GitHub Issue:
    running is skipped (listed as `SKIPPED (launched)`), and a recommendation shows the last `refused` blocker as
    `last refusal`. The per-pass `todo/slot-keeper.log` line stays as it was (hac#1222).
 
-4. **Backfill up to 11 concurrent flows (8 hosted plus 3 local; maintainer, 2026-11-24)**: first list parked flows
-   (issues commented `parked <date>`) whose blocker was this PR or whose files this PR released, and recommend resuming
-   them from checkpoint (`--checkpoint`) before any new issue (maintainer, 2026-11-26). Then count currently active
-   background `holon-flow` subagents that are executing, reviewing or calibrating (parked or blocked flows do not count;
-   `< 4` on hosted runtimes; local runtimes remain capped at 1). Pick up the highest-priority card in the `Ready` column
-   (honouring `blocked_by`, solo-sweep rules, and pairwise-disjoint touch sets with active flows; at most one issue
-   touching a shared hotspot such as `flow.py` or `cli.py` per target) and launch it in the background via the
+4. **Backfill up to 11 concurrent flows (up to 11 hosted; local cap 3, counted inside the 11; maintainer, 2026-12-24)**:
+   first list parked flows (issues commented `parked <date>`) whose blocker was this PR or whose files this PR released,
+   and recommend resuming them from checkpoint (`--checkpoint`) before any new issue (maintainer, 2026-11-26). Then
+   count currently active background `holon-flow` subagents that are executing, reviewing or calibrating (parked or
+   blocked flows do not count; fewer than 11 in total; at most 3 of them local). Within
+   [the In progress limit](../../coordination.md#finish-started-work-before-starting-more), pick up the next card in the
+   pick order (honouring `blocked_by`, solo-sweep rules, and pairwise-disjoint touch sets with active flows; at most one
+   issue touching a shared hotspot such as `flow.py` or `cli.py` per target) and launch it in the background via the
    `holon-flow` skill.
 5. Provide the user with a concise summary of the post-merge actions completed, note any newly launched backfill flow
    (or why none could start), and recommend the next top-priority issues.

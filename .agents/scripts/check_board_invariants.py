@@ -9,8 +9,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import project_cards
+import slot_keeper_queue
 
 PAGE_SIZE = 100
+IN_PROGRESS_STATUS = "In progress"
 UNMET_LABEL = "unmet-acceptance"
 UNDELIVERED_CLOSE_REASONS = frozenset({"NOT_PLANNED", "DUPLICATE"})
 PULL_REQUEST_SECTION_RE = re.compile(r"^## Pull request\b(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL | re.IGNORECASE)
@@ -22,7 +24,7 @@ ITEMS_QUERY = (
     "query($id: ID!, $after: String) { node(id: $id) { ... on ProjectV2 { "
     f"items(first: {PAGE_SIZE}, after: $after) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ "
     "isArchived "
-    'fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } '
+    'fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name updatedAt } } '
     'priority: fieldValueByName(name: "Priority") { ... on ProjectV2ItemFieldSingleSelectValue { name } } '
     "content { ... on Issue { number state stateReason body comments(first: 100) { nodes { body } } "
     "repository { name owner { login } } "
@@ -51,6 +53,7 @@ class BoardCard:
     open_child_refs: tuple[str, ...] = ()
     has_blocked_section: bool = True
     priority: str = ""
+    status_since: str = ""
 
     @property
     def closed_without_delivery(self) -> bool:
@@ -126,6 +129,7 @@ def card_from_item(item: dict) -> BoardCard | None:
         open_child_refs=open_child_refs,
         has_blocked_section=BLOCKED_SECTION.search(str(content.get("body") or "")) is not None,
         priority=field_name(item, "priority"),
+        status_since=str((item.get("fieldValueByName") or {}).get("updatedAt") or ""),
     )
 
 
@@ -210,6 +214,44 @@ def closed_parent_with_open_child(card: BoardCard) -> Violation | None:
     return None
 
 
+def parent_left_in_progress(card: BoardCard) -> Violation | None:
+    if card.state == "OPEN" and card.status == IN_PROGRESS_STATUS and card.open_child_refs:
+        return Violation(
+            "parent-in-progress",
+            card.ref,
+            f"parent with open child card(s) {list(card.open_child_refs)} sits in In progress; move it to Backlog",
+        )
+    return None
+
+
+def in_progress_over_cap(running: Sequence[BoardCard], cap: int) -> list[Violation]:
+    if len(running) <= cap:
+        return []
+    return [Violation("wip-limit", "board", f"{len(running)} cards In progress, above the slot cap of {cap}")]
+
+
+def unmet_cards_overtaken(cards: Sequence[BoardCard], running: Sequence[BoardCard]) -> list[Violation]:
+    waiting = [
+        card
+        for card in cards
+        if card.state == "OPEN" and card.status == project_cards.READY_STATUS and UNMET_LABEL in card.labels
+    ]
+    started = [card for card in running if UNMET_LABEL not in card.labels]
+    found = []
+    for card in waiting:
+        later = [other.ref for other in started if card.status_since and other.status_since > card.status_since]
+        if later:
+            found.append(
+                Violation("wip-limit", card.ref, f"unmet-acceptance card waits in Ready while {later} started later")
+            )
+    return found
+
+
+def wip_limit_violations(cards: Sequence[BoardCard], cap: int) -> list[Violation]:
+    running = [card for card in cards if card.state == "OPEN" and card.status == IN_PROGRESS_STATUS]
+    return in_progress_over_cap(running, cap) + unmet_cards_overtaken(cards, running)
+
+
 PRIORITY_LABEL_RE = re.compile(r"^priority:(P\d)$", re.IGNORECASE)
 
 
@@ -255,11 +297,15 @@ RULES = (
     closed_parent_with_open_child,
     blocked_without_blocked_section,
     item_without_status,
+    parent_left_in_progress,
 )
 
 
-def violations(cards: Sequence[BoardCard], pr_merged: PrMerged | None = None) -> list[Violation]:
+def violations(
+    cards: Sequence[BoardCard], pr_merged: PrMerged | None = None, cap: int = slot_keeper_queue.DEFAULT_CAP
+) -> list[Violation]:
     found = [hit for card in cards for rule in RULES if (hit := rule(card)) is not None]
+    found.extend(wip_limit_violations(cards, cap))
     if pr_merged is not None:
         found.extend(hit for card in cards if (hit := merged_partial_without_unmet_label(card, pr_merged)) is not None)
     return found
@@ -272,8 +318,9 @@ def pr_merged_via_gh(gh: project_cards.GhRunner) -> PrMerged:
 def main(argv: list[str] | None = None, gh: project_cards.GhRunner = project_cards.run_gh) -> int:
     parser = argparse.ArgumentParser(description="Read-only check of Project #2 board-state invariants.")
     parser.add_argument("--json", action="store_true", help="print violations as JSON")
+    parser.add_argument("--cap", type=int, default=slot_keeper_queue.DEFAULT_CAP, help="slot cap for wip-limit")
     args = parser.parse_args(argv)
-    found = violations(fetch_cards(gh), pr_merged_via_gh(gh))
+    found = violations(fetch_cards(gh), pr_merged_via_gh(gh), args.cap)
     if args.json:
         print(json.dumps([violation.__dict__ for violation in found], indent=2))
     else:

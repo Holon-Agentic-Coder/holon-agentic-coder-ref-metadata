@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 import run_holon_flow
-from flow_local_cap import LOCAL_FLOW_CAP, effective_max_concurrent_flows
+from flow_local_cap import HOSTED_FLOW_CAP, LOCAL_FLOW_CAP, effective_max_concurrent_flows
 from test_flow_amend_intent_forwarding import stub_launch
 
 FLAG = "--max-concurrent-flows"
@@ -54,21 +54,28 @@ def test_an_explicit_flag_overrides_the_local_default(tmp_path: Path, monkeypatc
     assert cmd[cmd.index(FLAG) + 1] == "2"
 
 
-def test_nothing_is_forwarded_for_a_hosted_run_without_the_flag(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_hosted_default_applies_when_the_flag_is_absent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("HOLON_LOCAL_LLM", raising=False)
+    monkeypatch.delenv("HOLON_HOSTED_FLOW_CAP", raising=False)
+    cmd = launch(tmp_path, monkeypatch)
+    assert cmd[cmd.index(FLAG) + 1] == str(HOSTED_FLOW_CAP) == "11"
+
+
+def test_a_hosted_cap_in_the_environment_is_left_to_the_engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("HOLON_LOCAL_LLM", raising=False)
+    monkeypatch.setenv("HOLON_HOSTED_FLOW_CAP", "6")
     assert FLAG not in launch(tmp_path, monkeypatch)
 
 
-def test_the_slot_keeper_local_cap_agrees_with_the_forwarded_local_cap() -> None:
+def test_the_slot_keeper_caps_agree_with_the_forwarded_caps() -> None:
     import slot_keeper_queue
 
     assert slot_keeper_queue.LOCAL_CAP == LOCAL_FLOW_CAP
+    assert slot_keeper_queue.DEFAULT_CAP == HOSTED_FLOW_CAP
 
 
 def test_the_resolver_ignores_a_falsy_local_llm_value() -> None:
-    assert effective_max_concurrent_flows(None, {"HOLON_LOCAL_LLM": "0"}) is None
+    assert effective_max_concurrent_flows(None, {"HOLON_LOCAL_LLM": "0"}) == HOSTED_FLOW_CAP
     assert effective_max_concurrent_flows(None, {"HOLON_LOCAL_LLM": "true"}) == LOCAL_FLOW_CAP
 
 
