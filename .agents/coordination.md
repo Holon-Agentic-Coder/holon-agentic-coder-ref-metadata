@@ -70,19 +70,18 @@ interactive session remains responsive:
   `send_message` **only once** upon terminal completion or an unresolvable blocker.
 - **Re-Entrancy Guard**: If the executing agent is already the spawned `Holon Flow Subagent`, it proceeds directly to
   flow execution without spawning another nested subagent.
-- **11-Flow Concurrency Cap & Merge Backfill (maintainer, 2026-11-24; 8 since 2026-11-27; 11 since 2026-12-19; up to 11
-  hosted since 2026-12-24)**: Up to **11 concurrent flows (up to 11 hosted; local runtime cap stays 3 and local flows
-  count inside the 11)** may run at once, each in its own dedicated `flow-<slug>` worktree and honouring dependencies,
-  solo-sweep rules, and disjoint touch sets. Once a target-repo PR merges, open slots take the next card in the pick
-  order via `holon-flow`, within [the In progress limit](#finish-started-work-before-starting-more).
+- **Slot Cap & Merge Backfill**: up to the slot count (`slot_keeper_queue.DEFAULT_CAP`, see "Flow concurrency & merge
+  backfill" in [AGENTS.md](../AGENTS.md)) flows may run at once, each in its own dedicated `flow-<slug>` worktree and
+  honouring dependencies, solo-sweep rules, and disjoint touch sets. Once a target-repo PR merges, open slots take the
+  next card in the pick order via `holon-flow`, within
+  [the In progress limit](#finish-started-work-before-starting-more).
   - **Only live flows hold a slot (maintainer, 2026-11-26)**: only flows that are executing, reviewing or calibrating
-    count toward the 11-slot cap (`DEFAULT_CAP`); check this on every progress report and after every merge. Multiple
-    sessions share the workspace-wide exclusive-create claim registry under `.subagent/flows/` (each claim records
-    session, PID, runtime, issue, slug, worktree, log path, and phase, is removed on exit, and is taken over when its
-    PID is dead). Waiting wrappers (`phase: waiting`) do not count toward the cap, and timing-measurement flows
-    (`--exclusive-host-slot` or timing acceptance) take an exclusive host slot with no other live engine. Use
-    `run_holon_flow.py --list`, `--attach <slug>`, and `--stop <slug>` to inspect, tail, or cleanly stop any supervised
-    flow across sessions.
+    count toward the slot cap; check this on every progress report and after every merge. Multiple sessions share the
+    workspace-wide exclusive-create claim registry under `.subagent/flows/` (each claim records session, PID, runtime,
+    issue, slug, worktree, log path, and phase, is removed on exit, and is taken over when its PID is dead). Waiting
+    wrappers (`phase: waiting`) do not count toward the cap, and timing-measurement flows (`--exclusive-host-slot` or
+    timing acceptance) take an exclusive host slot with no other live engine. Use `run_holon_flow.py --list`,
+    `--attach <slug>`, and `--stop <slug>` to inspect, tail, or cleanly stop any supervised flow across sessions.
   - **Park blocked flows**: a flow refused at Stage 3 admission on a touch-set overlap, or otherwise waiting on another
     flow's PR, does not hold a slot. Stop only that flow's own wrapper/poll loop, keep its worktree, branches and
     checkpoint, comment on its issue
@@ -315,8 +314,8 @@ answer and no tool call), and a constrained host can be pushed into swap or cras
 The rule:
 
 - **Hosted runtime** -- dispatch independent children concurrently (the default in `pr-reviewer` and `pr-review-loop`);
-  for target-repo `holon-flow` executions, up to **11 concurrent flows (up to 11 hosted; local runtime cap stays 3 and
-  local flows count inside the 11)** are permitted (with issue backfill upon PR merge, within the In progress limit).
+  target-repo `holon-flow` executions run up to the slot cap (with issue backfill upon PR merge, within the In progress
+  limit).
 - **Local runtime** -- dispatch LLM-inference children **serially**: launch one child, wait for it to finish, then
   launch the next. Concurrency for LLM work is capped at 1. Serialising changes **only the launch schedule**:
   - Each pass still runs in its **own fresh child context**, with its own prompt, its own report file and its own vote.
@@ -347,16 +346,17 @@ than we started".
 1. **Unmet acceptance criteria first**: `unmet-acceptance` cards, then parents with undelivered acceptance criteria.
 2. **Then unblocking work**: cards that an original card in `Blocked` waits on. The rest of the pick order follows
    "Finish more than you start".
-3. **In progress never exceeds the slot count** (11). At the limit no card enters `In progress`, not even an
-   `unmet-acceptance` one: the next place that frees goes to it. Above the limit, only cards already `In progress` are
-   worked. A slot idles when the limit is reached.
+3. **In progress never exceeds the slot count** (`slot_keeper_queue.DEFAULT_CAP`, or the ordered number). At the limit
+   no card enters `In progress`, not even an `unmet-acceptance` one: the next place that frees goes to it. Above the
+   limit, only cards already `In progress` are worked. A slot idles when the limit is reached.
 
 - **What counts as In progress**: a card with a running flow, an open PR not yet `In review` (on hold included), or an
   active measurement or harness edit. A card with none of these leaves the column.
 - **Parents** do not sit in `In progress`; see
   [pr-merging.md](pr-merging.md#parent-and-child-cards-for-slices-maintainer-2026-12-18).
-- **Check**: `check_board_invariants.py` rules `wip-limit` (count above the cap, or an `unmet-acceptance` card waiting
-  in `Ready` while a card started later is In progress) and `parent-in-progress`. Engine home: hac#2030 (epic hac#2029).
+- **Check**: `check_board_invariants.py` rules `wip-limit` (count above the cap, which `--cap` overrides, or an
+  `unmet-acceptance` card waiting in `Ready` while a card started later is In progress) and `parent-in-progress`. Engine
+  home: hac#2030 (epic hac#2029).
 
 ## Unblock the original card first
 
@@ -414,8 +414,8 @@ Waiting on merges is never a reason to hold flow slots (CF-0182).
   ("retires nothing" when nothing is replaced). `launch_readiness.py --intent` refuses an intent without one
   (`Refused (compatibility)`); the wrapper preflight step is holon-agentic-coder-ref-metadata#324. See
   [instructions.md](instructions.md).
-- Automatic check: tracked by holon-agentic-coder-ref-metadata#303 (flag fewer than 11 live flows with no drafter
-  running; to be narrowed to flows the In progress limit admits).
+- Automatic check: tracked by holon-agentic-coder-ref-metadata#303 (flag fewer live flows than the slot cap with no
+  drafter running; to be narrowed to flows the In progress limit admits).
 
 ### 7b. How drafters slice self-improvement work (maintainer, 2026-12-10)
 

@@ -21,6 +21,7 @@ from slot_keeper_queue import (
     DEFAULT_CAP,
     STAMP_FORMAT,
     Entry,
+    configured_cap,
     live_flow_keys,
     read_queue,
     resolve_runtime_cap,
@@ -324,7 +325,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"({metrics.idle_share_pct}%), slot_cap={metrics.slot_cap}, over_cap_minutes={metrics.over_cap_minutes}"
             )
         return 0
-    cap = DEFAULT_CAP if args.cap is None else args.cap
+    cap = configured_cap(args.cap)
     process_lines = list_process_lines()
     live_keys = flow_registry.filter_active_flow_keys(root / ".subagent", live_flow_keys(process_lines))
     if args.check_launch_cap is not None:

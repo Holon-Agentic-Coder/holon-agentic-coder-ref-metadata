@@ -41,7 +41,6 @@ from flow_fallback import resolve_next_model as fallback_next_model
 from flow_gates import budget_change_refusal, forbidden_flag_refusal, foreground_run_refusal, non_default_runner_refusal
 from flow_holon_check import holon_launch_check, qualified_issue
 from flow_issue_only import discovered_slug, issue_number, launch_clock, provisional_slug
-from flow_local_cap import effective_max_concurrent_flows
 from flow_outage import (
     OUTAGE_RETRY_EXIT_CODE,
     PREFLIGHT_PROBE_CACHE_SECONDS,
@@ -117,6 +116,7 @@ from launch_readiness_resume import (
 )
 from resume_preflight import resume_preflight_refusal
 from runner_image import stale_runner_image_refusal
+from slot_keeper_queue import configured_cap
 
 COLOR_BOLD = "\033[1m"
 COLOR_GREEN = "\033[1;32m"
@@ -1127,8 +1127,9 @@ def run_flow(
     timing_exclusive = is_timing_measurement_intent(intent_data, exclusive_flag=exclusive_host_slot)
     if not dry_run:
         with steps.step("preflight:launch-cap"):
-            cap_err = launch_admission_refusal(intent_path) or registry_admission_refusal(
-                _effective_state_dir(), slug, timing_exclusive=timing_exclusive
+            cap = configured_cap(max_concurrent_flows)
+            cap_err = launch_admission_refusal(intent_path, cap=cap) or registry_admission_refusal(
+                _effective_state_dir(), slug, cap=cap, timing_exclusive=timing_exclusive
             )
         if cap_err:
             log_error(cap_err)
@@ -1289,8 +1290,7 @@ def run_flow(
                 target_worktree / f".holon/flow/checkpoint-{slug}.json" if current_from_stage else None
             )
             cmd.extend(targeted_test_flags(targeted_execute_tests, targeted_review_tests, resume_checkpoint, log_info))
-            if (flow_cap := effective_max_concurrent_flows(max_concurrent_flows)) is not None:
-                cmd.extend(["--max-concurrent-flows", str(flow_cap)])
+            cmd.extend(["--max-concurrent-flows", str(configured_cap(max_concurrent_flows))])
             if max_review_iterations is not None:
                 cmd.extend(["--max-review-iterations", str(max_review_iterations)])
             if current_allow_overlap:
@@ -2017,7 +2017,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--max-concurrent-flows",
         type=int,
         default=None,
-        help="Forwarded to holon flow; defaults to the local cap when HOLON_LOCAL_LLM=1, else the hosted cap.",
+        help="Total slot cap for this launch; defaults to HOLON_FLOW_CAP, else the configured slot count.",
     )
     parser.add_argument(
         "--max-review-iterations",

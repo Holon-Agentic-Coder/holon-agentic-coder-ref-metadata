@@ -29,9 +29,8 @@ multi-hour containerised lifecycle, **the flow is executed inside a dedicated ba
    execute the flow inline**. Instead, it delegates to a background `Holon Flow Subagent` (`invoke_subagent` with
    `TypeName: "self"`, `Role: "<repo>#<N> - holon flow <slug>"` (named per
    [subagents.md, "Subagent names"](../../subagents.md#subagent-names)), `Model` = the lowest tier per
-   `.agents/model-tiers.md`) and immediately returns control to the user. Up to **11 concurrent flows (up to 11 hosted;
-   local runtime cap stays 3 and local flows count inside the 11)** may run at once (each in its own `flow-<slug>`
-   worktree), with automatic backfill, within
+   `.agents/model-tiers.md`) and immediately returns control to the user. Flows up to the slot cap may run at once (each
+   in its own `flow-<slug>` worktree), with automatic backfill, within
    [the In progress limit](../../coordination.md#finish-started-work-before-starting-more), by picking up the next card
    in the pick order from `Ready` on GitHub Project #2 (`Holon Ecosystem`, `PVT_kwDOD5xIM84Bvutc`) once a PR merges per
    `post-pr-merge`.
@@ -364,10 +363,8 @@ If `holon flow` exits with an error:
    claim) when `--checkpoint` is missing.
 
    Pass `--max-concurrent-flows <n>` to forward the engine's slot-lease cap unchanged to every `holon flow` launch and
-   resume. When `HOLON_LOCAL_LLM=1` and the flag is absent, the launcher forwards `3` (`LOCAL_FLOW_CAP` in
-   `flow_local_cap.py`) so the engine's local default of 1 does not refuse the second and third local flow. A hosted run
-   without the flag forwards `11` (`HOSTED_FLOW_CAP`) so the engine's hosted default of 8 does not refuse the ninth
-   flow; it forwards nothing when `HOLON_HOSTED_FLOW_CAP` is set, which the engine then reads.
+   resume. Without the flag the launcher forwards `HOLON_FLOW_CAP`, else `DEFAULT_CAP` (`slot_keeper_queue.py`), to
+   hosted and local runs alike, and admits launches against the same number.
 
 ---
 

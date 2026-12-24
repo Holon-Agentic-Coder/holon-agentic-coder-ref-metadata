@@ -109,11 +109,10 @@ cleanliness audit across `holon-agentic-coder` and `holon-coherence` (maintainer
   harness, and names the HAC home it should eventually move to; so does each new coordinator-ledger rule (the port of
   harness learnings is tracked by holon-agentic-coder#1372).
 - **Idle flow-slot time (maintainer, 2026-12-10; CF-0182):** under loop economics (Aspect 12) the audit measures idle
-  slot-hours (slot-hours with fewer than 11 live flows while issues were ready) and the time a ready intent waited on
-  merges or the merge queue. Each report states the slot cap it used
-  (`check_slot_utilisation.py --measure-idle --cap 11`); reports before 2026-12-24 used 8 hosted, so compare idle
-  slot-hours with them only when both are measured at the same cap. The 2026-12-09 audits missed idle slot time because
-  the rubric measured time inside flows only.
+  slot-hours (slot-hours with fewer live flows than the slot cap while issues were ready) and the time a ready intent
+  waited on merges or the merge queue. Each report states the slot cap it used
+  (`check_slot_utilisation.py --measure-idle --cap <n>`), and idle slot-hours are compared only between reports measured
+  at the same cap. The 2026-12-09 audits missed idle slot time because the rubric measured time inside flows only.
 - **Slice economics (maintainer, 2026-12-10; holon-agentic-coder#899):** under Aspect 12 the audit reports, per
   repository, `risk_adjusted_ev_per_slot_hour` overall and per slice-size band (small < 15 files, medium 15-30, large >
   30); under Aspect 11 the calibration error median per band. Entropy (calibration error median and variance, slot-hour

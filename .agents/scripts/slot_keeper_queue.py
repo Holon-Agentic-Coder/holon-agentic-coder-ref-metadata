@@ -42,10 +42,8 @@ OPTIONS_WITH_VALUE = frozenset(
         "--supersedes",
     }
 )
-DEFAULT_CAP = 11
-LOCAL_CAP = 3
+DEFAULT_CAP = 8
 CAP_ENV_VAR = "HOLON_FLOW_CAP"
-LOCAL_RUNTIMES = frozenset({"local", "pi-agent", "vmlx", "ollama", "lmstudio", "mlx", "llama.cpp"})
 SLOT_KEEPER_CAP_RE = re.compile(r"\bcap=(\d+)\b")
 DEFAULT_AGENT = "antigravity-agent"
 DEFAULT_TIER = "top"
@@ -74,29 +72,23 @@ def _latest_keeper_cap(logs_dir: Path | None) -> int | None:
     return None
 
 
-def resolve_runtime_cap(
-    *,
-    cap: int | None = None,
-    logs_dir: Path | None = None,
-    environ: Mapping[str, str] | None = None,
-    platform: str | None = None,
+def configured_cap(
+    cap: int | None = None, environ: Mapping[str, str] | None = None, fallback: int | None = None
 ) -> int:
     if cap is not None:
         return cap
     env = os.environ if environ is None else environ
-    if raw := env.get(CAP_ENV_VAR, "").strip():
-        with contextlib.suppress(ValueError):
-            parsed = int(raw)
-            if parsed > 0:
-                return parsed
-    if (keeper_cap := _latest_keeper_cap(logs_dir)) is not None:
-        return keeper_cap
-    runtime = env.get("HOLON_RUNTIME", "").strip().lower()
-    provider = env.get("PI_PROVIDER", "").strip().lower()
-    plat = sys.platform if platform is None else platform
-    if runtime in LOCAL_RUNTIMES or provider in LOCAL_RUNTIMES or plat == "darwin":
-        return LOCAL_CAP
-    return DEFAULT_CAP
+    with contextlib.suppress(ValueError):
+        parsed = int(env.get(CAP_ENV_VAR, "").strip())
+        if parsed > 0:
+            return parsed
+    return fallback or DEFAULT_CAP
+
+
+def resolve_runtime_cap(
+    *, cap: int | None = None, logs_dir: Path | None = None, environ: Mapping[str, str] | None = None
+) -> int:
+    return configured_cap(cap, environ, _latest_keeper_cap(logs_dir))
 
 
 def launch_detached(argv: list[str], cwd: Path, log_path: Path) -> None:
@@ -158,7 +150,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--root", type=Path, default=HARNESS_ROOT)
     parser.add_argument("--queue", type=Path, default=None)
     parser.add_argument("--log", type=Path, default=None)
-    parser.add_argument("--cap", type=int, default=DEFAULT_CAP)
+    parser.add_argument("--cap", type=int, default=configured_cap())
     parser.add_argument("--agent", default=DEFAULT_AGENT)
     parser.add_argument("--model", default=None)
     parser.add_argument("--dry-run", action="store_true")

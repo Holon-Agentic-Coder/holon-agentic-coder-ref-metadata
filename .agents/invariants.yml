@@ -445,7 +445,7 @@ invariants:
       - "script:.agents/scripts/launch_readiness.py"
       - "script:.agents/skills/holon_flow/scripts/run_holon_flow.py"
       - "test:tests/test_check_slot_utilisation.py::test_over_cap_is_flagged"
-      - "test:tests/test_check_slot_utilisation.py::test_launch_cap_refuses_twelfth_and_admits_eleventh"
+      - "test:tests/test_check_slot_utilisation.py::test_launch_cap_refuses_ninth_and_admits_eighth"
       - "test:tests/test_check_slot_utilisation.py::test_launch_admission_wired_into_launch_readiness_and_run_flow"
   - id: "port-harness-learnings-into-hac"
     agents_rules:
@@ -477,7 +477,7 @@ invariants:
       - "script:.agents/scripts/check_slot_utilisation.py"
       - "test:tests/test_check_slot_utilisation.py::test_flagged_when_fewer_than_8_live_no_drafter_and_fewer_than_3_waiting"
       - "test:tests/test_check_slot_utilisation.py::test_clean_when_drafter_running_or_3_waiting_or_at_cap"
-      - "test:tests/test_check_slot_utilisation.py::test_launch_cap_refuses_twelfth_and_admits_eleventh"
+      - "test:tests/test_check_slot_utilisation.py::test_launch_cap_refuses_ninth_and_admits_eighth"
   - id: "merge-queue-watcher"
     agents_rules:
       - "Merge-queue watcher"

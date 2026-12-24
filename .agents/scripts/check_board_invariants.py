@@ -318,7 +318,7 @@ def pr_merged_via_gh(gh: project_cards.GhRunner) -> PrMerged:
 def main(argv: list[str] | None = None, gh: project_cards.GhRunner = project_cards.run_gh) -> int:
     parser = argparse.ArgumentParser(description="Read-only check of Project #2 board-state invariants.")
     parser.add_argument("--json", action="store_true", help="print violations as JSON")
-    parser.add_argument("--cap", type=int, default=slot_keeper_queue.DEFAULT_CAP, help="slot cap for wip-limit")
+    parser.add_argument("--cap", type=int, default=slot_keeper_queue.configured_cap(), help="slot cap for wip-limit")
     args = parser.parse_args(argv)
     found = violations(fetch_cards(gh), pr_merged_via_gh(gh), args.cap)
     if args.json:
