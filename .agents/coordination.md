@@ -70,10 +70,11 @@ interactive session remains responsive:
   `send_message` **only once** upon terminal completion or an unresolvable blocker.
 - **Re-Entrancy Guard**: If the executing agent is already the spawned `Holon Flow Subagent`, it proceeds directly to
   flow execution without spawning another nested subagent.
-- **11-Flow Concurrency Cap & Merge Backfill (maintainer, 2026-11-24; 8 since 2026-11-27; 11 since 2026-12-19)**: Up to
-  **11 concurrent flows (8 hosted plus 3 local; local runtime cap stays 3)** may run at once, each in its own dedicated
-  `flow-<slug>` worktree and honouring dependencies, solo-sweep rules, and disjoint touch sets. Once a target-repo PR
-  merges, backfill open slots up to 11 by launching the next highest-priority ready issue via `holon-flow`.
+- **11-Flow Concurrency Cap & Merge Backfill (maintainer, 2026-11-24; 8 since 2026-11-27; 11 since 2026-12-19; up to 11
+  hosted since 2026-12-24)**: Up to **11 concurrent flows (up to 11 hosted; local runtime cap stays 3 and local flows
+  count inside the 11)** may run at once, each in its own dedicated `flow-<slug>` worktree and honouring dependencies,
+  solo-sweep rules, and disjoint touch sets. Once a target-repo PR merges, backfill open slots up to 11 by launching the
+  next highest-priority ready issue via `holon-flow`.
   - **Slots must always be doing work (maintainer, 2026-11-26)**: only flows that are executing, reviewing or
     calibrating count toward the 11-slot cap (`DEFAULT_CAP`); check this on every progress report and after every merge.
     Multiple sessions share the workspace-wide exclusive-create claim registry under `.subagent/flows/` (each claim
@@ -157,7 +158,7 @@ interactive session remains responsive:
     - CF-0136 (file-shape changes and tests keyed on a file kind): `launch_advisories` in `launch_readiness_checks.py`
       lists the target's tests that read `__init__.py` files (advisory).
     - CF-0137 (maintainer-only acceptance items): `maintainer_only_acceptance_refusal` in `launch_readiness_checks.py`
-      refuses a `--bean` launch whose unchecked acceptance names a maintainer-only path with no recorded maintainer
+      refuses an `--issue` launch whose unchecked acceptance names a maintainer-only path with no recorded maintainer
       instruction.
     - CF-0138 (public name under the HAC `flow` package): `launch_advisories` prints the `lazy_exports.json`
       regeneration advisory.
@@ -314,8 +315,8 @@ answer and no tool call), and a constrained host can be pushed into swap or cras
 The rule:
 
 - **Hosted runtime** -- dispatch independent children concurrently (the default in `pr-reviewer` and `pr-review-loop`);
-  for target-repo `holon-flow` executions, up to **11 concurrent flows (8 hosted plus 3 local)** are permitted (with
-  automatic highest-priority issue backfill upon PR merge).
+  for target-repo `holon-flow` executions, up to **11 concurrent flows (up to 11 hosted; local runtime cap stays 3 and
+  local flows count inside the 11)** are permitted (with automatic highest-priority issue backfill upon PR merge).
 - **Local runtime** -- dispatch LLM-inference children **serially**: launch one child, wait for it to finish, then
   launch the next. Concurrency for LLM work is capped at 1. Serialising changes **only the launch schedule**:
   - Each pass still runs in its **own fresh child context**, with its own prompt, its own report file and its own vote.
@@ -398,7 +399,7 @@ Waiting on merges is never a reason to hold flow slots (CF-0182).
 - Watching for merged PRs and running post-merge are side jobs and never hold a launch.
 - Start the merge-queue watcher at session start and restart it whenever it stops; it runs post-merge per batch as PRs
   merge ([pr-merging.md](pr-merging.md#merge-queue-watcher-maintainer-2026-12-10)).
-- Keep a drafter running whenever fewer than 8 flows run and fewer than 3 drafted intents wait, drafting only for
+- Keep a drafter running whenever fewer than 11 flows run and fewer than 3 drafted intents wait, drafting only for
   original cards and their unblocking cards, never for an unrelated card to keep the local LLM busy ("Unblock the
   original card first"). Start the next drafter as soon as one finishes, and tell it to split big issues rather than
   skip them.
@@ -412,7 +413,7 @@ Waiting on merges is never a reason to hold flow slots (CF-0182).
   ("retires nothing" when nothing is replaced). `launch_readiness.py --intent` refuses an intent without one
   (`Refused (compatibility)`); the wrapper preflight step is holon-agentic-coder-ref-metadata#324. See
   [instructions.md](instructions.md).
-- Automatic check: tracked by holon-agentic-coder-ref-metadata#303 (flag fewer than 8 live flows with no drafter
+- Automatic check: tracked by holon-agentic-coder-ref-metadata#303 (flag fewer than 11 live flows with no drafter
   running).
 
 ### 7b. How drafters slice self-improvement work (maintainer, 2026-12-10)

@@ -219,7 +219,7 @@ def _argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--confirm-adopt-plan", action="store_true", help="Confirm adopting newest complete plan.")
     parser.add_argument("--retire-plan", action="append", default=[], help="Plan branch to retire before plan resume.")
     parser.add_argument("--check-prettier", action="store_true", help="Check plans/executions with pinned Prettier.")
-    parser.add_argument("--check-launch-cap", action="store_true", help="Refuse when 8 live flows are running.")
+    parser.add_argument("--check-launch-cap", action="store_true", help="Refuse when 11 live flows are running.")
     parser.add_argument(
         "--static-only",
         action="store_true",

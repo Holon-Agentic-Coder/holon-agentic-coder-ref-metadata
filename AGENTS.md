@@ -187,14 +187,15 @@ These apply to every task. Each links to the file that holds the full rule.
   launch; when the probe cannot rank, the child inherits the active model and the report says so). Running the mandated
   task inline is forbidden unless the session roster has no subagent tool, and then the report must say so (maintainer,
   2026-12-15). See [subagents.md](.agents/subagents.md) and [model-tiers.md](.agents/model-tiers.md).
-- **Flow concurrency & merge backfill**: up to **11 concurrent flows (8 hosted plus 3 local; maintainer, 2026-12-19)**
-  may run at once (local runtime cap stays 3). Once a target-repo PR merges and `post-pr-merge` completes, automatically
-  pick up and launch the next highest-priority ready issue (honouring `blocked_by`, solo-sweep rules, and disjoint touch
-  sets) to keep up to 11 flows running (maintainer, 2026-11-24; raised from 4 to 8 on 2026-11-27, to 11 on 2026-12-19
-  because flows run with much less friction). A blocked flow (Stage 3 overlap refusal or waiting on another flow's PR)
-  does not hold a slot: park it, backfill at once, and resume parked flows from their checkpoint ahead of new issues
-  (maintainer, 2026-11-26). Every launcher shares the workspace-wide exclusive-create registry under `.subagent/flows/`
-  (checked by `run_holon_flow.py` across all sessions and runtimes; waiting wrappers do not count against the cap, and
+- **Flow concurrency & merge backfill**: up to **11 concurrent flows (up to 11 hosted; local runtime cap stays 3 and
+  local flows count inside the 11; maintainer, 2026-12-24)** may run at once. Once a target-repo PR merges and
+  `post-pr-merge` completes, automatically pick up and launch the next highest-priority ready issue (honouring
+  `blocked_by`, solo-sweep rules, and disjoint touch sets) to keep up to 11 flows running (maintainer, 2026-11-24;
+  raised from 4 to 8 on 2026-11-27, to 11 on 2026-12-19 because flows run with much less friction; hosted limit raised
+  from 8 to 11 on 2026-12-24). A blocked flow (Stage 3 overlap refusal or waiting on another flow's PR) does not hold a
+  slot: park it, backfill at once, and resume parked flows from their checkpoint ahead of new issues (maintainer,
+  2026-11-26). Every launcher shares the workspace-wide exclusive-create registry under `.subagent/flows/` (checked by
+  `run_holon_flow.py` across all sessions and runtimes; waiting wrappers do not count against the cap, and
   timing-measurement flows take an exclusive host slot). See [coordination.md](.agents/coordination.md) and
   [pr-merging.md](.agents/pr-merging.md).
 - **Unmet-acceptance cards first**: any card labelled `unmet-acceptance` (a pure failure signal since 2026-12-18: a
@@ -224,7 +225,7 @@ These apply to every task. Each links to the file that holds the full rule.
 - **Merges never hold slots**: waiting on a merge never holds a flow slot; only a file overlap with an open PR blocks an
   issue, every other issue is drafted and launched at once as the largest separately mergeable slice with the highest
   risk-adjusted EV per slot-hour (never the smallest; see "Self-improvement is ambitious"), and a drafter runs whenever
-  fewer than 8 flows run and fewer than 3 drafted intents wait, for original cards, their unblocking cards and, for a
+  fewer than 11 flows run and fewer than 3 drafted intents wait, for original cards, their unblocking cards and, for a
   free local slot, low-tangle filler, never an unrelated card that could get in the way of an original card (maintainer,
   2026-12-10; CF-0182; limited by "Unblock the original card first", 2026-12-18, 2026-12-19). See
   [coordination.md](.agents/coordination.md).
