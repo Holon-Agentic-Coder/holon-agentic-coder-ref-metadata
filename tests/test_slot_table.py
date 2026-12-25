@@ -21,3 +21,12 @@ def test_slot_table_rows_are_accepted_by_watch_slots() -> None:
         assert set(row) == ROW_FIELDS
         assert re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", str(row["slot_id"]))
         assert all(re.fullmatch(r"[A-Z_][A-Z0-9_]*", name) for name in row["env_var_names"])
+
+
+def test_slot_table_holds_eleven_claude_slots_on_fable() -> None:
+    rows = load_rows()
+
+    assert [row["slot_id"] for row in rows] == [f"claude-{number}" for number in range(1, 12)]
+    assert {(row["agent"], row["model"], row["runner_class"], row["enabled"]) for row in rows} == {
+        ("claude-agent", "claude-fable-5-2", "hosted", True)
+    }

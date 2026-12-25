@@ -8,7 +8,7 @@ import flow_fallback
 import pytest
 import run_holon_flow
 
-CLAUDE_LADDER = ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-4-6", "claude-haiku-4-5"]
+CLAUDE_LADDER = ["claude-fable-5-2", "claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-4-6", "claude-haiku-4-5"]
 
 
 def _probe_result(ladder: list[str]) -> dict[str, object]:
@@ -78,9 +78,41 @@ def test_an_exhausted_claude_ladder_never_switches_to_antigravity(monkeypatch: p
     assert run_holon_flow.resolve_next_model("claude-agent", CLAUDE_LADDER[-1]) is None
 
 
-def test_claude_probe_failure_has_no_hard_coded_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_claude_probe_failure_still_steps_from_fable_to_opus_5_6_and_no_further(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(flow_fallback, "probe_runner_tiers", lambda r, tier="top": None)
-    assert run_holon_flow.resolve_next_model("claude-agent", CLAUDE_LADDER[0]) is None
+    assert run_holon_flow.resolve_next_model("claude-agent", "claude-fable-5-2") == ("claude-agent", "claude-opus-5-6")
+    assert run_holon_flow.resolve_next_model("claude-agent", "claude-opus-5-6") is None
+
+
+@pytest.mark.parametrize(
+    ("current", "expected_next"),
+    [
+        ("claude-fable-5-2", "claude-opus-5-6"),
+        ("claude-fable-5-1", "claude-opus-5-6"),
+        ("claude-opus-5-6", "claude-opus-5-5"),
+        ("claude-opus-5-5", "claude-sonnet-4-6"),
+    ],
+)
+def test_claude_ladder_goes_from_fable_to_opus_5_6_whatever_the_probe_lists_between(
+    monkeypatch: pytest.MonkeyPatch, current: str, expected_next: str
+) -> None:
+    probed = [
+        "claude-fable-5-2",
+        "claude-fable-5-1",
+        "claude-fable-5",
+        "claude-opus-5-5",
+        "claude-sonnet-4-6",
+    ]
+    monkeypatch.setattr(flow_fallback, "probe_runner_tiers", lambda r, tier="top": _probe_result(probed))
+    assert run_holon_flow.resolve_next_model("claude-agent", current) == ("claude-agent", expected_next)
+
+
+def test_the_documented_claude_step_down_order_matches_the_hard_rule() -> None:
+    holon_flow = Path(__file__).resolve().parents[1] / ".agents" / "holon-flow.md"
+    assert flow_fallback.CLAUDE_HARD_RULE_LADDER == ("claude-fable-5-2", "claude-opus-5-6")
+    assert "Fable 5.2, then Opus 5.6" in " ".join(holon_flow.read_text(encoding="utf-8").split())
 
 
 def test_an_exhausted_antigravity_ladder_never_switches_to_claude(monkeypatch: pytest.MonkeyPatch) -> None:

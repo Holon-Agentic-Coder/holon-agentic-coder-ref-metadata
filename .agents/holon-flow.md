@@ -104,6 +104,10 @@ stepping down model tiers, always resume through `holon flow <intent.json> --fro
       per [model-tiers.md](model-tiers.md)
       (`lowest_model.py --probe holon --runner <runner> --tier top --ladder --check-available`). Pass the canonical id
       the probe prints, never an alias; `holon` passes `--model` through to the runner verbatim.
+    - **`claude-agent` step-down order** (maintainer, 2026-12-25: "for all slots use claude/fable going forward until
+      fable runs out. then fallback to opus 5.6"): Fable 5.2, then Opus 5.6, then the probed lower rungs
+      (`flow_fallback.py`). A launch or resume names Fable again once its reset has passed; a running flow keeps its
+      model.
     - **Antigravity (`antigravity-agent` in `holon` CLI)**: the probe cannot rank its codenamed models and exits 1;
       follow the "Default Holon coding model" hard rule in [AGENTS.md](../AGENTS.md) (use bare model ids without an
       effort suffix because `AntigravityRunner` passes `--effort ${HOLON_AGENT_EFFORT:-medium}`).

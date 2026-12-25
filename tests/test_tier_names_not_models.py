@@ -13,8 +13,11 @@ ALLOWED_EXAMPLES = {
 }
 
 
-# why: AGENTS.md hard rule "Default Holon coding model" fallback for codenamed antigravity-agent models
+# why: AGENTS.md hard rule "Default Holon coding model" fallback for codenamed antigravity-agent models, and the
+# why: maintainer's claude step-down order of 2026-12-25
 ALLOWED_FALLBACK_PYTHON = {
+    ("skills/holon_flow/scripts/flow_fallback.py", "claude-fable-5-2"),
+    ("skills/holon_flow/scripts/flow_fallback.py", "claude-opus-5-6"),
     ("skills/holon_flow/scripts/flow_fallback.py", "gemini-4-neon"),
     ("skills/holon_flow/scripts/flow_fallback.py", "gemini-4-carbon"),
     ("skills/holon_flow/scripts/flow_fallback.py", "gemini-4-hydrogen"),
