@@ -16,6 +16,11 @@ ANTIGRAVITY_HARD_RULE_LADDER = (
     "gemini-4-carbon",
     "gemini-4-hydrogen",
 )
+# why: maintainer order of 2026-12-25: claude flows run on fable until it runs out, then on Opus 5.6
+CLAUDE_HARD_RULE_LADDER = (
+    "claude-fable-5-2",
+    "claude-opus-5-6",
+)
 TIERS = ("top", "middle", "lowest")
 EFFORT_SUFFIX = re.compile(r"-(?:minimal|low|medium|high|xhigh)$")
 LOWEST_MODEL_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "lowest_model.py"
@@ -28,6 +33,15 @@ ProbeFn = Callable[[str, str], dict[str, Any] | None]
 def is_antigravity_runner(agent: str) -> bool:
     lowered = agent.lower()
     return "antigravity" in lowered or "gemini" in lowered
+
+
+def is_claude_runner(agent: str) -> bool:
+    return "claude" in agent.lower()
+
+
+def _claude_ladder(probed: list[str]) -> list[str]:
+    lower_rungs = [model for model in probed if model not in CLAUDE_HARD_RULE_LADDER and "fable" not in model]
+    return [*CLAUDE_HARD_RULE_LADDER, *lower_rungs]
 
 
 def _default_probe_runner(cmd: list[str]) -> subprocess.CompletedProcess[str]:
@@ -109,6 +123,8 @@ def _extract_ladder(result: dict[str, Any] | None) -> list[str]:
 def runner_ladder(agent: str, probe: ProbeFn | None = None) -> list[str]:
     probe_fn = probe or (lambda r, t: probe_runner_tiers(r, tier=t))
     models = _extract_ladder(probe_fn(agent, "top"))
+    if is_claude_runner(agent):
+        return _claude_ladder(models)
     if models:
         return models
     if is_antigravity_runner(agent):

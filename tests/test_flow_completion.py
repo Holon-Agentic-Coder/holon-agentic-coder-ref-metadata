@@ -67,7 +67,7 @@ def test_a_spend_limit_without_a_reset_steps_down_and_resumes_from_the_checkpoin
     code, runs, waits, worktree = _flow(monkeypatch, tmp_path, [(1, SPEND), (0, "")])
     assert code == 0 and waits == []
     assert runs[0][runs[0].index("--model") + 1] == "claude-fable-5-2"
-    assert runs[1][runs[1].index("--model") + 1] == "claude-opus-5-5"
+    assert runs[1][runs[1].index("--model") + 1] == "claude-opus-5-6"
     assert runs[1][runs[1].index("--agent") + 1] == "claude-agent"
     assert runs[1][runs[1].index("--checkpoint") + 1] == str(worktree / ".holon/flow/checkpoint-demo.json")
 
