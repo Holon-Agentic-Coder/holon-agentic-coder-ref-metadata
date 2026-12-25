@@ -327,7 +327,9 @@ gh pr diff <pr_number> --repo <owner>/<repo>
      a merged legacy single-card partial PR (`Refs #N`, `Partial: N of M acceptance criteria met` (legacy `boxes met`)
      in the issue's `## Pull request` section) always keep the issue OPEN (reopen if auto-closed) and label it
      `unmet-acceptance` (`gh issue edit <N> --add-label unmet-acceptance`).
-3. **Closure check and quoted figures**:
+3. **Dependency records**: strike the entry on every issue and PR this merge unblocks, and the merged card's `Blocks:`
+   entry, in the same step ([rule](../../coordination.md#dependencies-on-the-issue-and-the-pull-request)).
+4. **Closure check and quoted figures**:
    - Run
      `uv run python .agents/skills/holon_flow/scripts/intent_coverage.py --issue <repo>#<N> --check-closure --pr <N> --slug <slug>`
      and close the issue only when all criteria pass; update `.agents/invariants.yml` in the same commit if the issue is

@@ -8,6 +8,7 @@ import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+import board_dependencies
 import project_cards
 import slot_keeper_queue
 
@@ -30,7 +31,8 @@ ITEMS_QUERY = (
     "repository { name owner { login } } "
     "labels(first: 50) { nodes { name } } "
     "parent { number repository { name } } "
-    "subIssues(first: 50) { nodes { number state repository { name } } } } } "
+    "subIssues(first: 50) { nodes { number state repository { name } } } "
+    "blockedBy(first: 20) { nodes { number state repository { name } } } } } "
     "} } } } }"
 )
 
@@ -54,6 +56,8 @@ class BoardCard:
     has_blocked_section: bool = True
     priority: str = ""
     status_since: str = ""
+    body: str = ""
+    blocked_by: tuple[str, ...] = ()
 
     @property
     def closed_without_delivery(self) -> bool:
@@ -130,6 +134,8 @@ def card_from_item(item: dict) -> BoardCard | None:
         has_blocked_section=BLOCKED_SECTION.search(str(content.get("body") or "")) is not None,
         priority=field_name(item, "priority"),
         status_since=str((item.get("fieldValueByName") or {}).get("updatedAt") or ""),
+        body=str(content.get("body") or ""),
+        blocked_by=board_dependencies.open_blockers(content),
     )
 
 
@@ -302,12 +308,18 @@ RULES = (
 
 
 def violations(
-    cards: Sequence[BoardCard], pr_merged: PrMerged | None = None, cap: int = slot_keeper_queue.DEFAULT_CAP
+    cards: Sequence[BoardCard],
+    pr_merged: PrMerged | None = None,
+    cap: int = slot_keeper_queue.DEFAULT_CAP,
+    open_pulls: Sequence[board_dependencies.PullRequest] | None = None,
 ) -> list[Violation]:
     found = [hit for card in cards for rule in RULES if (hit := rule(card)) is not None]
     found.extend(wip_limit_violations(cards, cap))
     if pr_merged is not None:
         found.extend(hit for card in cards if (hit := merged_partial_without_unmet_label(card, pr_merged)) is not None)
+    if open_pulls is not None:
+        hits = board_dependencies.dependency_findings(cards, open_pulls)
+        found.extend(Violation(board_dependencies.RULE, ref, detail) for ref, detail in hits)
     return found
 
 
@@ -320,7 +332,8 @@ def main(argv: list[str] | None = None, gh: project_cards.GhRunner = project_car
     parser.add_argument("--json", action="store_true", help="print violations as JSON")
     parser.add_argument("--cap", type=int, default=slot_keeper_queue.configured_cap(), help="slot cap for wip-limit")
     args = parser.parse_args(argv)
-    found = violations(fetch_cards(gh), pr_merged_via_gh(gh), args.cap)
+    pulls = board_dependencies.fetch_open_pull_requests(gh)
+    found = violations(fetch_cards(gh), pr_merged_via_gh(gh), args.cap, pulls)
     if args.json:
         print(json.dumps([violation.__dict__ for violation in found], indent=2))
     else:

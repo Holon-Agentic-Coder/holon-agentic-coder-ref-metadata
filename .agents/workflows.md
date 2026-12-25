@@ -150,6 +150,8 @@ across model tiers, use `holon flow <intent.json> --from-stage <stage>` or `--ch
   worktree).
 - Squash all branch commits relative to the `main` branch into a single commit, rule 4 exemptions excepted: a branch the
   Holon flow or a review loop drives keeps one commit per pass and is never squashed.
+- **Dependencies**: when you open, pause, resume or close a PR, update the dependency records on the issue and the PR,
+  both sides, in the same step ([coordination.md](coordination.md#dependencies-on-the-issue-and-the-pull-request)).
 - **Pushing your own feature branch is allowed autonomously** (see step 5 below). Never push `main`, never push a branch
   another agent owns, and never push from a `main` worktree.
 

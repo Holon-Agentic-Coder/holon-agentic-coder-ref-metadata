@@ -178,7 +178,7 @@ def test_main_reports_violations_with_a_failing_exit_code(capsys) -> None:
     payload = {
         "node": {"items": {"pageInfo": {"hasNextPage": False}, "nodes": [item(3, "OPEN", "Ready", ["blocked"], "")]}}
     }
-    assert board.main([], gh=lambda args: json.dumps({"data": payload})) == 1
+    assert board.main([], gh=lambda args: "[]" if args[0] == "pr" else json.dumps({"data": payload})) == 1
     assert "no-status-labels: r#3" in capsys.readouterr().out
 
 

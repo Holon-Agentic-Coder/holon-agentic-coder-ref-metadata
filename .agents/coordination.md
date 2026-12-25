@@ -377,6 +377,44 @@ seem more efficient use of LLM."
   decision, and is reported. HAC home: the slot orchestrator (`holon-agentic-coder#1535`, hac#2030) picks unblocking
   cards second.
 
+### Dependencies on the issue and the pull request
+
+Maintainer, 2026-12-25: "the dependencies and blocked by should be documented on the issue and the pr". A dependency is
+recorded on both sides, the blocked one and the blocker, and on the issue and its open PR. Every update lands in the
+same step as the event that causes it (blocker found, PR opened, paused, resumed, merged or closed).
+
+- **Blocked issue**: `## Blocked` at the top of the body, one entry per blocker,
+  `Blocked by <issue URL> (PR <PR URL>) since <date -u>: <reason>. Unblocks: <what>.`, plus the GitHub "blocked by"
+  relation to the blocker's issue.
+- **Blocker issue**: `## Dependencies` at the end of the body with a `Blocks:` line naming every issue it blocks.
+- **Every open PR of either**: this block at the end of the PR body, with both lines; a side with no entry reads
+  `nothing`.
+
+```markdown
+<!-- dependencies:start -->
+
+## Dependencies
+
+Blocked by: https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/2126 (hac#2099): its amendment must merge
+Blocks: nothing
+
+<!-- dependencies:end -->
+```
+
+Keep each `Blocked by:` and `Blocks:` entry on one line, repeat the line for a second entry, and put the reason after
+the first colon following the references. The blocker side of the same example: issue hac#2099 carries `## Dependencies`
+with `Blocks: hac#2054 (and PR #2111)`, and PR #2126 carries
+`Blocks: https://github.com/Holon-Agentic-Coder/holon-agentic-coder/issues/2054 (hac#2054, with PR #2111)`.
+
+- **Clearing**: strike the entry through and add `Cleared <date -u>: <how>`; never delete it. Once nothing live remains
+  on a PR line, add a line reading `nothing`. A merge strikes the entry on every issue and PR it unblocks, and the
+  merged blocker's `Blocks:` entry.
+- **A blocker without an issue** (a maintainer decision, external state) has a `## Blocked` entry and a `Blocked by:`
+  line in words; it becomes a `type:task` card as above.
+- **Check**: `check_board_invariants.py` rule `dependencies-on-issue-and-pr` flags a missing, one-sided or stale record
+  on open cards and open PRs. The engine replaces a PR body on review start and drops this block
+  (`holon-agentic-coder#2145`), so whoever resumes or finishes a flow checks the block and restores it.
+
 ### 7. Skill Subagents and Delegation (maintainer rules)
 
 - **Harness operations run through their skills in subagents, never inline** (maintainer, 2026-11-23): flows
