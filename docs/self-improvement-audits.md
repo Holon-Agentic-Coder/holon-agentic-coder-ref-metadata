@@ -9,6 +9,26 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
 
 ## Entries
 
+### 2026-12-25T22:33:26Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
+
+- **Trigger:** fifth merge: 11 holon-agentic-coder and 1 holon-coherence merges since the 2026-12-25T11:27:45Z report
+  (`0-LLM` deterministic renderer).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-25T22-26-07Z.md](../docs/ecosystem-audit-report-2026-12-25T22-26-07Z.md) (HAC
+  9.33 (=); COH 9.38 (+0.03); Harness 8.37 (+0.04)).
+- **Threshold findings:** 3, all matched to open issues by hand (holon-coherence#364, meta#350, meta#553).
+- **Merges:** last merged holon-agentic-coder#2165, holon-coherence#371, harness#623 (harness 3 merges in the window).
+- **Measured commits:** hac c53b64ad3, coherence 7a140f2b8, harness 33d0e6c4b (all equal `origin/main` at fetch time).
+- **Movers:** Aspect 10 HAC 9.9 (-0.1, pending fragment files 33 to 63); Aspect 11 HAC 7.7 (-0.3, slow improvements 15
+  to 18); Aspect 12 HAC 6.6 (+0.3), Coherence 6.5 (+0.3), harness 7.9 (+0.4) (idle share 38.9% at cap 8). HAC
+  patch-to-verdict median 723.0s (477.0s before).
+- **Not measured:** context compaction loss, diff package dispersion, intent concerns and merge-queue and ready-to-queue
+  wait (all columns); harness budgets, knowledge, ratchet, held-out, gh timeline, EV and slice economics, tokens, tool
+  failures, stage-4 CI wait and orchestrator tokens; coherence wrapper ratchet.
+- **Coordinator failures since the last audit:** none recorded after CF-0334.
+- **Issues filed:** meta#624. **Commented on:** hac#887, hac#1624, hac#899, coh#364, meta#350, meta#553, meta#369,
+  meta#370.
+
 ### 2026-12-25T11:31:32Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
 
 - **Trigger:** fifth merge: 5 holon-agentic-coder and 2 holon-coherence merges since the 2026-12-25T06:20:54Z report
