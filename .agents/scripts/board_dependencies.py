@@ -18,6 +18,7 @@ GITHUB_URL = re.compile(rf"https://github\.com/{OWNER}/([\w.-]+?)/(?:issues|pull
 REFERENCE = re.compile(r"(?<![\w/])([A-Za-z][\w.-]*)?#(\d+)")
 BLOCK_BOUNDARY = re.compile(r"\n\s*\n|\n(?=\s*(?:[-*]|\d+\.)\s)")
 BLOCKING_PHRASE = re.compile(r"\b(?:blocked (?:by|on)|waits? for|blocks(?=:))\b:?", re.IGNORECASE)
+LIST_MARKER = re.compile(r"^\s*(?:[-*]|\d+\.)\s+")
 END_OF_NAMES = re.compile(r":|\.\s|\.$|\bsince\b|\buntil\b")
 NOTHING = re.compile(r"^\s*(?:nothing|none)\b", re.IGNORECASE)
 BLOCKED_SECTION = re.compile(r"^## Blocked\s*$(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
@@ -76,7 +77,7 @@ def references(text: str, repository: str) -> tuple[str, ...]:
 
 def live_blocks(section: str) -> Iterator[str]:
     for block in BLOCK_BOUNDARY.split(section):
-        live = " ".join(block.split("~~", 1)[0].split())
+        live = " ".join(LIST_MARKER.sub("", block).split("~~", 1)[0].split())
         if live:
             yield live
 

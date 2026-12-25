@@ -84,6 +84,15 @@ def test_a_blocker_that_no_work_can_link_still_needs_an_entry_on_the_pull_reques
     assert "says it is blocked by nothing" in details(found)
 
 
+@pytest.mark.parametrize("marker", ["- ", "1. "])
+def test_a_struck_list_entry_is_history_whatever_its_list_marker(marker: str) -> None:
+    body = f"## Blocked\n\n{marker}~~Blocked by hac#2: same file.~~ Cleared: PR #20 merged.\n"
+    found = dependencies.dependency_findings(
+        issues(blocked_body=body, blocker_body="", relation=()), pulls(blocked=pull_block(), blocker=pull_block())
+    )
+    assert found == []
+
+
 def test_an_entry_written_as_free_text_counts_as_an_entry_on_the_issue() -> None:
     body = "## Blocked\n\nThe merge part changes a file of an open pull request.\n"
     found = dependencies.dependency_findings(issues(blocked_body=body), pulls())
