@@ -9,6 +9,23 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
 
 ## Entries
 
+### 2026-12-25T06:24:56Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
+
+- **Trigger:** fifth merge, overdue: 38 holon-agentic-coder and 5 holon-coherence merges since the 2026-12-24T00:27:13Z
+  report (`0-LLM` deterministic renderer).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-25T06-20-54Z.md](../docs/ecosystem-audit-report-2026-12-25T06-20-54Z.md) (HAC
+  9.37 (-0.13); COH 9.37 (-0.11); Harness 8.33 (-0.07)).
+- **Merges:** last merged holon-agentic-coder#2116, holon-coherence#361, harness#611 (harness 18 merges in the window).
+- **Measured commits:** hac 1b627090c, coherence 1a7067700, harness 8671611d6 (all equal `origin/main` at fetch time).
+- **Movers:** Aspect 12 HAC 6.3 (-1.0), Coherence 6.4 (-1.2), harness 7.5 (-0.8), idle share 50.9% at cap 8; Aspect 1
+  HAC 9.6 (-0.3); Aspect 11 HAC 8.3 (-0.3); Aspect 2 Coherence 8.6 (-0.2).
+- **Not measured:** harness budgets, knowledge, gh timeline, EV and slice economics, held-out, tokens, tool failures and
+  wrapper ratchet; coherence wrapper ratchet; context compaction loss; diff package dispersion; intent concerns;
+  merge-queue and ready-to-queue wait in the window.
+- **Coordinator failures since the last audit:** CF-0294 to CF-0316.
+- **Issues filed:** holon-coherence#364. **Commented on:** meta#599, hac#876, hac#1624.
+
 ### 2026-12-24T00:30:06Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
 
 - **Trigger:** routine self-improvement audit after hac#1989 merged; also the Aspect 8 measurement for hac#1571 (`0-LLM`
