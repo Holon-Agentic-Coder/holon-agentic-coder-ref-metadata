@@ -264,7 +264,13 @@ def test_cf_0139_prettier_check_reads_pinned_version_and_runs_after_stage_2_and_
     monkeypatch.setattr(launch_readiness_resume.shutil, "which", lambda _name: "/usr/local/bin/prettier")
     err = launch_readiness_resume.prettier_check_refusal(worktree, run=fake_run)
     assert err is not None and "prettier@3.8.4" in err and "plans/I-1-demo/P-2.md" in err
-    assert seen_cmds[-1] == ["/usr/local/bin/prettier", "--check", "plans/I-1-demo/P-2.md"]
+    assert seen_cmds[-1] == [
+        "/usr/local/bin/prettier",
+        "--no-config",
+        "--no-editorconfig",
+        "--check",
+        "plans/I-1-demo/P-2.md",
+    ]
 
     checked: list[tuple[str, str]] = []
     tracker = run_holon_flow.engine_stage_tracker(

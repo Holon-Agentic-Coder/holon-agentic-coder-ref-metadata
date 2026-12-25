@@ -13,7 +13,7 @@ import harness_bootstrap
 from flow_worktree import clean_slug
 from harness_shell import git_stdout, utc_stamp
 from launch_readiness_paths import intent_files, parse_touch_set
-from launch_readiness_resume import _prettier_command, detect_pinned_prettier_version
+from launch_readiness_resume import check_with_target_config, detect_pinned_prettier_version
 
 HARNESS_ROOT = harness_bootstrap.ROOT
 
@@ -232,9 +232,8 @@ def prettier_failures(
     md_files = [path for path in files if path.endswith(".md")]
     if version is None or not md_files:
         return []
-    cmd = _prettier_command(version, md_files, run)
     try:
-        done = run(cmd, cwd=worktree, capture_output=True, text=True, timeout=60, check=False)
+        done = check_with_target_config(worktree, version, md_files, run)
     except (OSError, subprocess.TimeoutExpired):
         return [(path, "prettier") for path in md_files]
     if done.returncode == 0:
