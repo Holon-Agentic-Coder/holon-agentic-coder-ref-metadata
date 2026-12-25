@@ -85,6 +85,10 @@ maintainer's merge sweep.
 Branch and worktree cleanup (removal of feature branch worktrees, pruning tracking refs) must only be performed
 **after** the human confirms the merge has completed, or when the user explicitly requests cleanup.
 
+**Dependency records (maintainer, 2026-12-25).** Opening, pausing, resuming and merging a PR update both sides in the
+same step; after a merge, strike the entry on every issue and PR the merge unblocks
+([coordination.md](coordination.md#dependencies-on-the-issue-and-the-pull-request)).
+
 **Post-Merge Protocol (target repository PRs only).** When an agent detects that a **target repository** PR
 (`holon-agentic-coder` or `holon-coherence`) it drove or tracked has been merged (the human says so, a merge watcher or
 `pr_merged` event fires, or `gh pr view` shows `MERGED`), it MUST, without waiting for a further instruction — harness

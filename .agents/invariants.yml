@@ -835,6 +835,19 @@ invariants:
       - "script:.agents/scripts/check_board_invariants.py"
       - "test:tests/test_check_board_invariants.py::test_a_blocked_card_without_a_blocked_section_is_flagged"
       - "test:tests/test_check_board_invariants.py::test_a_blocked_card_with_a_blocked_section_passes_and_the_section_is_read_from_the_body"
+  - id: "dependencies-on-issue-and-pr"
+    agents_rules:
+      - "Dependencies on the issue and the PR"
+    status: "partial"
+    issues:
+      - "holon-agentic-coder#2145"
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/check_board_invariants.py"
+      - "test:tests/test_board_dependencies.py::test_a_one_sided_or_missing_record_is_flagged"
+      - "test:tests/test_board_dependencies.py::test_a_blocker_recorded_on_both_issues_and_both_pull_requests_passes"
   - id: "finish-started-work-wip-limit"
     agents_rules:
       - "Finish started work before starting more"

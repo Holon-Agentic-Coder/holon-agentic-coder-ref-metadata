@@ -75,6 +75,10 @@ These apply to every task. Each links to the file that holds the full rule.
   cards and ahead of every new card; all available effort goes into it until the original is unblocked. A blocker only
   the maintainer can clear becomes a `type:task` card naming the decision, and is reported. Full rule:
   [coordination.md](.agents/coordination.md#unblock-the-original-card-first).
+- **Dependencies on the issue and the PR** (maintainer, 2026-12-25: "the dependencies and blocked by should be
+  documented on the issue and the pr"): every blocker is recorded on the blocked issue (`## Blocked` and GitHub "blocked
+  by"), on the blocker (`Blocks:`) and in the `## Dependencies` block of every open PR of both, updated in the same step
+  as each change. Full rule: [coordination.md](.agents/coordination.md#dependencies-on-the-issue-and-the-pull-request).
 - **Sole change path**: every change to `holon-agentic-coder` or `holon-coherence` is produced by the 5-stage Holon
   flow, driven with `holon flow <intent.json>`; never hand-patch a target repository outside it. The harness files in
   this repository (`.agents/`, `AGENTS.md`) stay directly editable. See [holon-flow.md](.agents/holon-flow.md).

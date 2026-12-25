@@ -466,6 +466,10 @@ ready to merge (approved, calibrated, CI green, MERGEABLE/CLEAN, not draft), who
 "Ready to merge" comment naming the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold
 comment for history (maintainer, 2026-12-09).
 
+Every park, halt, resume and finished PR updates the dependency records on the issue and on the PR body, both sides, in
+the same step; a review start replaces the PR body, so restore the `## Dependencies` block afterwards
+([rule](../../coordination.md#dependencies-on-the-issue-and-the-pull-request)).
+
 Pre-flight (step `preflight:overlap`, holon-agentic-coder-ref-metadata#270) refuses (exit 2, before any worktree is
 made) a new launch whose intent scope (or `touch_set`) shares a file with an open pull request in the target repository
 or with a local `apps/<repo>/flow-*` worktree (its latest plan branch Touch Set, else its diff against `origin/main`),

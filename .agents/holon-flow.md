@@ -222,6 +222,8 @@ Maintainer rules that every session follows when writing or running a flow:
 - **Diagnose a failed flow, stage or subagent immediately** (maintainer, 2026-11-12): read the log, checkpoint and
   worktree, reproduce if cheap, and report a confirmed root cause with the fix; never report the failure and ask whether
   to look. Separate confirmed from suspected.
+- **A halt or resume updates the dependency records** on the issue and the PR in the same step
+  ([coordination.md](coordination.md#dependencies-on-the-issue-and-the-pull-request)).
 - **Halted PRs revert to draft with a takeover comment** (maintainer, 2026-12-07): whenever a flow halts with an open
   PR, immediately revert it to draft (`gh pr ready --undo <pr>`) and post a comment stating it is on hold, referencing
   the superseding PR once opened (tracked for engine automation in `holon-agentic-coder#1337`). Once such a PR is ready

@@ -23,7 +23,8 @@ system safety, and clean documentation. Follow these core guidelines in every se
 6. **Unblock the Original Card First**: when a card is blocked, document the block in a `## Blocked` section, create new
    cards for every blocker work can remove and put all effort into them; finish original cards before picking up
    unrelated ones, even when that looks like a more efficient use of the LLM (maintainer, 2026-12-18). Full rule:
-   [coordination.md](coordination.md#unblock-the-original-card-first).
+   [coordination.md](coordination.md#unblock-the-original-card-first), and
+   [dependencies on the issue and the PR](coordination.md#dependencies-on-the-issue-and-the-pull-request).
 7. **Avoid Absolute Paths**: Never use absolute file paths in code references, comments, tasks, or documentation. Always
    use paths relative to the project root (e.g. `.agents/instructions.md`) to ensure portability across developer
    workspaces.
