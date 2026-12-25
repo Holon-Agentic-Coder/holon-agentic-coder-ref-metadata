@@ -14,6 +14,11 @@ from launch_readiness_paths import intent_files, kept
 INTENT_BRANCH = re.compile(r"^I-(\d+)-(?P<slug>.+)/_$")
 PLAN_BRANCH = re.compile(r"^I-(\d+)-(?P<slug>.+)/P-(\d+)-[^/]+/_$")
 PRETTIER_PIN = re.compile(r"prettier@(\d+\.\d+\.\d+)")
+PRETTIER_CONFIG_PATTERNS = (".prettierrc", ".prettierrc.*", "prettier.config.*")
+PRETTIER_MANIFESTS = {
+    "package.json": re.compile(r'"prettier"\s*:\s*[{"]'),
+    "package.yaml": re.compile(r"^prettier\s*:", re.MULTILINE),
+}
 
 
 def _branch_refs(repo_dir: Path, slug: str) -> list[tuple[int, int, str, str]]:
@@ -206,14 +211,64 @@ def flow_markdown_artifacts(worktree: Path) -> list[str]:
     return [path for path in candidates if path.endswith(".md") and (worktree / path).is_file()]
 
 
-def _prettier_command(version: str, files: list[str], run: Callable[..., subprocess.CompletedProcess]) -> list[str]:
+def _holds_prettier_config(directory: Path) -> bool:
+    if any(any(directory.glob(pattern)) for pattern in PRETTIER_CONFIG_PATTERNS):
+        return True
+    for name, key in PRETTIER_MANIFESTS.items():
+        manifest = directory / name
+        if manifest.is_file() and key.search(manifest.read_text(encoding="utf-8", errors="replace")):
+            return True
+    return False
+
+
+def _outside_config_guard(worktree: Path, file: str) -> tuple[str, ...]:
+    directories = [worktree / parent for parent in Path(file).parents]
+    options: list[str] = []
+    if not any(_holds_prettier_config(directory) for directory in directories):
+        options.append("--no-config")
+    if not any((directory / ".editorconfig").is_file() for directory in directories):
+        options.append("--no-editorconfig")
+    return tuple(options)
+
+
+def _prettier_command(
+    version: str, files: list[str], run: Callable[..., subprocess.CompletedProcess], options: tuple[str, ...] = ()
+) -> list[str]:
     binary = shutil.which("prettier")
     if binary:
         with contextlib.suppress(OSError, subprocess.TimeoutExpired):
             probed = run([binary, "--version"], capture_output=True, text=True, timeout=15, check=False)
             if probed.returncode == 0 and probed.stdout.strip() == version:
-                return [binary, "--check", *files]
-    return ["npx", "--yes", f"prettier@{version}", "--check", *files]
+                return [binary, *options, "--check", *files]
+    return ["npx", "--yes", f"prettier@{version}", *options, "--check", *files]
+
+
+def check_with_target_config(
+    worktree: Path,
+    version: str,
+    files: list[str],
+    run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+) -> subprocess.CompletedProcess:
+    groups: dict[tuple[str, ...], list[str]] = {}
+    for file in files:
+        groups.setdefault(_outside_config_guard(worktree, file), []).append(file)
+    results = [
+        run(
+            _prettier_command(version, grouped, run, options),
+            cwd=worktree,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        for options, grouped in groups.items()
+    ]
+    return subprocess.CompletedProcess(
+        [result.args for result in results],
+        next((result.returncode for result in results if result.returncode != 0), 0),
+        "\n".join(result.stdout for result in results if result.stdout),
+        "\n".join(result.stderr for result in results if result.stderr),
+    )
 
 
 def prettier_check_refusal(
@@ -227,9 +282,8 @@ def prettier_check_refusal(
     files = flow_markdown_artifacts(worktree)
     if not files:
         return None
-    cmd = _prettier_command(version, files, run)
     try:
-        done = run(cmd, cwd=worktree, capture_output=True, text=True, timeout=60, check=False)
+        done = check_with_target_config(worktree, version, files, run)
     except (OSError, subprocess.TimeoutExpired) as error:
         return f"Prettier check (prettier@{version}) failed to run on plans/executions: {error}"
     if done.returncode == 0:
