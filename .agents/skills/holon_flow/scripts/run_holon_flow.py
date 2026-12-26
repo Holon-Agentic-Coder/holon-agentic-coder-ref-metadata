@@ -806,7 +806,7 @@ def execute_flow_process(
     env: dict[str, str] | None = None,
     on_line: Callable[[str], None] | None = None,
 ) -> tuple[int, str]:
-    return _run_engine_process(cmd, dry_run=dry_run, env=env, on_line=on_line, popen=subprocess.Popen)
+    return _run_engine_process(cmd, dry_run=dry_run, env=without_guard(env), on_line=on_line, popen=subprocess.Popen)
 
 
 def resolve_flow_worktree(target_worktree: Path, slug: str, dry_run: bool = False) -> Path:

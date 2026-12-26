@@ -834,6 +834,8 @@ invariants:
       - "script:.agents/scripts/test_guard.py"
       - "test:tests/test_test_guard.py::test_a_whole_or_wide_run_in_a_target_checkout_is_refused"
       - "test:tests/test_test_guard.py::test_the_uv_shim_stops_a_script_and_passes_the_rest_on"
+      - "test:tests/test_test_guard.py::test_the_engine_child_of_the_launcher_runs_without_the_guard_directory"
+      - "test:tests/test_running_suites.py::test_only_a_pytest_without_file_names_in_a_target_checkout_is_named"
   - id: "drafters-never-run-the-full-suite"
     agents_rules:
       - "Drafters never run the target's full test suite"

@@ -286,7 +286,8 @@ intent's base (ledger CF-0175):
 `{"full_suite": {"base_sha": "<origin/main sha>", "exit_code": 0, "passed": <count>, "failed": 0}}`. With `--issue` and
 the opt-in, a new launch whose file has no such record, a pending one, or a non-zero exit code or failure count is
 refused (exit 2, `intent_coverage.full_suite_refusal`); a pending full suite means wait, never launch. Run that opt-in
-full suite under the shared suite slot:
+full suite under the shared suite slot (the test guard refuses this command when an agent types it; it runs only from
+the maintainer's own shell):
 `uv run python .agents/scripts/suite_lock.py run --workspace <worktree> -- uv run task test`. It takes one of the
 target's `HOLON_TEST_SLOTS` slots (the engine's own full-suite lease under the git common dir), so opt-in and flow
 suites share one host-wide count; the suite runs with the git guard's `.agents/bin` removed from its PATH, so fixtures

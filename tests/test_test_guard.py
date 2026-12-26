@@ -1,10 +1,12 @@
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import git_guard
 import pytest
+import run_holon_flow
 import test_guard
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,3 +87,53 @@ def test_the_uv_shim_stops_a_script_and_passes_the_rest_on(tmp_path: Path) -> No
     assert (refused.returncode, refused.stdout) == (1, "")
     assert "test-guard blocked" in refused.stderr
     assert run("uv run pytest apps/x/tests/test_a.py").stdout == "real run pytest apps/x/tests/test_a.py\n"
+
+
+def shimmed(tmp_path: Path) -> tuple[dict[str, str], Path]:
+    fake = tmp_path / "fake"
+    fake.mkdir()
+    (fake / "uv").write_text('#!/bin/sh\nfor argument in "$@"; do echo "[$argument]"; done\nexit 7\n')
+    (fake / "uv").chmod(0o755)
+    path = os.pathsep.join([str(ROOT / ".agents" / "bin"), str(fake), os.environ["PATH"]])
+    environment = {name: value for name, value in os.environ.items() if name != "CI"} | {"PATH": path}
+    return environment, fake / "uv"
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["run", "--project", "/some where", "holon", "flow", "todo/a b.json"],
+        ["tool", "install", "--force", "./apps/sandbox-executor"],
+        ["run", "python", ".agents/scripts/harness_commit.py", "a message; with $HOME", "x.md"],
+        ["run", "--frozen", "ruff", "format", "a.md"],
+        ["run", "task", "lint"],
+        ["lock"],
+    ],
+)
+def test_other_uv_commands_pass_the_shim_unchanged(tmp_path: Path, arguments: list[str]) -> None:
+    environment, _ = shimmed(tmp_path)
+    target = checkout(tmp_path, "holon-agentic-coder")
+    done = subprocess.run(["uv", *arguments], cwd=target, env=environment, capture_output=True, text=True)
+    assert (done.returncode, done.stderr) == (7, "")
+    assert done.stdout.splitlines() == [f"[{argument}]" for argument in arguments]
+
+
+def test_the_shim_adds_no_noticeable_time(tmp_path: Path) -> None:
+    environment, real = shimmed(tmp_path)
+
+    def quickest(program: str) -> float:
+        times = []
+        for _ in range(5):
+            started = time.monotonic()
+            subprocess.run([program, "run", "python", "x.py"], cwd=tmp_path, env=environment, capture_output=True)
+            times.append(time.monotonic() - started)
+        return min(times)
+
+    assert quickest(str(ROOT / ".agents" / "bin" / "uv")) - quickest(str(real)) < 0.5
+
+
+def test_the_engine_child_of_the_launcher_runs_without_the_guard_directory() -> None:
+    path = os.pathsep.join([str(ROOT / ".agents" / "bin"), "/usr/bin", "/bin"])
+    code, output = run_holon_flow.execute_flow_process(["sh", "-c", 'echo "$PATH"'], env={"PATH": path})
+    assert code == 0
+    assert ".agents/bin" not in output and "/usr/bin" in output
