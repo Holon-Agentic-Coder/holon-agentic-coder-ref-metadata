@@ -9,6 +9,28 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
 
 ## Entries
 
+### 2026-12-26T13:38:34Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
+
+- **Trigger:** fifth merge: holon-agentic-coder#2191, #2195, #2196, #2202 and holon-coherence#378 since the
+  2026-12-26T10:52:25Z report (`0-LLM` deterministic renderer).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-26T13-34-33Z.md](../docs/ecosystem-audit-report-2026-12-26T13-34-33Z.md) (HAC
+  9.38 (+0.04); COH 9.38 (=); Harness 8.47 (+0.06)).
+- **Threshold findings:** 2, both matched to open issues by hand (holon-coherence#364, meta#350); none new. One import
+  cycle in coherence, outside the renderer thresholds, has a new issue.
+- **Merges:** last merged holon-agentic-coder#2202, holon-coherence#378, harness#631 (harness 2 merges in the window).
+- **Measured commits:** hac 376ce02ad, coherence d97bdc130, harness a24739b08 (all `origin/main` at fetch time).
+- **Movers:** Coherence Aspect 1 9.3 (-0.5) and Aspect 6 7.9 (-0.2) (import cycle from coh#378); Aspect 10 9.9 (-0.1);
+  HAC Aspect 11 7.3 (-0.4) (slow-improvement flags 18 to 22); Coherence Aspect 11 9.4 (+0.1); Aspect 12 HAC 7.8 (+0.8),
+  Coherence 7.5 (+0.8), harness 9.2 (+0.8) (idle share 8.3% at cap 8, was 27.6%). HAC patch-to-verdict median 886.0s
+  (1018.0s before).
+- **Not measured:** context compaction loss, diff package dispersion, intent concerns and merge-queue and ready-to-queue
+  wait (all columns); harness budgets, knowledge, ratchet, held-out, gh timeline, EV and slice economics, tokens, tool
+  failures, stage-4 CI wait and orchestrator tokens; coherence wrapper ratchet. HAC and coherence orchestrator tokens
+  read 0 (meta#370).
+- **Coordinator failures since the last audit:** none recorded after CF-0334.
+- **Issues filed:** coh#380. **Commented on:** coh#364, coh#370, meta#350, meta#553, hac#1624, hac#887.
+
 ### 2026-12-26T10:56:19Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
 
 - **Trigger:** fifth merge: holon-agentic-coder#2149, #2173, #2182, #2187 and #2190 since the 2026-12-26T05:50:11Z
