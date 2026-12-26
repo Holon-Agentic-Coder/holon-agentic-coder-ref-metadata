@@ -88,6 +88,10 @@ These apply to every task. Each links to the file that holds the full rule.
   PR makes something worse than on `main`, breaks a hard rule or misses a listed criterion; a criterion may later be
   made clearer, never wider. Full rule:
   [coordination.md](.agents/coordination.md#acceptance-criteria-are-final-at-launch).
+- **Slow flows are inspected by hand** (maintainer, 2026-12-26): a flow enters the register at its first slow sign (4 h
+  since first start, 60 min in review without new code, stopped twice, 30 min without a log line, CI red three times).
+  Inspect it at once, write cause and action on its card, never stop it for this, and name slow flows first. Full rule:
+  [coordination.md](.agents/coordination.md#slow-flows).
 - **Sole change path**: every change to `holon-agentic-coder` or `holon-coherence` is produced by the 5-stage Holon
   flow, driven with `holon flow <intent.json>`; never hand-patch a target repository outside it. The harness files in
   this repository (`.agents/`, `AGENTS.md`) stay directly editable. See [holon-flow.md](.agents/holon-flow.md).

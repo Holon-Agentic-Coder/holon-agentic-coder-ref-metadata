@@ -5,11 +5,14 @@ import argparse
 import json
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
+import project_cards as project_board
 from flow_progress_cells import _derive_live_runner, _derive_notes
 from flow_progress_github import fetch_closed_prs, fetch_open_prs, make_pr_state_lookup
 from flow_progress_intents import scan_intents
+from flow_progress_limits import mark_limits
 from flow_progress_live import match_live_flows
 from flow_progress_merge_ready import _calibration_added, is_merge_ready, summarize_checks
 from flow_progress_models import (
@@ -98,7 +101,7 @@ def collect_progress(
     prs = fetch_open_prs(repos, no_gh=no_gh)
     processes = scan_processes(no_ps=no_ps)
     live_by_key = match_live_flows(processes, worktrees, intents)
-    return build_in_flight_rows(
+    rows = build_in_flight_rows(
         cards,
         intents,
         worktrees,
@@ -107,6 +110,9 @@ def collect_progress(
         pr_state=None if no_gh else make_pr_state_lookup(repos),
         closed_prs=fetch_closed_prs(repos, no_gh=no_gh),
     )
+    if not no_gh:
+        mark_limits(rows, project_board.run_gh, resolved_root / "todo", datetime.now(UTC))
+    return rows
 
 
 def main(argv: list[str] | None = None) -> int:

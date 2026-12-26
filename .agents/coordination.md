@@ -362,6 +362,32 @@ Check: `launch_readiness.py` and the wrapper warn on a new launch (`Warning (acc
 criterion that names no command, path, test or failure case. They do not refuse yet, and resumes and amendments are not
 checked. The warning is a floor: it does not show that (a) or (b) was done.
 
+## Slow flows
+
+Maintainer, 2026-12-26: the orchestrator notes down every flow that is not finishing quickly and inspects it by hand.
+The time is what kills the efficiency of a flow, not the number of review rounds.
+
+**Register**: `.agents/ledger/slow-flows.jsonl`, append-only, written by `uv run python .agents/scripts/slow_watch.py`
+(`--watch` waits for the next new sign) and committed like the other ledgers. A flow enters it at the first of these
+signs: 4 h since its first start; 60 min in review without new code on the branch; stopped twice; no log line for 30
+min; CI red three times.
+
+- **Inspect at once, by hand**: read the log, the last rounds and the real commits on the branch, not only the driver's
+  report (`hac#2179` and `hac#2183` reported "applied" for rounds in which no fix reached the branch).
+- **Write it on the card**: a comment that starts with `Flow inspection` and holds `Cause:` and `Action:` (cut, repair,
+  engine card, or "let it finish" with the reason). A cut says what stays and what moves to its own card. GitHub dates
+  the comment, so no time is typed.
+- **Again**: a new sign, or 4 more hours on a flow older than 4 h, calls for a new comment.
+- **Same cause in two flows** is an engine fault: its own card, P1 or higher, ahead of new work.
+- **The flow is not stopped** for the inspection. A cut is brought in at its next stop, on the same branch and pull
+  request (`--amend-intent`).
+- **Status reports name slow flows first.**
+
+Check (read-only towards flows): `flow_progress.py` and `unblock_cards_and_pr.py` mark a flow that has no such comment
+(`slow flow, no recorded cause`, or `over the limit, no decision recorded` past 4 h). `flow_progress.py` lists marked
+flows first and shows how each flow's time was spent. Flows on another host are not seen. The engine home for later is
+delivery efficiency, `holon-agentic-coder#2029`.
+
 ## Finish started work before starting more
 
 Maintainer, 2026-12-24: "the delivery efficiency principals are we pick up unmet criteria first / we pick up work that

@@ -53,6 +53,10 @@ uv run python .agents/skills/flow_progress/scripts/flow_progress.py
 
 Return the resulting Markdown table directly to the user verbatim (with a brief one-line summary of totals if helpful).
 
+A [slow flow](../../coordination.md#slow-flows) with no recorded cause starts its note with that mark and is listed
+first; name these first when you report. The note of an unfinished flow ends with how its time was spent. Neither is
+shown with `--no-gh`.
+
 ### CLI Flags
 
 | Flag           | Description                                                    | Default                 |
