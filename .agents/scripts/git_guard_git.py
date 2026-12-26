@@ -32,6 +32,34 @@ MUTATING_SUBCOMMANDS = {
 }
 FAST_FORWARD_SUBCOMMANDS = {"merge", "pull"}
 STAGE_EVERYTHING = {"-A", "--all", ".", "./"}
+UNLINKED_CLONE = re.compile(r"^(?:--no-hardlinks|--shared|--no-local|-[lnqsv]*s[lnqsv]*)$")
+REMOTE_CLONE_SOURCE = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://|[^/]+:)")
+CLONE_OPTIONS_WITH_VALUE = {
+    "-b",
+    "--branch",
+    "-c",
+    "--config",
+    "-o",
+    "--origin",
+    "-j",
+    "--jobs",
+    "-u",
+    "--upload-pack",
+    "--depth",
+    "--filter",
+    "--reference",
+    "--reference-if-able",
+    "--revision",
+    "--separate-git-dir",
+    "--server-option",
+    "--shallow-exclude",
+    "--shallow-since",
+    "--template",
+}
+LINKED_CLONE_REFUSAL = (
+    "a plain local clone hard-links the shared repository's objects, and containers then fail with "
+    "'unable to open loose object ...: Permission denied': add --shared or --no-hardlinks"
+)
 
 
 def is_flow_worktree(directory: str) -> bool:
@@ -76,7 +104,7 @@ def check_git_tokens(tokens: list[str], cwd: str) -> str | None:
         return None
     subcommand = tokens[index]
     arguments = tokens[index + 1 :]
-    refusal = _history_refusal(subcommand, arguments)
+    refusal = _history_refusal(subcommand, arguments) or _linked_clone_refusal(directory, subcommand, arguments)
     if refusal:
         return refusal
     if _rebases(subcommand, arguments) and is_flow_worktree(directory):
@@ -90,6 +118,19 @@ def check_git_tokens(tokens: list[str], cwd: str) -> str | None:
             'commit via uv run python .agents/scripts/harness_commit.py "<message>" <paths...>'
         )
     return None
+
+
+def _linked_clone_refusal(directory: str, subcommand: str, arguments: list[str]) -> str | None:
+    if subcommand != "clone" or any(UNLINKED_CLONE.match(argument) for argument in arguments):
+        return None
+    index = 0
+    while index < len(arguments) and arguments[index].startswith("-"):
+        index += 2 if arguments[index] in CLONE_OPTIONS_WITH_VALUE else 1
+    # why: git copies through its transport for every URL, file:// included, and links nothing
+    if index >= len(arguments) or REMOTE_CLONE_SOURCE.match(arguments[index]):
+        return None
+    source = os.path.realpath(resolve_directory(directory, arguments[index]))
+    return LINKED_CLONE_REFUSAL if TARGET_SUBDIR.search(source + "/") else None
 
 
 def _skip_git_options(tokens: list[str], cwd: str) -> tuple[str, int]:

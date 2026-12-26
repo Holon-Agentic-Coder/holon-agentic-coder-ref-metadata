@@ -13,6 +13,7 @@ from pathlib import Path
 
 import flow_base_ci
 import flow_stops
+import linked_objects
 import project_cards
 import slot_keeper_queue
 import slow_watch
@@ -250,7 +251,7 @@ def look(root: Path, gh: project_cards.GhRunner, cap: int) -> list[Finding]:
     except BOARD_FAILURES as failure:
         cards = f"{type(failure).__name__}: {failure}"
     found = findings(cards, read_runs(root, slow_watch.live_wrapper_pids(processes)), cap)
-    return [*found, *stop_findings(root, gh)]
+    return [*found, *stop_findings(root, gh), *linked_object_findings(root)]
 
 
 def stop_findings(root: Path, gh: project_cards.GhRunner) -> list[Finding]:
@@ -259,6 +260,14 @@ def stop_findings(root: Path, gh: project_cards.GhRunner) -> list[Finding]:
     except BOARD_FAILURES as failure:
         return [Finding("flow stops", f"flow stops: could not be checked: {type(failure).__name__}: {failure}")]
     return [Finding(f"stop {stop.card or stop.slug}", stop.mark()) for stop in stops]
+
+
+def linked_object_findings(root: Path) -> list[Finding]:
+    advice = "a plain local clone exists, and containers can fail with 'unable to open loose object'"
+    return [
+        Finding(f"linked objects {name}", f"{name}: {count} git objects have more than one link: {advice}", stable=name)
+        for name, count in linked_objects.linked_repositories(root).items()
+    ]
 
 
 def main(argv: Sequence[str] | None = None, gh: project_cards.GhRunner = project_cards.run_gh) -> int:

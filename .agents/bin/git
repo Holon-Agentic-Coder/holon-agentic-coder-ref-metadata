@@ -6,6 +6,8 @@ old_ifs=$IFS
 IFS=:
 for entry in $PATH; do
   [ "$entry" = "$here" ] && continue
+  # why: the guards of two harness checkouts on one PATH would otherwise start each other without end
+  [ -f "$entry/../scripts/git_guard.py" ] && continue
   if [ -x "$entry/git" ]; then
     real_git="$entry/git"
     break
