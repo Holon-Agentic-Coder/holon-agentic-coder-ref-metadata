@@ -4,10 +4,12 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from launch_readiness_paths import clean_path
 from resume_plan import mapping_field, recorded_plan_branch
 
-NEW_FILE_PREFIX = re.compile(r"^\s*\(new\)\s*", re.IGNORECASE)
+NEW_FILE_PREFIX = re.compile(r"^new:\s*", re.IGNORECASE)
+NEW_FILE_SUFFIX = re.compile(r"\s+\(new\)$", re.IGNORECASE)
+BRACE_RENAME = re.compile(r"\{[^{}]* => ([^{}]*)\}")
+PLAN_ID = re.compile(r"P-\d+-.+")
 ALLOWING_LISTS = ("scope", "scope_expansion")
 EXCLUDING_LISTS = ("out_of_scope", "reserved")
 SCOPE_ONLY_FIELDS = frozenset({*ALLOWING_LISTS, *EXCLUDING_LISTS, "required_files"})
@@ -34,7 +36,13 @@ ENGINE_WRITTEN_FIELDS = frozenset(
 
 def _listed_path(item: object) -> str:
     raw = item.get("path") if isinstance(item, Mapping) else item
-    return clean_path(NEW_FILE_PREFIX.sub("", raw)) if isinstance(raw, str) else ""
+    if not isinstance(raw, str):
+        return ""
+    named = NEW_FILE_SUFFIX.sub("", NEW_FILE_PREFIX.sub("", raw.strip())).strip().removeprefix("./")
+    clean = BRACE_RENAME.sub(r"\1", named.strip("`").strip().replace("\\", "/")).replace("//", "/")
+    if " => " in clean:
+        clean = clean.split(" => ")[-1].strip().rstrip("}").strip()
+    return clean.removeprefix("./").lstrip("/")
 
 
 def _paths(intent: Mapping[str, Any], field: str) -> list[str]:
@@ -72,8 +80,8 @@ def _narrowed(recorded: Mapping[str, Any], amended: Mapping[str, Any]) -> list[s
 def _amended_in_place(context: Mapping[str, Any], recorded: Mapping[str, Any], plan_branch: str) -> bool:
     intent_parts = str(context.get("intent_branch") or "").removesuffix("/_").split("/")
     plan_parts = plan_branch.removesuffix("/_").split("/")
-    is_root_plan = len(intent_parts) == 1 and plan_parts[:-1] == intent_parts and plan_parts[-1].startswith("P-")
-    return is_root_plan and not recorded.get("parent_intent_id")
+    is_root_plan = len(intent_parts) == 1 and plan_parts[:-1] == intent_parts and plan_branch.endswith("/_")
+    return is_root_plan and PLAN_ID.fullmatch(plan_parts[-1]) is not None and not recorded.get("parent_intent_id")
 
 
 def narrowing_amendment_refusal(checkpoint_data: Mapping[str, Any], intent: Mapping[str, Any]) -> str | None:

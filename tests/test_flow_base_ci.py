@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Never
 
 import flow_base_ci
+import flow_outage
 import issue_ref
 import main_ci_check
 import pytest
@@ -683,3 +684,112 @@ def test_a_repair_flow_never_waits_for_the_red_base(
     assert waited == 0
     register_issue(github_issues)
     assert moving_base_wait([(HEAD, RED_RUN)], repairs_issue=REPAIR_ISSUE)[::2] == (None, 0)
+
+
+def test_an_earlier_head_that_turns_green_counts_while_the_base_keeps_moving() -> None:
+    states = {HEAD: PENDING, NEWER: PENDING}
+    now = 0.0
+
+    def api(path: str) -> ApiReply:
+        if path == f"repos/{REPO}/commits/main":
+            return {"sha": HEAD if now < 60 else NEWER}
+        sha = path.split("/")[4]
+        return {"check_runs": GREEN if sha == HEAD and now >= 90 else states[sha]}
+
+    def sleep(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    assert flow_base_ci.base_red_refusal(REPO, None, api=api, sleep=sleep, clock=lambda: now, log=[].append) is None
+    assert now == 90
+
+
+def test_an_earlier_green_head_does_not_excuse_a_newer_red_one() -> None:
+    polls = [(HEAD, PENDING), (HEAD, GREEN)]
+    assert moving_base_wait(polls)[0] is None
+    message, _, _ = moving_base_wait([(HEAD, PENDING), (NEWER, RED_RUN)], timeout=300)
+    assert message is not None
+    assert "is red" in message
+
+
+def test_a_read_that_fails_at_the_limit_refuses_with_the_last_known_state_so_no_retry_waits_again() -> None:
+    message, _, waited = moving_base_wait([(HEAD, RED_RUN), OSError("no such host")], timeout=300)
+    assert message is not None
+    assert "is red after 300 s" in message
+    assert waited == 300
+
+
+def test_a_hanging_github_call_ends_as_a_failed_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    def hang(cmd: list[str], **kwargs: Any) -> Never:
+        raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+
+    monkeypatch.setattr(subprocess, "check_output", hang)
+    message = flow_base_ci.base_red_refusal(REPO, None)
+    assert message is not None
+    assert "could not read" in message and "timed out after 30 s" in message
+
+
+def test_slow_github_calls_do_not_stretch_the_wait_much_past_its_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = 0.0
+    calls: list[float] = []
+
+    def api(path: str) -> ApiReply:
+        nonlocal now
+        now += flow_base_ci.API_CALL_SECONDS
+        calls.append(now)
+        if path == f"repos/{REPO}/commits/main":
+            return {"sha": HEAD}
+        if path.endswith("check-runs?per_page=100"):
+            return {"check_runs": PENDING}
+        return {}
+
+    def sleep(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    monkeypatch.setattr(flow_base_ci.time, "monotonic", lambda: now)
+    message = flow_base_ci.base_red_refusal(
+        REPO, None, api=api, timeout=300, sleep=sleep, clock=lambda: now, log=[].append
+    )
+    assert message is not None
+    assert now <= 300 + 3 * flow_base_ci.API_CALL_SECONDS
+
+
+def test_a_first_read_of_many_slow_calls_is_cut_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = 0.0
+
+    def api(_path: str) -> ApiReply:
+        nonlocal now
+        now += 30
+        return {}
+
+    monkeypatch.setattr(flow_base_ci.time, "monotonic", lambda: now)
+    limited = flow_base_ci._api_within(300, api)
+    with pytest.raises(TimeoutError):
+        for number in range(100):
+            limited(f"jobs/{number}")
+    assert now <= 300 + 2 * flow_base_ci.API_CALL_SECONDS
+
+
+def test_retries_after_a_network_failure_share_one_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = 0.0
+    limits: list[float | None] = []
+
+    def check(timeout: float | None = None) -> str:
+        nonlocal now
+        limits.append(timeout)
+        now += 1000 if timeout is None else timeout
+        return "could not read main CI (no such host)"
+
+    def pause(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    monkeypatch.delenv(flow_base_ci.BASE_CI_PENDING_ENV, raising=False)
+    monkeypatch.setattr(flow_base_ci.time, "monotonic", lambda: now)
+    _, outage = flow_outage.retry_preflight_check(
+        flow_base_ci.within_one_limit(check), label="base", warn=[].append, sleep=pause
+    )
+    assert outage
+    assert limits == [None, 170, 0, 0]
+    assert now == 1380

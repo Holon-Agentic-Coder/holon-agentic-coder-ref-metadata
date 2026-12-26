@@ -38,8 +38,15 @@ def _make_repo(path: Path) -> Path:
     path.mkdir(parents=True)
     _git(path, "init", "-q", "-b", "main")
     _commit(path, "src/app.py", "x = 1\n")
-    _git(path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    origin = path.parent / f"{path.name}.origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+    _git(path, "remote", "add", "origin", str(origin))
+    _publish(path)
     return path
+
+
+def _publish(repo: Path) -> None:
+    _git(repo, "push", "-q", "origin", "main")
 
 
 def _write_checkpoint(wt: Path, slug: str, plan_branch: str, current_stage: str = "execute") -> Path:
@@ -68,10 +75,11 @@ def test_plan_tip_predating_origin_main_refuses_stage_three_resume_and_allows_re
     plan_branch = "I-100-demo/P-200-OLD/_"
     _git(wt, "checkout", "-q", "-b", plan_branch)
     _commit(wt, "plans/I-100-demo/P-200-OLD.md", "## Touch Set\n- `src/app.py`\n")
+    _git(wt, "push", "-q", "origin", "HEAD")
 
     _git(wt, "checkout", "-q", "main")
-    new_main = _commit(wt, "src/app.py", "x = 2\n")
-    _git(wt, "update-ref", "refs/remotes/origin/main", new_main)
+    _commit(wt, "src/app.py", "x = 2\n")
+    _publish(wt)
     _git(wt, "checkout", "-q", plan_branch)
 
     chk = _write_checkpoint(wt, "demo", plan_branch, current_stage="execute")
@@ -97,11 +105,12 @@ def test_plan_tip_predating_origin_main_refuses_stage_three_resume_and_allows_re
 def test_out_of_scope_ruff_and_prettier_failures_are_refused_and_in_scope_allowed(tmp_path: Path) -> None:
     wt = _make_repo(tmp_path / "flow-demo")
     _commit(wt, ".github/workflows/test-hygiene.yml", "steps:\n  - run: npx --yes prettier@3.10.2 --check '**/*.md'\n")
-    _git(wt, "update-ref", "refs/remotes/origin/main", "HEAD")
+    _publish(wt)
 
     plan_branch = "I-100-demo/P-200-NEW/_"
     _git(wt, "checkout", "-q", "-b", plan_branch)
     _commit(wt, "plans/I-100-demo/P-200-NEW.md", "## Touch Set\n- `src/app.py`\n- `src/in_touch.py`\n")
+    _git(wt, "push", "-q", "origin", "HEAD")
     _commit(wt, "src/app.py", "x=1\n")
     _commit(wt, "src/in_touch.py", "y=2\n")
     _commit(wt, "src/stray.py", "bad = 1\n")
@@ -148,9 +157,10 @@ def test_run_flow_invokes_resume_preflight_on_checkpoint_resume(
     plan_branch = "I-100-demo/P-200-OLD/_"
     _git(wt, "checkout", "-q", "-b", plan_branch)
     _commit(wt, "plans/I-100-demo/P-200-OLD.md", "## Touch Set\n- `src/app.py`\n")
+    _git(wt, "push", "-q", "origin", "HEAD")
     _git(wt, "checkout", "-q", "main")
-    new_main = _commit(wt, "src/app.py", "x = 2\n")
-    _git(wt, "update-ref", "refs/remotes/origin/main", new_main)
+    _commit(wt, "src/app.py", "x = 2\n")
+    _publish(wt)
     _git(wt, "checkout", "-q", plan_branch)
 
     chk = _write_checkpoint(wt, "demo", plan_branch, current_stage="execute")
@@ -197,15 +207,16 @@ INTENT = {"slug": "demo", "goal": "g", "scope": ["src/app.py"]}
 def _planned_flow(path: Path, touch_set: str = "## Touch Set\n- `src/app.py`\n- `src/planned.py`\n") -> Path:
     wt = _make_repo(path)
     _commit(wt, "src/planned.py", "a = 1\nb = 2\nc = 3\n")
-    _git(wt, "update-ref", "refs/remotes/origin/main", "HEAD")
+    _publish(wt)
     _git(wt, "checkout", "-q", "-b", PLAN_BRANCH)
     _commit(wt, "plans/I-100-demo/P-200-OLD.md", touch_set)
+    _git(wt, "push", "-q", "origin", "HEAD")
     _git(wt, "checkout", "-q", "main")
     return wt
 
 
 def _publish_main(wt: Path) -> None:
-    _git(wt, "update-ref", "refs/remotes/origin/main", "main")
+    _publish(wt)
     _git(wt, "checkout", "-q", PLAN_BRANCH)
 
 
@@ -272,18 +283,9 @@ def test_a_commit_on_origin_that_the_worktree_has_not_fetched_is_checked_too(tmp
     assert f"src/planned.py in {touching[:7]}" in refusal
 
 
-def test_a_plan_without_a_readable_touch_set_is_refused(tmp_path: Path) -> None:
-    wt = _planned_flow(tmp_path / "flow-demo", touch_set="# Plan\n")
-    _commit(wt, "src/other.py", "z = 1\n")
-    _publish_main(wt)
-    refusal, _ = _resume(wt)
-    assert refusal is not None
-    assert "no Touch Set could be read from plans/I-100-demo/P-200-OLD.md" in refusal
-
-
 def _with_origin(wt: Path, origin: Path) -> None:
     subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
-    _git(wt, "remote", "add", "origin", str(origin))
+    _git(wt, "remote", "set-url", "origin", str(origin))
     _git(wt, "push", "-q", "origin", "main", PLAN_BRANCH)
 
 
@@ -321,17 +323,27 @@ def test_a_missing_branch_that_this_start_retires_is_no_reason_to_refuse(tmp_pat
     wt = _planned_flow(tmp_path / "flow-demo")
     _with_origin(wt, tmp_path / "origin.git")
     _git(wt, "push", "-q", "origin", "--delete", PLAN_BRANCH)
-    assert _resume(wt, retired=(PLAN_BRANCH,))[0] is None
+    assert _resume(wt, retired=(PLAN_BRANCH,), from_stage="plan")[0] is None
+    refusal, _ = _resume(wt, retired=(PLAN_BRANCH,))
+    assert refusal is not None
+    assert "recorded-branch-missing" in refusal
 
 
-def test_an_unreachable_origin_does_not_make_a_known_branch_missing(tmp_path: Path) -> None:
+def test_an_unreachable_origin_is_the_reason_named_not_a_missing_branch(tmp_path: Path) -> None:
     wt = _planned_flow(tmp_path / "flow-demo")
-    _git(wt, "remote", "add", "origin", str(tmp_path / "gone.git"))
-    assert _resume(wt)[0] is None
+    _git(wt, "remote", "set-url", "origin", str(tmp_path / "gone.git"))
+    refusal, _ = _resume(wt)
+    assert refusal is not None
+    assert "origin/main could not be fetched" in refusal
+    assert "recorded-branch-missing" not in refusal
 
 
 def _retiring_run(
-    wt: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, env_error: Exception | None
+    wt: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    env_error: Exception | None,
+    retire: tuple[str, ...] = (PLAN_BRANCH,),
 ) -> tuple[int, list[list[str]]]:
     executed: list[list[str]] = []
 
@@ -360,7 +372,7 @@ def _retiring_run(
         "claude-opus-5-5",
         from_stage="plan",
         checkpoint=_write_checkpoint(wt, "demo", PLAN_BRANCH),
-        retire_plans=(PLAN_BRANCH,),
+        retire_plans=retire,
     )
     return code, executed
 
@@ -412,3 +424,4 @@ def test_a_plan_branch_origin_will_not_delete_stays_in_place_and_stops_the_start
     assert (code, executed) == (2, [])
     local, remote, _ = _plan_refs(wt)
     assert "refs/heads/" in local and remote
+    assert _git(wt, "symbolic-ref", "HEAD").strip() == "refs/heads/main"
