@@ -26,7 +26,6 @@ def refuse_because_loading_failed(failure: Exception) -> None:
 
 
 try:
-    from test_guard import refusal as whole_suite_refusal
     from git_guard_git import (
         FAST_FORWARD_SUBCOMMANDS,
         FLOW_BRANCH,
@@ -66,6 +65,7 @@ try:
         uv_runs_in_main,
     )
     from git_guard_repl import check_repl_code, extract_repl_commands
+    from test_guard import refusal as whole_suite_refusal
 except Exception as failure:
     if __name__ != "__main__" or sys.argv[1:2] != ["--hook"]:
         raise
