@@ -5,7 +5,6 @@ import os
 import re
 import subprocess
 import sys
-import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
@@ -52,6 +51,8 @@ LAUNCHER = "run_holon_flow.py"
 SUITE_STARTER = "test_workspace_survival_stress.py"
 CANARY_FILE = "test_sandbox_hermetic_guard.py"
 STRESS_SELECTED = re.compile(r"(?<!not )\bstress\b")
+PROJECT_TABLE = re.compile(r"^\[project\][ \t]*(?:#[^\n]*)?\n(.*?)(?=^\[|\Z)", re.MULTILINE | re.DOTALL)
+PROJECT_NAME = re.compile(r"""^name[ \t]*=[ \t]*(["'])([^"'\n]+)\1""", re.MULTILINE)
 RIGHT_FORM = "nice -n 15 uv run pytest tests/<folder>/test_<name>.py (at most -n 2)"
 
 
@@ -60,9 +61,12 @@ def project_name(folder: Path) -> str:
     if not manifest.is_file():
         return ""
     try:
-        return tomllib.loads(manifest.read_text(encoding="utf-8")).get("project", {}).get("name", "")
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+        text = manifest.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
         return ""
+    table = PROJECT_TABLE.search(text)
+    name = PROJECT_NAME.search(table[1]) if table else None
+    return name[2] if name else ""
 
 
 def in_target_checkout(folder: str) -> bool:
@@ -164,7 +168,7 @@ def is_flow_command(command: str) -> bool:
     names = [os.path.basename(token) for token in tokens]
     if not names or (names[0] in SHELL_COMMANDS and "-c" in tokens):
         return False
-    return LAUNCHER in names or ("holon", "flow") in zip(names, names[1:], strict=False)
+    return LAUNCHER in names or ["holon", "flow"] in [names[start : start + 2] for start in range(len(names))]
 
 
 def process_table() -> str:
