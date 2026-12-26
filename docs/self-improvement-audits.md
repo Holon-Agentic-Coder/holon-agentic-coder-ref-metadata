@@ -9,6 +9,26 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
 
 ## Entries
 
+### 2026-12-26T05:55:57Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
+
+- **Trigger:** fifth merge: 5 holon-agentic-coder and 1 holon-coherence merges since the 2026-12-25T22:26:07Z report
+  (`0-LLM` deterministic renderer).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-26T05-50-11Z.md](../docs/ecosystem-audit-report-2026-12-26T05-50-11Z.md) (HAC
+  9.38 (+0.05); COH 9.44 (+0.06); Harness 8.46 (+0.09)).
+- **Threshold findings:** 2, both matched to open issues by hand (holon-coherence#364, meta#350).
+- **Merges:** last merged holon-agentic-coder#2186, holon-coherence#376, harness#626 (harness 2 merges in the window).
+- **Measured commits:** hac 236ff311b, coherence 6de592585, harness d18744341 (all `origin/main` at fetch time).
+- **Movers:** Aspect 12 HAC 7.6 (+1.0), Coherence 7.4 (+0.9), harness 9.0 (+1.1) (idle share 13.1% at cap 8, with 147
+  over-cap minutes); Aspect 11 HAC 7.4 (-0.3, slow improvements 18 to 21); Aspect 2 Coherence 8.7 (-0.1, lifecycle.py
+  388 lines). HAC patch-to-verdict median 770.0s (723.0s before).
+- **Not measured:** context compaction loss, diff package dispersion and intent concerns (all columns); merge-queue and
+  ready-to-queue wait in the window; harness budgets, knowledge, ratchet, held-out, gh timeline, EV and slice economics,
+  tokens, tool failures, stage-4 CI wait and orchestrator tokens; coherence wrapper ratchet. HAC and Coherence
+  orchestrator tokens read 0 from 0 conversations (meta#370).
+- **Coordinator failures since the last audit:** none recorded after CF-0334.
+- **Issues filed:** none. **Commented on:** coh#364, hac#887, hac#1624, hac#899, meta#624, meta#369, meta#350.
+
 ### 2026-12-25T22:33:26Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
 
 - **Trigger:** fifth merge: 11 holon-agentic-coder and 1 holon-coherence merges since the 2026-12-25T11:27:45Z report
