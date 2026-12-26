@@ -12,10 +12,12 @@ ON_TOP_OF_LIMIT = 3
 
 class Card(Protocol):
     @property
-    def ref(self) -> str: ...
+    def ref(self) -> str:
+        raise NotImplementedError
 
     @property
-    def body(self) -> str: ...
+    def body(self) -> str:
+        raise NotImplementedError
 
 
 def is_hand_fix(body: str) -> bool:
