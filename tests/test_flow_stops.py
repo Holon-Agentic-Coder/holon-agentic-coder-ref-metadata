@@ -4,9 +4,9 @@ from datetime import timedelta
 from pathlib import Path
 
 import flow_stops
+import project_cards
 import pytest
 import slot_guard
-import project_cards
 from flow_progress_limits import mark_limits
 from flow_progress_models import InFlightRow
 
