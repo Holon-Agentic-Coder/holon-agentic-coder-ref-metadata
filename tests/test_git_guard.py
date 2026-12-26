@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -251,6 +252,64 @@ def test_allowed_forms(command) -> None:
     assert git_guard.check_command(command, HARNESS) is None
 
 
+LINKED_CLONES = [
+    "git clone apps/holon-agentic-coder /tmp/x",
+    "git clone -q --no-checkout apps/holon-coherence /tmp/x",
+    "git clone /work/harness/apps/holon-agentic-coder/main /tmp/x",
+    "git clone apps/holon-agentic-coder/.git /tmp/x",
+    "git clone --local apps/holon-agentic-coder /tmp/x",
+    "git clone --bare apps/holon-agentic-coder /tmp/x",
+    "git clone --mirror apps/holon-agentic-coder /tmp/x",
+    "git clone --depth 1 apps/holon-agentic-coder /tmp/x",
+    "git clone --reference /tmp/other apps/holon-agentic-coder /tmp/x",
+    "git clone -b main --depth 1 apps/holon-agentic-coder /tmp/x",
+    "git clone -bs apps/holon-agentic-coder /tmp/x",
+    "git clone --reference apps/holon-coherence apps/holon-agentic-coder /tmp/x",
+    "git -C apps/holon-agentic-coder/main clone . /tmp/x",
+    "git -C /work/harness/apps/holon-agentic-coder/main clone . /tmp/x",
+    "cd apps/holon-agentic-coder/main && git clone . /tmp/x",
+    "cd apps && git clone ./holon-coherence /tmp/x",
+    "cd /tmp && git clone ../work/harness/apps/holon-agentic-coder x",
+]
+
+UNLINKED_CLONES = [
+    "git clone --shared apps/holon-agentic-coder /tmp/x",
+    "git clone -s apps/holon-agentic-coder /tmp/x",
+    "git clone -qs apps/holon-agentic-coder /tmp/x",
+    "git clone --no-hardlinks apps/holon-agentic-coder /tmp/x",
+    "git clone --no-local apps/holon-agentic-coder /tmp/x",
+    "git clone file:///work/harness/apps/holon-agentic-coder /tmp/x",
+    "git clone https://github.com/Holon-Agentic-Coder/holon-agentic-coder.git /tmp/x",
+    "git clone --bare git@github.com:Holon-Agentic-Coder/holon-agentic-coder.git apps/holon-agentic-coder/.git",
+    "git clone apps/holon-agentic-coder-ref-metadata/docs-x /tmp/x",
+    "git clone /tmp/origin /tmp/x",
+]
+
+
+@pytest.mark.parametrize("command", LINKED_CLONES)
+def test_a_clone_that_links_the_objects_of_a_target_repository_is_refused(command) -> None:
+    reason = git_guard.check_command(command, HARNESS)
+    assert reason is not None
+    assert "--shared or --no-hardlinks" in reason
+
+
+@pytest.mark.parametrize("command", UNLINKED_CLONES)
+def test_a_clone_that_links_no_object_of_a_target_repository_passes(command) -> None:
+    assert git_guard.check_command(command, HARNESS) is None
+
+
+def test_the_wrapper_refuses_a_linked_clone_through_a_symbolic_link(tmp_path: Path) -> None:
+    target = tmp_path / "apps" / "holon-agentic-coder"
+    target.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(target)], check=True)
+    (tmp_path / "short").symlink_to(target)
+    refused = run_wrapper(["clone", "-q", "short", "copy"], tmp_path)
+    assert refused.returncode == 1
+    assert "--shared or --no-hardlinks" in refused.stderr
+    assert not (tmp_path / "copy").exists()
+    assert run_wrapper(["clone", "-q", "--shared", "short", "copy"], tmp_path).returncode == 0
+
+
 def test_cwd_inside_main_worktree_blocks_mutation() -> None:
     assert git_guard.check_command("git commit -m x", MAIN_CODER) is not None
     assert git_guard.check_command("git checkout other", MAIN_COHERENCE + "/src") is not None
@@ -355,7 +414,13 @@ def run_wrapper(arguments: list[str], cwd: str | Path) -> subprocess.CompletedPr
     environment = {key: value for key, value in os.environ.items() if key != "HOLON_GIT_GUARD_BYPASS"}
     environment["PATH"] = f"{WRAPPER.parent}:{environment['PATH']}"
     return subprocess.run(
-        [str(WRAPPER), *arguments], cwd=cwd, capture_output=True, text=True, env=environment, check=False
+        [str(WRAPPER), *arguments],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        env=environment,
+        check=False,
+        timeout=60,
     )
 
 
@@ -375,6 +440,16 @@ def test_wrapper_passes_allowed_forms_to_real_git(wrapper_repository) -> None:
     status = run_wrapper(["status", "--porcelain"], wrapper_repository)
     assert status.returncode == 0
     assert "A  a.txt" in status.stdout
+
+
+def test_wrapper_passes_over_the_guard_of_another_checkout(
+    tmp_path: Path, wrapper_repository: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = tmp_path / "other" / ".agents"
+    shutil.copytree(WRAPPER.parent, other / "bin")
+    shutil.copytree(SCRIPT_DIR, other / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+    monkeypatch.setenv("PATH", f"{other / 'bin'}:{os.environ['PATH']}")
+    assert run_wrapper(["status", "--porcelain"], wrapper_repository).returncode == 0
 
 
 def test_wrapper_refuses_mutation_in_main_worktree(wrapper_repository) -> None:
