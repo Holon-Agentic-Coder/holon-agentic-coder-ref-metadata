@@ -16,6 +16,13 @@ from test_flow_batch_readiness import _pr
 __all__ = ["no_github_login", "target"]
 
 HAC = "owner/holon-agentic-coder"
+FAKE_UV = (
+    "#!/bin/sh\n"
+    'case "$*" in sync*) exit 0 ;; esac\n'
+    'echo "$(ps -o nice= -p $$) $*" >> "$UV_CALLS"\n'
+    'echo "${UV_SUMMARY:-1 passed in 0.1s}"\n'
+    'exit "${UV_EXIT:-0}"\n'
+)
 
 
 @pytest.fixture
@@ -23,7 +30,7 @@ def uv_calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     log = tmp_path / "uv-calls"
     fake = tmp_path / "fake-uv"
     fake.mkdir()
-    (fake / "uv").write_text('#!/bin/sh\necho "$(ps -o nice= -p $$) $*" >> "$UV_CALLS"\nexit "${UV_EXIT:-0}"\n')
+    (fake / "uv").write_text(FAKE_UV)
     (fake / "uv").chmod(0o755)
     monkeypatch.setenv("UV_CALLS", str(log))
     monkeypatch.setenv("PATH", os.pathsep.join([str(fake), os.environ["PATH"]]))
@@ -147,18 +154,77 @@ def test_a_selection_with_no_test_to_run_is_not_a_red_main_and_not_green(target,
     result = check(checkout, two_prs(seed, "src/common.py"))
     assert not result.green
     assert not result.base_red
-    assert result.tests_not_run == "the selected files hold no test to run"
+    assert result.tests_not_run.startswith("no selected test ran")
 
 
-def test_old_ledger_rows_stay_readable_beside_a_not_run_row(tmp_path: Path) -> None:
+def test_old_ledger_rows_stay_readable_and_a_not_run_row_cancels_nothing(tmp_path: Path) -> None:
     ledger = tmp_path / "batch-readiness.jsonl"
     heads = {1: "a" * 40, 2: "b" * 40}
     batch_ledger.append(batch_ledger.batch_row(HAC, list(heads.items()), "base", True, "BATCH READY: #1 #2"), ledger)
     assert batch_ledger.verify_sweep(ledger, HAC, "base", heads)["ok"]
-    line = "batch not ready: merge clean, combined tests not run: x, CI on the pull request decides"
-    batch_ledger.append(batch_ledger.batch_row(HAC, list(heads.items()), "base", False, line), ledger)
-    assert not batch_ledger.verify_sweep(ledger, HAC, "base", heads)["ok"]
-    assert [row["verdict"] for row in batch_ledger.rows(ledger)] == ["ready", "not-ready"]
+    wider = heads | {3: "c" * 40}
+    row = batch_ledger.batch_row(HAC, list(wider.items()), "base", False, "not run", verdict=batch_ledger.NOT_RUN)
+    batch_ledger.append(row, ledger)
+    assert batch_ledger.verify_sweep(ledger, HAC, "base", heads)["ok"]
+    held = batch_ledger.verify_sweep(ledger, HAC, "base", wider)["held"]
+    assert {"number": 3, "reason": "combined tests not run; CI on the pull request decides"} in held
+
+
+def test_every_selected_test_skipped_is_not_green(target, uv_calls, monkeypatch: pytest.MonkeyPatch) -> None:
+    seed, checkout = target
+    seed_main(seed, project("src/common.py", 1))
+    monkeypatch.setenv("UV_SUMMARY", "3 skipped in 0.1s")
+    result = check(checkout, two_prs(seed, "src/common.py"))
+    assert not result.green
+    assert result.tests_not_run.startswith("no selected test ran")
+
+
+def test_a_pr_that_shares_no_file_keeps_the_whole_batch_from_green(target, uv_calls) -> None:
+    seed, checkout = target
+    seed_main(seed, project("src/common.py", 1))
+    candidates = [*two_prs(seed, "src/common.py"), _commit_file(seed, "pr-third-xx", "lonely.py")]
+    result = check(checkout, candidates)
+    assert result.tests_not_run == f"PR #{candidates[2].number} shares no file with the other PRs or main"
+    assert calls(uv_calls) == []
+
+
+def test_a_red_selection_is_bisected_with_the_same_files_and_stays_nice(target, uv_calls, monkeypatch) -> None:
+    seed, checkout = target
+    seed_main(seed, project("src/common.py", 1) | {"tests/test_workspace_survival_stress.py": "import common\n"})
+    monkeypatch.setenv("UV_EXIT", "1")
+    monkeypatch.setenv("UV_SUMMARY", "FAILED tests/test_uses_00.py::test_it")
+    assert not check(checkout, two_prs(seed, "src/common.py")).green
+    runs = pytest_calls(uv_calls)
+    assert len(runs) > 2
+    assert all(int(run.split()[0]) >= 15 and "tests/test_uses_00.py" in run for run in runs)
+    assert not any("survival_stress" in run for run in runs)
+
+
+def test_a_missing_uv_is_an_environment_failure_not_a_red_main() -> None:
+    assert combined_check.classify_environment_failure("/bin/sh: uv: command not found") == "uv is missing"
+    assert combined_check.classify_environment_failure("nice: uv: No such file or directory") == "uv is missing"
+
+
+def test_a_coherence_batch_runs_bounded_commands_and_pushes_no_branch(target, uv_calls, monkeypatch) -> None:
+    seed, checkout = target
+    seed_main(seed, project("src/common.py", 1))
+
+    def pushed(*_: object, **__: object) -> None:
+        raise AssertionError("the throwaway branch route was taken")
+
+    monkeypatch.setattr(combined_check.combined_check_ci, "resolve_ci_verdict", pushed)
+    commands = combined_check.suite_commands("owner/holon-coherence")
+    assert combined_check.run(checkout, two_prs(seed, "src/common.py"), commands).green
+    assert not any("task" in call for call in calls(uv_calls))
+    assert all(int(run.split()[0]) >= 15 for run in pytest_calls(uv_calls))
+
+
+def test_a_git_failure_is_not_measurable_and_the_slot_wait_is_shorter_than_the_prune_age(tmp_path: Path) -> None:
+    assert combined_check_scope.select(tmp_path, "0" * 40, [combined_check.Candidate(1, "x", "1" * 40)]) == (
+        [],
+        "git merge-base failed",
+    )
+    assert combined_check_scope.SLOT_WAIT_SECONDS < combined_check.STALE_WORKTREE_SECONDS / 2
 
 
 @pytest.mark.parametrize(

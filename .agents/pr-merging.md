@@ -76,16 +76,19 @@ addition turns the suites red (bisected over the batch order), the PR that does 
 `origin/main itself is red`; fix that PR (a resume or fix flow on top of the others) before reporting any PR of the
 batch to the maintainer. The suites do not run whole on the host: only the test files affected by files that more than
 one side of the merge touches (two of the PRs, or a PR and `main` since its fork) run, at most 20, with `-n 2`, `nice`
-and a test slot, never those below an `e2e` folder. When nothing is shared, the selection is empty, too large or cannot
-be measured, or no slot frees, no test runs and the line reads
-`batch not ready: ... merge clean, combined tests not run: <reason>, CI on the pull request decides`; the sweep then
-holds those PRs, and each is merged on its own CI. The check fails closed: an unknown target, a PR head that moved since
-its readiness line, or any git failure is `batch not ready`. A single PR may run the same check with `--combined`. Every
-batch verdict, ready or not, is appended to `.agents/ledger/batch-readiness.jsonl` (repo, PR numbers and heads, base
-SHA, verdict, clock-read `recorded_at`); rows are appended at run time in the main checkout (`main` is protected, so the
-writers cannot commit in place) and `post-pr-merge` Step 6 lands them with
-`uv run python .agents/scripts/batch_readiness_commit.py` (worktree, `harness_commit.py`, PR, then the checkout is
-restored), so the sweep stays auditable and no run leaves the checkout dirty.
+and a test slot, never those below an `e2e` folder. Every PR of the batch has to share a file with another PR or with
+`main`, and have a test affected by it. Otherwise, or when the selection is too large or cannot be measured, no slot
+frees or no selected test passes, the line reads
+`batch not ready: ... merge clean, combined tests not run: <reason>, CI on the pull request decides` and the row's
+verdict is `not-run`; the sweep holds those PRs. Merge them one at a time and let CI run again on each after the merge
+before it (update the branch), because an earlier CI run has not seen the change that was merged. The check fails
+closed: an unknown target, a PR head that moved since its readiness line, or any git failure is `batch not ready`. A
+single PR may run the same check with `--combined`. Every batch verdict, ready or not, is appended to
+`.agents/ledger/batch-readiness.jsonl` (repo, PR numbers and heads, base SHA, verdict, clock-read `recorded_at`); rows
+are appended at run time in the main checkout (`main` is protected, so the writers cannot commit in place) and
+`post-pr-merge` Step 6 lands them with `uv run python .agents/scripts/batch_readiness_commit.py` (worktree,
+`harness_commit.py`, PR, then the checkout is restored), so the sweep stays auditable and no run leaves the checkout
+dirty.
 
 Before recommending any multi-PR merge list to the maintainer, enforce the recorded gate:
 

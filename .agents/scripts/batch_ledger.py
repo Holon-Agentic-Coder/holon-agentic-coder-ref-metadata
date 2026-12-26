@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RELATIVE_LEDGER = Path(".agents") / "ledger" / "batch-readiness.jsonl"
 LEDGER = ROOT / RELATIVE_LEDGER
 READY, NOT_READY, SUPERSEDED, ENVIRONMENT = "ready", "not-ready", "superseded", "environment"
+NOT_RUN = "not-run"
 _GREEN_SUBSET_RE = re.compile(r"combined check green for ((?:#\d+\s*)+)")
 
 
@@ -158,10 +159,12 @@ def _best_ready(on_base: Sequence[Mapping[str, Any]], heads: Mapping[int, str], 
     return best_ready
 
 
-def _held_reason(number: int, not_ready_numbers: set[int], stale_head_numbers: set[int]) -> str:
+def _held_reason(number: int, not_ready_numbers: set[int], not_run_numbers: set[int], stale: set[int]) -> str:
     if number in not_ready_numbers:
         return "flagged not-ready on current origin/main"
-    if number in stale_head_numbers:
+    if number in not_run_numbers:
+        return "combined tests not run; CI on the pull request decides"
+    if number in stale:
         return "PR head moved since recorded BATCH READY row"
     return "no covering BATCH READY row on current origin/main"
 
@@ -186,8 +189,9 @@ def verify_sweep(
     ready_set = set(best_ready)
     not_ready_numbers = _numbers_on_rows(on_base, heads, NOT_READY, same_head=True)
     stale_head_numbers = _numbers_on_rows(on_base, heads, READY, same_head=False)
+    not_run_numbers = _numbers_on_rows(on_base, heads, NOT_RUN, same_head=True)
     held = [
-        {"number": number, "reason": _held_reason(number, not_ready_numbers, stale_head_numbers)}
+        {"number": number, "reason": _held_reason(number, not_ready_numbers, not_run_numbers, stale_head_numbers)}
         for number in requested
         if number not in ready_set
     ]

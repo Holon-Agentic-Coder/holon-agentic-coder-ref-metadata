@@ -324,6 +324,8 @@ def _run_batch(
             batch_ready, line, verdict = False, post_superseded or line, batch_ledger.SUPERSEDED
         elif result is not None and result.environment_cause:
             batch_ready, verdict = False, batch_ledger.ENVIRONMENT
+        elif result is not None and result.tests_not_run:
+            batch_ready, verdict = False, batch_ledger.NOT_RUN
     ended_at = batch_ledger.stamp.current_stamp()
     resolved_ledger = _record_batch_row(reports, ledger, batch_ready, line, result, verdict, started_at, ended_at)
     print()

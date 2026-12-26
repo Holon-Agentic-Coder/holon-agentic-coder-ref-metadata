@@ -48,6 +48,7 @@ INFRA_FAILURE = re.compile(
     re.IGNORECASE,
 )
 ENVIRONMENT_CAUSE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("uv is missing", re.compile(r"\buv: (?:command not found|not found|No such file)")),
     (
         "TLS certificate verification (UNABLE_TO_VERIFY_LEAF_SIGNATURE)",
         re.compile(r"UNABLE_TO_VERIFY_LEAF_SIGNATURE", re.I),
@@ -69,6 +70,14 @@ ENVIRONMENT_CAUSE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         ),
     ),
 )
+
+
+PASSED_TESTS = re.compile(r"\b[1-9]\d* passed\b")
+
+
+def passed_a_test(output: str) -> bool:
+    lines = output.strip().splitlines()
+    return bool(lines) and PASSED_TESTS.search(lines[-1]) is not None
 
 
 def classify_environment_failure(output: str) -> str | None:

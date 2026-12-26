@@ -234,7 +234,7 @@ def local_verdict(
     numbers = tuple(c.number for c in candidates)
     runner, tests_needed = run_suites, combined_check_scope.is_test_run(commands)
     if tests_needed:
-        tests, reason = combined_check_scope.select(worktree, base_sha, [c.head_sha for c in candidates])
+        tests, reason = combined_check_scope.select(worktree, base_sha, candidates)
         if reason:
             return combined_check_scope.not_run(base_sha, numbers, reason)
         runner = combined_check_scope.bounded(run_suites, tests)
@@ -243,7 +243,7 @@ def local_verdict(
             return combined_check_scope.not_run(base_sha, numbers, "no test slot became free")
         outcome = runner(worktree, commands, rerun_command)
         if not outcome.ran:
-            return combined_check_scope.not_run(base_sha, numbers, "the selected files hold no test to run")
+            return combined_check_scope.not_run(base_sha, numbers, "no selected test ran (all skipped or deselected)")
         if outcome.green:
             return CombinedResult(True, base_sha, numbers, "combined suites green", flaky=outcome.flaky)
         return bisect_or_env_result(

@@ -64,6 +64,8 @@ def _resolve_batch_verdict(
         return False, post_superseded or line, batch_ledger.SUPERSEDED
     if result is not None and result.environment_cause:
         return False, line, batch_ledger.ENVIRONMENT
+    if result is not None and result.tests_not_run:
+        return False, line, batch_ledger.NOT_RUN
     return batch_ready, line, None
 
 

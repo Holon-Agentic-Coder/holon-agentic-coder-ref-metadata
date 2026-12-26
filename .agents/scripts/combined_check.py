@@ -30,6 +30,7 @@ from combined_check_classify import (
     failure_summary,
     first_error_line,
     main_ci_state,
+    passed_a_test,
 )
 from harness_shell import git, git_checked, without_guard
 
@@ -174,9 +175,10 @@ def run_suites(
         done = shell(worktree, command)
         if done.returncode == PYTEST_NO_TESTS_EXIT and "pytest" in command:
             continue
-        ran = True
         if done.returncode == 0:
+            ran = ran or "pytest" not in command or passed_a_test(done.stdout)
             continue
+        ran = True
         output = done.stdout + done.stderr
         failed = failed_node_ids(output)
         if failed is None:
@@ -273,7 +275,7 @@ def _run_in_worktree(
     if is_superseded is not None and (reason := is_superseded()) is not None:
         return CombinedResult(False, base_sha, numbers, reason, superseded=True)
     ci_fn = ci_runner or combined_check_ci.resolve_ci_verdict
-    if (ci_runner is not None or any("pytest" in c and "-m " in c for c in commands.values())) and (
+    if (ci_runner is not None or set(commands.values()) & set(SUITES["holon-agentic-coder"].values())) and (
         verdict := ci_fn(worktree, repo_dir, base_sha, numbers, is_superseded=is_superseded)
     ) is not None:
         return combined_check_ci.ci_verdict_result(base_sha, numbers, verdict)
