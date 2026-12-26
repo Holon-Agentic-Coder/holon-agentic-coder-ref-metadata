@@ -971,6 +971,8 @@ invariants:
       - "test:tests/test_check_board_invariants.py::test_in_progress_above_the_slot_cap_is_flagged_and_at_the_cap_passes"
       - "test:tests/test_check_board_invariants.py::test_an_unmet_card_waiting_while_a_later_card_runs_is_flagged"
       - "test:tests/test_check_board_invariants.py::test_a_parent_with_an_open_child_in_progress_is_flagged"
+      - "test:tests/test_check_board_invariants.py::test_up_to_three_hand_fix_cards_of_the_engine_come_on_top_of_the_limit"
+      - "test:tests/test_slot_guard.py::test_three_hand_fix_cards_without_a_flow_are_no_alarm_and_the_fourth_is"
   - id: "board-item-has-status-and-priority"
     agents_rules:
       - "Issue state ↔ board column sync"

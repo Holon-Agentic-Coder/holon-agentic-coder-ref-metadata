@@ -13,6 +13,7 @@ from pathlib import Path
 
 import flow_base_ci
 import flow_stops
+import hand_fix_cards
 import linked_objects
 import project_cards
 import running_suites
@@ -51,6 +52,7 @@ BOARD_QUERY = (
 class Card:
     title: str
     waits_for: str
+    hand_fix: bool = False
 
 
 @dataclass(frozen=True)
@@ -93,7 +95,8 @@ def cards_in_progress(gh: project_cards.GhRunner) -> dict[str, Card]:
             content = node.get("content")
             if content and (node.get("status") or {}).get("name") == IN_PROGRESS:
                 ref = f"{content['repository']['name']}#{content['number']}"
-                cards[ref] = Card(str(content["title"])[:70], waits_for(str(content.get("body") or "")))
+                body = str(content.get("body") or "")
+                cards[ref] = Card(str(content["title"])[:70], waits_for(body), hand_fix_cards.is_hand_fix(body))
         if not items["pageInfo"]["hasNextPage"]:
             return cards
         cursor = items["pageInfo"]["endCursor"]
@@ -202,14 +205,28 @@ def _is_live(run: Run | None) -> bool:
     return run is not None and run.live
 
 
+def _card_findings(cards: Mapping[str, Card], of_issue: Mapping[str, Run]) -> list[Finding]:
+    on_top = hand_fix_cards.on_top_of_limit(ref for ref, card in cards.items() if card.hand_fix)
+    idle = sorted(ref for ref in on_top if not _is_live(of_issue.get(ref)))
+    limited = {ref: card for ref, card in cards.items() if ref not in idle}
+    found = [finding for ref, card in limited.items() if (finding := _card_finding(ref, card, of_issue.get(ref)))]
+    text = "hand fix on top of the limit"
+    return found + [Finding(ref, f"{ref}: {text}: {cards[ref].title}", known_reason=True) for ref in idle]
+
+
+def _explains_a_place(finding: Finding, cards: Mapping[str, Card], of_issue: Mapping[str, Run]) -> bool:
+    on_top = hand_fix_cards.on_top_of_limit(ref for ref, card in cards.items() if card.hand_fix)
+    return finding.known_reason and finding.key not in on_top and not _is_live(of_issue.get(finding.key))
+
+
 def findings(cards: Mapping[str, Card] | str, runs: Sequence[Run], cap: int) -> list[Finding]:
     of_issue = {run.issue: run for run in sorted(runs, key=lambda run: (run.live, run.written)) if run.issue}
     if isinstance(cards, str):
         free = _free_places(runs, cap, 0)
         board = Finding("board", f"board: could not be read, so no card is checked: {cards}")
         return [*([free] if free else []), board]
-    found = [finding for ref, card in cards.items() if (finding := _card_finding(ref, card, of_issue.get(ref)))]
-    named = sum(finding.known_reason and not _is_live(of_issue.get(finding.key)) for finding in found)
+    found = _card_findings(cards, of_issue)
+    named = sum(_explains_a_place(finding, cards, of_issue) for finding in found)
     free = _free_places(runs, cap, named)
     found.extend(
         Finding(ref, f"{ref}: running ({run.slug}), but the card is not In progress")
