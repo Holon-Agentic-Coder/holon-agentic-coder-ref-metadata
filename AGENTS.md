@@ -97,7 +97,10 @@ These apply to every task. Each links to the file that holds the full rule.
   found by chance. See [coordination.md](.agents/coordination.md#no-flow-and-no-slot-slips-through).
 - **Sole change path**: every change to `holon-agentic-coder` or `holon-coherence` is produced by the 5-stage Holon
   flow, driven with `holon flow <intent.json>`; never hand-patch a target repository outside it. The harness files in
-  this repository (`.agents/`, `AGENTS.md`) stay directly editable. See [holon-flow.md](.agents/holon-flow.md).
+  this repository (`.agents/`, `AGENTS.md`) stay directly editable. The only exception, until `hac#2212` is installed,
+  is a stopped flow's own
+  [saved fix](.agents/holon-flow.md#putting-in-a-saved-resolver-patch-by-hand-until-hac2212-is-installed) under the
+  conditions there. See [holon-flow.md](.agents/holon-flow.md).
 - **Git safety in every subagent brief**: never `git stash`, `--no-verify`, `git add -A` or `git add .`, and never edit,
   build or measure in a `main` worktree; the standing preamble is in
   [subagents.md](.agents/subagents.md#standing-git-safety-preamble).
