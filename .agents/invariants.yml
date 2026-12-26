@@ -656,6 +656,9 @@ invariants:
     checks:
       - "script:.agents/scripts/combined_check.py"
       - "script:.agents/scripts/pr_readiness.py"
+      - "script:.agents/scripts/combined_check_scope.py"
+      - "test:tests/test_combined_check_scope.py::test_an_unbounded_or_unmeasurable_selection_runs_nothing"
+      - "test:tests/test_combined_check_scope.py::test_prs_that_share_no_file_run_nothing_and_are_never_called_green"
       - "test:tests/test_combined_check.py::test_two_prs_green_alone_but_red_together_name_the_second_as_breaking"
       - "test:tests/test_combined_check.py::test_a_head_that_moved_since_readiness_fails_closed"
       - "test:tests/test_pr_readiness.py::test_a_batch_of_ready_prs_is_not_ready_when_the_combined_check_is_red"

@@ -14,6 +14,14 @@ import pytest
 NOT_BOTH = {"unit": "! { test -e moved.py && test -e allowance.py; }"}
 
 
+@pytest.fixture(autouse=True)
+def no_github_login(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    refusing = tmp_path_factory.mktemp("no-github")
+    (refusing / "gh").write_text("#!/bin/sh\necho 'a test called gh' >&2\nexit 1\n")
+    (refusing / "gh").chmod(0o755)
+    monkeypatch.setenv("PATH", os.pathsep.join([str(refusing), os.environ["PATH"]]))
+
+
 def _git(cwd: Path, *arguments: str) -> str:
     return subprocess.run(
         ["git", *arguments], cwd=cwd, check=True, capture_output=True, text=True, env=combined_check.MERGE_IDENTITY
@@ -375,32 +383,6 @@ def test_0864_throwaway_branch_ci_pushes_polls_and_deletes_branch(target) -> Non
     assert polls["count"] == 2
     refs = _git(seed, "ls-remote", "origin", "refs/heads/batch/*")
     assert refs == ""
-
-
-def test_0864_affected_suite_commands_limits_unit_and_skips_unrelated_integration(tmp_path) -> None:
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    _git(repo, "init", "-q", "-b", "main")
-    (repo / "src").mkdir()
-    (repo / "tests").mkdir()
-    (repo / "src" / "alpha.py").write_text("x = 1\n")
-    (repo / "src" / "beta.py").write_text("y = 1\n")
-    (repo / "tests" / "test_alpha.py").write_text("import alpha\n")
-    (repo / "tests" / "test_beta.py").write_text("import beta\n")
-    (repo / "tests" / "test_integration_beta.py").write_text("@pytest.mark.integration_test\nimport beta\n")
-    _git(repo, "add", ".")
-    _git(repo, "commit", "-q", "-m", "base")
-    base_sha = _git(repo, "rev-parse", "HEAD")
-
-    (repo / "src" / "alpha.py").write_text("x = 2\n")
-    _git(repo, "add", "src/alpha.py")
-    _git(repo, "commit", "-q", "-m", "change alpha")
-
-    commands = combined_check.suite_commands("owner/holon-agentic-coder")
-    scoped = combined_check.combined_check_ci.affected_suite_commands(repo, base_sha, commands)
-    assert set(scoped) == {"unit"}
-    assert "tests/test_alpha.py" in scoped["unit"]
-    assert "tests/test_beta.py" not in scoped["unit"]
 
 
 def test_suites_run_without_the_git_guard_path_or_bypass_variable(tmp_path, monkeypatch) -> None:
