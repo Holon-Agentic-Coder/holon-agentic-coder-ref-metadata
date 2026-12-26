@@ -23,10 +23,10 @@ def test_slot_table_rows_are_accepted_by_watch_slots() -> None:
         assert all(re.fullmatch(r"[A-Z_][A-Z0-9_]*", name) for name in row["env_var_names"])
 
 
-def test_slot_table_holds_eleven_claude_slots_on_fable() -> None:
+def test_slot_table_holds_eight_antigravity_slots_on_neon() -> None:
     rows = load_rows()
 
-    assert [row["slot_id"] for row in rows] == [f"claude-{number}" for number in range(1, 12)]
+    assert [row["slot_id"] for row in rows] == [f"agy-{number}" for number in range(1, 9)]
     assert {(row["agent"], row["model"], row["runner_class"], row["enabled"]) for row in rows} == {
-        ("claude-agent", "claude-fable-5-2", "hosted", True)
+        ("antigravity-agent", "gemini-4-neon", "hosted", True)
     }

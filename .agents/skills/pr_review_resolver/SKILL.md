@@ -117,8 +117,8 @@ Run the cheapest checks first, and do not start a slower step while a faster one
    changed source module. For example, list the changed paths with `git diff --name-only <base>...HEAD`, then grep the
    test directory for each changed module's import name. Run them together from the repository root, for example
    `uv run pytest <subset> -q`. Fix any failure here before going on.
-3. **Full suite (minutes):** only once the static checks and the affected subset pass, run the repository's full test
-   task (for example `uv run task test`).
+3. **Full suite:** CI on the pull request runs it (maintainer, 2026-12-26: "targeted tests should be the default"). Run
+   the repository's full test task locally (for example `uv run task test`) only when the pull request has no CI.
 
 Fix every failure before moving on to the next step. A Prettier or lint failure found after a full suite run wastes that
 run, and so does one found by CI after the push.

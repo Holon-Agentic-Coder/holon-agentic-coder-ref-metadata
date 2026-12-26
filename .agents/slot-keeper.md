@@ -16,8 +16,9 @@ invocation is one pass; a timer or loop wrapper drives it every 60 s.
    request files come from `gh pr list`. A held new entry reserves nothing, so a disjoint entry is never held behind an
    overlapping one; a held resume entry (a parked flow) does reserve its files.
 4. Launch in the background (`uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent> ...` with
-   `--no-wait-on-overlap`, plus `--issue` for a new flow or `--checkpoint` for a resume) until the cap (8) is reached,
-   with output in `todo/flow-<slug>.log`. Launched entries are removed from the queue file.
+   `--no-wait-on-overlap`, `--targeted-execute-tests`, `--targeted-review-tests`, plus `--issue` for a new flow or
+   `--checkpoint` for a resume) until the cap (8) is reached, with output in `todo/flow-<slug>.log`. Launched entries
+   are removed from the queue file.
 5. Append one line to `todo/slot-keeper.log`: `<ts> live=<n> cap=<n> launched=<this pass only> held=<issue:reason ...>`.
 
 Run `uv run python .agents/scripts/slot_keeper.py --dry-run` to see the decisions without launching.

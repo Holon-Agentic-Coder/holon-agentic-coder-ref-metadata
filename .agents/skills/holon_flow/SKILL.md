@@ -209,7 +209,11 @@ resume (`--checkpoint`, `--from-stage`, `--amend-intent`) always takes the inten
 | `--targeted-execute-tests` | execute | Runs only the tests the plan names plus those importing changed modules    |
 | `--targeted-review-tests`  | review  | Runs only the tests the findings name plus those importing changed modules |
 
-Both are off by default and merge-request CI stays the full-suite gate. The wrapper forwards them unchanged.
+**Pass both on every launch and resume** (maintainer, 2026-12-26: "targeted tests should be the default"), until the
+engine has them as its own default (`holon-agentic-coder#2185`); neither the engine nor the wrapper turns them on by
+itself. CI on the pull request is the full test gate: a PR is ready only when the ubuntu unit test step ran and passed
+at the head, or at an earlier head with the same code. A skipped step or `not_measured` is never a pass. See
+[holon-flow.md](../../holon-flow.md#targeted-tests-are-the-default). The wrapper forwards the flags unchanged.
 
 ```bash
 uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> \
@@ -221,11 +225,11 @@ uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> 
   --targeted-review-tests
 ```
 
-On a resume (`--checkpoint`, `--from-stage` or an automatic one) they need not be passed again: the wrapper reads
-`targeted_execute_tests` and `targeted_review_tests` from the flow checkpoint and forwards each one recorded there.
-Passing a flag on a resume turns that mode on; the wrapper has no switch that turns a recorded mode off. Pass the flags
-again when the flow died before writing a checkpoint. A direct `holon flow` resume must repeat them, because the engine
-does not inherit them and then records them as off.
+Passing a flag on a resume (`--checkpoint`, `--from-stage` or an automatic one) turns that mode on, so pass both on
+every resume, also for a flow started without them. The wrapper also reads `targeted_execute_tests` and
+`targeted_review_tests` from the flow checkpoint and forwards each one recorded there; it has no switch that turns a
+recorded mode off. A direct `holon flow` resume must repeat them, because the engine does not inherit them and then
+records them as off.
 
 ### GitHub Issue & Project #2 Lifecycle (`Ready -> In progress -> In review`)
 
@@ -277,13 +281,13 @@ file, never bypass. `intent_coverage.py` requires `--issue` on both launch and `
 closing the issue until every acceptance item has a merged PR. Never write harness paths into any target-repo intent.
 
 Drafters never run the target's full suite (meta#374) and never build a prototype worktree, `proto-*` branch or patch
-(they read `origin/main` read-only): launch readiness defaults to static-only and Stage 3 runs the suite. The record
-below is only required when the opt-in `--full-suite` or `HOLON_LAUNCH_FULL_SUITE=1` is used. The coverage file then
-records the full-suite run on the intent's base (ledger CF-0175):
-`{"full_suite": {"base_sha": "<origin/main sha>", "exit_code": 0, "passed": <count>, "failed": 0}}`. With `--issue` and
-the opt-in, a new launch whose file has no such record, a pending one, or a non-zero exit code or failure count is
-refused (exit 2, `intent_coverage.full_suite_refusal`); a pending full suite means wait, never launch. Run that opt-in
-full suite under the shared suite slot:
+(they read `origin/main` read-only): launch readiness defaults to static-only and CI on the pull request is the
+full-suite check (maintainer, 2026-12-26). The record below is only required when the opt-in `--full-suite` or
+`HOLON_LAUNCH_FULL_SUITE=1` is used. The coverage file then records the full-suite run on the intent's base (ledger
+CF-0175): `{"full_suite": {"base_sha": "<origin/main sha>", "exit_code": 0, "passed": <count>, "failed": 0}}`. With
+`--issue` and the opt-in, a new launch whose file has no such record, a pending one, or a non-zero exit code or failure
+count is refused (exit 2, `intent_coverage.full_suite_refusal`); a pending full suite means wait, never launch. Run that
+opt-in full suite under the shared suite slot:
 `uv run python .agents/scripts/suite_lock.py run --workspace <worktree> -- uv run task test`. It takes one of the
 target's `HOLON_TEST_SLOTS` slots (the engine's own full-suite lease under the git common dir), so opt-in and flow
 suites share one host-wide count; the suite runs with the git guard's `.agents/bin` removed from its PATH, so fixtures

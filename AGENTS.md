@@ -96,8 +96,8 @@ These apply to every task. Each links to the file that holds the full rule.
 - **Drafters never run the target's full test suite**: they write the intent (with work_item) and targeted tests only,
   never a prototype worktree, `proto-*` branch or prototype patch: they read the target read-only from `origin/main`
   (`git show origin/main:<path>`, `git grep <pat> origin/main`), scope exact repo-root-relative paths that exist there,
-  and launch readiness runs --static-only; Stage 3 writes and tests the code and is the full-suite check (maintainer,
-  2026-12-17; meta#374). See [coordination.md](.agents/coordination.md).
+  and launch readiness runs --static-only; Stage 3 writes and tests the code, and CI on the PR is the full-suite check
+  (maintainer, 2026-12-17; meta#374; 2026-12-26). See [coordination.md](.agents/coordination.md).
 - **Never merge a PR that targets `main`**, enable auto-merge or use the merge queue; the human maintainer merges. Stop
   after consensus approval and calibration, and report. See [pr-merging.md](.agents/pr-merging.md).
 - **Halted PRs revert to draft with takeover comment**: whenever a flow halts with an open PR, immediately revert it to
@@ -115,7 +115,10 @@ These apply to every task. Each links to the file that holds the full rule.
 - **One worktree per agent**, named for the flow or issue; the `main` worktrees are off-limits (never edit, stage,
   commit or build in them). Hand-authored harness branches: squash once at the very end, never over commits you did not
   author; never rewrite or force-push a flow branch. See [worktrees-and-git.md](.agents/worktrees-and-git.md).
-- **Tests**: only `uv run pytest`; never `unittest`, bare `pytest` or a `PYTHONPATH` override. See
+- **Tests**: only `uv run pytest`; never `unittest`, bare `pytest` or a `PYTHONPATH` override. Targeted tests are the
+  default (maintainer, 2026-12-26): every flow launch and resume passes `--targeted-execute-tests` and
+  `--targeted-review-tests` until `holon-agentic-coder#2185`, and CI on the PR is the full test gate
+  ([holon-flow.md](.agents/holon-flow.md#targeted-tests-are-the-default)). See
   [engineering-rules.md](.agents/engineering-rules.md).
 - **When a card enters `In review`** (maintainer, 2026-12-17; confirmed 2026-12-23 on hac#1406, superseding its
   2026-12-15 wording): A card moves to `In review` when its flow reports the PR ready, even when only some acceptance
