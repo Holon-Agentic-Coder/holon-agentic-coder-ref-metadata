@@ -17,6 +17,7 @@ import project_cards
 import running_suites
 import slot_keeper_queue
 import slow_watch
+import test_guard
 import timestamps
 
 IN_PROGRESS = "In progress"
@@ -259,7 +260,7 @@ def look(root: Path, gh: project_cards.GhRunner, cap: int) -> list[Finding]:
 
 def suite_findings() -> list[Finding]:
     try:
-        suites = running_suites.running_suites(running_suites.process_table())
+        suites = running_suites.running_suites(test_guard.process_table())
     except BOARD_FAILURES as failure:
         return [Finding("suite check", f"test runs: could not be checked: {type(failure).__name__}: {failure}")]
     return [Finding(f"{SUITE_KEY}{suite.pid}", suite.text()) for suite in suites]

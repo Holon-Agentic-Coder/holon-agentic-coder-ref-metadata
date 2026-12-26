@@ -835,6 +835,9 @@ invariants:
       - "test:tests/test_test_guard.py::test_a_whole_or_wide_run_in_a_target_checkout_is_refused"
       - "test:tests/test_test_guard.py::test_the_uv_shim_stops_a_script_and_passes_the_rest_on"
       - "test:tests/test_test_guard.py::test_the_engine_child_of_the_launcher_runs_without_the_guard_directory"
+      - "test:tests/test_test_guard.py::test_an_engine_step_in_a_flow_worktree_passes_the_shim"
+      - "test:tests/test_test_guard.py::test_a_step_below_a_launcher_started_before_the_update_passes"
+      - "test:tests/test_test_guard.py::test_an_agent_in_a_scratch_clone_or_own_worktree_is_still_refused"
       - "test:tests/test_running_suites.py::test_only_a_pytest_without_file_names_in_a_target_checkout_is_named"
   - id: "drafters-never-run-the-full-suite"
     agents_rules:

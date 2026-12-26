@@ -3,14 +3,16 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 import sys
 import tomllib
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from git_guard_main_worktree import (
     PYTEST_PROGRAMS,
     PYTHON_PROGRAM,
+    SHELL_COMMANDS,
     TIMEOUT_OPTIONS_WITH_VALUE,
     UV_DIRECTORY_OPTIONS,
     UV_OPTIONS_WITH_VALUE,
@@ -45,6 +47,8 @@ PYTEST_OPTIONS_WITH_VALUE = {
     "--timeout",
 }
 WORKERS = re.compile(r"^(?:-n=?|--numprocesses=)(.+)$")
+FLOW_WORKTREE = re.compile(r"/apps/[^/]+/flow-[^/]+(/|$)")
+LAUNCHER = "run_holon_flow.py"
 RIGHT_FORM = "nice -n 15 uv run pytest tests/<folder>/test_<name>.py (at most -n 2)"
 
 
@@ -137,17 +141,55 @@ def problem(tokens: Sequence[str], cwd: str) -> tuple[str, str] | None:
     return None
 
 
-def refusal(tokens: Sequence[str], cwd: str, environment: Mapping[str, str] | None = None) -> str | None:
+def is_flow_command(command: str) -> bool:
+    tokens = command.split()
+    names = [os.path.basename(token) for token in tokens]
+    if not names or (names[0] in SHELL_COMMANDS and "-c" in tokens):
+        return False
+    return LAUNCHER in names or ("holon", "flow") in zip(names, names[1:], strict=False)
+
+
+def process_table() -> str:
+    command = ["ps", "-axo", "pid=,ppid=,command="]
+    return subprocess.run(command, capture_output=True, text=True, check=False).stdout
+
+
+def started_by_a_flow(pid: str, table: str) -> bool:
+    rows = [parts for line in table.splitlines() if len(parts := line.split(None, 2)) == 3]
+    processes = {child: (parent, command) for child, parent, command in rows}
+    seen: set[str] = set()
+    while pid in processes and pid not in seen:
+        seen.add(pid)
+        pid, command = processes[pid]
+        if is_flow_command(command):
+            return True
+    return False
+
+
+def belongs_to_a_flow(folder: str) -> bool:
+    if FLOW_WORKTREE.search(os.path.normpath(folder)):
+        return True
+    return started_by_a_flow(str(os.getpid()), process_table())
+
+
+def refusal(
+    tokens: Sequence[str],
+    cwd: str,
+    environment: Mapping[str, str] | None = None,
+    steps_aside: Callable[[str], bool] | None = None,
+) -> str | None:
     if (os.environ if environment is None else environment).get("CI"):
         return None
     found = problem(tokens, cwd)
     if found is None or not in_target_checkout(found[1]):
         return None
+    if steps_aside is not None and steps_aside(found[1]):
+        return None
     return f"{found[0]}: only CI runs the whole suite of a target repository. Run the files you changed: {RIGHT_FORM}"
 
 
 def main(argv: Sequence[str]) -> int:
-    reason = refusal(argv, os.getcwd())
+    reason = refusal(argv, os.getcwd(), steps_aside=belongs_to_a_flow)
     if reason:
         print(f"test-guard blocked this command: {reason}", file=sys.stderr)
         return 1

@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -137,3 +138,59 @@ def test_the_engine_child_of_the_launcher_runs_without_the_guard_directory() -> 
     code, output = run_holon_flow.execute_flow_process(["sh", "-c", 'echo "$PATH"'], env={"PATH": path})
     assert code == 0
     assert ".agents/bin" not in output and "/usr/bin" in output
+
+
+def old_path(tmp_path: Path) -> dict[str, str]:
+    environment, real = shimmed(tmp_path)
+    real.write_text('#!/bin/sh\necho real "$@"\n')
+    return environment
+
+
+@pytest.mark.parametrize("folder", ["apps/holon-agentic-coder/flow-x", "apps/holon-agentic-coder/flow-x/apps"])
+def test_an_engine_step_in_a_flow_worktree_passes_the_shim(tmp_path: Path, folder: str) -> None:
+    worktree = checkout(tmp_path / "apps" / "holon-agentic-coder", "flow-x")
+    (worktree / "pyproject.toml").write_text('[project]\nname = "holon-agentic-coder"\n')
+    done = subprocess.run(
+        ["uv", "run", "task", "test"], cwd=tmp_path / folder, env=old_path(tmp_path), capture_output=True, text=True
+    )
+    assert (done.returncode, done.stdout) == (0, "real run task test\n")
+
+
+@pytest.mark.parametrize("starter", [["run_holon_flow.py"], ["holon", "flow"]])
+def test_a_step_below_a_launcher_started_before_the_update_passes(tmp_path: Path, starter: list[str]) -> None:
+    target = checkout(tmp_path, "holon-agentic-coder")
+    program = tmp_path / starter[0]
+    program.write_text(
+        'import subprocess\nraise SystemExit(subprocess.run(["uv", "run", "task", "test"]).returncode)\n'
+    )
+    done = subprocess.run(
+        [sys.executable, str(program), *starter[1:]], cwd=target, env=old_path(tmp_path), capture_output=True, text=True
+    )
+    assert (done.returncode, done.stdout, done.stderr) == (0, "real run task test\n", "")
+
+
+@pytest.mark.parametrize("folder", ["scratch-clone", "apps/holon-agentic-coder/fix-something"])
+def test_an_agent_in_a_scratch_clone_or_own_worktree_is_still_refused(tmp_path: Path, folder: str) -> None:
+    target = checkout(tmp_path / Path(folder).parent, "holon-agentic-coder").rename(tmp_path / folder)
+    done = subprocess.run(
+        ["sh", "-c", "echo holon flow run_holon_flow.py; uv run task test"],
+        cwd=target,
+        env=old_path(tmp_path),
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 1 and "test-guard blocked" in done.stderr
+
+
+def test_only_a_launcher_or_engine_process_counts_as_a_flow() -> None:
+    table = "\n".join(
+        [
+            "2 1 /usr/bin/python3 .agents/skills/holon_flow/scripts/run_holon_flow.py intent.json",
+            "3 2 sh -c uv run task test",
+            "4 1 /bin/zsh -c grep 'holon flow' run_holon_flow.py && uv run task test",
+            "5 4 python3 test_guard.py uv run task test",
+            "6 1 /Library/Application Support/uv/tools/holon/bin/python /x/bin/holon flow intent.json",
+            "7 6 python3 test_guard.py",
+        ]
+    )
+    assert [test_guard.started_by_a_flow(pid, table) for pid in ("3", "5", "7")] == [True, False, True]

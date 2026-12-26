@@ -37,11 +37,6 @@ def pytest_arguments(command: str) -> list[str] | None:
     return None
 
 
-def process_table() -> str:
-    command = ["ps", "-axo", "pid=,ppid=,command="]
-    return subprocess.run(command, capture_output=True, text=True, check=True).stdout
-
-
 def working_folder(pid: str) -> str:
     command = ["lsof", "-a", "-p", pid, "-d", "cwd", "-Fn"]
     listed = subprocess.run(command, capture_output=True, text=True, check=False).stdout
