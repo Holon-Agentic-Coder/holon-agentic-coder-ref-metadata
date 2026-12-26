@@ -67,7 +67,8 @@ These apply to every task. Each links to the file that holds the full rule.
   number of cards In progress never exceeds the number of slots (see "Flow concurrency & merge backfill"). At the limit
   no card enters In progress, so a free slot idles, and an idle slot is preferred to a new card. A card is In progress
   while it has a running flow, an open PR not yet In review (on hold included) or an active measurement or harness edit.
-  This rule overrides any older wording about busy slots or backfill. See
+  This rule overrides any older wording about busy slots or backfill. On top of that limit come hand-written fixes for
+  small causes, at most 3 `holon-agentic-coder` PRs of this kind at a time (maintainer, 2026-12-26). See
   [coordination.md](.agents/coordination.md#finish-started-work-before-starting-more).
 - **Unblock the original card first** (general principle; maintainer, 2026-12-18: "when things are blocked we should be
   creating new cards and put all our effort into unblocking the original issue ... we should try to finish as many

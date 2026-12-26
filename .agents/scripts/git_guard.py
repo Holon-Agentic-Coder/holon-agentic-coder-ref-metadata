@@ -8,6 +8,7 @@ import shlex
 import sys
 from pathlib import Path
 
+import test_guard
 from git_guard_git import (
     FAST_FORWARD_SUBCOMMANDS,
     FLOW_BRANCH,
@@ -172,6 +173,8 @@ def check_command(command: str, cwd: str) -> str | None:
             continue
         if runs_in_main(tokens, directory):
             return MEASURE_IN_MAIN_REFUSAL
+        if reason := test_guard.refusal(tokens, directory):
+            return reason
         program = os.path.basename(tokens[0])
         if program in ("cd", "pushd") and len(tokens) > 1:
             directory = resolve_directory(directory, tokens[1])

@@ -14,6 +14,7 @@ STAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 Completed = subprocess.CompletedProcess[str]
 Runner = Callable[..., Completed]
 GUARD_DIR_TAIL = (".agents", "bin")
+UV_SHIM_DIR = Path(__file__).resolve().parents[1] / "uv-shim"
 
 
 def is_guard_dir(entry: str) -> bool:
@@ -25,6 +26,12 @@ def without_guard(environment: Mapping[str, str] | None = None) -> dict[str, str
     kept = [entry for entry in source.get("PATH", "").split(os.pathsep) if not is_guard_dir(entry)]
     clean = {name: value for name, value in source.items() if name != BYPASS_ENVIRONMENT_VARIABLE}
     clean["PATH"] = os.pathsep.join(kept)
+    return clean
+
+
+def without_git_guard(environment: Mapping[str, str] | None = None) -> dict[str, str]:
+    clean = without_guard(environment)
+    clean["PATH"] = os.pathsep.join([str(UV_SHIM_DIR), clean["PATH"]])
     return clean
 
 

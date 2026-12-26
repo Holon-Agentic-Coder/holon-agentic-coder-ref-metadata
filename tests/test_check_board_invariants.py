@@ -310,3 +310,18 @@ def test_the_status_time_is_read_from_the_board_item() -> None:
     raw["fieldValueByName"]["updatedAt"] = "2026-01-02T00:00:00Z"
     read = board.card_from_item(raw)
     assert read is not None and read.status_since == "2026-01-02T00:00:00Z"
+
+
+def hand_fixes(count: int, body: str = "## Hand edit\n") -> list[board.BoardCard]:
+    return [
+        dataclasses.replace(card(ref=f"holon-agentic-coder#{number}", status="In progress"), body=body)
+        for number in range(count)
+    ]
+
+
+def test_up_to_three_hand_fix_cards_of_the_engine_come_on_top_of_the_limit() -> None:
+    assert board.violations(running(3) + hand_fixes(3), cap=3) == []
+    assert [v.rule for v in board.violations(running(3) + hand_fixes(4), cap=3)] == ["wip-limit"]
+    assert [v.rule for v in board.violations(running(3) + hand_fixes(1, "a Hand edit note"), cap=3)] == ["wip-limit"]
+    elsewhere = [dataclasses.replace(fix, ref="r#9") for fix in hand_fixes(1)]
+    assert [v.rule for v in board.violations(running(3) + elsewhere, cap=3)] == ["wip-limit"]
