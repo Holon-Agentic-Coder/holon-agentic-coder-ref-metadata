@@ -443,6 +443,41 @@ home for later: `holon-agentic-coder#2209` and `holon-agentic-coder#2029`.
    (it exits to report) and after a compaction. _Why_: a guard that is not running reports nothing, and silence reads as
    "all is well".
 
+## Small causes are fixed by hand
+
+Maintainer, 2026-12-26: "small problems are supposed to be fixed - use hand written code if you have to". The order of
+work is in the [delivery recovery plan](../docs/delivery-recovery-plan.md).
+
+**What**: when a flow stops because of a small engine or test fault, the orchestrator has it fixed at once by a
+hand-written pull request in the target repository instead of a new flow, only when all of these hold:
+
+- it is small and changes only the cause, in its own worktree;
+- a test fails without it, and the whole-tree checks are run by name;
+- no gate, budget or ratchet is loosened;
+- an independent check has passed, and the maintainer merges;
+- several small fixes go into one pull request, so that `main` moves once.
+
+**Why**: small faults were restarted around instead of fixed, so they stopped the next flow too.
+
+**Every hand edit is noted** (own pull request, a commit put onto a flow's branch, or a restored branch), in a note that
+starts with `Hand edit` and has the lines `What:` (commit, files), `Why by hand:` (why Holon could not do it itself),
+`Not needed next time when:` (the concrete change) and `Card:` (link; search first, file one if there is none). In an
+own pull request it is a section of the body, otherwise a comment on the original card. _Why_: a hand edit that is not
+turned into an improvement will be needed again.
+
+**Excuses are not a diagnosis**: a report says what is being done. A cause of lost time, slow CI included, is
+improvement work of its own with priority, not a reason to report.
+
+## The orchestrator looks ahead
+
+Maintainer, 2026-12-26: "flow getting in each other's way is why the orchestrator is so important".
+
+**What**: before a pull request is offered for merge and after each merge, check which running flows then conflict
+(`git merge-tree` of all heads against each other and against `main`; the script `merge_forecast.py` is coming), get the
+solution prepared before the flow stops, and name the merge order in the status report.
+
+**Why**: flows that change the same files ran side by side without a look at what a merge would do to the others.
+
 ## Finish started work before starting more
 
 Maintainer, 2026-12-24: "the delivery efficiency principals are we pick up unmet criteria first / we pick up work that

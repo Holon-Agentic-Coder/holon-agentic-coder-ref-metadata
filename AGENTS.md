@@ -14,6 +14,7 @@ entirety before performing any operations or modifying any code.
 ## 🎯 Quick Navigation
 
 - [README.md](README.md) - Architecture and overview.
+- [docs/delivery-recovery-plan.md](docs/delivery-recovery-plan.md) - The plan the orchestrator works to now.
 - [.agents/instructions.md](.agents/instructions.md) - Operating principles.
 - [.agents/rules.md](.agents/rules.md) - Coding standards, file handling, sandbox.
 - [.agents/workflows.md](.agents/workflows.md) - Task cycle, issues, git, PRs.
@@ -95,12 +96,16 @@ These apply to every task. Each links to the file that holds the full rule.
 - **No flow and no slot slips through** (maintainer, 2026-12-26): keep `slot_guard.py` running, answer its alarm in the
   same turn and count a start only at the first stage line, because a refused start once passed as running until it was
   found by chance. See [coordination.md](.agents/coordination.md#no-flow-and-no-slot-slips-through).
+- **Work to the delivery recovery plan** (maintainer, 2026-12-26): the orchestrator works to
+  [docs/delivery-recovery-plan.md](docs/delivery-recovery-plan.md) and updates its measures once a day.
 - **Sole change path**: every change to `holon-agentic-coder` or `holon-coherence` is produced by the 5-stage Holon
   flow, driven with `holon flow <intent.json>`; never hand-patch a target repository outside it. The harness files in
-  this repository (`.agents/`, `AGENTS.md`) stay directly editable. The only exception, until `hac#2212` is installed,
-  is a stopped flow's own
-  [saved fix](.agents/holon-flow.md#putting-in-a-saved-resolver-patch-by-hand-until-hac2212-is-installed) under the
-  conditions there. See [holon-flow.md](.agents/holon-flow.md).
+  this repository (`.agents/`, `AGENTS.md`) stay directly editable. Two exceptions: a hand-written fix for a
+  [small cause](.agents/coordination.md#small-causes-are-fixed-by-hand) of a stop and, until `hac#2212` is installed, a
+  stopped flow's own
+  [saved fix](.agents/holon-flow.md#putting-in-a-saved-resolver-patch-by-hand-until-hac2212-is-installed), each under
+  the conditions there and each noted with why it was done by hand and what makes that unnecessary next time. See
+  [holon-flow.md](.agents/holon-flow.md).
 - **Git safety in every subagent brief**: never `git stash`, `--no-verify`, `git add -A` or `git add .`, and never edit,
   build or measure in a `main` worktree; the standing preamble is in
   [subagents.md](.agents/subagents.md#standing-git-safety-preamble).
@@ -124,13 +129,15 @@ These apply to every task. Each links to the file that holds the full rule.
   (maintainer, 2026-12-07; engine automation tracked in `holon-agentic-coder#1337`). Once such a PR is ready to merge
   (approved, calibrated, CI green, MERGEABLE/CLEAN, not draft), whoever reports it ready also posts a "Ready to merge"
   comment naming the head SHA and stating it supersedes the earlier on-hold comment; keep the on-hold comment for
-  history (maintainer, 2026-12-09). A flow is never re-cut (maintainer, 2026-12-18): the halted PR stays the flow's PR
-  and resumes on its branch after the intent is amended. When a PR is deprecated or superseded by a replacement PR, link
-  both sides (the old PR gets a `"Superseded by <repo>#<new>"` comment with the new PR URL, and the new PR body says
-  `"Supersedes <repo>#<old>"`) and **close every deprecated/superseded PR immediately**
-  (`gh pr close <old> --comment "Superseded by <new PR URL>"`; never leave deprecated PRs open as drafts, and also
-  verify none remain open during post-merge; maintainer, 2026-12-20; supersedes the 2026-12-17 "keep open as draft until
-  merge" rule; automation tracked in `holon-agentic-coder#1477`). See [holon-flow.md](.agents/holon-flow.md).
+  history (maintainer, 2026-12-09). No comment makes a PR ready unless it names the current head as
+  [independently verified](.agents/pr-merging.md#-pr-merging--human-only). A flow is never re-cut (maintainer,
+  2026-12-18): the halted PR stays the flow's PR and resumes on its branch after the intent is amended. When a PR is
+  deprecated or superseded by a replacement PR, link both sides (the old PR gets a `"Superseded by <repo>#<new>"`
+  comment with the new PR URL, and the new PR body says `"Supersedes <repo>#<old>"`) and **close every
+  deprecated/superseded PR immediately** (`gh pr close <old> --comment "Superseded by <new PR URL>"`; never leave
+  deprecated PRs open as drafts, and also verify none remain open during post-merge; maintainer, 2026-12-20; supersedes
+  the 2026-12-17 "keep open as draft until merge" rule; automation tracked in `holon-agentic-coder#1477`). See
+  [holon-flow.md](.agents/holon-flow.md).
 - **One worktree per agent**, named for the flow or issue; the `main` worktrees are off-limits (never edit, stage,
   commit or build in them). Hand-authored harness branches: squash once at the very end, never over commits you did not
   author; never rewrite or force-push a flow branch. See [worktrees-and-git.md](.agents/worktrees-and-git.md).

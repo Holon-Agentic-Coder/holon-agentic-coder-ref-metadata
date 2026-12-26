@@ -8,7 +8,7 @@ import subprocess
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
-from harness_shell import git_stdout
+from harness_shell import git_checked, git_stdout
 from launch_readiness_paths import intent_files, kept
 
 INTENT_BRANCH = re.compile(r"^I-(\d+)-(?P<slug>.+)/_$")
@@ -94,34 +94,40 @@ def plan_branch_pick_refusal(
     )
 
 
+class PlanRetireFailed(RuntimeError):
+    pass
+
+
+def _retire_step(repo_dir: Path, *arguments: str) -> None:
+    git_checked(repo_dir, *arguments, error=PlanRetireFailed)
+
+
 def retire_plan_branch(repo_dir: Path, slug: str, branch: str) -> list[str]:
-    messages: list[str] = []
     parts = branch.split("/")
     plan_id = parts[1] if len(parts) >= 2 else branch.replace("/", "_")
-    for ref in (f"refs/heads/{branch}", f"refs/remotes/origin/{branch}"):
-        sha = (git_stdout(repo_dir, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}") or "").strip()
-        if sha:
-            subprocess.run(
-                ["git", "-C", str(repo_dir), "update-ref", f"refs/backup/{slug}/{plan_id}", sha],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            messages.append(f"backed up {branch} ({sha[:12]}) to refs/backup/{slug}/{plan_id}")
-            break
-    if git_stdout(repo_dir, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}^{{commit}}"):
-        cmd = ["git", "-C", str(repo_dir), "branch", "-D", branch]
-        subprocess.run(cmd, capture_output=True, text=True, check=False)
+    backup = f"refs/backup/{slug}/{plan_id}"
+    tips = {
+        ref: (git_stdout(repo_dir, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}") or "").strip()
+        for ref in (f"refs/heads/{branch}", f"refs/remotes/origin/{branch}")
+    }
+    local, tracked = tips.values()
+    if not (local or tracked):
+        return [f"plan branch {branch} is already gone; nothing to retire"]
+    _retire_step(repo_dir, "update-ref", backup, local or tracked)
+    messages = [f"backed up {branch} ({(local or tracked)[:12]}) to {backup}"]
+    if local:
+        if (git_stdout(repo_dir, "symbolic-ref", "--quiet", "HEAD") or "").strip() == f"refs/heads/{branch}":
+            _retire_step(repo_dir, "checkout", "--quiet", "--detach")
+        _retire_step(repo_dir, "branch", "-D", branch)
         messages.append(f"deleted local branch {branch}")
-    if git_stdout(repo_dir, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}^{{commit}}"):
-        res = subprocess.run(
-            ["git", "-C", str(repo_dir), "push", "origin", "--delete", branch],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if res.returncode == 0:
-            messages.append(f"deleted origin branch {branch}")
+    if tracked:
+        try:
+            _retire_step(repo_dir, "push", "origin", "--delete", branch)
+        except PlanRetireFailed:
+            if local:
+                _retire_step(repo_dir, "update-ref", f"refs/heads/{branch}", local)
+            raise
+        messages.append(f"deleted origin branch {branch}")
     return messages
 
 
