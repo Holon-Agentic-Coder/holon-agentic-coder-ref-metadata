@@ -149,6 +149,24 @@ stepping down model tiers, always resume through `holon flow <intent.json> --fro
 - The only permitted exception is an explicit, unambiguous user instruction to make a specific edit outside the flow,
   and that exception must be named in the commit message and in the issue summary.
 
+## Putting in a saved resolver patch by hand (until hac#2212 is installed)
+
+**What** (standing approval of the maintainer, 2026-12-26): when a flow has **stopped** and left a saved resolver patch
+(`holon-resolver-partial/`), the agent driving it may put that fix in by hand before the restart. It is an exception to
+the sole change path, and only when all of these hold:
+
+- the patch's tests, the complexity gate and the shallow wrapper tests pass on the live head in a scratch clone;
+- no knowledge-base or ledger files are taken from the patch;
+- extra lines are added only in tests; a generated file may be regenerated;
+- it goes in as one ordinary commit, with no trailer and no force push.
+
+Report each use to the coordinator, who tells the maintainer: old head, new head, what went in. It never allows stopping
+a running flow.
+
+**Why**: on 2026-12-26 three stops within 15 minutes threw away finished fixes, and each was written again.
+
+**Ends** when `holon-agentic-coder#2212` (a resumed review uses the saved fix) is installed; remove this section then.
+
 ## Never re-cut; amend the intent
 
 Maintainer, 2026-12-18: "don't recut any intent from now on, amend the intent for all cards." and "recutting just

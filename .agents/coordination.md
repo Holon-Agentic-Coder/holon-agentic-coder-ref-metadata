@@ -381,6 +381,8 @@ min; CI red three times.
 - **Same cause in two flows** is an engine fault: its own card, P1 or higher, ahead of new work.
 - **The flow is not stopped** for the inspection. A cut is brought in at its next stop, on the same branch and pull
   request (`--amend-intent`).
+- **A stopped flow with a saved resolver patch** may get that fix by hand before the restart, on the conditions in
+  [holon-flow.md](holon-flow.md#putting-in-a-saved-resolver-patch-by-hand-until-hac2212-is-installed).
 - **Status reports name slow flows first.**
 
 Check (read-only towards flows): `flow_progress.py` and `unblock_cards_and_pr.py` mark a flow that has no such comment
