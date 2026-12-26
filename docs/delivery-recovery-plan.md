@@ -4,10 +4,11 @@ Started 2026-12-26T13:59:49Z, ordered by the maintainer. Owner: the orchestrator
 
 ## What went wrong
 
-In the 24 hours before this plan, 24 pull requests of `holon-agentic-coder` were merged, but of the last 90 flow runs
-only 16 reached the end: 61 failed or were refused, 13 were stopped by order. An earlier count the same day gave 173
-hours of flow time: 32 standing still, 32 on fixes during review, 32 on writing code, the rest on tests, CI and
-reviewers.
+In the 24 hours before this plan, 24 pull requests of `holon-agentic-coder` were merged, but of 100 flow runs only 41
+reached calibration (30 different flows): 30 stopped in a stage, 18 were refused before one, 11 were ended by a signal.
+23 of the 41 ended with exit code 1 although their work was done, so they looked like failures. An earlier count the
+same day gave 173 hours of flow time: 32 standing still, 32 on fixes during review, 32 on writing code, the rest on
+tests, CI and reviewers.
 
 Building Holon with Holon is the right approach. The shortfall was in the orchestration:
 
@@ -43,11 +44,15 @@ Counted from `.subagent/flow_runs.jsonl` once a day, and written here:
 
 | Measure                                      | At the start             | Target                                  |
 | :------------------------------------------- | :----------------------- | :-------------------------------------- |
-| Runs that reach the end                      | 16 of 90                 | more than half                          |
+| Runs that reach calibration                  | 41 of 100                | 70 of 100                               |
+| Finished runs that end with exit code 1      | 23 of 41                 | 0                                       |
 | Stops with a cause seen before               | not counted yet          | 0                                       |
 | Fixes written a second time                  | at least 3 on 2026-12-26 | 0                                       |
 | Pull request open until merged, middle value | about 4 hours            | under 2 hours                           |
 | Hand edits per day                           | at least 5 on 2026-12-26 | falling, none twice for the same reason |
+
+How it is counted: `flow_runs.jsonl` gives the run list from 2026-12-25T14:00Z to 2026-12-26T14:00Z, and a run reached
+calibration when its own log block says "calibrate: ok".
 
 When a target is missed two days in a row, the orchestrator says so to the maintainer, names the reason and changes the
 plan. The plan ends when all targets have held for three days.
