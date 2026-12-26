@@ -388,6 +388,25 @@ Check (read-only towards flows): `flow_progress.py` and `unblock_cards_and_pr.py
 flows first and shows how each flow's time was spent. Flows on another host are not seen. The engine home for later is
 delivery efficiency, `holon-agentic-coder#2029`.
 
+## Slot guard
+
+Maintainer, 2026-12-26: no flow and no slot may slip through. `hac#2179` did: its driver reported "running" on seeing a
+process id, the start was refused three minutes later, the slow-flow watch then looked only at live flows, and nothing
+compared the board with the processes.
+
+- **A start counts** only when the wrapper has passed its last preflight step and the first stage line
+  (`Entering stage:`) is in the log. A process id is not a start.
+- **A driver reports every exit at once** (refused, halted, parked, finished) and names who acts next.
+- **The guard** runs beside every session: `uv run python .agents/scripts/slot_guard.py` waits until there is something
+  to report and then exits; start it again after acting. It reads every 60 s and reports a card In progress without a
+  live flow, a wrapper with no stage after 10 minutes, a live flow whose card is not In progress, fewer live flows than
+  slots, and a board it cannot read. Each alarm repeats every 20 minutes. It changes nothing.
+- **The coordinator answers an alarm in the same turn**: resume or start the flow, fix the cause, move the card, or
+  write why it waits on the card as a line `Waits for: <reason>` (a pull request in review, a red base). Such a card is
+  listed apart from those nobody works on; strike the line when the wait ends.
+
+Engine home for later: `holon-agentic-coder#2209` and `holon-agentic-coder#2029`.
+
 ## Finish started work before starting more
 
 Maintainer, 2026-12-24: "the delivery efficiency principals are we pick up unmet criteria first / we pick up work that

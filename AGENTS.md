@@ -92,6 +92,8 @@ These apply to every task. Each links to the file that holds the full rule.
   since first start, 60 min in review without new code, stopped twice, 30 min without a log line, CI red three times).
   Inspect it at once, write cause and action on its card, never stop it for this, and name slow flows first. Full rule:
   [coordination.md](.agents/coordination.md#slow-flows).
+- **No card or slot slips through** (maintainer, 2026-12-26): keep `slot_guard.py` running and answer its alarm in the
+  same turn; a start counts only at the first stage line. See [coordination.md](.agents/coordination.md#slot-guard).
 - **Sole change path**: every change to `holon-agentic-coder` or `holon-coherence` is produced by the 5-stage Holon
   flow, driven with `holon flow <intent.json>`; never hand-patch a target repository outside it. The harness files in
   this repository (`.agents/`, `AGENTS.md`) stay directly editable. See [holon-flow.md](.agents/holon-flow.md).

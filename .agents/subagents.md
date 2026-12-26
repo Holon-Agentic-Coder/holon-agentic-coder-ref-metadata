@@ -36,6 +36,9 @@ Subagent delegation in this ecosystem is primarily targeted towards the **Antigr
   `(slice: <repo>#<child>)`, and writes the intent for the child with `Closes #<child>` and `Refs #<parent>`; never a
   pre-split (maintainer, 2026-12-18; coordination.md 7b). Acceptance criteria are real, checkable and
   [final at launch](coordination.md#acceptance-criteria-are-final-at-launch) (maintainer, 2026-12-26).
+- **Driver brief**: a start counts only when the wrapper has passed its last preflight step and the first stage line
+  (`Entering stage:`) is in the log; report every exit at once and name who acts next (maintainer, 2026-12-26;
+  [slot guard](coordination.md#slot-guard)).
 - **Subagent names**: see [Subagent names](#subagent-names).
 - **Brief builder**: start launch, resume, post-merge, review and audit briefs from
   `uv run python .agents/scripts/make_brief.py <kind>`; it embeds the preamble below verbatim with live PR state and a
