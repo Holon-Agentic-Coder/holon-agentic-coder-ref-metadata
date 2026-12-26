@@ -62,3 +62,40 @@ def test_a_healthy_copy_still_judges_the_command(tmp_path: Path) -> None:
     shutil.copytree(SCRIPTS, scripts, ignore=shutil.ignore_patterns("__pycache__"))
     assert hook(scripts, "ls").returncode == 0
     assert hook(scripts, "git add -A").returncode == 2
+
+
+def hook_line_with_exit_2() -> str:
+    settings = json.loads((SCRIPTS.parents[1] / ".claude" / "settings.json").read_text())
+    command = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+    return command.removesuffix(" || exit 2") + " || exit 2"
+
+
+@pytest.mark.parametrize(
+    ("damage", "path", "command", "code"),
+    [
+        ("", None, "ls", 0),
+        ("", None, "git add -A", 2),
+        ("def broken(:\n", None, "ls", 2),
+        ("", "empty", "ls", 2),
+    ],
+)
+def test_the_hook_line_with_exit_2_also_blocks_what_the_guard_cannot_catch_itself(
+    tmp_path: Path, damage: str, path: str | None, command: str, code: int
+) -> None:
+    scripts = tmp_path / ".agents" / "scripts"
+    shutil.copytree(SCRIPTS, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+    if damage:
+        (scripts / "git_guard.py").write_text(damage)
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)}
+    environment = {name: value for name, value in os.environ.items() if name != BYPASS}
+    environment["CLAUDE_PROJECT_DIR"] = str(tmp_path)
+    if path:
+        environment["PATH"] = str(tmp_path / path)
+    done = subprocess.run(
+        ["/bin/sh", "-c", hook_line_with_exit_2()],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        env=environment,
+    )
+    assert done.returncode == code
