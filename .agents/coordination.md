@@ -225,16 +225,17 @@ interactive session remains responsive:
     `module_budget_change`; launch readiness reports any scoped module that carries an override. HAC home: launch
     readiness scope checks (budget-override advisory) in the target's intent scope check.
   - **Opt-in prototype full suites hold a shared suite slot (holon-agentic-coder-ref-metadata#319; CF-0199)**: only on
-    the maintainer's word, never inside a flow (maintainer, 2026-12-26); when `--full-suite` is asked for, an opt-in
-    brief runs every full suite through
-    `uv run python .agents/scripts/suite_lock.py run --workspace <worktree> -- uv run task test` (any full-suite command
-    goes after `--`). It takes one of the `HOLON_TEST_SLOTS` slots (default 2) under the target's git common dir, the
-    same lease the engine's own full-suite runs take, so opt-in suites and flows share one host-wide count per
-    repository; it waits for a free slot (logging `tests:slot-wait`), hands the lease to the suite's pid, stops the
-    suite at `--timeout` (default 3600 s, exit 124) and releases only its own lease. A slot whose holder pid is dead on
-    this host or whose lease has expired is recovered automatically, so never delete a slot directory by hand; the old
-    scratchpad `suite.lock` is retired. HAC home: the engine's test-slot lease (`entrypoint/test_slots.py`), which the
-    harness script mirrors until the drafter work moves into the target.
+    the maintainer's word, never inside a flow (maintainer, 2026-12-26); no agent runs that suite: `suite_lock.py run`
+    applies the test guard to its own command and refuses a whole run of a target repository whoever types it, so it
+    serves runs that name their test files
+    (`uv run python .agents/scripts/suite_lock.py run --workspace <worktree> -- uv run pytest <files>`). It takes one of
+    the `HOLON_TEST_SLOTS` slots (default 2) under the target's git common dir, the same lease the engine's own
+    full-suite runs take, so these runs and flows share one host-wide count per repository; it waits for a free slot
+    (logging `tests:slot-wait`), hands the lease to the suite's pid, stops the run at `--timeout` (default 3600 s,
+    exit 124) and releases only its own lease. A slot whose holder pid is dead on this host or whose lease has expired
+    is recovered automatically, so never delete a slot directory by hand; the old scratchpad `suite.lock` is retired.
+    HAC home: the engine's test-slot lease (`entrypoint/test_slots.py`), which the harness script mirrors until the
+    drafter work moves into the target.
   - **Build briefs with the brief builder (holon-agentic-coder-ref-metadata#226; CF-0019, CF-0021, CF-0176, CF-0179)**:
     launch, resume, post-merge, review and audit briefs start from
     `uv run python .agents/scripts/make_brief.py <kind> [--pr N] [--repo owner/name] [--issue <repo>#<N>]` (launch also

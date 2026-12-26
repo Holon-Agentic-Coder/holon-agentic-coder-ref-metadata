@@ -15,8 +15,10 @@ import flow_base_ci
 import flow_stops
 import linked_objects
 import project_cards
+import running_suites
 import slot_keeper_queue
 import slow_watch
+import test_guard
 import timestamps
 
 IN_PROGRESS = "In progress"
@@ -26,6 +28,7 @@ LOG_AGE = timedelta(days=3)
 REASON_CHARS = 260
 STATE = Path(".subagent") / "slot_guard_state.json"
 FREE_PLACES = "free places"
+SUITE_KEY = "suite "
 BOARD_FAILURES = (RuntimeError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError)
 RUNS = Path(".subagent") / "flow_runs.jsonl"
 HEADER = re.compile(r"===== (?:LAUNCH|RESUME) run_holon_flow.py pid=(\d+)")
@@ -237,9 +240,11 @@ def fresh_findings(state_path: Path, found: Sequence[Finding], now: float) -> li
 
 def render(found: Sequence[Finding]) -> str:
     groups = (("NOBODY WORKS ON IT", False), ("WAITS FOR A KNOWN REASON", True))
-    lines: list[str] = []
+    suites = [finding.text for finding in found if finding.key.startswith(SUITE_KEY)]
+    cards = [finding for finding in found if not finding.key.startswith(SUITE_KEY)]
+    lines = ["WHOLE TEST RUNS ON THIS HOST:", *(f"- {text}" for text in suites)] if suites else []
     for title, known in groups:
-        if texts := [finding.text for finding in found if finding.known_reason is known]:
+        if texts := [finding.text for finding in cards if finding.known_reason is known]:
             lines.extend([f"{title}:", *(f"- {text}" for text in texts)])
     return "\n".join(lines)
 
@@ -251,7 +256,15 @@ def look(root: Path, gh: project_cards.GhRunner, cap: int) -> list[Finding]:
     except BOARD_FAILURES as failure:
         cards = f"{type(failure).__name__}: {failure}"
     found = findings(cards, read_runs(root, slow_watch.live_wrapper_pids(processes)), cap)
-    return [*found, *stop_findings(root, gh), *linked_object_findings(root)]
+    return [*found, *stop_findings(root, gh), *linked_object_findings(root), *suite_findings()]
+
+
+def suite_findings() -> list[Finding]:
+    try:
+        suites = running_suites.running_suites(test_guard.process_table())
+    except BOARD_FAILURES as failure:
+        return [Finding("suite check", f"test runs: could not be checked: {type(failure).__name__}: {failure}")]
+    return [Finding(f"{SUITE_KEY}{suite.pid}", suite.text()) for suite in suites]
 
 
 def stop_findings(root: Path, gh: project_cards.GhRunner) -> list[Finding]:
