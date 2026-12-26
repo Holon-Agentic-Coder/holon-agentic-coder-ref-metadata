@@ -896,9 +896,9 @@ invariants:
       - "test:tests/test_slow_flows.py::test_the_register_only_grows_and_gets_one_row_per_new_sign"
       - "test:tests/test_slow_flows.py::test_a_flow_on_the_register_without_a_recorded_cause_is_marked"
       - "test:tests/test_slow_flows.py::test_a_dated_note_covers_the_next_four_hours"
-  - id: "no-card-or-slot-slips-through"
+  - id: "no-flow-and-no-slot-slips-through"
     agents_rules:
-      - "No card or slot slips through"
+      - "No flow and no slot slips through"
     status: "partial"
     issues:
       - "holon-agentic-coder#2209"

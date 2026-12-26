@@ -388,24 +388,32 @@ Check (read-only towards flows): `flow_progress.py` and `unblock_cards_and_pr.py
 flows first and shows how each flow's time was spent. Flows on another host are not seen. The engine home for later is
 delivery efficiency, `holon-agentic-coder#2029`.
 
-## Slot guard
+## No flow and no slot slips through
 
-Maintainer, 2026-12-26: no flow and no slot may slip through. `hac#2179` did: its driver reported "running" on seeing a
-process id, the start was refused three minutes later, the slow-flow watch then looked only at live flows, and nothing
-compared the board with the processes.
+Maintainer, 2026-12-26: "document what you are doing and why you are doing this". Each point states what and why. Engine
+home for later: `holon-agentic-coder#2209` and `holon-agentic-coder#2029`.
 
-- **A start counts** only when the wrapper has passed its last preflight step and the first stage line
-  (`Entering stage:`) is in the log. A process id is not a start.
-- **A driver reports every exit at once** (refused, halted, parked, finished) and names who acts next.
-- **The guard** runs beside every session: `uv run python .agents/scripts/slot_guard.py` waits until there is something
-  to report and then exits; start it again after acting. It reads every 60 s and reports a card In progress without a
-  live flow, a wrapper with no stage after 10 minutes, a live flow whose card is not In progress, fewer live flows than
-  slots, and a board it cannot read. Each alarm repeats every 20 minutes. It changes nothing.
-- **The coordinator answers an alarm in the same turn**: resume or start the flow, fix the cause, move the card, or
-  write why it waits on the card as a line `Waits for: <reason>` (a pull request in review, a red base). Such a card is
-  listed apart from those nobody works on; strike the line when the wait ends.
-
-Engine home for later: `holon-agentic-coder#2209` and `holon-agentic-coder#2029`.
+1. **A start counts only at the first stage line**: the log shows `Entering stage:` after the last preflight step. A
+   process id is not a start. _Why_: on 2026-12-26 the resume of `hac#2179` began at 13:12Z, was refused at 13:15Z
+   because `main` was red, was reported as running, and was found only at 13:22Z, by chance.
+2. **The guard compares board, processes and slots every minute**: `uv run python .agents/scripts/slot_guard.py`
+   (read-only) reports a card In progress without a live flow, a wrapper with no stage after 10 minutes, a live flow
+   whose card is not In progress, fewer live flows than slots and a board it cannot read. It repeats an open alarm every
+   20 minutes. _Why_: the [slow-flow watch](#slow-flows) sees live flows and recently stopped logs, not the board, so a
+   dead flow could vanish and nothing compared board and processes.
+3. **A driver reports every exit at once**, with the exact reason and who acts next; **the coordinator answers an alarm
+   in the same turn**: resume, start the next card, or write on the card why it waits. _Why_: the guard only raises an
+   alarm, it restarts nothing.
+4. **An empty slot always has a written reason** (for example: `main` red with the run id, or the
+   [In progress limit](#finish-started-work-before-starting-more)) **and the next cards in order**, in the status
+   report; a waiting card carries a body line `Waits for: <reason>`, which the guard lists apart, struck when the wait
+   ends. _Why_: the maintainer must see at once whether a place is empty on purpose.
+5. **Red `main`**: look at once, rerun a flaky job, file or name the card, and resume the waiting flows on green. _Why_:
+   one flaky test stopped three starts. The engine part is `holon-agentic-coder#2209` (a refused flow waits and starts
+   by itself); points 1 and 3 can shrink once it is installed.
+6. **The guard runs in every session**: the session start checklist starts it, and it is started again after each alarm
+   (it exits to report) and after a compaction. _Why_: a guard that is not running reports nothing, and silence reads as
+   "all is well".
 
 ## Finish started work before starting more
 
