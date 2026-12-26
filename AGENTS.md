@@ -33,6 +33,8 @@ entirety before performing any operations or modifying any code.
   across the three repositories (`prioritise-issues`).
 - [.agents/skills/clean_branches/SKILL.md](.agents/skills/clean_branches/SKILL.md) - Prune merged and stale branches and
   worktrees (`clean-branches`).
+- [.agents/skills/unblock_cards_and_pr/SKILL.md](.agents/skills/unblock_cards_and_pr/SKILL.md) - Status of blocked cards
+  and open PRs, why each is blocked and what unblocks it; report only (`unblock-cards-and-pr`).
 - [todo/](todo/) - Git-ignored scratchpad for local notes; never committed.
 
 ---

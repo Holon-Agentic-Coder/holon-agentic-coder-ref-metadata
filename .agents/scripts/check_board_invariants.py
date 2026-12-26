@@ -27,7 +27,7 @@ ITEMS_QUERY = (
     "isArchived "
     'fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name updatedAt } } '
     'priority: fieldValueByName(name: "Priority") { ... on ProjectV2ItemFieldSingleSelectValue { name } } '
-    "content { ... on Issue { number state stateReason body comments(first: 100) { nodes { body } } "
+    "content { ... on Issue { number title state stateReason body comments(first: 100) { nodes { body } } "
     "repository { name owner { login } } "
     "labels(first: 50) { nodes { name } } "
     "parent { number repository { name } } "
@@ -58,6 +58,7 @@ class BoardCard:
     status_since: str = ""
     body: str = ""
     blocked_by: tuple[str, ...] = ()
+    title: str = ""
 
     @property
     def closed_without_delivery(self) -> bool:
@@ -136,6 +137,7 @@ def card_from_item(item: dict) -> BoardCard | None:
         status_since=str((item.get("fieldValueByName") or {}).get("updatedAt") or ""),
         body=str(content.get("body") or ""),
         blocked_by=board_dependencies.open_blockers(content),
+        title=str(content.get("title") or ""),
     )
 
 

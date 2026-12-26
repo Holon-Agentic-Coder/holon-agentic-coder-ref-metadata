@@ -33,6 +33,7 @@ extra-paths = [
     ".agents/skills/prioritise_issues/scripts",
     ".agents/skills/resolve_conflict/scripts",
     ".agents/skills/run_247/scripts",
+    ".agents/skills/unblock_cards_and_pr/scripts",
     "tests",
 ]
 
