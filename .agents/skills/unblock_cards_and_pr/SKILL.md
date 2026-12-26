@@ -57,9 +57,20 @@ Titles: **Blocked cards** and **Pull requests being worked on**. Columns of both
 After the tables:
 
 - **Mismatches**: the script's mismatch list in plain words; leave the heading out when the list is empty.
-- **Waiting on you**: only what the maintainer can do himself, such as a decision or a merge, each merge as a full pull
-  request link. A pull request is offered for merge only when its facts say it is approved, calibrated and clean to
-  merge. Write "Nothing." when there is nothing.
+- A live flow with no open pull request yet gets its own row in the second table, with "no PR yet" as its state.
+- **Waiting on you**: what only the maintainer can do, such as a decision or a merge, each merge as a full pull request
+  link. A pull request is offered for merge only when its facts say "ready to merge: yes". Write "Nothing." when there
+  is nothing.
+
+### What "ready to merge" means
+
+- `holon-agentic-coder` and `holon-coherence`: approved by the consensus review at the head, calibrated, not draft,
+  every check passed, MERGEABLE and CLEAN.
+- Harness repository (no flow, no calibration): not draft, every check passed and MERGEABLE, with no unresolved review
+  conversation. Its branch protection requires conversations to be resolved, so GitHub shows merge state BLOCKED until
+  they are; that is an agent's step, not the maintainer's. A harness pull request that is ready only waits for the
+  merge.
+- A note above the tables (no flow state found) goes into the answer as written.
 
 ## Writing rules
 

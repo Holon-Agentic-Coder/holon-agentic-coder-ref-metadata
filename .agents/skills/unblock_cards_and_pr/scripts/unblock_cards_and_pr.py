@@ -8,13 +8,19 @@ from pathlib import Path
 import project_cards
 from board_dependencies import ALIASES
 from unblock_cards_and_pr_facts import BlockedCard, OpenPullRequest, Report, collect
-from unblock_cards_and_pr_flows import read_host
+from unblock_cards_and_pr_flows import Flow, read_host
 
 
 def short_ref(text: str) -> str:
     for short, repository in sorted(ALIASES.items(), key=lambda pair: -len(pair[1])):
         text = text.replace(f"{repository}#", f"{short}#")
     return text
+
+
+def flow_text(flow: Flow) -> str:
+    state = "live" if flow.live else "not live"
+    runner = f"{flow.agent or 'agent not recorded'} / {flow.model or 'model not recorded'}"
+    return f"{flow.slug} {state}; stage {flow.stage}; {runner}; status {flow.status}"
 
 
 def card_lines(card: BlockedCard) -> list[str]:
@@ -24,6 +30,13 @@ def card_lines(card: BlockedCard) -> list[str]:
         lines.append(f"- Blocked by {blocker.ref} ({blocker.column}; {pulls}) {blocker.title}".rstrip())
     if not card.blockers:
         lines.append("- Blocked by: no open issue")
+    lines.extend(
+        f"- Live flow of {blocker.ref}: {flow_text(blocker.live_flow)}"
+        for blocker in card.blockers
+        if blocker.live_flow
+    )
+    if card.live_flow:
+        lines.append(f"- Live flow of this card: {flow_text(card.live_flow)}")
     lines.extend(f"- Blocked section: {line}" for line in card.blocked_lines)
     if not card.blocked_lines:
         lines.append("- Blocked section: no live line")
@@ -40,30 +53,33 @@ def pull_request_lines(pull: OpenPullRequest) -> list[str]:
         "",
         f"- Card: {', '.join(pull.cards) or 'none found'}",
         f"- {'Draft' if pull.draft else 'Ready for review'}; CI: {pull.ci}; merge: {pull.mergeable}; "
-        f"approved, calibrated and clean to merge: {ready}",
+        f"ready to merge: {ready}",
     ]
     flow = pull.flow
     if flow is None:
         lines.append("- Flow: none found on this host")
     else:
-        state = "live" if flow.live else "not live"
-        runner = f"{flow.agent or 'agent not recorded'} / {flow.model or 'model not recorded'}"
-        lines.append(f"- Flow: {flow.slug} {state}; stage {flow.stage}; {runner}; status {flow.status}")
+        lines.append(f"- Flow: {flow_text(flow)}")
         if not flow.live:
             lines.append(f"- Last halt line: {flow.halt_line or 'cause not recorded'}")
             lines.append(f"- Flow log: {flow.log_path or 'not recorded'}")
+    if pull.unresolved_conversations:
+        lines.append(f"- Unresolved review conversations: {pull.unresolved_conversations}")
     lines.append(f"- Open dependencies: {', '.join(pull.open_dependencies) or 'none'}")
     return [*lines, ""]
 
 
 def render_report(report: Report) -> str:
-    lines = [f"## Blocked cards ({len(report.cards)})", ""]
+    lines = [f"Note: {note}" for note in report.notes]
+    lines.extend([f"## Blocked cards ({len(report.cards)})", ""])
     for card in report.cards:
         lines.extend(card_lines(card))
     lines.extend([f"## Open pull requests ({len(report.pull_requests)})", ""])
     for pull in report.pull_requests:
         lines.extend(pull_request_lines(pull))
-    lines.extend([f"## Mismatches ({len(report.mismatches)})", ""])
+    lines.extend([f"## Live flows with no open pull request ({len(report.flows_without_pull_request)})", ""])
+    lines.extend(f"- {entry.issue}: {flow_text(entry.flow)}" for entry in report.flows_without_pull_request)
+    lines.extend(["", f"## Mismatches ({len(report.mismatches)})", ""])
     lines.extend(f"- {mismatch.ref}: {mismatch.detail}" for mismatch in report.mismatches)
     return short_ref("\n".join(lines).rstrip())
 

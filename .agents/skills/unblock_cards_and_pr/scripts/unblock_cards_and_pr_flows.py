@@ -4,7 +4,7 @@ import json
 import os
 import re
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +15,14 @@ from flow_progress_models import LiveFlowTree, WorktreeFlow
 from flow_progress_processes import scan_processes
 from flow_progress_stages import _derive_stage
 from flow_progress_worktrees import discover_repos, scan_worktrees
+from unblock_cards_and_pr_wrappers import (
+    Wrapper,
+    attempt_text,
+    current_step,
+    read_log,
+    read_wrappers,
+    stepped_down_model,
+)
 
 LOG_TAIL_BYTES = 200_000
 HALT_LINE_CHARS = 300
@@ -46,6 +54,8 @@ class Host:
     live_trees: Mapping[str, LiveFlowTree]
     repository_of: Mapping[str, str]
     alive: Callable[[int], bool]
+    wrappers: Sequence[Wrapper] = ()
+    state_dir: str = ""
 
 
 def process_alive(pid: int) -> bool:
@@ -73,9 +83,19 @@ def read_states(state_dir: Path) -> list[dict[str, Any]]:
 def read_host(repo_root: Path) -> Host:
     repos = discover_repos(repo_root)
     worktrees = scan_worktrees(repos)
-    live_trees = match_live_flows(scan_processes(), worktrees, scan_intents(repo_root / "todo"))
+    processes = scan_processes()
+    live_trees = match_live_flows(processes, worktrees, scan_intents(repo_root / "todo"))
     repository_of = {repo.name: repo.github_repo.rsplit("/", 1)[-1] for repo in repos if repo.github_repo}
-    return Host(read_states(repo_root / ".subagent"), worktrees, live_trees, repository_of, process_alive)
+    state_dir = repo_root / ".subagent"
+    return Host(
+        read_states(state_dir),
+        worktrees,
+        live_trees,
+        repository_of,
+        process_alive,
+        read_wrappers(processes, repo_root),
+        str(state_dir),
+    )
 
 
 def last_halt_line(log_path: str) -> str:
@@ -140,21 +160,68 @@ def _intent_issue(state: Mapping[str, Any]) -> int | None:
     return int(found.group(1)) if found else None
 
 
+def _wrapper_of(host: Host, slug: str, head: str) -> Wrapper | None:
+    found = [
+        wrapper
+        for wrapper in host.wrappers
+        if wrapper.slug and (wrapper.slug == slug or flow_state.branch_matches_flow_slug(head, wrapper.slug))
+    ]
+    return max(found, key=lambda wrapper: wrapper.started, default=None)
+
+
+def _state_is_of(state: Mapping[str, Any], wrapper: Wrapper) -> bool:
+    return str(state.get("pid") or "") == str(wrapper.pid) and state.get("status") == "running"
+
+
+def wrapper_flow(wrapper: Wrapper, state: Mapping[str, Any]) -> Flow:
+    log_path = str(state.get("log_path") or wrapper.log_path)
+    attempt = attempt_text(read_log(log_path), wrapper.started)
+    current = state if _state_is_of(state, wrapper) else {}
+    step = current.get("current_stage") or current_step(attempt)
+    return Flow(
+        slug=wrapper.slug,
+        live=True,
+        stage=str(step),
+        agent=str(current.get("agent") or wrapper.agent),
+        model=stepped_down_model(attempt) or str(current.get("model") or wrapper.model),
+        status="running",
+        halt_line="",
+        log_path=log_path,
+        intent_issue=_intent_issue(state),
+    )
+
+
+def card_flow(host: Host, issue: str) -> Flow | None:
+    found = [wrapper for wrapper in host.wrappers if wrapper.issue == issue]
+    if not found:
+        return None
+    wrapper = max(found, key=lambda candidate: candidate.started)
+    state = next((state for state in host.states if state.get("slug") == wrapper.slug), {})
+    return wrapper_flow(wrapper, state)
+
+
 def flow_of(host: Host, repository: str, url: str, head: str) -> Flow | None:
     worktree = _worktree_of(host, repository, head)
     state = _state_of(host, url, head)
+    slug = str(state.get("slug") or (worktree.slug if worktree else ""))
+    wrapper = _wrapper_of(host, slug, head)
+    tree = _live_tree(host, worktree, state, slug)
+    if wrapper is not None:
+        flow = wrapper_flow(wrapper, state)
+        if tree is not None and tree.docker_role and _state_is_of(state, wrapper):
+            return replace(flow, stage=_derive_stage(worktree, tree, True))
+        return flow
     if worktree is None and not state:
         return None
-    slug = str(state.get("slug") or (worktree.slug if worktree else ""))
-    tree = _live_tree(host, worktree, state, slug)
     live = tree is not None or _wrapper_is_live(host, state)
     log_path = str(state.get("log_path") or "")
+    stepped = stepped_down_model(attempt_text(read_log(log_path)))
     return Flow(
         slug=slug,
         live=live,
         stage=_stage(worktree, tree, state),
         agent=_runner_field("agent", tree, state, worktree),
-        model=_runner_field("model", tree, state, worktree),
+        model=stepped or _runner_field("model", tree, state, worktree),
         status=str(state.get("status") or "not recorded"),
         halt_line="" if live else last_halt_line(log_path),
         log_path=log_path,
