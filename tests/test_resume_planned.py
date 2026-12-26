@@ -96,6 +96,10 @@ def test_the_plain_forms_are_understood() -> None:
         "- `src/app.py` files",
         "- tests and `src/app.py`",
         "- `src/app.py` (and helpers)",
+        "- `src/app.py` (and tests)",
+        "- tests, `src/app.py`",
+        "- N/A",
+        "- `TBD/unknown`",
     ],
 )
 def test_a_vague_line_refuses_the_resume_and_is_named(tmp_path: Path, vague: str) -> None:

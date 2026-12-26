@@ -4,7 +4,14 @@ import re
 import unicodedata
 from collections.abc import Container
 
-VAGUE = re.compile(r"\.\.\.|\u2026|\betc\b", re.IGNORECASE)
+VAGUE = re.compile(
+    r"\.\.\.|\u2026|\betc\b|(?<![\w/.-])(?:n/a|(?:none|tbd|todo|unknown)/[\w/]*)(?![\w/.-])", re.IGNORECASE
+)
+# why: "tests" joined to a path by a comma or "and" stands for further files that nobody named
+FURTHER_FILES = re.compile(
+    r"(?<![\w/.-])(?:files?|tests?)\s*(?:[,;&+]|\band\b)|\band\s+(?:new\s+)?(?:files?|tests?)\s*(?:[),;]|$)",
+    re.IGNORECASE,
+)
 SEPARATORS = re.compile(r"[\s;|()<>\"'\u2013\u2014\u2192]+|,(?![^{]*\})|=>")
 ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?P<body>.*)$")
 HEADING = re.compile(r"^\s{0,3}(?P<level>#+)\s*(?P<text>.*?)\s*#*\s*$")
@@ -80,9 +87,10 @@ def _unnamed_words(pieces: list[str]) -> list[str]:
 
 
 def named_paths(text: str, root_names: Container[str] | None = None) -> set[str]:
-    described = _without_known_notes(SYMBOLS.sub("", text.replace("\\_", "_"))).strip()
-    if VAGUE.search(described) or described.count("`") % 2:
+    written = SYMBOLS.sub("", text.replace("\\_", "_")).strip()
+    if VAGUE.search(written) or FURTHER_FILES.search(written) or written.count("`") % 2:
         raise NotUnderstood(text)
+    described = _without_known_notes(written)
     pieces = _pieces(described.replace("`", " "))
     paths = set().union(*map(_paths_of_piece, pieces))
     unnamed = _unnamed_words(pieces)
