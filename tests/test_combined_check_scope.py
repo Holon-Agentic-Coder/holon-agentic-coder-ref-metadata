@@ -1,6 +1,9 @@
+import contextlib
 import dataclasses
 import os
+from collections.abc import Generator
 from pathlib import Path
+from types import SimpleNamespace
 
 import batch_ledger
 import combined_check
@@ -12,7 +15,7 @@ import suite_lock
 import test_guard
 from pr_readiness_evaluate import evaluate_pr
 from test_combined_check import _commit_file, _git, no_github_login, target
-from test_flow_batch_readiness import _pr
+from test_flow_batch_readiness import REPO, _pr
 
 __all__ = ["no_github_login", "target"]
 
@@ -238,6 +241,64 @@ def test_a_not_run_row_holds_no_single_pr_that_is_ready_on_its_own(tmp_path: Pat
     assert not batch_ledger.verify_sweep(ledger, HAC, "base", {1: heads[1]})["ok"]
     assert not batch_ledger.verify_sweep(ledger, HAC, "base", heads, {1, 2})["ok"]
     assert flow_batch_readiness._batch_status(False, batch_ledger.NOT_RUN) == "not_run"
+
+
+def not_run_main(tmp_path: Path, ledger: Path, *, ready: bool = True, sweep: bool = False) -> int:
+    def combine(*_: object) -> combined_check.CombinedResult:
+        return combined_check_scope.not_run("base", (10,), "why")
+
+    return pr_readiness.main(
+        ["10", "--verify-sweep" if sweep else "--combined", "--target-dir", str(tmp_path)],
+        fetcher=lambda _, number: _pr(number, ready=ready),
+        combine=combine,
+        ledger=ledger,
+        base_sha_fn=lambda _: "base",
+    )
+
+
+def test_a_single_ready_pr_passes_without_a_combined_run(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ledger = tmp_path / "batch-readiness.jsonl"
+    assert not_run_main(tmp_path, ledger) == 0
+    expected = "not-run: origin/main `base` + #10: merge clean, combined tests not run: why; its own"
+    assert expected in capsys.readouterr().out
+    assert [row["verdict"] for row in batch_ledger.rows(ledger)] == [batch_ledger.NOT_RUN]
+    assert not_run_main(tmp_path, ledger, sweep=True) == 0
+    assert "#10 not-run on origin/main `base`" in capsys.readouterr().out
+    assert not_run_main(tmp_path, ledger, ready=False, sweep=True) == 1
+
+
+def test_a_red_row_still_holds_a_single_pr_that_was_not_run_afterwards(tmp_path: Path) -> None:
+    ledger = tmp_path / "batch-readiness.jsonl"
+    heads = [(10, _pr(10)["headRefOid"])]
+    batch_ledger.append(batch_ledger.batch_row(REPO, heads, "base", False, "red"), ledger)
+    assert not_run_main(tmp_path, ledger) == 0
+    assert not_run_main(tmp_path, ledger, sweep=True) == 1
+
+
+def test_a_pr_that_is_not_ready_is_never_recorded_as_not_run(tmp_path: Path) -> None:
+    ledger = tmp_path / "batch-readiness.jsonl"
+    reports = [evaluate_pr(_pr(10, ready=False), repo=HAC)]
+    result = combined_check_scope.not_run("base", (10,), "why")
+    assert batch_ledger.resolve_verdict(reports, False, "line", result, None) == (False, "line", None)
+    assert not_run_main(tmp_path, ledger, ready=False) == 1
+    assert batch_ledger.NOT_RUN not in [row["verdict"] for row in batch_ledger.rows(ledger)]
+
+
+def test_the_slot_wait_is_capped_and_the_rerun_stays_nice(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    waits: list[float] = []
+
+    @contextlib.contextmanager
+    def record(_: Path, __: float, settings: suite_lock.SlotSettings) -> Generator[SimpleNamespace]:
+        waits.append(settings.wait_seconds)
+        yield SimpleNamespace(slot=0)
+
+    monkeypatch.setattr(suite_lock, "suite_slot", record)
+    monkeypatch.setenv("HOLON_TEST_SLOT_WAIT_SECONDS", "3600")
+    with combined_check_scope.test_slot(tmp_path, True):
+        pass
+    assert waits == [combined_check_scope.SLOT_WAIT_SECONDS]
+    assert waits[0] == 600.0
+    assert combined_check.pytest_rerun_command(["a"]).startswith("nice -n 15 ")
 
 
 @pytest.mark.parametrize(
