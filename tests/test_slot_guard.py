@@ -55,12 +55,35 @@ def test_a_card_that_names_why_it_waits_is_listed_apart() -> None:
     assert slot_guard.waits_for("It waits for nothing") == ""
 
 
-def test_an_alarm_repeats_after_twenty_minutes_and_a_known_reason_does_not(tmp_path: Path) -> None:
+def test_an_alarm_repeats_after_twenty_minutes_and_a_known_reason_never_alarms(tmp_path: Path) -> None:
     state = tmp_path / "state.json"
     found = [slot_guard.Finding("a", "a: idle"), slot_guard.Finding("b", "b: waits", known_reason=True)]
-    assert slot_guard.fresh_findings(state, found, 0) == found
+    assert slot_guard.fresh_findings(state, found, 0) == found[:1]
     assert slot_guard.fresh_findings(state, found, 1199) == []
     assert slot_guard.fresh_findings(state, found, 1200) == found[:1]
+
+
+def test_a_changing_running_count_is_no_new_alarm_and_a_new_stopped_card_is(tmp_path: Path) -> None:
+    state = tmp_path / "state.json"
+
+    def alarms(running: int, at: float, **cards: slot_guard.Card) -> list[str]:
+        runs = [replace(RUNNING, slug=f"s{n}", issue=f"holon-agentic-coder#{10 + n}") for n in range(running)]
+        on_board = {run.issue: CARD for run in runs} | {f"holon-agentic-coder#{key[1:]}": c for key, c in cards.items()}
+        found = slot_guard.findings(on_board, runs, 8)
+        return [finding.key for finding in slot_guard.fresh_findings(state, found, at)]
+
+    assert alarms(7, 0) == ["free places"]
+    assert alarms(6, 60) == []
+    assert alarms(8, 90) == []
+    assert alarms(7, 120) == []
+    assert alarms(7, 180, c99=CARD) == ["holon-agentic-coder#99"]
+
+
+def test_a_place_left_free_for_a_named_reason_is_no_alarm(tmp_path: Path) -> None:
+    waiting_card = slot_guard.Card("title", "the review of PR 5")
+    found = slot_guard.findings({REF: waiting_card}, [], 1)
+    assert all(finding.known_reason for finding in found)
+    assert slot_guard.fresh_findings(tmp_path / "state.json", found, 0) == []
 
 
 def write_flow(root: Path) -> None:
@@ -110,7 +133,7 @@ def test_a_base_ci_wait_is_a_known_reason_until_its_limit(monkeypatch: pytest.Mo
     assert wait.known_reason
     assert wait.text == f"{REF}: wrapper of demo waits in preflight:base-ci for 12 min"
     state = tmp_path / "state.json"
-    assert slot_guard.fresh_findings(state, [wait], 0) == [wait]
+    assert slot_guard.fresh_findings(state, [wait], 0) == []
     later = slot_guard.findings({REF: CARD}, [waiting("preflight:base-ci", 40)], 1)[-1]
     assert slot_guard.fresh_findings(state, [later], 1800) == []
     (over,) = [f for f in slot_guard.findings({REF: CARD}, [waiting("preflight:base-ci", 46)], 1) if f.key == REF]
