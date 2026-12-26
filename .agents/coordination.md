@@ -362,6 +362,30 @@ Check: `launch_readiness.py` and the wrapper warn on a new launch (`Warning (acc
 criterion that names no command, path, test or failure case. They do not refuse yet, and resumes and amendments are not
 checked. The warning is a floor: it does not show that (a) or (b) was done.
 
+## Every flow stop is diagnosed
+
+Maintainer, 2026-12-26: "when the flows finish the orchestrator should diagnose why it stopped in the cards / we should
+also put a guard so it never happens again / we should also create a bug card which links the original card. / the bug
+cards should say why it happend and what is being done to fix the issue".
+
+**Why**: on 2026-12-26 seven flows stopped within one hour, and the first cause given for `hac#1845` was wrong because
+nobody had read the log.
+
+- **Diagnose at once**: for every stop the driver reads the log and writes on the **original card** a comment that
+  starts with `Flow stop` and has these lines: `Stopped:` (time from the log), `Cause:` (proven from the log or code, or
+  marked likely), `Bug card:` (link), `Guard:` (the test or check that keeps it from happening again), `Now:` (what is
+  done to go on).
+- **One cause, one bug card** (`type:bug`): search first; a repeat is a comment on the existing card. The bug card links
+  the original card and has the sections `Why it happened`, `What is being done` and `Acceptance`, with a criterion for
+  a guard that reproduces the stop.
+- **Done** only when the guard is in place and fails without the fix.
+- **No bug card** for an ordered stop (exit 143) or a wait for a pending base.
+
+Check (read-only): `slot_guard.py` raises `stopped, not diagnosed`, also while the flow runs again, and
+`flow_progress.py` shows it, when the newest stop of a card in `.subagent/flow_runs.jsonl` has no newer `Flow stop`
+comment whose `Bug card:` line links an existing issue (`.agents/scripts/flow_stops.py`; stops before the rule are not
+checked). The bug card's sections and its guard are not checked by a script.
+
 ## Slow flows
 
 Maintainer, 2026-12-26: the orchestrator notes down every flow that is not finishing quickly and inspects it by hand.
@@ -416,30 +440,6 @@ home for later: `holon-agentic-coder#2209` and `holon-agentic-coder#2029`.
 6. **The guard runs in every session**: the session start checklist starts it, and it is started again after each alarm
    (it exits to report) and after a compaction. _Why_: a guard that is not running reports nothing, and silence reads as
    "all is well".
-
-## Every flow stop is diagnosed
-
-Maintainer, 2026-12-26: "when the flows finish the orchestrator should diagnose why it stopped in the cards / we should
-also put a guard so it never happens again / we should also create a bug card which links the original card. / the bug
-cards should say why it happend and what is being done to fix the issue".
-
-**Why**: on 2026-12-26 seven flows stopped within one hour, and the first cause given for `hac#1845` was wrong because
-nobody had read the log.
-
-- **Diagnose at once**: for every stop the driver reads the log and writes on the **original card** a comment that
-  starts with `Flow stop` and has these lines: `Stopped:` (time from the log), `Cause:` (proven from the log or code, or
-  marked likely), `Bug card:` (link), `Guard:` (the test or check that keeps it from happening again), `Now:` (what is
-  done to go on).
-- **One cause, one bug card** (`type:bug`): search first; a repeat is a comment on the existing card. The bug card links
-  the original card and has the sections `Why it happened`, `What is being done` and `Acceptance`, with a criterion for
-  a guard that reproduces the stop.
-- **Done** only when the guard is in place and fails without the fix.
-- **No bug card** for an ordered stop (exit 143) or a wait for a pending base.
-
-Check (read-only): `slot_guard.py` raises `stopped, not diagnosed`, also while the flow runs again, and
-`flow_progress.py` shows it, when the newest stop of a card in `.subagent/flow_runs.jsonl` has no newer `Flow stop`
-comment whose `Bug card:` line links an existing issue (`.agents/scripts/flow_stops.py`; stops before the rule are not
-checked). The bug card's sections and its guard are not checked by a script.
 
 ## Finish started work before starting more
 

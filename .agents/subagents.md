@@ -39,9 +39,9 @@ Subagent delegation in this ecosystem is primarily targeted towards the **Antigr
 - **Driver brief**: a start counts as running only when the log shows the first stage line (`Entering stage:`) after the
   last preflight step; report every exit at once with the exact reason and who acts next (maintainer, 2026-12-26;
   [why](coordination.md#no-flow-and-no-slot-slips-through)).
+- **Subagent names**: see [Subagent names](#subagent-names).
 - **Flow stops**: on every stop the driver writes the `Flow stop` comment on the original card and its bug card at once
   ([rule](coordination.md#every-flow-stop-is-diagnosed)).
-- **Subagent names**: see [Subagent names](#subagent-names).
 - **Brief builder**: start launch, resume, post-merge, review and audit briefs from
   `uv run python .agents/scripts/make_brief.py <kind>`; it embeds the preamble below verbatim with live PR state and a
   clock-read time (see [coordination.md](coordination.md)).

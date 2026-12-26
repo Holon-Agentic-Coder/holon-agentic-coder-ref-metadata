@@ -92,8 +92,6 @@ These apply to every task. Each links to the file that holds the full rule.
   since first start, 60 min in review without new code, stopped twice, 30 min without a log line, CI red three times).
   Inspect it at once, write cause and action on its card, never stop it for this, and name slow flows first. Full rule:
   [coordination.md](.agents/coordination.md#slow-flows).
-- **Every flow stop is diagnosed** (maintainer, 2026-12-26): at once, as a `Flow stop` comment on the original card that
-  links one bug card with a guard. See [coordination.md](.agents/coordination.md#every-flow-stop-is-diagnosed).
 - **No flow and no slot slips through** (maintainer, 2026-12-26): keep `slot_guard.py` running, answer its alarm in the
   same turn and count a start only at the first stage line, because a refused start once passed as running until it was
   found by chance. See [coordination.md](.agents/coordination.md#no-flow-and-no-slot-slips-through).
@@ -267,6 +265,8 @@ These apply to every task. Each links to the file that holds the full rule.
   the coordinator; the coordinator starts it at session start and restarts it if it stops; it never merges, enqueues or
   comments, never closes an issue with undelivered acceptance items and prunes only the merged flows' worktrees
   (maintainer, 2026-12-10). See [pr-merging.md](.agents/pr-merging.md#merge-queue-watcher-maintainer-2026-12-10).
+- **Every flow stop is diagnosed** (maintainer, 2026-12-26): at once, as a `Flow stop` comment on the original card that
+  links one bug card with a guard. See [coordination.md](.agents/coordination.md#every-flow-stop-is-diagnosed).
 - **Coordinator failure ledger**: every coordinator failure (halt, park, wasted run, false readiness, wrong brief) is
   appended to [.agents/ledger/coordinator-failures.jsonl](.agents/ledger/coordinator-failures.jsonl) with its preventive
   rule before moving on (maintainer, 2026-11-27). See [coordination.md](.agents/coordination.md).
