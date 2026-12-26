@@ -1,0 +1,8 @@
+{"at": "2026-12-26T13:43:47Z", "flow": "hac-limit-rule-calibrate", "hours": 15.0, "stage": "REVIEW", "signs": ["over 4 h since first start", "stopped twice", "CI red three times"]}
+{"at": "2026-12-26T13:43:47Z", "flow": "hac-resolver-base-failure-clears", "hours": 14.5, "stage": "REVIEW", "signs": ["over 4 h since first start", "stopped twice", "CI red three times"]}
+{"at": "2026-12-26T13:43:47Z", "flow": "hac-targeted-default", "hours": 4.6, "stage": "PLAN", "signs": ["over 4 h since first start", "stopped twice", "CI red three times"]}
+{"at": "2026-12-26T13:43:47Z", "flow": "hac-met-needs-evidence", "hours": 6.5, "stage": "REVIEW", "signs": ["over 4 h since first start", "stopped twice"]}
+{"at": "2026-12-26T13:43:47Z", "flow": "hac-amend-interrupted-resume", "hours": 6.0, "stage": "EXECUTE", "signs": ["over 4 h since first start"]}
+{"at": "2026-12-26T13:43:47Z", "flow": "hac-review-copy-timeout", "hours": 2.0, "stage": "REVIEW", "signs": ["CI red three times"]}
+{"at": "2026-12-26T13:47:55Z", "flow": "hac-overlap-wait-timing", "hours": 135.1, "stage": "EXECUTE", "signs": ["over 4 h since first start", "stopped twice"]}
+{"at": "2026-12-26T14:04:15Z", "flow": "hac-streamed-fixes-kept", "hours": 0.9, "stage": "REVIEW", "signs": ["stopped twice"]}

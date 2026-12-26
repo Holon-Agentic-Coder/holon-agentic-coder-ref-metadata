@@ -113,28 +113,49 @@ def snapshot(root: Path, now: datetime, live_pids: set[str]) -> list[SlowFlow]:
     return sorted(found, key=lambda flow: (-len(flow.signs), flow.flow))
 
 
-def record(register: Path, flows: Sequence[SlowFlow]) -> list[dict[str, object]]:
+def append_rows(path: Path, rows: Sequence[dict[str, object]]) -> None:
+    if not rows:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as ledger:
+        ledger.writelines(json.dumps(row) + "\n" for row in rows)
+
+
+def record(register: Path, flows: Sequence[SlowFlow], target: Path | None = None) -> list[dict[str, object]]:
     known = {(row["flow"], sign) for row in slow_flows.register_rows(register) for sign in row["signs"]}
     fresh = [flow for flow in flows if any((flow.flow, sign) not in known for sign in flow.signs)]
     rows: list[dict[str, object]] = [{"at": stamp.current_stamp(), **asdict(flow)} for flow in fresh]
-    if rows:
-        register.parent.mkdir(parents=True, exist_ok=True)
-        with register.open("a", encoding="utf-8") as ledger:
-            ledger.writelines(json.dumps(row) + "\n" for row in rows)
+    append_rows(target or register, rows)
     return rows
+
+
+def publish(source: Path, checkout: Path) -> list[dict[str, object]]:
+    if source.resolve() == checkout.resolve():
+        raise SystemExit("slow_watch: run --publish from your own worktree, not from the checkout being read")
+    ledger = checkout / slow_flows.REGISTER
+    present = slow_flows.file_rows(ledger)
+    missing = [row for row in slow_flows.register_rows(source / slow_flows.REGISTER) if row not in present]
+    append_rows(ledger, missing)
+    return missing
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Add slow flows to the register; read-only towards the flows.")
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[2])
-    parser.add_argument("--register", type=Path, help="Register file (default: the repo root's ledger).")
+    parser.add_argument("--register", type=Path, help="Register file (default: read ledger and live, write live).")
+    parser.add_argument("--publish", action="store_true", help="Copy the repo root's missing rows into this checkout.")
     parser.add_argument("--watch", action="store_true", help="Wait until a flow gets a new sign.")
     parser.add_argument("--interval", type=float, default=240)
     args = parser.parse_args(argv)
+    if args.publish:
+        for row in publish(args.repo_root, Path(__file__).resolve().parents[2]):
+            print(json.dumps(row))
+        return 0
     register = args.register or args.repo_root / slow_flows.REGISTER
+    target = args.register or args.repo_root / slow_flows.LIVE_REGISTER
     while True:
         live = live_wrapper_pids(_output(["ps", "-axo", "pid,command"]))
-        rows = record(register, snapshot(args.repo_root, timestamps.utc_now(), live))
+        rows = record(register, snapshot(args.repo_root, timestamps.utc_now(), live), target)
         for row in rows:
             print(json.dumps(row))
         if rows or not args.watch:

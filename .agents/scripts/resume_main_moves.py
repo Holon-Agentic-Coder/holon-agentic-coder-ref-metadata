@@ -1,13 +1,15 @@
 from __future__ import annotations
 
-import contextlib
 import subprocess
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
-from harness_shell import git_stdout, run_captured
-from launch_readiness_paths import matches
+from harness_shell import failure_text, git_stdout, run_captured
+from planned_paths import NotUnderstood, holds
+from resume_plan import recorded_base, recorded_plan_branch
+from resume_planned import plan_refs, plan_text_commits, planned_paths
 
 MAIN_REF = "refs/remotes/origin/main"
 COMMIT_MARK = "\x01"
@@ -39,7 +41,7 @@ class MainMoves:
         return f"Since the plan, main changed files of the plan or intent: {shortened(named)}."
 
     def approval_line(self, label: str) -> str:
-        checked = shortened([f"{commit.sha} ({commit.subject})" for commit in self.commits])
+        checked = "; ".join(f"{commit.sha} ({commit.subject})" for commit in self.commits)
         return (
             f"plan-tip-ancestry: main moved on since plan '{label}', but none of its {len(self.commits)} new commit(s) "
             f"touches a file of the plan or intent, so the maintainer's standing approval applies. Checked: {checked}."
@@ -74,18 +76,18 @@ def commits_missing_from(worktree: Path, base: str) -> list[MainCommit] | None:
     return found
 
 
-def holds(path: str, planned: str) -> bool:
-    return matches(path, planned) or path.startswith(planned.rstrip("/") + "/")
-
-
-def refresh_main(worktree: Path) -> None:
-    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-        run_captured(["git", "-C", str(worktree), "fetch", "--quiet", "origin", "main"], timeout=FETCH_TIMEOUT_SECONDS)
+def refresh_main(worktree: Path) -> str | None:
+    refspec = f"+refs/heads/main:{MAIN_REF}"
+    try:
+        done = run_captured(
+            ["git", "-C", str(worktree), "fetch", "--quiet", "origin", refspec], timeout=FETCH_TIMEOUT_SECONDS
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return str(error)
+    return None if done.returncode == 0 else failure_text(done) or f"git fetch exited {done.returncode}"
 
 
 def main_moves(worktree: Path, bases: Iterable[str], planned: set[str]) -> MainMoves:
-    if not planned:
-        return MainMoves((), (), "the plan or intent names no files")
     commits: dict[str, MainCommit] = {}
     for base in bases:
         missing = commits_missing_from(worktree, base)
@@ -96,6 +98,20 @@ def main_moves(worktree: Path, bases: Iterable[str], planned: set[str]) -> MainM
         (path, commit)
         for commit in commits.values()
         for path in commit.files
-        if any(holds(path, entry) for entry in planned)
+        if any(holds(entry, path) for entry in planned)
     ]
     return MainMoves(tuple(commits.values()), tuple(touching))
+
+
+def main_moves_since_plan(
+    worktree: Path, intent: Mapping[str, Any] | None, checkpoint_data: Mapping[str, Any], changed: Iterable[str]
+) -> MainMoves:
+    plan_branch = recorded_plan_branch(checkpoint_data)
+    try:
+        planned = planned_paths(worktree, intent, checkpoint_data, changed)
+    except NotUnderstood as error:
+        return MainMoves((), (), f"this entry names no file for certain: {error}")
+    bases = {*plan_refs(worktree, plan_branch), *plan_text_commits(worktree, plan_branch)}
+    if base := recorded_base(checkpoint_data):
+        bases.add(base)
+    return main_moves(worktree, sorted(bases), planned)

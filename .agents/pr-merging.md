@@ -57,6 +57,10 @@ names its current head SHA as independently verified against the acceptance crit
 before the independent acceptance check is done. This holds until the engine fix (filed with the `hac#2218` work) is
 installed.
 
+**Harness pull requests start as drafts** (2026-12-26): a harness pull request is opened as a draft and marked ready
+only when its CI is green and the orchestrator has said it is checked, because meta#638 was open as ready, was merged
+while its check was still running, and the check then failed and turned `main` red.
+
 **Batch readiness: combined check (holon-agentic-coder-ref-metadata#248).** Each PR green on its own base does not make
 a batch green: on 2026-12-05 sibling PRs broke `main` in both targets (a path-keyed ratchet allowance against a moved
 file; a test importing a module a sibling deleted). Whenever two or more PRs on one target are ready at once, and before
