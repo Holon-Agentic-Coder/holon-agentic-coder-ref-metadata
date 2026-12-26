@@ -72,7 +72,10 @@ WRAPPER_CHECKS = {
     "path in .agents/reserved_paths.json (new launches, even with --allow-overlap)",
     "stale_runner_image_refusal": "the runner image is rebuilt when it is older than the installed engine",
     "base_ci_refusal": "on repair launches and resumes entering at review or calibrate only, waits for the base branch "
-    "CI to be green, then refuses a base still red or pending after the wait budget (the engine gates Stage 3)",
+    "CI to be green, then refuses a base still red after HOLON_BASE_CI_RED_WAIT_SECONDS or still pending after "
+    "HOLON_BASE_CI_PENDING_SECONDS (the engine gates Stage 3)",
+    "catch_up_refusal": "on resume, fast-forwards a flow branch that is only behind origin, and refuses one that moved "
+    "on both sides or is behind with uncommitted changes",
     "resume_preflight_refusal": "on resume, refuses a recorded branch missing on origin, refuses a plan behind "
     "origin/main before Stage 3 only when main changed one of its files or cannot be fetched, and checks "
     "ruff and Prettier on branch-changed files outside scope and touch set",

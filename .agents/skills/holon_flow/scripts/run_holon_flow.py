@@ -13,7 +13,7 @@ import stat
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import IO, Any
@@ -121,6 +121,7 @@ from launch_readiness_resume import (
     prettier_check_refusal,
 )
 from resume_amendment import narrowing_amendment_refusal
+from resume_catch_up import catch_up_refusal
 from resume_plan import read_flow_checkpoint
 from resume_preflight import resume_preflight_refusal
 from resume_retire import PlanRetireFailed, retire_plan_branches
@@ -933,6 +934,30 @@ def wait_for_overlapping_prs(numbers: list[int], repo_dir: Path, poll_seconds: i
             time.sleep(poll_seconds)
 
 
+def _catch_up_exit_code(
+    steps: Any,
+    outcome: dict[str, Any],
+    target_worktree: Path,
+    slug: str,
+    checkpoint: Path | None,
+    from_stage: str | None,
+    retired: Sequence[str],
+) -> int | None:
+    with steps.step("preflight:flow-branch"):
+        refusal, outage = retry_preflight_check(
+            lambda: catch_up_refusal(target_worktree, slug, checkpoint, from_stage, retired, log=log_info),
+            label="preflight:flow-branch",
+            warn=log_warn,
+        )
+    if refusal is None:
+        return None
+    log_error(refusal)
+    if outage:
+        outcome["outage_give_up"] = True
+        return OUTAGE_RETRY_EXIT_CODE
+    return 2
+
+
 def _is_post_execution_resume(from_stage: str | None, checkpoint: Path | None) -> bool:
     if from_stage in ("review", "calibrate"):
         return True
@@ -1054,6 +1079,10 @@ def run_flow(
         return 2
     if resuming:
         log_info("Resuming from a checkpoint; the issue intent-coverage check is skipped.")
+        if not dry_run and (
+            stopped := _catch_up_exit_code(steps, outcome, target_worktree, slug, checkpoint, from_stage, retire_plans)
+        ):
+            return stopped
         with steps.step("preflight:resume"):
             resume_err = resume_preflight_refusal(
                 target_worktree,
@@ -1187,10 +1216,13 @@ def run_flow(
             log_error(overlap)
             return 2
 
+    # why: a checkpoint gets the repair mark only from a launch that was allowed to repair; an intent file can be edited
+    repair_was_allowed = declares_repairs_base({}, checkpoint)
+    unproven_repair = intent_data.get("repairs_base") is True and not repair_was_allowed
     launcher_checks_base_ci = (
         repairs_base is not None
-        or declares_repairs_base(intent_data, checkpoint)
-        or _is_post_execution_resume(from_stage, None if from_stage else checkpoint)
+        or unproven_repair
+        or (_is_post_execution_resume(from_stage, None if from_stage else checkpoint) and not repair_was_allowed)
     )
     if not (dry_run or launcher_checks_base_ci):
         log_info("Base CI: launch preflight does not wait; the engine requires a green base before Stage 3.")
@@ -1205,7 +1237,8 @@ def run_flow(
                         )
                         if starting_base
                         else base_ci_refusal(target_worktree, base_branch, repairs_base, **limit)
-                    )
+                    ),
+                    red_waits=not unproven_repair,
                 ),
                 label="preflight:base-ci",
                 warn=log_warn,
@@ -1220,6 +1253,10 @@ def run_flow(
         if red_base:
             log_error(red_base)
             return 2
+        if resuming and (
+            stopped := _catch_up_exit_code(steps, outcome, target_worktree, slug, checkpoint, from_stage, retire_plans)
+        ):
+            return stopped
 
     if not (dry_run or skip_preflight):
         with steps.step("preflight:runner-image"):

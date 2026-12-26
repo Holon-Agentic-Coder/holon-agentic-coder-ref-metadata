@@ -55,10 +55,14 @@ def register_issue(
     issues[ref] = (state, labels)
 
 
+def both_limits(seconds: float) -> flow_base_ci.WaitLimits:
+    return flow_base_ci.WaitLimits(seconds, seconds)
+
+
 def refusal(
     runs: CheckRuns, tmp_path: Path, repairs_issue: str | None = None, base: str = "main", **kwargs: Any
 ) -> str | None:
-    kwargs.setdefault("timeout", 0)
+    kwargs.setdefault("limits", both_limits(0))
     return flow_base_ci.base_red_refusal(
         REPO,
         repairs_issue,
@@ -84,7 +88,7 @@ def test_a_green_main_passes(tmp_path: Path) -> None:
 
 def test_a_main_still_pending_at_the_deadline_refuses(tmp_path: Path) -> None:
     ticks = iter(range(0, 10_000, 600))
-    message = refusal(PENDING, tmp_path, timeout=900, clock=lambda: next(ticks))
+    message = refusal(PENDING, tmp_path, limits=both_limits(900), clock=lambda: next(ticks))
     assert message is not None
     assert "pending" in message
 
@@ -178,14 +182,14 @@ def test_a_worktree_without_a_github_origin_has_no_repository(tmp_path: Path) ->
     assert flow_base_ci.github_repo(tmp_path) is None
 
 
-def red_gate(worktree: Path, base: str, issue: str | None) -> str:
+def red_gate(worktree: Path, base: str, issue: str | None, **_limits: object) -> str:
     return f"{base} is red ({issue})"
 
 
 def red_base_run(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    gate: Callable[[Path, str, str | None], str | None] = red_gate,
+    gate: Callable[..., str | None] = red_gate,
     intent: Mapping[str, object] | None = None,
     **kwargs: Any,
 ) -> tuple[int, list[str]]:
@@ -262,7 +266,6 @@ def test_a_launch_or_resume_up_to_stage_3_reaches_the_engine_without_reading_bas
         ("calibrate", None),
         (None, {"current_stage": "review", "completed_stages": ["intent", "plan", "execute"]}),
         (None, {"current_stage": "calibrate", "completed_stages": []}),
-        (None, {"current_stage": "plan", "intent_data": {"repairs_base": True}}),
     ],
 )
 def test_a_resume_the_engine_does_not_gate_is_still_refused_on_a_red_base(
@@ -291,7 +294,7 @@ def test_run_flow_refuses_an_unauthorised_repair_exemption_before_any_work(
 
 def test_run_flow_launches_when_the_base_ci_gate_passes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(run_holon_flow, "build_flow_env", lambda agent: {})
-    code, launched = red_base_run(tmp_path, monkeypatch, gate=lambda worktree, base, issue: None)
+    code, launched = red_base_run(tmp_path, monkeypatch, gate=lambda *a, **k: None)
     assert launched == ["worktree", "run"]
 
 
@@ -307,7 +310,7 @@ def test_run_flow_checks_ci_on_the_intent_base_branch(
 ) -> None:
     seen: list[tuple[str, str | None]] = []
 
-    def gate(worktree: Path, checked: str, issue: str | None) -> str:
+    def gate(worktree: Path, checked: str, issue: str | None, **_limits: object) -> str:
         seen.append((checked, issue))
         return "red"
 
@@ -359,7 +362,7 @@ def test_run_flow_sets_repairs_base_boolean_without_issue_when_flag_is_given(
 
     intent_path = tmp_path / "intent.json"
     intent_path.write_text(json.dumps({"slug": "demo", "goal": "g", "scope": ["a.py"]}))
-    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda worktree, base, issue: None)
+    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda *a, **k: None)
     monkeypatch.setattr(run_holon_flow, "resolve_flow_worktree", lambda *a, **k: tmp_path)
     monkeypatch.setattr(run_holon_flow, "target_mismatch_refusal", lambda *a: None)
     monkeypatch.setattr(run_holon_flow, "run_prerequisites_check", lambda w: None)
@@ -386,7 +389,7 @@ def test_run_flow_does_not_inject_repairs_base_without_flag(tmp_path: Path, monk
 
     intent_path = tmp_path / "intent.json"
     intent_path.write_text(json.dumps({"slug": "demo", "goal": "g", "scope": ["a.py"]}))
-    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda worktree, base, issue: None)
+    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda *a, **k: None)
     monkeypatch.setattr(run_holon_flow, "resolve_flow_worktree", lambda *a, **k: tmp_path)
     monkeypatch.setattr(run_holon_flow, "target_mismatch_refusal", lambda *a: None)
     monkeypatch.setattr(run_holon_flow, "run_prerequisites_check", lambda w: None)
@@ -427,7 +430,7 @@ def test_resume_grace_allows_pending_main_when_starting_base_is_green_but_refuse
             None,
             "main",
             api=pending_api,
-            timeout=1200,
+            limits=both_limits(1200),
             sleep=lambda s: None,
             clock=lambda: next(ticks),
             starting_base_sha=start_sha,
@@ -441,7 +444,7 @@ def test_resume_grace_allows_pending_main_when_starting_base_is_green_but_refuse
         None,
         "main",
         api=pending_api,
-        timeout=1200,
+        limits=both_limits(1200),
         sleep=lambda s: None,
         clock=lambda: next(fresh_ticks),
         starting_base_sha=None,
@@ -454,7 +457,7 @@ def test_resume_grace_allows_pending_main_when_starting_base_is_green_but_refuse
         None,
         "main",
         api=fake_api(RED, "main"),
-        timeout=0,
+        limits=both_limits(0),
         sleep=lambda s: None,
         starting_base_sha=start_sha,
     )
@@ -466,6 +469,8 @@ def test_the_skill_quotes_the_pending_wait_of_the_code_and_names_its_override() 
     skill = " ".join((SCRIPTS.parent / "SKILL.md").read_text(encoding="utf-8").split())
     quoted = re.findall(r"a base still pending after (\d+) s \(override: `([A-Z_]+)`\)", skill)
     assert quoted == [(str(flow_base_ci.DEFAULT_TIMEOUT_SECONDS), flow_base_ci.BASE_CI_PENDING_ENV)]
+    red = re.findall(r"A base still red after (\d+) s \(override: `([A-Z_]+)`", skill)
+    assert red == [(str(flow_base_ci.DEFAULT_RED_WAIT_SECONDS), flow_base_ci.RED_WAIT_ENV)]
 
 
 JOB_URL = f"https://github.com/{REPO}/actions/runs/11/job/22"
@@ -491,7 +496,7 @@ def capacity_api(
 
 
 def capacity_refusal(api: Callable[[str], ApiReply], tmp_path: Path) -> str | None:
-    return flow_base_ci.base_red_refusal(REPO, None, api=api, timeout=0, sleep=lambda s: None)
+    return flow_base_ci.base_red_refusal(REPO, None, api=api, limits=both_limits(0), sleep=lambda s: None)
 
 
 def test_a_job_only_queued_for_a_runner_does_not_refuse(tmp_path: Path) -> None:
@@ -555,7 +560,7 @@ def event_refusal(runs: CheckRuns, tmp_path: Path, naps: list[float]) -> str | N
         REPO,
         None,
         api=event_api(runs),
-        timeout=1200,
+        limits=both_limits(1200),
         sleep=naps.append,
         clock=lambda: next(ticks),
     )
@@ -599,7 +604,7 @@ def test_a_resume_passes_when_its_starting_base_has_a_green_merge_queue_run(tmp_
         REPO,
         None,
         api=api,
-        timeout=1200,
+        limits=both_limits(1200),
         sleep=lambda s: None,
         clock=lambda: next(ticks),
         starting_base_sha=start_sha,
@@ -613,7 +618,10 @@ QUEUED = [{"name": "Test - Integration", "status": "queued", "conclusion": None}
 
 
 def moving_base_wait(
-    polls: Sequence[tuple[str, CheckRuns] | OSError], repairs_issue: str | None = None, timeout: float = 1200
+    polls: Sequence[tuple[str, CheckRuns] | OSError],
+    repairs_issue: str | None = None,
+    timeout: float = 1200,
+    limits: flow_base_ci.WaitLimits | None = None,
 ) -> tuple[str | None, list[str], float]:
     now = 0.0
     lines: list[str] = []
@@ -641,7 +649,13 @@ def moving_base_wait(
         now += seconds
 
     message = flow_base_ci.base_red_refusal(
-        REPO, repairs_issue, api=api, timeout=timeout, sleep=sleep, clock=lambda: now, log=lines.append
+        REPO,
+        repairs_issue,
+        api=api,
+        limits=limits or both_limits(timeout),
+        sleep=sleep,
+        clock=lambda: now,
+        log=lines.append,
     )
     return message, lines, now
 
@@ -749,7 +763,7 @@ def test_slow_github_calls_do_not_stretch_the_wait_much_past_its_limit(monkeypat
 
     monkeypatch.setattr(flow_base_ci.time, "monotonic", lambda: now)
     message = flow_base_ci.base_red_refusal(
-        REPO, None, api=api, timeout=300, sleep=sleep, clock=lambda: now, log=[].append
+        REPO, None, api=api, limits=both_limits(300), sleep=sleep, clock=lambda: now, log=[].append
     )
     assert message is not None
     assert now <= 300 + 3 * flow_base_ci.API_CALL_SECONDS
@@ -773,23 +787,25 @@ def test_a_first_read_of_many_slow_calls_is_cut_off(monkeypatch: pytest.MonkeyPa
 
 def test_retries_after_a_network_failure_share_one_wait(monkeypatch: pytest.MonkeyPatch) -> None:
     now = 0.0
-    limits: list[float | None] = []
+    seen: list[flow_base_ci.WaitLimits] = []
 
-    def check(timeout: float | None = None) -> str:
+    def check(limits: flow_base_ci.WaitLimits) -> str:
         nonlocal now
-        limits.append(timeout)
-        now += 1000 if timeout is None else timeout
+        seen.append(limits)
+        now += 1000 if len(seen) == 1 else limits.longest
         return "could not read main CI (no such host)"
 
     def pause(seconds: float) -> None:
         nonlocal now
         now += seconds
 
-    monkeypatch.delenv(flow_base_ci.BASE_CI_PENDING_ENV, raising=False)
+    monkeypatch.setenv(flow_base_ci.BASE_CI_PENDING_ENV, "2700")
+    monkeypatch.delenv(flow_base_ci.RED_WAIT_ENV, raising=False)
     monkeypatch.setattr(flow_base_ci.time, "monotonic", lambda: now)
     _, outage = flow_outage.retry_preflight_check(
         flow_base_ci.within_one_limit(check), label="base", warn=[].append, sleep=pause
     )
     assert outage
-    assert limits == [None, 170, 0, 0]
-    assert now == 1380
+    assert [(limits.pending, limits.red) for limits in seen] == [(2700, 3600), (1670, 2570), (0, 0), (0, 0)]
+    assert now == 3780
+    assert now <= flow_base_ci.longest_step_seconds() == 4050

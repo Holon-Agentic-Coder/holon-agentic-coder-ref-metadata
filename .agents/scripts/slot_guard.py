@@ -162,7 +162,7 @@ def _not_started_finding(ref: str, run: Run) -> Finding | None:
     minutes = int(run.step_age.total_seconds() // 60)
     where = f"{ref}: wrapper of {run.slug}"
     if run.open_step == BASE_CI_STEP:
-        limit = flow_base_ci.pending_timeout_seconds()
+        limit = flow_base_ci.longest_step_seconds()
         if run.step_age.total_seconds() <= limit:
             text = f"{where} waits in {run.open_step} for {minutes} min"
             return Finding(ref, text, known_reason=True, stable=f"{where} waits in {run.open_step}")
