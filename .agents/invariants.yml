@@ -283,6 +283,7 @@ invariants:
       - "script:.agents/skills/holon_flow/scripts/flow_env.py"
       - "script:.agents/bin/git"
       - "test:tests/test_git_guard.py::test_blocked_forms"
+      - "test:tests/test_git_guard_load_failure.py::test_a_broken_import_refuses_in_hook_mode_and_names_the_file"
       - "test:tests/test_git_guard.py::test_project_settings_register_the_hook"
       - "test:tests/test_git_guard.py::test_wrapper_refuses_forbidden_forms"
       - "test:tests/test_git_guard.py::test_repl_hook_refuses_forbidden_forms"

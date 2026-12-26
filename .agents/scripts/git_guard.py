@@ -6,47 +6,69 @@ import os
 import re
 import shlex
 import sys
+import traceback
 from pathlib import Path
 
-from git_guard_git import (
-    FAST_FORWARD_SUBCOMMANDS,
-    FLOW_BRANCH,
-    FORCE_PUSH_CLUSTER,
-    MAIN_WORKTREE,
-    MUTATING_SUBCOMMANDS,
-    OPTIONS_WITH_VALUE,
-    STAGE_EVERYTHING,
-    check_git_tokens,
-    is_flow_worktree,
-    resolve_directory,
-)
-from git_guard_main_worktree import (
-    ASSIGNMENT,
-    MAKE_DIRECTORY_OPTIONS,
-    MEASURE_IN_MAIN_REFUSAL,
-    PYTEST_PROGRAMS,
-    PYTHON_OPTIONS_WITH_VALUE,
-    PYTHON_PROGRAM,
-    SHELL_COMMANDS,
-    TIMEOUT_OPTIONS_WITH_VALUE,
-    UV_DIRECTORY_OPTIONS,
-    UV_OPTIONS_WITH_VALUE,
-    UV_PROGRAMS,
-    UV_SUBCOMMANDS_ALLOWED_IN_MAIN,
-    WRAPPER_COMMANDS,
-    _without_prefixes,
-    command_after_options,
-    inside_main_worktree,
-    make_runs_in_main,
-    option_values,
-    positionals,
-    pytest_runs_in_main,
-    python_runs_in_main,
-    runs_in_main,
-    uv_option_names_main,
-    uv_runs_in_main,
-)
-from git_guard_repl import check_repl_code, extract_repl_commands
+BYPASS_ENVIRONMENT_VARIABLE = "HOLON_GIT_GUARD_BYPASS"
+
+
+def refuse_because_loading_failed(failure: Exception) -> None:
+    if os.environ.get(BYPASS_ENVIRONMENT_VARIABLE):
+        sys.exit(0)
+    failing = getattr(failure, "filename", None) or traceback.extract_tb(failure.__traceback__)[-1].filename
+    print(
+        f"git-guard blocked this command: the guard cannot load, so it can judge nothing. Failing file: {failing}"
+        f" ({type(failure).__name__}: {failure}). Repair it in your own editor or terminal (in Claude Code: a line"
+        f" that starts with !), or the maintainer starts the agent with {BYPASS_ENVIRONMENT_VARIABLE}=1.",
+        file=sys.stderr,
+    )
+    sys.exit(2)
+
+
+try:
+    from git_guard_git import (
+        FAST_FORWARD_SUBCOMMANDS,
+        FLOW_BRANCH,
+        FORCE_PUSH_CLUSTER,
+        MAIN_WORKTREE,
+        MUTATING_SUBCOMMANDS,
+        OPTIONS_WITH_VALUE,
+        STAGE_EVERYTHING,
+        check_git_tokens,
+        is_flow_worktree,
+        resolve_directory,
+    )
+    from git_guard_main_worktree import (
+        ASSIGNMENT,
+        MAKE_DIRECTORY_OPTIONS,
+        MEASURE_IN_MAIN_REFUSAL,
+        PYTEST_PROGRAMS,
+        PYTHON_OPTIONS_WITH_VALUE,
+        PYTHON_PROGRAM,
+        SHELL_COMMANDS,
+        TIMEOUT_OPTIONS_WITH_VALUE,
+        UV_DIRECTORY_OPTIONS,
+        UV_OPTIONS_WITH_VALUE,
+        UV_PROGRAMS,
+        UV_SUBCOMMANDS_ALLOWED_IN_MAIN,
+        WRAPPER_COMMANDS,
+        _without_prefixes,
+        command_after_options,
+        inside_main_worktree,
+        make_runs_in_main,
+        option_values,
+        positionals,
+        pytest_runs_in_main,
+        python_runs_in_main,
+        runs_in_main,
+        uv_option_names_main,
+        uv_runs_in_main,
+    )
+    from git_guard_repl import check_repl_code, extract_repl_commands
+except Exception as failure:
+    if __name__ != "__main__" or sys.argv[1:2] != ["--hook"]:
+        raise
+    refuse_because_loading_failed(failure)
 
 __all__ = [
     "ASSIGNMENT",
@@ -98,7 +120,6 @@ __all__ = [
 ]
 
 
-BYPASS_ENVIRONMENT_VARIABLE = "HOLON_GIT_GUARD_BYPASS"
 BIN_DIR = Path(__file__).resolve().parent.parent / "bin"
 HEREDOC_MARKER = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 COMMAND_SUBSTITUTION = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
