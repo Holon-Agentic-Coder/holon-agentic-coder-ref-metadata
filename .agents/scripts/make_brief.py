@@ -74,7 +74,7 @@ WRAPPER_CHECKS = {
     "base_ci_refusal": "on repair launches and resumes entering at review or calibrate only, waits for the base branch "
     "CI to be green, then refuses a base still red or pending after the wait budget (the engine gates Stage 3)",
     "resume_preflight_refusal": "on resume, refuses a recorded branch missing on origin, refuses a plan behind "
-    "origin/main before Stage 3 only when main changed one of its files, and checks "
+    "origin/main before Stage 3 only when main changed one of its files or cannot be fetched, and checks "
     "ruff and Prettier on branch-changed files outside scope and touch set",
     "narrowing_amendment_refusal": "with --amend-intent, refuses before any wait an amendment that changes a "
     "replanning field and also narrows the scope, as the engine would",

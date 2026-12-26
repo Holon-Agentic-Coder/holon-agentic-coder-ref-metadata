@@ -13,7 +13,7 @@ from flow_worktree import clean_slug
 from harness_shell import git_stdout, utc_stamp
 from launch_readiness_paths import intent_files, parse_touch_set
 from launch_readiness_resume import check_with_target_config, detect_pinned_prettier_version
-from resume_main_moves import MainMoves, main_moves, refresh_main
+from resume_main_moves import main_moves_since_plan, refresh_main
 from resume_plan import (
     mapping_field,
     read_flow_checkpoint,
@@ -72,22 +72,6 @@ def _is_ancestor(
     return done.returncode == 0
 
 
-def main_moves_since_plan(
-    worktree: Path, intent: Mapping[str, Any] | None, checkpoint_data: Mapping[str, Any], changed: Iterable[str]
-) -> MainMoves:
-    plan_branch = recorded_plan_branch(checkpoint_data)
-    plan_files = recorded_plan_files(worktree, plan_branch)
-    leaf = next(reversed(plan_files), "the plan")
-    if not plan_files.get(leaf):
-        return MainMoves((), (), f"no Touch Set could be read from {leaf}")
-    refresh_main(worktree)
-    context = mapping_field(checkpoint_data, "context")
-    planned = allowed_resume_paths(worktree, intent, checkpoint_data, changed)
-    planned |= intent_files(dict(mapping_field(context, "intent_data")))
-    bases = [base for base in (resolve_plan_ref(worktree, plan_branch), recorded_base(checkpoint_data)) if base]
-    return main_moves(worktree, bases, planned)
-
-
 def plan_tip_ancestry_failure(
     worktree: Path,
     checkpoint_data: Mapping[str, Any],
@@ -96,12 +80,20 @@ def plan_tip_ancestry_failure(
 ) -> dict[str, str] | None:
     if not _enters_stage_three(checkpoint_data, from_stage):
         return None
-    if git_stdout(worktree, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}") is None:
-        return None
     plan_branch = recorded_plan_branch(checkpoint_data)
     plan_ref = resolve_plan_ref(worktree, plan_branch)
     if plan_ref is None:
         return None
+    if fetch_error := refresh_main(worktree):
+        return {
+            "kind": "plan-tip-ancestry",
+            "ref": plan_branch or "HEAD",
+            "fetch_error": fetch_error,
+            "message": (
+                "Refused (plan-tip-ancestry): origin/main could not be fetched, so nobody can say what main changed "
+                f"since the plan ({fetch_error}); resume again once origin answers."
+            ),
+        }
     base = recorded_base(checkpoint_data)
     tip_ok = _is_ancestor(worktree, "refs/remotes/origin/main", plan_ref, run)
     base_ok = not base or _is_ancestor(worktree, "refs/remotes/origin/main", base, run)
@@ -244,6 +236,21 @@ def _is_accepted(failure: Mapping[str, str], accepted: set[str]) -> bool:
     )
 
 
+def _judged_ancestry(
+    worktree: Path,
+    intent: Mapping[str, Any] | None,
+    checkpoint_data: Mapping[str, Any],
+    changed: Iterable[str],
+    ancestry: dict[str, str],
+) -> tuple[list[str], list[dict[str, str]]]:
+    if "fetch_error" in ancestry:
+        return [], [ancestry]
+    moves = main_moves_since_plan(worktree, intent, checkpoint_data, changed)
+    if moves.clear:
+        return [moves.approval_line(ancestry["ref"])], []
+    return [], [{**ancestry, "message": f"{ancestry['message']} {moves.refusal_detail()}"}]
+
+
 def evaluate_resume_preflight(
     worktree: Path,
     slug: str,
@@ -260,11 +267,9 @@ def evaluate_resume_preflight(
     standing_approvals: list[str] = []
     changed = branch_changed_files(flow_wt)
     if ancestry := plan_tip_ancestry_failure(flow_wt, checkpoint_data, from_stage, run=run):
-        moves = main_moves_since_plan(flow_wt, intent, checkpoint_data, changed)
-        if moves.clear:
-            standing_approvals.append(moves.approval_line(ancestry["ref"]))
-        else:
-            failures.append({**ancestry, "message": f"{ancestry['message']} {moves.refusal_detail()}"})
+        approval, refused = _judged_ancestry(flow_wt, intent, checkpoint_data, changed, ancestry)
+        standing_approvals += approval
+        failures += refused
     allowed = allowed_resume_paths(flow_wt, intent, checkpoint_data, changed)
     for path, kind in [*ruff_failures(flow_wt, changed, run=run), *prettier_failures(flow_wt, changed, run=run)]:
         if path not in allowed:
@@ -314,7 +319,8 @@ def resume_preflight_refusal(
     flow_wt = _resolve_flow_worktree(worktree, slug)
     if not flow_wt.is_dir() or git_stdout(flow_wt, "rev-parse", "--git-dir") is None:
         return None
-    if missing := missing_branch_refusals(flow_wt, _read_checkpoint(checkpoint, flow_wt, slug), retired):
+    retiring = tuple(retired) if from_stage == "plan" else ()
+    if missing := missing_branch_refusals(flow_wt, _read_checkpoint(checkpoint, flow_wt, slug), retiring):
         return "\n".join(missing)
     report = evaluate_resume_preflight(
         flow_wt,

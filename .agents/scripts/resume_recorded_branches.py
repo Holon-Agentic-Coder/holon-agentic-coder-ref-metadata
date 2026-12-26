@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import shlex
 import subprocess
 from collections.abc import Iterable, Mapping
@@ -39,8 +40,8 @@ def _commit_of(worktree: Path, ref: str) -> str | None:
 def backup_ref(worktree: Path, branch: str) -> str | None:
     branch_id = branch.removesuffix("/_").rpartition("/")[2]
     listed = git_stdout(worktree, "for-each-ref", "--sort=-committerdate", "--format=%(refname)", "refs/backup/")
-    endings = (f"/{branch_id}", f"/{branch_id}/_")
-    return next((ref for ref in (listed or "").splitlines() if ref.endswith(endings)), None)
+    named = re.compile(rf"/{re.escape(branch_id)}(?:-[0-9a-f]{{12}})?(?:/_)?$")
+    return next((ref for ref in (listed or "").splitlines() if named.search(ref)), None)
 
 
 def _missing_branch_message(worktree: Path, branch: str) -> str:

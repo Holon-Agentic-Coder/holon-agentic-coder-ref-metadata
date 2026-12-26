@@ -9,6 +9,7 @@ import launch_readiness
 import launch_readiness_checks
 import launch_readiness_resume
 import pytest
+import resume_retire
 import run_holon_flow
 from github_issue_fakes import fake_issue_bodies
 
@@ -214,7 +215,8 @@ def test_cf_0134_from_stage_plan_prints_newest_complete_plan_and_requires_confir
     assert launch_readiness.main([*base_args, "--retire-plan", "I-100-demo/P-300-NEW/_"]) == 1
     assert "I-100-demo/P-200-OLD/_" in capsys.readouterr().out
 
-    messages = launch_readiness_resume.retire_plan_branch(main, "demo", "I-100-demo/P-300-NEW/_")
+    git(main, "remote", "remove", "origin")
+    messages = resume_retire.retire_plan_branches(main, "demo", ["I-100-demo/P-300-NEW/_"])
     assert any("refs/backup/demo/P-300-NEW" in m for m in messages)
 
 
