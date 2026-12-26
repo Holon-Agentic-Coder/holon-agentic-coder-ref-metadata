@@ -340,8 +340,8 @@ def extra_readiness_lines(
             print(line)
             refusals.append(line)
     elif intent is not None:
-        slug = str(intent.get("slug") or "")
-        if preflight_err := resume_preflight_refusal(repo_dir, slug, intent, None, args.from_stage):
+        slug, retired = str(intent.get("slug") or ""), args.retire_plan
+        if preflight_err := resume_preflight_refusal(repo_dir, slug, intent, None, args.from_stage, retired=retired):
             print(preflight_err)
             refusals.append(preflight_err)
     if getattr(args, "check_launch_cap", False) and (cap_refusal := launch_admission_refusal(args.intent)):

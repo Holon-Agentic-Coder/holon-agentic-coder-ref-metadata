@@ -50,6 +50,13 @@ comment from a halt, first post
 > been completed and included in the PR. Please review and merge it manually at `<pr_url>` when you are ready; merging
 > before stage 5 (`holon calibrate`) has run destroys the `E-...` branch that calibration reads.
 
+**Only an independently verified head is ready** (maintainer, 2026-12-26): a target PR is ready only when a comment
+names its current head SHA as independently verified against the acceptance criteria. Holon's own
+`Hold Cleared — Ready for Merge` comment is not that. An engine comment that claims readiness earlier is marked
+`Not valid` by the orchestrator at once, naming the head, and the PR stays a draft. _Why_: the engine claims readiness
+before the independent acceptance check is done. This holds until the engine fix (filed with the `hac#2218` work) is
+installed.
+
 **Batch readiness: combined check (holon-agentic-coder-ref-metadata#248).** Each PR green on its own base does not make
 a batch green: on 2026-12-05 sibling PRs broke `main` in both targets (a path-keyed ratchet allowance against a moved
 file; a test importing a module a sibling deleted). Whenever two or more PRs on one target are ready at once, and before

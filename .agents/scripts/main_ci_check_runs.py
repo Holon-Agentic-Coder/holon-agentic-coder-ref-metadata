@@ -231,6 +231,11 @@ def _only_queued_remain(check_runs: Sequence[dict[str, Any]]) -> bool:
     return bool(unfinished) and all(run.get("status") == "queued" for run in unfinished)
 
 
+def _failing_runs(check_runs: Sequence[dict[str, Any]]) -> tuple[str, ...]:
+    failed = [run for run in check_runs if (run.get("conclusion") or "") in FAIL_CONCLUSIONS]
+    return tuple(sorted({f"{run['name']} (run {_workflow_run_id(run) or 'unknown'})" for run in failed}))
+
+
 def commit_ci(api: Api, repo: str, sha: str) -> CommitCi:
     runs = _latest_by_suite_and_name(_all_check_runs(api, repo, sha))
     events = _workflow_run_events(api, repo, runs)
@@ -245,6 +250,7 @@ def commit_ci(api: Api, repo: str, sha: str) -> CommitCi:
         capacity_cancelled=capacity_cancelled if state == PENDING else (),
         queued_only=state == PENDING and _only_queued_remain(normalized),
         merge_queue_green=state == PENDING and _merge_queue_green(normalized, events),
+        failing_runs=_failing_runs(normalized),
     )
 
 
