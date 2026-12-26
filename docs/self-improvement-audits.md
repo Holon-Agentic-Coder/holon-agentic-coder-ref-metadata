@@ -19,6 +19,8 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
   8.3%); HAC Aspect 11 7.4 (+0.1). All other aspects unchanged.
 - **Threshold findings:** 3 from the renderer, covered by coh#364, meta#350 and meta#393; one coherence import cycle
   (coh#380). None new.
+- **Merges:** holon-agentic-coder#2193, #2197, #2228, #2232 and #2233 since the previous report; no holon-coherence
+  merge. Last merged holon-agentic-coder#2233, holon-coherence#378, harness#648.
 - **Measured commits:** hac 9139d4c7f, coherence d97bdc130, harness 53c46c436 (all `origin/main`).
 - **Coordinator failures:** CF-0335 to CF-0350 are new in the ledger on `origin/main`. CF-0338 repeats CF-0321; its
   engine issue hac#2209 is closed. CF-0348 had no automatic check: filed meta#656.
