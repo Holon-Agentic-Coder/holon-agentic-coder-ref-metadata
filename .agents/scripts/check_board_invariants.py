@@ -9,6 +9,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import board_dependencies
+import hand_fix_cards
 import project_cards
 import slot_keeper_queue
 
@@ -256,7 +257,7 @@ def unmet_cards_overtaken(cards: Sequence[BoardCard], running: Sequence[BoardCar
 
 
 def wip_limit_violations(cards: Sequence[BoardCard], cap: int) -> list[Violation]:
-    running = [card for card in cards if card.state == "OPEN" and card.status == IN_PROGRESS_STATUS]
+    running = hand_fix_cards.counted([c for c in cards if c.state == "OPEN" and c.status == IN_PROGRESS_STATUS])
     return in_progress_over_cap(running, cap) + unmet_cards_overtaken(cards, running)
 
 

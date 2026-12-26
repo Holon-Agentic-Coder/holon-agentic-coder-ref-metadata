@@ -459,6 +459,11 @@ hand-written pull request in the target repository instead of a new flow, only w
 - an independent check has passed, and the maintainer merges;
 - several small fixes go into one pull request, so that `main` moves once.
 
+**On top of the card limit** (maintainer, 2026-12-26): these fixes do not count against the limit of cards In progress,
+for at most 3 `holon-agentic-coder` pull requests of this kind at a time. The card of such a fix carries the `Hand edit`
+note as a `## Hand edit` section in its body; never add that heading to a card that a flow delivers. `slot_guard.py` and
+`check_board_invariants.py` (`wip-limit`) recognise the fix by it (`hand_fix_cards.py`); a fourth one counts.
+
 **Why**: small faults were restarted around instead of fixed, so they stopped the next flow too.
 
 **Every hand edit is noted** (own pull request, a commit put onto a flow's branch, or a restored branch), in a note that
@@ -491,7 +496,8 @@ than we started".
    "Finish more than you start".
 3. **In progress never exceeds the slot count** (`slot_keeper_queue.DEFAULT_CAP`, or the ordered number). At the limit
    no card enters `In progress`, not even an `unmet-acceptance` one: the next place that frees goes to it. Above the
-   limit, only cards already `In progress` are worked. A slot idles when the limit is reached.
+   limit, only cards already `In progress` are worked. A slot idles when the limit is reached. Up to 3 hand fixes come
+   on top (see "Small causes are fixed by hand").
 
 - **What counts as In progress**: a card with a running flow, an open PR not yet `In review` (on hold included), or an
   active measurement or harness edit. A card with none of these leaves the column.
