@@ -112,13 +112,13 @@ Run the cheapest checks first, and do not start a slower step while a faster one
 1. **Static checks (seconds):** the repository's lint task (for example `uv run task lint`), `npx prettier --check` on
    the markdown files you changed (using the target repository's configuration), and YAML lint (for example
    `make lint-yaml`) if a workflow or YAML file changed.
-2. **Affected subset (seconds to a minute):** run only the tests the change can affect, before any full-suite run.
+2. **Affected subset (seconds to a minute):** run only the tests the change can affect, leaving the full suite to CI.
    Derive the subset from the diff: every changed or added test file, plus every test file that imports or references a
    changed source module. For example, list the changed paths with `git diff --name-only <base>...HEAD`, then grep the
    test directory for each changed module's import name. Run them together from the repository root, for example
    `uv run pytest <subset> -q`. Fix any failure here before going on.
-3. **Full suite:** CI on the pull request runs it (maintainer, 2026-12-26: "targeted tests should be the default"). Run
-   the repository's full test task locally (for example `uv run task test`) only when the pull request has no CI.
+3. **Full suite:** only CI on the pull request runs it; never run the repository's full test task here (maintainer,
+   2026-12-26). A pull request with no CI, or an empty test selection, is a halt to report.
 
 Fix every failure before moving on to the next step. A Prettier or lint failure found after a full suite run wastes that
 run, and so does one found by CI after the push.

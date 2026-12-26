@@ -11,9 +11,10 @@ below was learned the hard way across PRs #99–#115 and holon-coherence #28–#
   squash a flow branch (`I-`/`P-`/`E-`); only ADD commits. No `pkill`/`killall`. Never print secrets: redact `sk-ant-`
   and `gh[opsu]_`/`github_pat_` tokens; never read out `~/.holon/secrets/*`.
 - Never edit any `apps/*/main` worktree. Work only in YOUR worktree. No `rm` outside your scratch directory.
-- Tests only via `uv run task test` / `uv run pytest` from the worktree root; never `PYTHONPATH`; no added line may name
-  another test runner. Target files never reference harness paths (`todo/`, `.agents/`), issue refs or review ids —
-  issue refs go only in harness artifact/log names, never in target files, commits pushed to the target, or PR text.
+- Tests only via `uv run pytest <affected test files>` from the worktree root, never the full suite (CI on the PR runs
+  it); never `PYTHONPATH`; no added line may name another test runner. Target files never reference harness paths
+  (`todo/`, `.agents/`), issue refs or review ids — issue refs go only in harness artifact/log names, never in target
+  files, commits pushed to the target, or PR text.
 - Exactly three append-only ledgers under `holon-knowledge/ledger/`. Other flows run concurrently in other worktrees;
   never touch them or their branches.
 
@@ -27,8 +28,9 @@ below was learned the hard way across PRs #99–#115 and holon-coherence #28–#
    intent row. Since the pure-append fix (PR #111) this normally holds; restore (main's bytes + the new row, one
    `fix(ledger): …` commit) only if it differs. Check `plans.jsonl`/`executions.jsonl` only append.
 4. **Gates**: `uv sync --group dev -q`; `uv run task lint`; `uv run task lint-docs` (holon-coherence has no lint-docs
-   task and no `.prettierrc` — use `npx prettier --no-config --check` on changed markdown); `uv run task test`. Fix
-   nothing by hand except the ledger: failures become review-loop findings.
+   task and no `.prettierrc` — use `npx prettier --no-config --check` on changed markdown); `uv run pytest` on the
+   affected test files (none selected is a halt). Fix nothing by hand except the ledger: failures become review-loop
+   findings.
 5. **PR**: push (`git push origin HEAD`) and open it autonomously (`gh pr create --base main --head "<E>/_"`), body =
    summary bullets + "Flow provenance" (intent/plan/execution ids) + "Stage 4 review runs next; Stage 5 calibration is
    added to this PR before merge.", ending with the Claude Code attribution line. No issue refs or harness paths.

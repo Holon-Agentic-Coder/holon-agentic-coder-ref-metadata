@@ -28,9 +28,11 @@ Subagent delegation in this ecosystem is primarily targeted towards the **Antigr
   (with work_item) and targeted tests only, never a prototype worktree, `proto-*` branch or prototype patch: read the
   target read-only from `origin/main` (`git show origin/main:<path>`, `git grep <pat> origin/main`) and scope exact
   repo-root-relative paths that exist there; launch readiness runs --static-only; Stage 3 writes and tests the code, and
-  CI on the PR is the full-suite check (maintainer, 2026-12-17; meta#374; 2026-12-26). When it cuts a slice smaller than
-  its issue's acceptance, it also creates the child card (sub-issue of the parent, only the slice's acceptance criteria
-  verbatim, parent's labels and Priority, on Project #2), annotates the parent's acceptance criteria
+  CI on the PR is the full-suite check (maintainer, 2026-12-17; meta#374; 2026-12-26). No flow runs the full suite, so
+  every intent you write or amend carries in `constraints`: "The plan and every step name only the test files the change
+  affects; no step runs the complete unit test task, because CI on the pull request runs it." When it cuts a slice
+  smaller than its issue's acceptance, it also creates the child card (sub-issue of the parent, only the slice's
+  acceptance criteria verbatim, parent's labels and Priority, on Project #2), annotates the parent's acceptance criteria
   `(slice: <repo>#<child>)`, and writes the intent for the child with `Closes #<child>` and `Refs #<parent>`; never a
   pre-split (maintainer, 2026-12-18; coordination.md 7b).
 - **Subagent names**: see [Subagent names](#subagent-names).

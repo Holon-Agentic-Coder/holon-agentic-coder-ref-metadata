@@ -3,11 +3,13 @@ from __future__ import annotations
 import fnmatch
 import json
 import re
+import sys
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
 import issue_ref
+from flow_targeted_tests import keeper_constraint_hold, targeted_test_flags
 from harness_shell import git
 from launch_readiness_holders import _is_superseded_flow, finished, flow_holdings
 from launch_readiness_parked import disk_parked_for_repo, excluded_slugs_with_live
@@ -106,7 +108,7 @@ def intent_failure(root: Path, entry: Entry) -> str | None:
         return "check:scope-has-directory"
     if entry.kind == "resume" and not (entry.checkpoint and (root / entry.checkpoint).exists()):
         return "check:checkpoint-missing"
-    return None
+    return keeper_constraint_hold(entry.issue, entry.kind == "resume", resolved)
 
 
 def open_blocker(root: Path, entry: Entry) -> str | None:
@@ -136,6 +138,7 @@ def flow_argv(environment: Environment, entry: Entry, own_pr: int | None = None,
         "--model",
         resolved_model,
         "--no-wait-on-overlap",
+        *targeted_test_flags(lambda message: print(f"{entry.issue}: {message}", file=sys.stderr)),
     ]
     argv = [*argv, "--checkpoint", str(entry.checkpoint)] if entry.kind == "resume" else [*argv, "--issue", entry.issue]
     resolved_own = entry.own_pr if entry.own_pr is not None else own_pr

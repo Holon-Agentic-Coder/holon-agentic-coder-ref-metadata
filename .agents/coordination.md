@@ -139,12 +139,12 @@ interactive session remains responsive:
     is drafted, run it with `--intent <intent.json> --issue <repo>#<N>`: it also runs the wrapper's coverage check and
     checks static scope only: since holon-agentic-coder-ref-metadata#374 (maintainer, 2026-12-17) drafters never run the
     target's full suite, and a coverage file with no `full_suite` record passes (CF-0175, CF-0180 required one; the
-    static checks and CI on the pull request replace it). `--full-suite` (or `HOLON_LAUNCH_FULL_SUITE=1`) opts back in
-    to the old record requirement and the prototype-patch refusals; no patch is looked for by default (since
-    holon-agentic-coder-ref-metadata#406 drafters never write one), and one is read for the reserved-path, compatibility
-    and budget checks only when `--prototype <patch>` names it. Readiness also refuses (`scope-path`) a scope path that
-    is neither on `origin/main` nor a new file under a directory that exists there (a wrong path such as
-    `tests/flow/x.py` for `apps/sandbox-executor/tests/flow/x.py`).
+    static checks and CI on the pull request replace it). `--full-suite` (or `HOLON_LAUNCH_FULL_SUITE=1`), used only on
+    the maintainer's word, opts back in to the old record requirement and the prototype-patch refusals; no patch is
+    looked for by default (since holon-agentic-coder-ref-metadata#406 drafters never write one), and one is read for the
+    reserved-path, compatibility and budget checks only when `--prototype <patch>` names it. Readiness also refuses
+    (`scope-path`) a scope path that is neither on `origin/main` nor a new file under a directory that exists there (a
+    wrong path such as `tests/flow/x.py` for `apps/sandbox-executor/tests/flow/x.py`).
   - **Ledger rules CF-0134..CF-0141 point at the script (holon-agentic-coder-ref-metadata#270)**: the ledger is
     append-only, so these pointers live here instead of in the rows. Each rule is enforced by a named check that
     `run_holon_flow.py` runs on every launch or resume:
@@ -201,8 +201,9 @@ interactive session remains responsive:
     prototype patch (they read the target read-only from `origin/main` with `git show origin/main:<path>` and
     `git grep <pat> origin/main`; maintainer, 2026-12-17, #406); launch readiness runs --static-only; Stage 3 writes and
     tests the code, and CI on the pull request is the full-suite check (maintainer, 2026-12-26; standing drafter brief
-    text, also in subagents.md). This supersedes the full-suite requirement of CF-0122, CF-0175, CF-0178, CF-0196 and
-    CF-0202 (those rows stay append-only history).
+    text, also in subagents.md). No flow runs the full suite, and every intent a drafter writes or amends carries the
+    test constraint of [holon-flow.md](holon-flow.md#targeted-tests-are-the-default) word for word. This supersedes the
+    full-suite requirement of CF-0122, CF-0175, CF-0178, CF-0196 and CF-0202 (those rows stay append-only history).
   - **Drafters enumerate callers and callees before launch (CF-0242)**: for every edited module the drafter lists its
     direct callers and callees inside the same package (`git grep <name> origin/main`) and adds each to scope or states
     in the intent why it stays unchanged; a halt for a file outside scope is resumed with an amended intent or parked,
@@ -223,8 +224,9 @@ interactive session remains responsive:
     why the checker still passes) or that the maintainer's quoted instruction allows the change via
     `module_budget_change`; launch readiness reports any scoped module that carries an override. HAC home: launch
     readiness scope checks (budget-override advisory) in the target's intent scope check.
-  - **Opt-in prototype full suites hold a shared suite slot (holon-agentic-coder-ref-metadata#319; CF-0199)**: when
-    `--full-suite` is asked for, an opt-in brief runs every full suite through
+  - **Opt-in prototype full suites hold a shared suite slot (holon-agentic-coder-ref-metadata#319; CF-0199)**: only on
+    the maintainer's word, never inside a flow (maintainer, 2026-12-26); when `--full-suite` is asked for, an opt-in
+    brief runs every full suite through
     `uv run python .agents/scripts/suite_lock.py run --workspace <worktree> -- uv run task test` (any full-suite command
     goes after `--`). It takes one of the `HOLON_TEST_SLOTS` slots (default 2) under the target's git common dir, the
     same lease the engine's own full-suite runs take, so opt-in suites and flows share one host-wide count per

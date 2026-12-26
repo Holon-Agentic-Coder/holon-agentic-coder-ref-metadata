@@ -85,7 +85,9 @@ def test_a_quota_parked_checkpoint_records_parked_quota_and_the_resume_command(t
     assert state["completed_stages"] == ["intent"]
     assert state["next_action"].startswith("resume at 2026-12-04T09:31:00Z:")
     checkpoint = worktree / ".holon/flow/checkpoint-demo.json"
-    assert state["next_action"].endswith(f"holon flow intent.json --checkpoint {checkpoint}")
+    assert state["next_action"].endswith(
+        f"holon flow intent.json --checkpoint {checkpoint} --targeted-execute-tests --targeted-review-tests"
+    )
 
 
 def test_quota_park_wins_over_an_overlap_refusal_in_the_same_output(tmp_path: Path) -> None:

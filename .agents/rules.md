@@ -294,7 +294,8 @@ code in this repository.
 19. **Proportionate Repeated Test Runs Invariant (N runs under xdist, only when performance must be measured)**:
     - Intents, plans and executions ask for repeated test runs **only when the change is absolutely required to measure
       performance or timing behaviour** (test-suite speed, timing-sensitive or flaky tests, a stated performance
-      target). Every other change proves itself with the affected tests first, then one full `uv run task test`.
+      target). Every other change proves itself with the affected tests; the full suite is left to CI on the pull
+      request, and no flow runs it (maintainer, 2026-12-26).
     - When repetition is required, the intent states **N explicitly** and the reason for it (for example N = 5 full runs
       for a stability proof, N = 3 for a timing median). Never ask for open-ended or "many" runs.
     - Each of the N runs uses pytest-xdist (`-n auto --dist worksteal`), including runs under artificial CPU load. Never

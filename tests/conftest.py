@@ -24,6 +24,20 @@ def no_real_runner_image_check(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
 
 
 @pytest.fixture(autouse=True)
+def intents_without_the_test_constraint_are_launchable(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
+    # why: the constraint gate has its own tests; every other test launches a minimal intent to reach a later step
+    if request.node.path.name == "test_flow_targeted_tests_forwarding.py":
+        return
+    import flow_targeted_tests
+    import run_holon_flow
+
+    for module in (flow_targeted_tests, run_holon_flow):
+        monkeypatch.setattr(module, "full_suite_constraint_refusal", lambda intent: None)
+
+
+@pytest.fixture(autouse=True)
 def real_workspace_guard(monkeypatch: pytest.MonkeyPatch) -> Iterator[RealWorkspaceGuard]:
     guard = RealWorkspaceGuard().install(monkeypatch)
     yield guard
