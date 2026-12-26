@@ -49,6 +49,9 @@ PYTEST_OPTIONS_WITH_VALUE = {
 WORKERS = re.compile(r"^(?:-n=?|--numprocesses=)(.+)$")
 FLOW_WORKTREE = re.compile(r"/apps/[^/]+/flow-[^/]+(/|$)")
 LAUNCHER = "run_holon_flow.py"
+SUITE_STARTER = "test_workspace_survival_stress.py"
+CANARY_FILE = "test_sandbox_hermetic_guard.py"
+STRESS_SELECTED = re.compile(r"(?<!not )\bstress\b")
 RIGHT_FORM = "nice -n 15 uv run pytest tests/<folder>/test_<name>.py (at most -n 2)"
 
 
@@ -95,9 +98,24 @@ def named_targets(arguments: Sequence[str], cwd: str) -> list[str]:
     return found
 
 
+def selects_stress(arguments: Sequence[str]) -> bool:
+    attached = [argument[2:].removeprefix("=") for argument in arguments if argument.startswith("-m") and argument[2:]]
+    return any(STRESS_SELECTED.search(value) for value in (*option_values(list(arguments), {"-m"}), *attached))
+
+
+def starts_the_suite(arguments: Sequence[str]) -> bool:
+    files = {os.path.basename(argument.split("::", 1)[0]) for argument in arguments}
+    canary = CANARY_FILE in files and "not stress" not in " ".join(arguments)
+    return SUITE_STARTER in files or canary or selects_stress(arguments)
+
+
 def pytest_problem(arguments: Sequence[str], cwd: str) -> str | None:
     if any(too_many_workers(value) for value in worker_values(arguments)):
         return f"pytest with -n auto or more than {MAX_WORKERS} workers"
+    if starts_the_suite(arguments):
+        return (
+            f"a stress test starts the whole suite ({SUITE_STARTER}, -m stress, {CANARY_FILE} without -m 'not stress')"
+        )
     if not named_targets(arguments, cwd):
         return "pytest without a named test file or a folder below tests/"
     return None

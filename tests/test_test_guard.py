@@ -194,3 +194,29 @@ def test_only_a_launcher_or_engine_process_counts_as_a_flow() -> None:
         ]
     )
     assert [test_guard.started_by_a_flow(pid, table) for pid in ("3", "5", "7")] == [True, False, True]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "uv run pytest apps/x/tests/test_workspace_survival_stress.py",
+        "uv run pytest apps/x/tests/test_workspace_survival_stress.py::test_one -n 2",
+        "uv run pytest -m stress apps/x/tests/test_a.py",
+        "uv run pytest '-mstress or integration_test' apps/x/tests/test_a.py",
+        "uv run pytest apps/x/tests/test_sandbox_hermetic_guard.py",
+    ],
+)
+def test_a_test_that_starts_the_suite_itself_is_refused(tmp_path: Path, command: str) -> None:
+    reason = git_guard.check_command(command, str(checkout(tmp_path, "holon-agentic-coder")))
+    assert reason and "starts the whole suite" in reason
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "uv run pytest -m 'not integration_test and not stress' apps/x/tests/test_a.py",
+        "uv run pytest -m 'not stress' apps/x/tests/test_sandbox_hermetic_guard.py",
+    ],
+)
+def test_a_run_that_leaves_the_stress_tests_out_passes(tmp_path: Path, command: str) -> None:
+    assert git_guard.check_command(command, str(checkout(tmp_path, "holon-agentic-coder"))) is None

@@ -839,6 +839,7 @@ invariants:
       - "test:tests/test_test_guard.py::test_a_step_below_a_launcher_started_before_the_update_passes"
       - "test:tests/test_test_guard.py::test_an_agent_in_a_scratch_clone_or_own_worktree_is_still_refused"
       - "test:tests/test_running_suites.py::test_only_a_pytest_without_file_names_in_a_target_checkout_is_named"
+      - "test:tests/test_test_guard.py::test_a_test_that_starts_the_suite_itself_is_refused"
   - id: "drafters-never-run-the-full-suite"
     agents_rules:
       - "Drafters never run the target's full test suite"
