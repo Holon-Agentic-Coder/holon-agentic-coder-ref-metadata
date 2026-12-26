@@ -92,6 +92,9 @@ These apply to every task. Each links to the file that holds the full rule.
   since first start, 60 min in review without new code, stopped twice, 30 min without a log line, CI red three times).
   Inspect it at once, write cause and action on its card, never stop it for this, and name slow flows first. Full rule:
   [coordination.md](.agents/coordination.md#slow-flows).
+- **No flow and no slot slips through** (maintainer, 2026-12-26): keep `slot_guard.py` running, answer its alarm in the
+  same turn and count a start only at the first stage line, because a refused start once passed as running until it was
+  found by chance. See [coordination.md](.agents/coordination.md#no-flow-and-no-slot-slips-through).
 - **Sole change path**: every change to `holon-agentic-coder` or `holon-coherence` is produced by the 5-stage Holon
   flow, driven with `holon flow <intent.json>`; never hand-patch a target repository outside it. The harness files in
   this repository (`.agents/`, `AGENTS.md`) stay directly editable. See [holon-flow.md](.agents/holon-flow.md).
@@ -312,12 +315,14 @@ These apply to every task. Each links to the file that holds the full rule.
 3. **Read the coordinator failure ledger**: read
    [.agents/ledger/coordinator-failures.jsonl](.agents/ledger/coordinator-failures.jsonl) and apply its rules to every
    brief, readiness check and launch.
-4. **Pick up a task**: read the `Ready` column of GitHub Project #2 for your assignment (an `unmet-acceptance` card or a
+4. **Start the slot guard**: run `uv run python .agents/scripts/slot_guard.py` in the background; start it again after
+   each alarm and after a compaction.
+5. **Pick up a task**: read the `Ready` column of GitHub Project #2 for your assignment (an `unmet-acceptance` card or a
    parent with undelivered acceptance criteria first), or open a new issue with `gh issue create` and add it to the
    board if none exists.
-5. **Load constraints**: [.agents/rules.md](.agents/rules.md), then the task lifecycle in
+6. **Load constraints**: [.agents/rules.md](.agents/rules.md), then the task lifecycle in
    [.agents/workflows.md](.agents/workflows.md).
-6. **Report**: summarise changes concisely and point to the updated files.
+7. **Report**: summarise changes concisely and point to the updated files.
 
 ---
 

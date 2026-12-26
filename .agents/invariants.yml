@@ -896,6 +896,22 @@ invariants:
       - "test:tests/test_slow_flows.py::test_the_register_only_grows_and_gets_one_row_per_new_sign"
       - "test:tests/test_slow_flows.py::test_a_flow_on_the_register_without_a_recorded_cause_is_marked"
       - "test:tests/test_slow_flows.py::test_a_dated_note_covers_the_next_four_hours"
+  - id: "no-flow-and-no-slot-slips-through"
+    agents_rules:
+      - "No flow and no slot slips through"
+    status: "partial"
+    issues:
+      - "holon-agentic-coder#2209"
+      - "holon-agentic-coder#2029"
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/slot_guard.py"
+      - "test:tests/test_slot_guard.py::test_a_card_without_a_live_flow_is_reported_with_its_exit_reason"
+      - "test:tests/test_slot_guard.py::test_a_wrapper_that_never_reached_a_stage_has_not_started"
+      - "test:tests/test_slot_guard.py::test_a_failed_board_read_is_an_alarm"
+      - "test:tests/test_slot_guard.py::test_an_alarm_repeats_after_twenty_minutes_and_a_known_reason_does_not"
   - id: "finish-started-work-wip-limit"
     agents_rules:
       - "Finish started work before starting more"

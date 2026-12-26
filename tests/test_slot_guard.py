@@ -1,0 +1,147 @@
+import json
+import os
+from dataclasses import replace
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+import slot_guard
+import timestamps
+
+CARD = slot_guard.Card("title", "")
+REF = "holon-agentic-coder#1"
+
+
+RUNNING = slot_guard.Run("demo", REF, True, True, timedelta(hours=1), "", 1.0)
+
+
+def texts(found: list[slot_guard.Finding]) -> list[str]:
+    return [finding.text for finding in found]
+
+
+def test_a_card_without_a_live_flow_is_reported_with_its_exit_reason() -> None:
+    found = slot_guard.findings({REF: CARD}, [replace(RUNNING, live=False, reason="exit 2, refused")], 1)
+    assert texts(found)[1:] == [f"{REF}: In progress, NOT RUNNING (demo): exit 2, refused"]
+    assert texts(slot_guard.findings({REF: CARD}, [], 1))[1].endswith("no flow found: title")
+
+
+def test_free_places_and_a_live_flow_without_an_in_progress_card_are_reported() -> None:
+    assert texts(slot_guard.findings({}, [RUNNING], 3)) == [
+        "free places: 1 running, 0 waiting, of 3",
+        f"{REF}: running (demo), but the card is not In progress",
+    ]
+    assert slot_guard.findings({REF: CARD}, [RUNNING], 1) == []
+
+
+def test_a_wrapper_that_never_reached_a_stage_has_not_started() -> None:
+    assert "did not start" in texts(slot_guard.findings({REF: CARD}, [replace(RUNNING, started=False)], 1))[-1]
+    young = replace(RUNNING, started=False, age=timedelta(minutes=9))
+    assert [f.key for f in slot_guard.findings({REF: CARD}, [young], 1)] == ["free places"]
+
+
+def test_a_failed_board_read_is_an_alarm() -> None:
+    found = slot_guard.findings("RuntimeError: rate limited", [RUNNING], 1)
+    assert texts(found) == ["board: could not be read, so no card is checked: RuntimeError: rate limited"]
+    assert "NOBODY WORKS ON IT" in slot_guard.render(found)
+
+
+def test_a_card_that_names_why_it_waits_is_listed_apart() -> None:
+    body = "## Blocked\n\n- **Waits for:** the review of PR 5\n"
+    card = slot_guard.Card("title", slot_guard.waits_for(body))
+    shown = slot_guard.render(slot_guard.findings({REF: card}, [], 0))
+    assert shown.startswith("WAITS FOR A KNOWN REASON:")
+    assert "waits for the review of PR 5" in shown
+    assert slot_guard.waits_for("~~Waits for: a red base~~") == ""
+    assert slot_guard.waits_for("It waits for nothing") == ""
+
+
+def test_an_alarm_repeats_after_twenty_minutes_and_a_known_reason_does_not(tmp_path: Path) -> None:
+    state = tmp_path / "state.json"
+    found = [slot_guard.Finding("a", "a: idle"), slot_guard.Finding("b", "b: waits", known_reason=True)]
+    assert slot_guard.fresh_findings(state, found, 0) == found
+    assert slot_guard.fresh_findings(state, found, 1199) == []
+    assert slot_guard.fresh_findings(state, found, 1200) == found[:1]
+
+
+def write_flow(root: Path) -> None:
+    (root / "todo").mkdir()
+    (root / ".subagent").mkdir()
+    stamp = (timestamps.utc_now() - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    (root / "todo" / "flow-demo.log").write_text(
+        f"[{stamp}] ===== LAUNCH run_holon_flow.py pid=4242 wrapper todo/i.json --issue '{REF}' =====\n"
+        f"[{stamp}] Refusing launch: overlap\n"
+    )
+    (root / ".subagent" / "flow_runs.jsonl").write_text(
+        json.dumps({"pid": 4242, "exit_code": 2, "status": "failed", "halt_kind": "refused"}) + "\n"
+    )
+
+
+def test_a_stopped_flow_is_read_from_its_log_and_the_runs_ledger(tmp_path: Path) -> None:
+    write_flow(tmp_path)
+    (run,) = slot_guard.read_runs(tmp_path, set())
+    assert (run.issue, run.live, run.started) == (REF, False, False)
+    assert run.reason.startswith("exit 2, refused; ")
+    assert run.reason.endswith("Refusing launch: overlap")
+    os.utime(tmp_path / "todo" / "flow-demo.log", (0, 0))
+    assert slot_guard.read_runs(tmp_path, set()) == []
+
+
+def test_the_command_reports_an_unreadable_board_and_exits(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_board(_args: object) -> str:
+        raise RuntimeError("gh is down")
+
+    monkeypatch.setenv("HOLON_FLOW_CAP", "2")
+    assert slot_guard.main(["--repo-root", str(tmp_path), "--once"], gh=no_board) == 0
+    shown = capsys.readouterr().out
+    assert "0 running, 0 waiting, of 2" in shown
+    assert "board: could not be read" in shown
+
+
+def waiting(step: str, minutes: int) -> slot_guard.Run:
+    return replace(RUNNING, started=False, open_step=step, step_age=timedelta(minutes=minutes))
+
+
+def test_a_base_ci_wait_is_a_known_reason_until_its_limit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("HOLON_BASE_CI_PENDING_SECONDS", "2700")
+    free, wait = slot_guard.findings({REF: CARD}, [waiting("preflight:base-ci", 12)], 2)
+    assert free.text == "free places: 0 running, 1 waiting, of 2"
+    assert wait.known_reason
+    assert wait.text == f"{REF}: wrapper of demo waits in preflight:base-ci for 12 min"
+    state = tmp_path / "state.json"
+    assert slot_guard.fresh_findings(state, [wait], 0) == [wait]
+    later = slot_guard.findings({REF: CARD}, [waiting("preflight:base-ci", 40)], 1)[-1]
+    assert slot_guard.fresh_findings(state, [later], 1800) == []
+    (over,) = [f for f in slot_guard.findings({REF: CARD}, [waiting("preflight:base-ci", 46)], 1) if f.key == REF]
+    assert not over.known_reason
+    assert "over the 2700 s limit" in over.text
+    assert slot_guard.fresh_findings(state, [over], 2760) == [over]
+
+
+def test_any_other_preflight_step_open_over_ten_minutes_is_an_alarm() -> None:
+    assert [f.key for f in slot_guard.findings({REF: CARD}, [waiting("preflight:quota", 9)], 1)] == ["free places"]
+    stuck = slot_guard.findings({REF: CARD}, [waiting("preflight:quota", 11)], 1)[-1]
+    assert not stuck.known_reason
+    assert stuck.text == f"{REF}: wrapper of demo is stuck in preflight:quota for 11 min"
+
+
+def test_the_open_preflight_step_is_the_one_started_and_not_ended() -> None:
+    log = (
+        "[2026-12-26T13:29:00Z] INFO: step start: preflight:resume\n"
+        "[2026-12-26T13:29:01Z] INFO: step end: preflight:resume (ok, 0.6 s, wall 0.6 s)\n"
+        "[2026-12-26T13:29:05Z] INFO: step start: preflight:base-ci\n"
+    )
+    assert slot_guard.open_preflight_step(log)[0] == "preflight:base-ci"
+
+
+def test_a_refusal_no_pattern_names_is_taken_from_the_last_failure_line(tmp_path: Path) -> None:
+    refused = (
+        "[2026-12-26T13:29:23Z] ❌ Refused (plan-tip-ancestry): plan tip "
+        "'I-1798290487-hac-streamed-fixes-kept/P-1798290544-ANA-G4N/_' predates origin/main and the resume enters "
+        "Stage 3; amend the intent and resume from Stage 1 on the same branch and PR with --amend-intent"
+    )
+    after = f"{refused}\n[2026-12-26T13:29:24Z] INFO: Released the host power assertion\n"
+    assert slot_guard.exit_reason(tmp_path, "1", after).startswith(
+        "[2026-12-26T13:29:23Z] ❌ Refused (plan-tip-ancestry)"
+    )

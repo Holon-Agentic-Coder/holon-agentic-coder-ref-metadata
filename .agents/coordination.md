@@ -388,6 +388,35 @@ Check (read-only towards flows): `flow_progress.py` and `unblock_cards_and_pr.py
 flows first and shows how each flow's time was spent. Flows on another host are not seen. The engine home for later is
 delivery efficiency, `holon-agentic-coder#2029`.
 
+## No flow and no slot slips through
+
+Maintainer, 2026-12-26: "document what you are doing and why you are doing this". Each point states what and why. Engine
+home for later: `holon-agentic-coder#2209` and `holon-agentic-coder#2029`.
+
+1. **A start counts only at the first stage line**: the log shows `Entering stage:` after the last preflight step. A
+   process id is not a start. _Why_: on 2026-12-26 the resume of `hac#2179` began at 13:12Z, was refused at 13:15Z
+   because `main` was red, was reported as running, and was found only at 13:22Z, by chance.
+2. **The guard compares board, processes and slots every minute**: `uv run python .agents/scripts/slot_guard.py`
+   (read-only) reports a card In progress without a live flow, a preflight step open over 10 minutes or a wrapper with
+   no stage after them (a `preflight:base-ci` wait is listed as waiting, not running, and alarms only past
+   `HOLON_BASE_CI_PENDING_SECONDS`, read from the guard's own environment), a live flow whose card is not In progress,
+   fewer live flows than slots and a board it cannot read. It repeats an open alarm every 20 minutes. _Why_: the
+   [slow-flow watch](#slow-flows) sees live flows and recently stopped logs, not the board, so a dead flow could vanish
+   and nothing compared board and processes.
+3. **A driver reports every exit at once**, with the exact reason and who acts next; **the coordinator answers an alarm
+   in the same turn**: resume, start the next card, or write on the card why it waits. _Why_: the guard only raises an
+   alarm, it restarts nothing.
+4. **An empty slot always has a written reason** (for example: `main` red with the run id, or the
+   [In progress limit](#finish-started-work-before-starting-more)) **and the next cards in order**, in the status
+   report; a waiting card carries a body line `Waits for: <reason>`, which the guard lists apart, struck when the wait
+   ends. _Why_: the maintainer must see at once whether a place is empty on purpose.
+5. **Red `main`**: look at once, rerun a flaky job, file or name the card, and resume the waiting flows on green. _Why_:
+   one flaky test stopped three starts. The engine part is `holon-agentic-coder#2209` (a refused flow waits and starts
+   by itself); points 1 and 3 can shrink once it is installed.
+6. **The guard runs in every session**: the session start checklist starts it, and it is started again after each alarm
+   (it exits to report) and after a compaction. _Why_: a guard that is not running reports nothing, and silence reads as
+   "all is well".
+
 ## Finish started work before starting more
 
 Maintainer, 2026-12-24: "the delivery efficiency principals are we pick up unmet criteria first / we pick up work that
