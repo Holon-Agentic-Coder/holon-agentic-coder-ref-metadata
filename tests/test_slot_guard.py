@@ -4,6 +4,7 @@ from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 
+import linked_objects
 import pytest
 import slot_guard
 import timestamps
@@ -168,3 +169,53 @@ def test_a_refusal_no_pattern_names_is_taken_from_the_last_failure_line(tmp_path
     assert slot_guard.exit_reason(tmp_path, "1", after).startswith(
         "[2026-12-26T13:29:23Z] ❌ Refused (plan-tip-ancestry)"
     )
+
+
+@pytest.mark.parametrize("name", ["holon-agentic-coder", "holon-coherence"])
+def test_an_object_with_a_second_link_is_an_alarm_that_names_the_repository_and_the_number(
+    tmp_path: Path, name: str
+) -> None:
+    objects = tmp_path / "apps" / name / ".git" / "objects"
+    for path in (objects / "ab" / "one", objects / "ab" / "two", objects / "pack" / "p.pack"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("object")
+    assert slot_guard.linked_object_findings(tmp_path) == []
+    os.link(objects / "ab" / "one", tmp_path / "clone-one")
+    os.link(objects / "pack" / "p.pack", tmp_path / "clone-pack")
+    (finding,) = slot_guard.linked_object_findings(tmp_path)
+    assert finding.text.startswith(f"{name}: 2 git objects have more than one link")
+    assert not finding.known_reason
+
+
+def test_the_command_reports_linked_objects(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    linked = tmp_path / "apps" / "holon-coherence" / ".git" / "objects" / "ab" / "one"
+    linked.parent.mkdir(parents=True)
+    linked.write_text("object")
+
+    def no_board(_args: object) -> str:
+        raise RuntimeError("gh is down")
+
+    assert slot_guard.main(["--repo-root", str(tmp_path), "--once"], gh=no_board) == 0
+    assert "more than one link" not in capsys.readouterr().out
+    os.link(linked, tmp_path / "clone")
+    assert slot_guard.main(["--repo-root", str(tmp_path), "--once"], gh=no_board) == 0
+    assert "holon-coherence: 1 git objects have more than one link" in capsys.readouterr().out
+
+
+def test_the_short_second_link_of_a_new_object_is_not_counted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    new_object = tmp_path / ".git" / "objects" / "ab" / "one"
+    new_object.parent.mkdir(parents=True)
+    new_object.write_text("object")
+    temporary = tmp_path / "tmp_obj"
+    os.link(new_object, temporary)
+    has_a_second_link = linked_objects._has_a_second_link
+    answers: list[bool] = []
+
+    def look_then_git_finishes(path: str) -> bool:
+        answers.append(has_a_second_link(path))
+        temporary.unlink(missing_ok=True)
+        return answers[-1]
+
+    monkeypatch.setattr(linked_objects, "_has_a_second_link", look_then_git_finishes)
+    assert linked_objects.count_linked_objects(tmp_path) == 0
+    assert answers == [True, False]
