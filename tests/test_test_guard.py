@@ -220,3 +220,22 @@ def test_a_test_that_starts_the_suite_itself_is_refused(tmp_path: Path, command:
 )
 def test_a_run_that_leaves_the_stress_tests_out_passes(tmp_path: Path, command: str) -> None:
     assert git_guard.check_command(command, str(checkout(tmp_path, "holon-agentic-coder"))) is None
+
+
+@pytest.mark.parametrize("folder", ["scratch-clone", "scratch-clone/apps/x/tests"])
+@pytest.mark.parametrize(
+    "script",
+    [
+        'FILES=""; uv run pytest -n 2 $FILES',
+        "uv run pytest -n 2 $(true)",
+        'FILES=""; uv run pytest -n 2 "$FILES"',
+    ],
+)
+def test_a_file_list_that_is_empty_at_run_time_is_refused(tmp_path: Path, folder: str, script: str) -> None:
+    checkout(tmp_path / "scratch-clone", "")
+    (tmp_path / "scratch-clone" / "pyproject.toml").write_text('[project]\nname = "holon-agentic-coder"\n')
+    done = subprocess.run(
+        ["sh", "-c", script], cwd=tmp_path / folder, env=old_path(tmp_path), capture_output=True, text=True
+    )
+    assert (done.returncode, done.stdout) == (1, "")
+    assert "test-guard blocked" in done.stderr

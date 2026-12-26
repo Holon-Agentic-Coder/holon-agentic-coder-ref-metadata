@@ -93,7 +93,7 @@ def named_targets(arguments: Sequence[str], cwd: str) -> list[str]:
         if skip or argument.startswith("-"):
             skip = not skip and argument in PYTEST_OPTIONS_WITH_VALUE
             continue
-        if names_tests(argument, cwd):
+        if argument and names_tests(argument, cwd):
             found.append(argument)
     return found
 
