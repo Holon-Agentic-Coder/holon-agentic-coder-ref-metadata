@@ -218,6 +218,11 @@ def format_batch_line(reports: list[ReadinessReport], result: combined_check.Com
     if result.environment_cause:
         line = f"batch environment: origin/main `{base}` + {merged}: {result.reason}{details}"
         return f"{line}\n\n```\n{result.output_tail}\n```" if result.output_tail else line
+    if result.tests_not_run:
+        return (
+            f"batch not ready: origin/main `{base}` + {merged}: merge clean, combined tests not run: "
+            f"{result.tests_not_run}, CI on the pull request decides"
+        )
     if not result.green:
         line = f"batch not ready: combined check red on origin/main `{base}` + {merged}: {result.reason}{details}"
         return f"{line}\n\n```\n{result.output_tail}\n```" if result.output_tail else line

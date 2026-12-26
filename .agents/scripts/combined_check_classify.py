@@ -24,6 +24,7 @@ class CombinedResult:
     first_error: str = ""
     environment_cause: str | None = None
     superseded: bool = False
+    tests_not_run: str = ""
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,7 @@ class SuiteOutcome:
     flaky: tuple[str, ...] = ()
     failed_tests: tuple[str, ...] = ()
     first_error: str = ""
+    ran: bool = True
 
 
 OUTPUT_TAIL_LINES = 40

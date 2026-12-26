@@ -57,15 +57,16 @@ WORKTREE_PREFIX = "combined-check-"
 STALE_WORKTREE_SECONDS = 3600
 SUITES = {
     "holon-agentic-coder": {
-        "unit": 'uv sync --locked && uv run pytest -n auto -q -m "not integration_test and not stress"',
-        "integration": 'uv sync --locked && uv run pytest -q -m "integration_test"',
+        "unit": 'uv sync --locked && nice -n 15 uv run pytest -n 2 -q -rfE -m "not integration_test and not stress"',
+        "integration": 'uv sync --locked && nice -n 15 uv run pytest -q -rfE -m "integration_test"',
     },
     "holon-coherence": {
-        "unit": "uv sync && uv run task test",
-        "integration": "uv sync && uv run task test-docker",
+        "unit": 'uv sync && nice -n 15 uv run pytest -q -rfE -m "not integration_test"',
+        "integration": 'uv sync && nice -n 15 uv run pytest -q -rfE -m "integration_test"',
     },
 }
 DEFAULT_SUITES = ("unit", "integration")
+PYTEST_NO_TESTS_EXIT = 5
 MERGE_IDENTITY = {
     "GIT_AUTHOR_NAME": "combined-check",
     "GIT_AUTHOR_EMAIL": "combined-check@localhost",
@@ -86,7 +87,7 @@ class Candidate:
 
 
 def pytest_rerun_command(node_ids: Sequence[str]) -> str:
-    return "uv run pytest -q -rfE " + " ".join(shlex.quote(node) for node in node_ids)
+    return "nice -n 15 uv run pytest -q -rfE " + " ".join(shlex.quote(node) for node in node_ids)
 
 
 def suite_commands(repo: str, names: Sequence[str] = DEFAULT_SUITES) -> dict[str, str]:
@@ -168,8 +169,12 @@ def run_suites(
     worktree: Path, commands: dict[str, str], rerun_command: Callable[[Sequence[str]], str] = pytest_rerun_command
 ) -> SuiteOutcome:
     flaky: list[str] = []
+    ran = False
     for name, command in commands.items():
         done = shell(worktree, command)
+        if done.returncode == PYTEST_NO_TESTS_EXIT and "pytest" in command:
+            continue
+        ran = True
         if done.returncode == 0:
             continue
         output = done.stdout + done.stderr
@@ -187,7 +192,7 @@ def run_suites(
             )
             return SuiteOutcome(False, detail, failed_tests=failed, first_error=first_error_line(summary))
         flaky.extend(failed)
-    return SuiteOutcome(True, flaky=tuple(flaky))
+    return SuiteOutcome(True, flaky=tuple(flaky), ran=ran)
 
 
 def _is_stale_combined_worktree(path: Path, max_age_seconds: float, current_time: float) -> bool:
@@ -253,7 +258,6 @@ def _run_in_worktree(
     rerun_command: Callable[[Sequence[str]], str],
     is_superseded: Callable[[], str | None] | None,
     ci_runner: Callable[..., tuple[str, tuple[str, ...] | str, str] | None] | None,
-    affected_only: bool,
 ) -> CombinedResult:
     numbers = tuple(c.number for c in candidates)
     git_output(repo_dir, "worktree", "add", "--quiet", "--detach", str(worktree), base_sha)
@@ -273,17 +277,13 @@ def _run_in_worktree(
         verdict := ci_fn(worktree, repo_dir, base_sha, numbers, is_superseded=is_superseded)
     ) is not None:
         return combined_check_ci.ci_verdict_result(base_sha, numbers, verdict)
-    effective = combined_check_ci.affected_suite_commands(worktree, base_sha, commands, force=affected_only)
-    outcome = run_suites(worktree, effective, rerun_command)
-    if outcome.green:
-        return CombinedResult(True, base_sha, numbers, "combined suites green", flaky=outcome.flaky)
-    return combined_check_ci.bisect_or_env_result(
+    return combined_check_ci.local_verdict(
         worktree,
+        repo_dir,
         base_sha,
         candidates,
-        effective,
+        commands,
         rerun_command,
-        outcome,
         is_superseded,
         merge_prefix=merge_prefix,
         run_suites=run_suites,
@@ -299,7 +299,6 @@ def run(
     *,
     is_superseded: Callable[[], str | None] | None = None,
     ci_runner: Callable[..., tuple[str, tuple[str, ...] | str, str] | None] | None = None,
-    affected_only: bool = False,
 ) -> CombinedResult:
     if not candidates:
         raise CombinedCheckError("no ready PRs to combine")
@@ -326,7 +325,6 @@ def run(
                 rerun_command,
                 is_superseded,
                 ci_runner,
-                affected_only,
             )
         finally:
             cleanup()
