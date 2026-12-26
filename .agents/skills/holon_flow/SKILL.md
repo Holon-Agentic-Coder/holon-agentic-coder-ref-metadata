@@ -504,8 +504,9 @@ Resume checks (step `preflight:resume`): a plan or execution branch named in the
 refused first, with its backup ref and the command that restores it. A plan that is behind `origin/main` at Stage 3 goes
 on by itself when no commit on main since the plan touches a file of the plan or intent (standing approval of the
 maintainer, 2026-12-24); the launcher logs the commits it checked. When one does, it refuses (`plan-tip-ancestry`) and
-names the file and commit. `--retire-plan` backs up and deletes the branch only after every other launcher check has
-passed.
+names the file and commit. With `--amend-intent`, an amendment that changes a replanning field and also narrows the
+scope is refused here, before any wait, naming the paths (the rule of the engine's `_flow_amend_in_place.py`).
+`--retire-plan` backs up and deletes the branch only after every other launcher check has passed.
 
 Pre-flight also runs `preflight:launch-cap` (refusing exit 2 when 8 live flows are already running, CF-0187) and
 `preflight:quota` (`scripts/flow_quota.py`, exit 2, skipped on `--dry-run`, `--skip-preflight`,

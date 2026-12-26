@@ -116,6 +116,8 @@ from launch_readiness_resume import (
     prettier_check_refusal,
     retire_plan_branch,
 )
+from resume_amendment import narrowing_amendment_refusal
+from resume_plan import read_flow_checkpoint
 from resume_preflight import resume_preflight_refusal
 from runner_image import stale_runner_image_refusal
 from slot_keeper_queue import configured_cap
@@ -1059,6 +1061,8 @@ def run_flow(
                 retired=retire_plans,
                 log=log_info,
             )
+            if amend_intent and not resume_err:
+                resume_err = narrowing_amendment_refusal(read_flow_checkpoint(checkpoint), intent_data)
         if resume_err:
             log_error(resume_err)
             return 2

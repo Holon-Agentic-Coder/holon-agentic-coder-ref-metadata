@@ -1,11 +1,22 @@
 from __future__ import annotations
 
+import contextlib
+import json
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from harness_shell import git_stdout
 from launch_readiness_paths import parse_touch_set
+
+
+def read_flow_checkpoint(checkpoint: Path | None) -> dict[str, Any]:
+    if checkpoint is None or not checkpoint.is_file():
+        return {}
+    with contextlib.suppress(OSError, ValueError):
+        data = json.loads(checkpoint.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    return {}
 
 
 def mapping_field(data: Mapping[str, Any], key: str) -> Mapping[str, Any]:

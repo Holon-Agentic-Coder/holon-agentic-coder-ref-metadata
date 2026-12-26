@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import contextlib
 import json
 import re
 import shutil
@@ -15,7 +14,14 @@ from harness_shell import git_stdout, utc_stamp
 from launch_readiness_paths import intent_files, parse_touch_set
 from launch_readiness_resume import check_with_target_config, detect_pinned_prettier_version
 from resume_main_moves import MainMoves, main_moves, refresh_main
-from resume_plan import mapping_field, recorded_base, recorded_plan_branch, recorded_plan_files, resolve_plan_ref
+from resume_plan import (
+    mapping_field,
+    read_flow_checkpoint,
+    recorded_base,
+    recorded_plan_branch,
+    recorded_plan_files,
+    resolve_plan_ref,
+)
 from resume_recorded_branches import missing_branch_refusals
 
 HARNESS_ROOT = harness_bootstrap.ROOT
@@ -39,12 +45,7 @@ def _read_checkpoint(checkpoint: Path | None, worktree: Path, slug: str) -> dict
         candidate = worktree / ".holon" / "flow" / f"checkpoint-{clean_slug(slug)}.json"
         if candidate.is_file():
             target = candidate
-    if target is None or not target.is_file():
-        return {}
-    with contextlib.suppress(OSError, ValueError):
-        data = json.loads(target.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    return {}
+    return read_flow_checkpoint(target)
 
 
 def _enters_stage_three(checkpoint_data: Mapping[str, Any], from_stage: str | None) -> bool:
