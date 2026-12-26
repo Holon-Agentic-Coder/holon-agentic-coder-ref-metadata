@@ -397,10 +397,12 @@ home for later: `holon-agentic-coder#2209` and `holon-agentic-coder#2029`.
    process id is not a start. _Why_: on 2026-12-26 the resume of `hac#2179` began at 13:12Z, was refused at 13:15Z
    because `main` was red, was reported as running, and was found only at 13:22Z, by chance.
 2. **The guard compares board, processes and slots every minute**: `uv run python .agents/scripts/slot_guard.py`
-   (read-only) reports a card In progress without a live flow, a wrapper with no stage after 10 minutes, a live flow
-   whose card is not In progress, fewer live flows than slots and a board it cannot read. It repeats an open alarm every
-   20 minutes. _Why_: the [slow-flow watch](#slow-flows) sees live flows and recently stopped logs, not the board, so a
-   dead flow could vanish and nothing compared board and processes.
+   (read-only) reports a card In progress without a live flow, a preflight step open over 10 minutes or a wrapper with
+   no stage after them (a `preflight:base-ci` wait is listed as waiting, not running, and alarms only past
+   `HOLON_BASE_CI_PENDING_SECONDS`, read from the guard's own environment), a live flow whose card is not In progress,
+   fewer live flows than slots and a board it cannot read. It repeats an open alarm every 20 minutes. _Why_: the
+   [slow-flow watch](#slow-flows) sees live flows and recently stopped logs, not the board, so a dead flow could vanish
+   and nothing compared board and processes.
 3. **A driver reports every exit at once**, with the exact reason and who acts next; **the coordinator answers an alarm
    in the same turn**: resume, start the next card, or write on the card why it waits. _Why_: the guard only raises an
    alarm, it restarts nothing.

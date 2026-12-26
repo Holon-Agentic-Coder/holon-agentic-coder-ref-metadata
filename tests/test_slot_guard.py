@@ -27,15 +27,16 @@ def test_a_card_without_a_live_flow_is_reported_with_its_exit_reason() -> None:
 
 def test_free_places_and_a_live_flow_without_an_in_progress_card_are_reported() -> None:
     assert texts(slot_guard.findings({}, [RUNNING], 3)) == [
-        "free places: 1 of 3 flows are running",
+        "free places: 1 running, 0 waiting, of 3",
         f"{REF}: running (demo), but the card is not In progress",
     ]
     assert slot_guard.findings({REF: CARD}, [RUNNING], 1) == []
 
 
 def test_a_wrapper_that_never_reached_a_stage_has_not_started() -> None:
-    assert "did not start" in texts(slot_guard.findings({REF: CARD}, [replace(RUNNING, started=False)], 1))[0]
-    assert slot_guard.findings({REF: CARD}, [replace(RUNNING, started=False, age=timedelta(minutes=9))], 1) == []
+    assert "did not start" in texts(slot_guard.findings({REF: CARD}, [replace(RUNNING, started=False)], 1))[-1]
+    young = replace(RUNNING, started=False, age=timedelta(minutes=9))
+    assert [f.key for f in slot_guard.findings({REF: CARD}, [young], 1)] == ["free places"]
 
 
 def test_a_failed_board_read_is_an_alarm() -> None:
@@ -94,5 +95,53 @@ def test_the_command_reports_an_unreadable_board_and_exits(
     monkeypatch.setenv("HOLON_FLOW_CAP", "2")
     assert slot_guard.main(["--repo-root", str(tmp_path), "--once"], gh=no_board) == 0
     shown = capsys.readouterr().out
-    assert "0 of 2 flows are running" in shown
+    assert "0 running, 0 waiting, of 2" in shown
     assert "board: could not be read" in shown
+
+
+def waiting(step: str, minutes: int) -> slot_guard.Run:
+    return replace(RUNNING, started=False, open_step=step, step_age=timedelta(minutes=minutes))
+
+
+def test_a_base_ci_wait_is_a_known_reason_until_its_limit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("HOLON_BASE_CI_PENDING_SECONDS", "2700")
+    free, wait = slot_guard.findings({REF: CARD}, [waiting("preflight:base-ci", 12)], 2)
+    assert free.text == "free places: 0 running, 1 waiting, of 2"
+    assert wait.known_reason
+    assert wait.text == f"{REF}: wrapper of demo waits in preflight:base-ci for 12 min"
+    state = tmp_path / "state.json"
+    assert slot_guard.fresh_findings(state, [wait], 0) == [wait]
+    later = slot_guard.findings({REF: CARD}, [waiting("preflight:base-ci", 40)], 1)[-1]
+    assert slot_guard.fresh_findings(state, [later], 1800) == []
+    (over,) = [f for f in slot_guard.findings({REF: CARD}, [waiting("preflight:base-ci", 46)], 1) if f.key == REF]
+    assert not over.known_reason
+    assert "over the 2700 s limit" in over.text
+    assert slot_guard.fresh_findings(state, [over], 2760) == [over]
+
+
+def test_any_other_preflight_step_open_over_ten_minutes_is_an_alarm() -> None:
+    assert [f.key for f in slot_guard.findings({REF: CARD}, [waiting("preflight:quota", 9)], 1)] == ["free places"]
+    stuck = slot_guard.findings({REF: CARD}, [waiting("preflight:quota", 11)], 1)[-1]
+    assert not stuck.known_reason
+    assert stuck.text == f"{REF}: wrapper of demo is stuck in preflight:quota for 11 min"
+
+
+def test_the_open_preflight_step_is_the_one_started_and_not_ended() -> None:
+    log = (
+        "[2026-12-26T13:29:00Z] INFO: step start: preflight:resume\n"
+        "[2026-12-26T13:29:01Z] INFO: step end: preflight:resume (ok, 0.6 s, wall 0.6 s)\n"
+        "[2026-12-26T13:29:05Z] INFO: step start: preflight:base-ci\n"
+    )
+    assert slot_guard.open_preflight_step(log)[0] == "preflight:base-ci"
+
+
+def test_a_refusal_no_pattern_names_is_taken_from_the_last_failure_line(tmp_path: Path) -> None:
+    refused = (
+        "[2026-12-26T13:29:23Z] ❌ Refused (plan-tip-ancestry): plan tip "
+        "'I-1798290487-hac-streamed-fixes-kept/P-1798290544-ANA-G4N/_' predates origin/main and the resume enters "
+        "Stage 3; amend the intent and resume from Stage 1 on the same branch and PR with --amend-intent"
+    )
+    after = f"{refused}\n[2026-12-26T13:29:24Z] INFO: Released the host power assertion\n"
+    assert slot_guard.exit_reason(tmp_path, "1", after).startswith(
+        "[2026-12-26T13:29:23Z] ❌ Refused (plan-tip-ancestry)"
+    )
