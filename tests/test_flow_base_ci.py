@@ -8,6 +8,7 @@ from typing import Any, Never
 
 import flow_base_ci
 import issue_ref
+import main_ci_check
 import pytest
 import run_holon_flow
 
@@ -56,6 +57,7 @@ def register_issue(
 def refusal(
     runs: CheckRuns, tmp_path: Path, repairs_issue: str | None = None, base: str = "main", **kwargs: Any
 ) -> str | None:
+    kwargs.setdefault("timeout", 0)
     return flow_base_ci.base_red_refusal(
         REPO,
         repairs_issue,
@@ -451,6 +453,7 @@ def test_resume_grace_allows_pending_main_when_starting_base_is_green_but_refuse
         None,
         "main",
         api=fake_api(RED, "main"),
+        timeout=0,
         sleep=lambda s: None,
         starting_base_sha=start_sha,
     )
@@ -487,7 +490,7 @@ def capacity_api(
 
 
 def capacity_refusal(api: Callable[[str], ApiReply], tmp_path: Path) -> str | None:
-    return flow_base_ci.base_red_refusal(REPO, None, api=api, sleep=lambda s: None)
+    return flow_base_ci.base_red_refusal(REPO, None, api=api, timeout=0, sleep=lambda s: None)
 
 
 def test_a_job_only_queued_for_a_runner_does_not_refuse(tmp_path: Path) -> None:
@@ -601,3 +604,82 @@ def test_a_resume_passes_when_its_starting_base_has_a_green_merge_queue_run(tmp_
         starting_base_sha=start_sha,
     )
     assert refused is None
+
+
+NEWER = "c" * 40
+RED_RUN = [{**RED[0], "html_url": f"https://github.com/{REPO}/actions/runs/31/job/41"}]
+QUEUED = [{"name": "Test - Integration", "status": "queued", "conclusion": None}]
+
+
+def moving_base_wait(
+    polls: Sequence[tuple[str, CheckRuns] | OSError], repairs_issue: str | None = None, timeout: float = 1200
+) -> tuple[str | None, list[str], float]:
+    now = 0.0
+    lines: list[str] = []
+
+    def current() -> tuple[str, CheckRuns] | OSError:
+        return polls[min(int(now // main_ci_check.POLL_SECONDS), len(polls) - 1)]
+
+    def api(path: str) -> ApiReply:
+        poll = current()
+        if isinstance(poll, OSError):
+            raise poll
+        sha, runs = poll
+        if path == f"repos/{REPO}/commits/main":
+            return {"sha": sha}
+        if path == f"repos/{REPO}/commits/{sha}/check-runs?per_page=100":
+            return {"check_runs": runs}
+        if path == f"repos/{REPO}/actions/runs/31":
+            return {"event": "push"}
+        if path == f"repos/{REPO}/actions/jobs/41":
+            return {"runner_name": "ubuntu", "steps": [{"name": "pytest"}]}
+        raise AssertionError(path)
+
+    def sleep(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    message = flow_base_ci.base_red_refusal(
+        REPO, repairs_issue, api=api, timeout=timeout, sleep=sleep, clock=lambda: now, log=lines.append
+    )
+    return message, lines, now
+
+
+@pytest.mark.parametrize("green_sha", [HEAD, NEWER])
+def test_a_red_base_is_waited_for_until_it_or_a_newer_head_is_green(green_sha: str) -> None:
+    message, lines, waited = moving_base_wait([(HEAD, RED_RUN)] * 4 + [(green_sha, GREEN)])
+    assert message is None
+    assert waited == 120
+    assert len(lines) == 1
+    assert "Test - Integration (run 31)" in lines[0]
+    assert HEAD[:8] in lines[0]
+
+
+def test_a_base_that_stays_red_is_logged_every_few_minutes_and_refused_at_the_limit() -> None:
+    message, lines, waited = moving_base_wait([(HEAD, RED_RUN)], timeout=900)
+    assert message is not None
+    assert "is red after 900 s of waiting, failing Test - Integration (run 31)" in message
+    assert waited == 900
+    assert len(lines) == 900 // flow_base_ci.WAIT_LOG_SECONDS
+
+
+def test_a_newer_head_with_only_queued_jobs_does_not_prove_the_red_base_repaired() -> None:
+    message, _, waited = moving_base_wait([(HEAD, RED_RUN), (NEWER, QUEUED), (NEWER, QUEUED), (NEWER, GREEN)])
+    assert message is None
+    assert waited == 90
+
+
+def test_a_failed_read_during_the_wait_is_tried_again() -> None:
+    message, lines, _ = moving_base_wait([(HEAD, RED_RUN), OSError("bad gateway"), (HEAD, GREEN)])
+    assert message is None
+    assert "bad gateway" in lines[1]
+
+
+def test_a_repair_flow_never_waits_for_the_red_base(
+    github_issues: dict[str, tuple[str, tuple[str, ...]]],
+) -> None:
+    refused, _, waited = moving_base_wait([(HEAD, RED_RUN)], repairs_issue=REPAIR_ISSUE)
+    assert refused is not None
+    assert waited == 0
+    register_issue(github_issues)
+    assert moving_base_wait([(HEAD, RED_RUN)], repairs_issue=REPAIR_ISSUE)[::2] == (None, 0)

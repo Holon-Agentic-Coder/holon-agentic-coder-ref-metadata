@@ -110,6 +110,7 @@ from launch_readiness_hygiene import (
     unverified_ratchet_refusal,
 )
 from launch_readiness_resume import (
+    PlanRetireFailed,
     intent_branch_scope_refusal,
     plan_branch_pick_refusal,
     prettier_check_refusal,
@@ -1055,6 +1056,8 @@ def run_flow(
                 from_stage,
                 accept_resume_failures,
                 state_dir=None if dry_run else _effective_state_dir(),
+                retired=retire_plans,
+                log=log_info,
             )
         if resume_err:
             log_error(resume_err)
@@ -1116,10 +1119,6 @@ def run_flow(
         for advisory in launch_advisories(intent_data, target_worktree, issue) + criteria_warnings(intent_data):
             log_warn(advisory)
     elif from_stage == "plan":
-        if not dry_run and target_worktree.is_dir():
-            for branch in retire_plans:
-                for note in retire_plan_branch(target_worktree, slug, branch):
-                    log_info(note)
         notice, pick_err = plan_branch_pick_refusal(target_worktree, slug, from_stage, confirm_adopt_plan, retire_plans)
         if notice:
             log_info(notice)
@@ -1249,6 +1248,7 @@ def run_flow(
     current_from_stage = from_stage
     current_checkpoint = checkpoint
     current_allow_overlap = allow_overlap
+    plans_to_retire = retire_plans if from_stage == "plan" and not dry_run else ()
 
     state_path: Path | None = None
     claimed = False
@@ -1318,6 +1318,16 @@ def run_flow(
             except AuthRouteMissing as exc:
                 log_error(str(exc))
                 return 1
+            if plans_to_retire:
+                try:
+                    with steps.step("preflight:retire-plan"):
+                        for branch in plans_to_retire:
+                            for note in retire_plan_branch(target_worktree, slug, branch):
+                                log_info(note)
+                except PlanRetireFailed as exc:
+                    log_error(f"Refused (retire-plan): the plan branch was not retired: {exc}")
+                    return 2
+                plans_to_retire = ()
             steps.end("preflight")
 
             def check_stage_prettier(

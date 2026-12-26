@@ -491,12 +491,21 @@ base. The launcher logs one line and the engine requires a green base before Sta
 `base_ci` verdict from `holon launch-check` is ignored for the same reason. Pre-flight (step `preflight:base-ci`) still
 refuses (exit 2, before any worktree is made) where the engine does not gate or the repair exemption needs authorising:
 a resume that enters at review or calibrate, a launch or resume with `--repairs-base`, and an intent or checkpoint that
-declares `repairs_base: true`. There a red base is refused naming the failing jobs, a base still pending after 1200 s
-(override: `HOLON_BASE_CI_PENDING_SECONDS`) is refused too, and CI it cannot read fails closed. The base is the intent's
-`target_branch` (a decomposed child's parent plan branch), else `main`; a `--target-worktree` alone does not change it.
-Only the repair flow starts Stage 3 on a red base: pass `--repairs-base <issue>` naming the open `critical` issue for
-the red base (`--main-red-fix` is a hidden deprecated alias kept for resumes of flows launched before the rename). A
-flow the engine refuses at Stage 3 resumes from its checkpoint once the base is green.
+declares `repairs_base: true`. There a red base is waited for, not refused at once: the launcher logs the failing check
+and its run every few minutes and goes on when the base, or a newer head of it, is green. A base still red after 1200 s
+is refused naming the failing checks, a base still pending after 1200 s (override: `HOLON_BASE_CI_PENDING_SECONDS`) is
+refused too, and CI it cannot read at the start fails closed. A `--repairs-base` start never waits for a red base. The
+base is the intent's `target_branch` (a decomposed child's parent plan branch), else `main`; a `--target-worktree` alone
+does not change it. Only the repair flow starts Stage 3 on a red base: pass `--repairs-base <issue>` naming the open
+`critical` issue for the red base (`--main-red-fix` is a hidden deprecated alias kept for resumes of flows launched
+before the rename). A flow the engine refuses at Stage 3 resumes from its checkpoint once the base is green.
+
+Resume checks (step `preflight:resume`): a plan or execution branch named in the checkpoint but missing on origin is
+refused first, with its backup ref and the command that restores it. A plan that is behind `origin/main` at Stage 3 goes
+on by itself when no commit on main since the plan touches a file of the plan or intent (standing approval of the
+maintainer, 2026-12-24); the launcher logs the commits it checked. When one does, it refuses (`plan-tip-ancestry`) and
+names the file and commit. `--retire-plan` backs up and deletes the branch only after every other launcher check has
+passed.
 
 Pre-flight also runs `preflight:launch-cap` (refusing exit 2 when 8 live flows are already running, CF-0187) and
 `preflight:quota` (`scripts/flow_quota.py`, exit 2, skipped on `--dry-run`, `--skip-preflight`,

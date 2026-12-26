@@ -48,6 +48,7 @@ class CommitCi:
     capacity_cancelled: tuple[CapacityCancel, ...] = ()
     queued_only: bool = False
     merge_queue_green: bool = False
+    failing_runs: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
