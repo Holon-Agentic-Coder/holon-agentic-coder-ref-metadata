@@ -1,16 +1,2 @@
 #!/bin/sh
-here=$(cd "$(dirname "$0")" && pwd)
-python3 "$here/../scripts/test_guard.py" uv "$@" || exit 1
-real_uv=""
-old_ifs=$IFS
-IFS=:
-for entry in $PATH; do
-  case "$entry" in */.agents/bin | */.agents/bin/) continue ;; esac
-  if [ -x "$entry/uv" ]; then
-    real_uv="$entry/uv"
-    break
-  fi
-done
-IFS=$old_ifs
-[ -n "$real_uv" ] || { echo "test-guard: no real uv on PATH" >&2; exit 127; }
-exec "$real_uv" "$@"
+exec "$(cd "$(dirname "$0")" && pwd)/../uv-shim/uv" "$@"

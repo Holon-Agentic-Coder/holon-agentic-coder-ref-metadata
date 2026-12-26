@@ -137,8 +137,9 @@ The git-safety and worktree rules are enforced by tooling; the brief text is onl
   wrapper for pi, Antigravity and Codex). Programs that run git or tests themselves (test runners and their fixtures,
   the harness launchers) never inherit it: every harness launcher (`suite_lock.py run`, `harness_shell.run_captured` and
   `run_echoed`, the flow wrapper's own git and `gh` calls) starts its subprocess with `harness_shell.without_guard`,
-  which drops every `.agents/bin` PATH entry and `HOLON_GIT_GUARD_BYPASS`. No environment variable is ever trusted as "I
-  am a tool", since an agent could set it too.
+  which drops every `.agents/bin` PATH entry and `HOLON_GIT_GUARD_BYPASS`; `suite_lock.py run` then adds
+  `.agents/uv-shim`, so the test guard still checks every `uv` call below it, from `sh -c` and scripts too. No
+  environment variable is ever trusted as "I am a tool", since an agent could set it too.
 - **Bypass**: only the maintainer, by exporting `HOLON_GIT_GUARD_BYPASS=1` in the process that starts the agent (hook or
   wrapper); an agent must never set it.
 - **Commit trailers**: `.agents/hooks/commit-msg` rejects `Co-Authored-By` and similar attribution trailers (via

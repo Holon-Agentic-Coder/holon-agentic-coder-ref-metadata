@@ -290,8 +290,9 @@ suite is the maintainer's own `uv run task test` in their own shell. No agent ru
 `suite_lock.py run` applies the same refusal to its own command. `suite_lock.py run` serves runs that name their test
 files: `uv run python .agents/scripts/suite_lock.py run --workspace <worktree> -- uv run pytest <files>`. It takes one
 of the target's `HOLON_TEST_SLOTS` slots (the engine's own test lease under the git common dir), and the run has the git
-guard's `.agents/bin` removed from its PATH, so fixtures that run `git add -A` in temp repos pass without any maintainer
-bypass. Never delete a slot by hand (dead or expired holders are recovered automatically).
+guard's `.agents/bin` removed from its PATH (the `uv` test guard in `.agents/uv-shim` stays), so fixtures that run
+`git add -A` in temp repos pass without any maintainer bypass. Never delete a slot by hand (dead or expired holders are
+recovered automatically).
 
 The wrapper owns the flow log: every launch and resume appends to `todo/flow-<slug>.log` (truncated slug; directory
 override `HOLON_FLOW_LOG_DIR`) under a UTC-stamped `===== LAUNCH` or `===== RESUME` header, with every wrapper and

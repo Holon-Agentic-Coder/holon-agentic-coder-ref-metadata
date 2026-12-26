@@ -21,7 +21,7 @@ from types import FrameType
 from typing import TextIO
 
 import test_guard
-from harness_shell import run_captured, without_guard
+from harness_shell import run_captured, without_git_guard
 
 SLOTS_ENV = "HOLON_TEST_SLOTS"
 WAIT_ENV = "HOLON_TEST_SLOT_WAIT_SECONDS"
@@ -302,7 +302,7 @@ def run_command(
 ) -> int:
     previous = {signum: signal.signal(signum, raise_interrupted) for signum in FORWARDED_SIGNALS}
     # why: its own session lets a timeout or an interrupt stop the whole suite, pytest-xdist workers included
-    child = subprocess.Popen(list(command), start_new_session=True, cwd=cwd, env=without_guard(os.environ))
+    child = subprocess.Popen(list(command), start_new_session=True, cwd=cwd, env=without_git_guard(os.environ))
     try:
         on_start(child.pid)
         return child.wait(timeout_seconds)

@@ -172,7 +172,7 @@ def test_without_guard_drops_the_guard_dir_and_the_bypass_variable_only() -> Non
         "HOLON_GIT_GUARD_BYPASS": "1",
         "KEEP": "x",
     }
-    clean = suite_lock.without_guard(environment)
+    clean = harness_shell.without_guard(environment)
     assert clean["PATH"] == os.pathsep.join(["/a", "", "/b"])
     assert clean["KEEP"] == "x"
     assert "HOLON_GIT_GUARD_BYPASS" not in clean
@@ -266,4 +266,22 @@ def test_run_refuses_a_whole_suite_before_it_starts_it(
 
 def test_run_still_runs_a_named_test_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     done = locked_shell(target_with_fake_uv(tmp_path, monkeypatch), "uv run pytest tests/a/test_a.py")
+    assert (done.returncode, done.stdout) == (0, "real run pytest tests/a/test_a.py\n")
+
+
+@pytest.mark.parametrize("through", ["sh", "script"])
+def test_a_shell_or_a_script_below_run_cannot_start_a_whole_suite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, through: str
+) -> None:
+    workspace = target_with_fake_uv(tmp_path, monkeypatch)
+    (workspace / "scenario.sh").write_text('FILES=""\nuv run pytest -n 2 $FILES\n')
+    command = {"sh": """sh -c 'FILES=""; uv run pytest -n 2 $FILES'""", "script": "sh scenario.sh"}[through]
+    done = locked_shell(workspace, command)
+    assert (done.returncode, done.stdout) == (1, "")
+    assert "test-guard blocked" in done.stderr
+
+
+def test_a_named_test_file_runs_through_a_shell_below_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    workspace = target_with_fake_uv(tmp_path, monkeypatch)
+    done = locked_shell(workspace, "sh -c 'uv run pytest tests/a/test_a.py'")
     assert (done.returncode, done.stdout) == (0, "real run pytest tests/a/test_a.py\n")
