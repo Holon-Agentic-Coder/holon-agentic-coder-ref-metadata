@@ -76,6 +76,8 @@ WRAPPER_CHECKS = {
     "resume_preflight_refusal": "on resume, refuses a recorded branch missing on origin, refuses a plan behind "
     "origin/main before Stage 3 only when main changed one of its files, and checks "
     "ruff and Prettier on branch-changed files outside scope and touch set",
+    "narrowing_amendment_refusal": "with --amend-intent, refuses before any wait an amendment that changes a replanning "
+    "field and also narrows the scope, as the engine would",
     "slug_length_refusal": "refuses new intents whose slug exceeds 32 characters (CF-0104)",
     "harness_reference_refusal": "refuses new intents whose fields mention harness issue references or harness paths "
     "(todo/, .agents/)",
