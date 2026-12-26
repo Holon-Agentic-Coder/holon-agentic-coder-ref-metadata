@@ -400,9 +400,9 @@ home for later: `holon-agentic-coder#2209` and `holon-agentic-coder#2029`.
    (read-only) reports a card In progress without a live flow, a preflight step open over 10 minutes or a wrapper with
    no stage after them (a `preflight:base-ci` wait is listed as waiting, not running, and alarms only past
    `HOLON_BASE_CI_PENDING_SECONDS`, read from the guard's own environment), a live flow whose card is not In progress,
-   fewer live flows than slots and a board it cannot read. It repeats an open alarm every 20 minutes. _Why_: the
-   [slow-flow watch](#slow-flows) sees live flows and recently stopped logs, not the board, so a dead flow could vanish
-   and nothing compared board and processes.
+   fewer live flows than slots and a board it cannot read. It exits only for a new or repeated alarm (every 20 minutes),
+   never for a line with a known reason. _Why_: the [slow-flow watch](#slow-flows) sees live flows and recently stopped
+   logs, not the board, so a dead flow could vanish and nothing compared board and processes.
 3. **A driver reports every exit at once**, with the exact reason and who acts next; **the coordinator answers an alarm
    in the same turn**: resume, start the next card, or write on the card why it waits. _Why_: the guard only raises an
    alarm, it restarts nothing.
@@ -416,6 +416,30 @@ home for later: `holon-agentic-coder#2209` and `holon-agentic-coder#2029`.
 6. **The guard runs in every session**: the session start checklist starts it, and it is started again after each alarm
    (it exits to report) and after a compaction. _Why_: a guard that is not running reports nothing, and silence reads as
    "all is well".
+
+## Every flow stop is diagnosed
+
+Maintainer, 2026-12-26: "when the flows finish the orchestrator should diagnose why it stopped in the cards / we should
+also put a guard so it never happens again / we should also create a bug card which links the original card. / the bug
+cards should say why it happend and what is being done to fix the issue".
+
+**Why**: on 2026-12-26 seven flows stopped within one hour, and the first cause given for `hac#1845` was wrong because
+nobody had read the log.
+
+- **Diagnose at once**: for every stop the driver reads the log and writes on the **original card** a comment that
+  starts with `Flow stop` and has these lines: `Stopped:` (time from the log), `Cause:` (proven from the log or code, or
+  marked likely), `Bug card:` (link), `Guard:` (the test or check that keeps it from happening again), `Now:` (what is
+  done to go on).
+- **One cause, one bug card** (`type:bug`): search first; a repeat is a comment on the existing card. The bug card links
+  the original card and has the sections `Why it happened`, `What is being done` and `Acceptance`, with a criterion for
+  a guard that reproduces the stop.
+- **Done** only when the guard is in place and fails without the fix.
+- **No bug card** for an ordered stop (exit 143) or a wait for a pending base.
+
+Check (read-only): `slot_guard.py` raises `stopped, not diagnosed`, also while the flow runs again, and
+`flow_progress.py` shows it, when the newest stop of a card in `.subagent/flow_runs.jsonl` has no newer `Flow stop`
+comment whose `Bug card:` line links an existing issue (`.agents/scripts/flow_stops.py`; stops before the rule are not
+checked). The bug card's sections and its guard are not checked by a script.
 
 ## Finish started work before starting more
 

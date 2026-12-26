@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import flow_base_ci
+import flow_stops
 import project_cards
 import slot_keeper_queue
 import slow_watch
@@ -23,6 +24,8 @@ NOT_STARTED = timedelta(minutes=10)
 LOG_AGE = timedelta(days=3)
 REASON_CHARS = 260
 STATE = Path(".subagent") / "slot_guard_state.json"
+FREE_PLACES = "free places"
+BOARD_FAILURES = (RuntimeError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError)
 RUNS = Path(".subagent") / "flow_runs.jsonl"
 HEADER = re.compile(r"===== (?:LAUNCH|RESUME) run_holon_flow.py pid=(\d+)")
 ISSUE = re.compile(r"--issue[ =]'?(?:[\w.-]+/)?([\w.-]+#\d+)")
@@ -181,39 +184,48 @@ def _card_finding(ref: str, card: Card, run: Run | None) -> Finding | None:
     return Finding(ref, f"{ref}: In progress, {what}")
 
 
-def _free_places(runs: Sequence[Run], cap: int) -> Finding | None:
+def _free_places(runs: Sequence[Run], cap: int, named: int) -> Finding | None:
     waiting = sum(run.waiting for run in runs)
     running = sum(run.live for run in runs) - waiting
     if running >= cap:
         return None
     text = f"free places: {running} running, {waiting} waiting, of {cap}"
-    return Finding("free places", text, known_reason=running + waiting >= cap)
+    explained = running + waiting + named >= cap
+    return Finding(FREE_PLACES, text, known_reason=explained, stable="some place is free with no reason")
+
+
+def _is_live(run: Run | None) -> bool:
+    return run is not None and run.live
 
 
 def findings(cards: Mapping[str, Card] | str, runs: Sequence[Run], cap: int) -> list[Finding]:
-    free = _free_places(runs, cap)
-    found = [free] if free else []
-    if isinstance(cards, str):
-        return [*found, Finding("board", f"board: could not be read, so no card is checked: {cards}")]
     of_issue = {run.issue: run for run in sorted(runs, key=lambda run: (run.live, run.written)) if run.issue}
-    found.extend(finding for ref, card in cards.items() if (finding := _card_finding(ref, card, of_issue.get(ref))))
+    if isinstance(cards, str):
+        free = _free_places(runs, cap, 0)
+        board = Finding("board", f"board: could not be read, so no card is checked: {cards}")
+        return [*([free] if free else []), board]
+    found = [finding for ref, card in cards.items() if (finding := _card_finding(ref, card, of_issue.get(ref)))]
+    named = sum(finding.known_reason and not _is_live(of_issue.get(finding.key)) for finding in found)
+    free = _free_places(runs, cap, named)
     found.extend(
         Finding(ref, f"{ref}: running ({run.slug}), but the card is not In progress")
         for ref, run in of_issue.items()
         if run.live and ref not in cards
     )
-    return found
+    return [*([free] if free else []), *found]
 
 
 def fresh_findings(state_path: Path, found: Sequence[Finding], now: float) -> list[Finding]:
     told = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {}
     fresh = []
-    keep = {}
+    # why: a place that fills and frees again within the repeat time is the same alarm
+    keep = {key: seen for key, seen in told.items() if key == FREE_PLACES and now - seen["at"] < REPEAT_SECONDS}
     for finding in found:
-        before = told.get(finding.key)
-        repeat = before is not None and not finding.known_reason and now - before["at"] >= REPEAT_SECONDS
+        if finding.known_reason:
+            continue
         same_as = finding.stable or finding.text
-        if before is None or before["text"] != same_as or repeat:
+        before = told.get(finding.key)
+        if before is None or before["text"] != same_as or now - before["at"] >= REPEAT_SECONDS:
             fresh.append(finding)
             before = {"text": same_as, "at": now}
         keep[finding.key] = before
@@ -235,9 +247,18 @@ def look(root: Path, gh: project_cards.GhRunner, cap: int) -> list[Finding]:
     processes = subprocess.run(["ps", "-axo", "pid,command"], capture_output=True, text=True, check=True).stdout
     try:
         cards: Mapping[str, Card] | str = cards_in_progress(gh)
-    except (RuntimeError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as failure:
+    except BOARD_FAILURES as failure:
         cards = f"{type(failure).__name__}: {failure}"
-    return findings(cards, read_runs(root, slow_watch.live_wrapper_pids(processes)), cap)
+    found = findings(cards, read_runs(root, slow_watch.live_wrapper_pids(processes)), cap)
+    return [*found, *stop_findings(root, gh)]
+
+
+def stop_findings(root: Path, gh: project_cards.GhRunner) -> list[Finding]:
+    try:
+        stops = flow_stops.undiagnosed(root, gh)
+    except BOARD_FAILURES as failure:
+        return [Finding("flow stops", f"flow stops: could not be checked: {type(failure).__name__}: {failure}")]
+    return [Finding(f"stop {stop.card or stop.slug}", stop.mark()) for stop in stops]
 
 
 def main(argv: Sequence[str] | None = None, gh: project_cards.GhRunner = project_cards.run_gh) -> int:
@@ -250,11 +271,10 @@ def main(argv: Sequence[str] | None = None, gh: project_cards.GhRunner = project
     cap = slot_keeper_queue.configured_cap(args.cap)
     while True:
         found = look(args.repo_root, gh, cap)
-        if not args.once:
-            found = fresh_findings(args.repo_root / STATE, found, time.time())
-        if found:
+        report = args.once or fresh_findings(args.repo_root / STATE, found, time.time())
+        if report and found:
             print(render(found), flush=True)
-        if found or args.once:
+        if report or args.once:
             return 0
         time.sleep(args.interval)
 
