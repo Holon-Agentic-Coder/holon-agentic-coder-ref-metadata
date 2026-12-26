@@ -74,6 +74,9 @@ test suite".
 > repository's worktree dynamically resolves `remote.origin.url` via `resolve_target_repo_url()`, driving the target
 > repository's `holon-knowledge/ledger/` provenance pipeline.
 
+The two exceptions are a [small cause fixed by hand](coordination.md#small-causes-are-fixed-by-hand) and a stopped
+flow's [saved fix](#putting-in-a-saved-resolver-patch-by-hand-until-hac2212-is-installed).
+
 The lifecycle is a single pipeline, not a menu. A change is only "done through the flow" when it has traversed all of
 its stages:
 

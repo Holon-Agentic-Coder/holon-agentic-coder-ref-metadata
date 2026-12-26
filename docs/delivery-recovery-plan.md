@@ -1,0 +1,53 @@
+# Delivery recovery plan
+
+Started 2026-12-26T13:59:49Z, ordered by the maintainer. Owner: the orchestrator.
+
+## What went wrong
+
+In the 24 hours before this plan, 24 pull requests of `holon-agentic-coder` were merged, but of the last 90 flow runs
+only 16 reached the end: 61 failed or were refused, 13 were stopped by order. An earlier count the same day gave 173
+hours of flow time: 32 standing still, 32 on fixes during review, 32 on writing code, the rest on tests, CI and
+reviewers.
+
+Building Holon with Holon is the right approach. The shortfall was in the orchestration:
+
+- Small faults were restarted around instead of fixed, so they stopped the next flow too.
+- Flows that change the same files ran side by side without a look at what a merge would do to the others.
+- Acceptance criteria grew during review (`hac#2128` from 1 to 11).
+- Starts were reported as running before they ran, and stops were noticed late.
+- Slow CI was treated as a given instead of as work.
+
+## What is done about it
+
+| Problem                                         | What the orchestrator does                                                                                                                                           | Permanent fix                                                                                                         | Done when                                                                              |
+| :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------- |
+| A small fault stops a flow                      | Fixes it by hand at once, in a small tested pull request; every stop gets a diagnosis and a bug card                                                                 | `hac#2209` red main, `hac#2211` and `hac#2208` flaky tests, `hac#2183` git reads (merged)                             | The same stop does not come back; each bug card has a guard that fails without its fix |
+| Finished work is written again                  | Puts the saved fix in before the restart                                                                                                                             | `hac#2212` saved fix is used, `hac#2161` colliding fixes are kept                                                     | No round writes a fix a second time                                                    |
+| Flows get in each other's way                   | Compares all branches with each other and with main before a merge is offered and after each one, prepares the solution before the flow stops, names the merge order | `merge_forecast.py` (coming), `hac#2214` a conflict is solved inside the review, `hac#2215` tests that came from main | No flow stops because of a merge that could be foreseen                                |
+| Starts are refused because main moved or is red | The launcher waits, and goes on by itself when main's change does not touch the plan's files                                                                         | `hac#2209`, launcher change in this repository, `meta#635`                                                            | No refused start for these two reasons                                                 |
+| CI answers late                                 | Works on it as improvement with priority, like any other fault                                                                                                       | `hac#2043` split test jobs, `hac#2206` whole-tree checks before the push, `hac#2205` proof over 20 runs               | Unit and survival jobs answer within 10 minutes; no check fails first in CI            |
+| Reviews without an end                          | Criteria are final at launch; over 4 hours a flow is inspected and cut or finished                                                                                   | `hac#2200` every criterion is proven by a run                                                                         | No criterion is added after the start                                                  |
+| Dead flows and empty slots                      | `slot_guard.py` runs in every session, its alarm is answered at once                                                                                                 | `hac#2029`                                                                                                            | No stop stays unnoticed for more than 2 minutes                                        |
+| Hand edits                                      | Notes each one with why Holon could not do it and what makes it unnecessary                                                                                          | The card named in the note                                                                                            | No two hand edits for the same reason                                                  |
+
+## Order of work
+
+1. Hand-written fixes that touch no running flow: `hac#2211`, `hac#2208`, `hac#2209`, the launcher, `meta#635`.
+2. The running flows `hac#2161` and `hac#2043`.
+3. `hac#2212`, `hac#2214` and `hac#2206`, as soon as the flows that hold their files are merged.
+4. Other cards only when they share no file with the work above.
+
+## How it is measured
+
+Counted from `.subagent/flow_runs.jsonl` once a day, and written here:
+
+| Measure                                      | At the start             | Target                                  |
+| :------------------------------------------- | :----------------------- | :-------------------------------------- |
+| Runs that reach the end                      | 16 of 90                 | more than half                          |
+| Stops with a cause seen before               | not counted yet          | 0                                       |
+| Fixes written a second time                  | at least 3 on 2026-12-26 | 0                                       |
+| Pull request open until merged, middle value | about 4 hours            | under 2 hours                           |
+| Hand edits per day                           | at least 5 on 2026-12-26 | falling, none twice for the same reason |
+
+When a target is missed two days in a row, the orchestrator says so to the maintainer, names the reason and changes the
+plan. The plan ends when all targets have held for three days.
