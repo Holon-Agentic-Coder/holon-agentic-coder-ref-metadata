@@ -195,7 +195,9 @@ Mechanics:
    `module_budget_change`).
 2. Resume from the halted stage on the existing branch and PR with
    `holon flow <intent.json> --checkpoint <checkpoint> --amend-intent`; launch the resume through
-   `run_holon_flow.py --checkpoint <checkpoint> --amend-intent` (`holon-agentic-coder#1604`).
+   `run_holon_flow.py --checkpoint <checkpoint> --amend-intent` (`holon-agentic-coder#1604`). Before a resume the
+   launcher fast-forwards a flow worktree that is only behind its remote branch (`preflight:flow-branch`); when both
+   sides moved it refuses and names both heads.
 3. `--accept-resume-failure` values need the maintainer's approval per flow.
 4. If the engine refuses an amended resume, park the flow with its PR kept as an on-hold draft, report it and file an
    engine issue. Never re-cut.
