@@ -2,6 +2,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import pytest
 import slow_flows
 import slow_watch
 import unblock_cards_and_pr as unblock
@@ -179,3 +180,39 @@ def test_the_watcher_reads_unfinished_logs_and_leaves_completed_flows(tmp_path: 
     (tmp_path / ".subagent" / f"flow_{SLUG}_state.json").unlink()
     write_log(tmp_path / "todo", (1, "Pipeline finished at the merge boundary: completed successfully."))
     assert slow_watch.snapshot(tmp_path, now, set()) == []
+
+
+def checkout_with(root: Path, *flows: str) -> Path:
+    register = root / slow_flows.REGISTER
+    register.parent.mkdir(parents=True)
+    register.write_text(
+        "".join(json.dumps({"at": at(1), "flow": flow, "signs": ["stopped twice"]}) + "\n" for flow in flows)
+    )
+    return register
+
+
+def slow(flow: str) -> slow_watch.SlowFlow:
+    return slow_watch.SlowFlow(flow, 1.0, "REVIEW", ("stopped twice",))
+
+
+def test_new_rows_go_to_the_live_file_and_readers_see_both(tmp_path: Path) -> None:
+    register = checkout_with(tmp_path, "old")
+    before = register.read_text()
+    live = tmp_path / slow_flows.LIVE_REGISTER
+    assert [row["flow"] for row in slow_watch.record(register, [slow("old"), slow("new")], live)] == ["new"]
+    assert register.read_text() == before
+    assert [row["flow"] for row in slow_flows.register_rows(register)] == ["old", "new"]
+    assert slow_watch.record(register, [slow("new")], live) == []
+
+
+def test_publish_adds_only_the_missing_rows_once(tmp_path: Path) -> None:
+    source, checkout = tmp_path / "root", tmp_path / "worktree"
+    register = checkout_with(source, "old", "older-untracked")
+    target = checkout_with(checkout, "old")
+    before = target.read_text()
+    slow_watch.record(register, [slow("new")], source / slow_flows.LIVE_REGISTER)
+    assert [row["flow"] for row in slow_watch.publish(source, checkout)] == ["older-untracked", "new"]
+    assert target.read_text().startswith(before)
+    assert slow_watch.publish(source, checkout) == []
+    with pytest.raises(SystemExit):
+        slow_watch.publish(source, source)
