@@ -149,8 +149,8 @@ stepping down model tiers, always resume through `holon flow <intent.json> --fro
     healthy entry at the next stage boundary (and next card) once cooldown/outage clears (tracked in
     `holon-agentic-coder#1848` under `#1773`). For any slot without a declared `fallback_chain`, stay on the active
     runner's ladder and ask the maintainer before switching `--agent` between `claude-agent` and `antigravity-agent`.
-- The only permitted exception is an explicit, unambiguous user instruction to make a specific edit outside the flow,
-  and that exception must be named in the commit message and in the issue summary.
+- Apart from those two, the only permitted exception is an explicit, unambiguous user instruction to make a specific
+  edit outside the flow, and that exception must be named in the commit message and in the issue summary.
 
 ## Putting in a saved resolver patch by hand (until hac#2212 is installed)
 
