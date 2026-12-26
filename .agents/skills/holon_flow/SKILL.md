@@ -494,19 +494,25 @@ a resume that enters at review or calibrate, a launch or resume with `--repairs-
 declares `repairs_base: true`. There a red base is waited for, not refused at once: the launcher logs the failing check
 and its run every few minutes and goes on when the base, or a newer head of it, is green. A base still red after 1200 s
 is refused naming the failing checks, a base still pending after 1200 s (override: `HOLON_BASE_CI_PENDING_SECONDS`) is
-refused too, and CI it cannot read at the start fails closed. A `--repairs-base` start never waits for a red base. The
-base is the intent's `target_branch` (a decomposed child's parent plan branch), else `main`; a `--target-worktree` alone
-does not change it. Only the repair flow starts Stage 3 on a red base: pass `--repairs-base <issue>` naming the open
-`critical` issue for the red base (`--main-red-fix` is a hidden deprecated alias kept for resumes of flows launched
-before the rename). A flow the engine refuses at Stage 3 resumes from its checkpoint once the base is green.
+refused too, and CI it cannot read at the start fails closed. Retries after a network failure share that one limit and
+every GitHub call ends after 30 s, so the step takes at most the limit plus 450 s (1650 s by default). A
+`--repairs-base` start never waits for a red base. The base is the intent's `target_branch` (a decomposed child's parent
+plan branch), else `main`; a `--target-worktree` alone does not change it. Only the repair flow starts Stage 3 on a red
+base: pass `--repairs-base <issue>` naming the open `critical` issue for the red base (`--main-red-fix` is a hidden
+deprecated alias kept for resumes of flows launched before the rename). A flow the engine refuses at Stage 3 resumes
+from its checkpoint once the base is green.
 
 Resume checks (step `preflight:resume`): a plan or execution branch named in the checkpoint but missing on origin is
-refused first, with its backup ref and the command that restores it. A plan that is behind `origin/main` at Stage 3 goes
-on by itself when no commit on main since the plan touches a file of the plan or intent (standing approval of the
-maintainer, 2026-12-24); the launcher logs the commits it checked. When one does, it refuses (`plan-tip-ancestry`) and
-names the file and commit. With `--amend-intent`, an amendment that changes a replanning field and also narrows the
-scope is refused here, before any wait, naming the paths (the rule of the engine's `_flow_amend_in_place.py`).
-`--retire-plan` backs up and deletes the branch only after every other launcher check has passed.
+refused first, with its backup ref and the command that restores it. Before Stage 3 the launcher fetches main; a failed
+fetch is a refusal. A plan that is behind `origin/main` goes on by itself when no commit on main since the plan touches
+a file of the plan or intent (standing approval of the maintainer, 2026-12-24); the launcher logs every commit it
+checked. The files are the touch set the engine recorded for the plan, every path in the plan's Touch Set section, the
+file lists of the intent and the checkpoint, and the files the branch changed. When main changed one of them, it refuses
+(`plan-tip-ancestry`) and names the file and commit; when the engine recorded no touch set and a Touch Set line names no
+file for certain, it refuses and names the line. With `--amend-intent`, an amendment that changes a replanning field and
+also narrows the scope is refused here, before any wait, naming the paths (the rule of the engine's
+`_flow_amend_in_place.py`). `--retire-plan` acts only after every other launcher check has passed: it backs up the local
+and the origin tip of every named branch, deletes them on origin all together or not at all, and only then locally.
 
 Pre-flight also runs `preflight:launch-cap` (refusing exit 2 when 8 live flows are already running, CF-0187) and
 `preflight:quota` (`scripts/flow_quota.py`, exit 2, skipped on `--dry-run`, `--skip-preflight`,

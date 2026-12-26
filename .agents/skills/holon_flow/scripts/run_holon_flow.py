@@ -18,7 +18,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import IO, Any
 
-from flow_base_ci import base_ci_refusal, declares_repairs_base, flow_base_branch, starting_base_sha_for_worktree
+from flow_base_ci import (
+    base_ci_refusal,
+    declares_repairs_base,
+    flow_base_branch,
+    starting_base_sha_for_worktree,
+    within_one_limit,
+)
 from flow_batch_readiness import record_batch_readiness
 from flow_control import (
     active_runner_refusal,
@@ -110,15 +116,14 @@ from launch_readiness_hygiene import (
     unverified_ratchet_refusal,
 )
 from launch_readiness_resume import (
-    PlanRetireFailed,
     intent_branch_scope_refusal,
     plan_branch_pick_refusal,
     prettier_check_refusal,
-    retire_plan_branch,
 )
 from resume_amendment import narrowing_amendment_refusal
 from resume_plan import read_flow_checkpoint
 from resume_preflight import resume_preflight_refusal
+from resume_retire import PlanRetireFailed, retire_plan_branches
 from runner_image import stale_runner_image_refusal
 from slot_keeper_queue import configured_cap
 
@@ -1193,10 +1198,14 @@ def run_flow(
         starting_base = starting_base_sha_for_worktree(target_worktree, base_branch, slug) if resuming else None
         with steps.step("preflight:base-ci"):
             red_base, base_ci_outage = retry_preflight_check(
-                lambda: (
-                    base_ci_refusal(target_worktree, base_branch, repairs_base, starting_base_sha=starting_base)
-                    if starting_base
-                    else base_ci_refusal(target_worktree, base_branch, repairs_base)
+                within_one_limit(
+                    lambda **limit: (
+                        base_ci_refusal(
+                            target_worktree, base_branch, repairs_base, starting_base_sha=starting_base, **limit
+                        )
+                        if starting_base
+                        else base_ci_refusal(target_worktree, base_branch, repairs_base, **limit)
+                    )
                 ),
                 label="preflight:base-ci",
                 warn=log_warn,
@@ -1325,9 +1334,8 @@ def run_flow(
             if plans_to_retire:
                 try:
                     with steps.step("preflight:retire-plan"):
-                        for branch in plans_to_retire:
-                            for note in retire_plan_branch(target_worktree, slug, branch):
-                                log_info(note)
+                        for note in retire_plan_branches(target_worktree, slug, plans_to_retire):
+                            log_info(note)
                 except PlanRetireFailed as exc:
                     log_error(f"Refused (retire-plan): the plan branch was not retired: {exc}")
                     return 2
