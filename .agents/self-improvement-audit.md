@@ -66,7 +66,7 @@ to maximise the expected value while minimising the entropy; what you've done is
   [coordination.md](coordination.md#7b-how-drafters-slice-self-improvement-work-maintainer-2026-12-10)):
   - Cap concerns, not files: a concern is one kind of change (one improvement applied uniformly, e.g. inlining wrappers,
     adding types, one bug fix); one concern per slice. A uniform mechanical change across many directories is one
-    concern and runs as a sweep: one solo PR up to about 150 files after a drain window, when its Stage 3 passes the
+    concern and runs as a sweep: one solo PR up to about 150 files after a drain window, when CI on its PR passes the
     full suite and the PR body states the rule (maintainer, 2026-12-10; see
     [coordination.md](coordination.md#7c-sweep-windows-for-uniform-mechanical-improvements-maintainer-2026-12-10));
     module splits 2-3 per PR. Directory/package spread (at most 2 source directories, one package) is a risk proxy for

@@ -1,166 +1,97 @@
 [
   {
-    "slot_id": "claude-1",
-    "agent": "claude-agent",
-    "model": "claude-fable-5-2",
+    "slot_id": "agy-1",
+    "agent": "antigravity-agent",
+    "model": "gemini-4-neon",
     "runner_class": "hosted",
     "env_var_names": [
-      "HOLON_AGENT_SETTINGS",
-      "CLAUDE_CODE_OAUTH_TOKEN",
-      "HOLON_MAINTAINER_AUTH",
-      "HOLON_MAINTAINER_AUTH_FILE",
-      "HOLON_HOSTED_FLOW_CAP",
-      "HOLON_LOCAL_FLOW_CAP"
+      "HOLON_ANTIGRAVITY_SESSION_DIR",
+      "HOLON_AGENT_KEY",
+      "HOLON_HOSTED_FLOW_CAP"
     ],
     "enabled": true
   },
   {
-    "slot_id": "claude-2",
-    "agent": "claude-agent",
-    "model": "claude-fable-5-2",
+    "slot_id": "agy-2",
+    "agent": "antigravity-agent",
+    "model": "gemini-4-neon",
     "runner_class": "hosted",
     "env_var_names": [
-      "HOLON_AGENT_SETTINGS",
-      "CLAUDE_CODE_OAUTH_TOKEN",
-      "HOLON_MAINTAINER_AUTH",
-      "HOLON_MAINTAINER_AUTH_FILE",
-      "HOLON_HOSTED_FLOW_CAP",
-      "HOLON_LOCAL_FLOW_CAP"
+      "HOLON_ANTIGRAVITY_SESSION_DIR",
+      "HOLON_AGENT_KEY",
+      "HOLON_HOSTED_FLOW_CAP"
     ],
     "enabled": true
   },
   {
-    "slot_id": "claude-3",
-    "agent": "claude-agent",
-    "model": "claude-fable-5-2",
+    "slot_id": "agy-3",
+    "agent": "antigravity-agent",
+    "model": "gemini-4-neon",
     "runner_class": "hosted",
     "env_var_names": [
-      "HOLON_AGENT_SETTINGS",
-      "CLAUDE_CODE_OAUTH_TOKEN",
-      "HOLON_MAINTAINER_AUTH",
-      "HOLON_MAINTAINER_AUTH_FILE",
-      "HOLON_HOSTED_FLOW_CAP",
-      "HOLON_LOCAL_FLOW_CAP"
+      "HOLON_ANTIGRAVITY_SESSION_DIR",
+      "HOLON_AGENT_KEY",
+      "HOLON_HOSTED_FLOW_CAP"
     ],
     "enabled": true
   },
   {
-    "slot_id": "claude-4",
-    "agent": "claude-agent",
-    "model": "claude-fable-5-2",
+    "slot_id": "agy-4",
+    "agent": "antigravity-agent",
+    "model": "gemini-4-neon",
     "runner_class": "hosted",
     "env_var_names": [
-      "HOLON_AGENT_SETTINGS",
-      "CLAUDE_CODE_OAUTH_TOKEN",
-      "HOLON_MAINTAINER_AUTH",
-      "HOLON_MAINTAINER_AUTH_FILE",
-      "HOLON_HOSTED_FLOW_CAP",
-      "HOLON_LOCAL_FLOW_CAP"
+      "HOLON_ANTIGRAVITY_SESSION_DIR",
+      "HOLON_AGENT_KEY",
+      "HOLON_HOSTED_FLOW_CAP"
     ],
     "enabled": true
   },
   {
-    "slot_id": "claude-5",
-    "agent": "claude-agent",
-    "model": "claude-fable-5-2",
+    "slot_id": "agy-5",
+    "agent": "antigravity-agent",
+    "model": "gemini-4-neon",
     "runner_class": "hosted",
     "env_var_names": [
-      "HOLON_AGENT_SETTINGS",
-      "CLAUDE_CODE_OAUTH_TOKEN",
-      "HOLON_MAINTAINER_AUTH",
-      "HOLON_MAINTAINER_AUTH_FILE",
-      "HOLON_HOSTED_FLOW_CAP",
-      "HOLON_LOCAL_FLOW_CAP"
+      "HOLON_ANTIGRAVITY_SESSION_DIR",
+      "HOLON_AGENT_KEY",
+      "HOLON_HOSTED_FLOW_CAP"
     ],
     "enabled": true
   },
   {
-    "slot_id": "claude-6",
-    "agent": "claude-agent",
-    "model": "claude-fable-5-2",
+    "slot_id": "agy-6",
+    "agent": "antigravity-agent",
+    "model": "gemini-4-neon",
     "runner_class": "hosted",
     "env_var_names": [
-      "HOLON_AGENT_SETTINGS",
-      "CLAUDE_CODE_OAUTH_TOKEN",
-      "HOLON_MAINTAINER_AUTH",
-      "HOLON_MAINTAINER_AUTH_FILE",
-      "HOLON_HOSTED_FLOW_CAP",
-      "HOLON_LOCAL_FLOW_CAP"
+      "HOLON_ANTIGRAVITY_SESSION_DIR",
+      "HOLON_AGENT_KEY",
+      "HOLON_HOSTED_FLOW_CAP"
     ],
     "enabled": true
   },
   {
-    "slot_id": "claude-7",
-    "agent": "claude-agent",
-    "model": "claude-fable-5-2",
+    "slot_id": "agy-7",
+    "agent": "antigravity-agent",
+    "model": "gemini-4-neon",
     "runner_class": "hosted",
     "env_var_names": [
-      "HOLON_AGENT_SETTINGS",
-      "CLAUDE_CODE_OAUTH_TOKEN",
-      "HOLON_MAINTAINER_AUTH",
-      "HOLON_MAINTAINER_AUTH_FILE",
-      "HOLON_HOSTED_FLOW_CAP",
-      "HOLON_LOCAL_FLOW_CAP"
+      "HOLON_ANTIGRAVITY_SESSION_DIR",
+      "HOLON_AGENT_KEY",
+      "HOLON_HOSTED_FLOW_CAP"
     ],
     "enabled": true
   },
   {
-    "slot_id": "claude-8",
-    "agent": "claude-agent",
-    "model": "claude-fable-5-2",
+    "slot_id": "agy-8",
+    "agent": "antigravity-agent",
+    "model": "gemini-4-neon",
     "runner_class": "hosted",
     "env_var_names": [
-      "HOLON_AGENT_SETTINGS",
-      "CLAUDE_CODE_OAUTH_TOKEN",
-      "HOLON_MAINTAINER_AUTH",
-      "HOLON_MAINTAINER_AUTH_FILE",
-      "HOLON_HOSTED_FLOW_CAP",
-      "HOLON_LOCAL_FLOW_CAP"
-    ],
-    "enabled": true
-  },
-  {
-    "slot_id": "claude-9",
-    "agent": "claude-agent",
-    "model": "claude-fable-5-2",
-    "runner_class": "hosted",
-    "env_var_names": [
-      "HOLON_AGENT_SETTINGS",
-      "CLAUDE_CODE_OAUTH_TOKEN",
-      "HOLON_MAINTAINER_AUTH",
-      "HOLON_MAINTAINER_AUTH_FILE",
-      "HOLON_HOSTED_FLOW_CAP",
-      "HOLON_LOCAL_FLOW_CAP"
-    ],
-    "enabled": true
-  },
-  {
-    "slot_id": "claude-10",
-    "agent": "claude-agent",
-    "model": "claude-fable-5-2",
-    "runner_class": "hosted",
-    "env_var_names": [
-      "HOLON_AGENT_SETTINGS",
-      "CLAUDE_CODE_OAUTH_TOKEN",
-      "HOLON_MAINTAINER_AUTH",
-      "HOLON_MAINTAINER_AUTH_FILE",
-      "HOLON_HOSTED_FLOW_CAP",
-      "HOLON_LOCAL_FLOW_CAP"
-    ],
-    "enabled": true
-  },
-  {
-    "slot_id": "claude-11",
-    "agent": "claude-agent",
-    "model": "claude-fable-5-2",
-    "runner_class": "hosted",
-    "env_var_names": [
-      "HOLON_AGENT_SETTINGS",
-      "CLAUDE_CODE_OAUTH_TOKEN",
-      "HOLON_MAINTAINER_AUTH",
-      "HOLON_MAINTAINER_AUTH_FILE",
-      "HOLON_HOSTED_FLOW_CAP",
-      "HOLON_LOCAL_FLOW_CAP"
+      "HOLON_ANTIGRAVITY_SESSION_DIR",
+      "HOLON_AGENT_KEY",
+      "HOLON_HOSTED_FLOW_CAP"
     ],
     "enabled": true
   }

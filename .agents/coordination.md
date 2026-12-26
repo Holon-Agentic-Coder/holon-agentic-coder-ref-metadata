@@ -139,8 +139,8 @@ interactive session remains responsive:
     is drafted, run it with `--intent <intent.json> --issue <repo>#<N>`: it also runs the wrapper's coverage check and
     checks static scope only: since holon-agentic-coder-ref-metadata#374 (maintainer, 2026-12-17) drafters never run the
     target's full suite, and a coverage file with no `full_suite` record passes (CF-0175, CF-0180 required one; the
-    static checks and Stage 3's own suite replace it). `--full-suite` (or `HOLON_LAUNCH_FULL_SUITE=1`) opts back in to
-    the old record requirement and the prototype-patch refusals; no patch is looked for by default (since
+    static checks and CI on the pull request replace it). `--full-suite` (or `HOLON_LAUNCH_FULL_SUITE=1`) opts back in
+    to the old record requirement and the prototype-patch refusals; no patch is looked for by default (since
     holon-agentic-coder-ref-metadata#406 drafters never write one), and one is read for the reserved-path, compatibility
     and budget checks only when `--prototype <patch>` names it. Readiness also refuses (`scope-path`) a scope path that
     is neither on `origin/main` nor a new file under a directory that exists there (a wrong path such as
@@ -200,8 +200,9 @@ interactive session remains responsive:
     they write the intent (with work_item) and targeted tests only, never a prototype worktree, `proto-*` branch or
     prototype patch (they read the target read-only from `origin/main` with `git show origin/main:<path>` and
     `git grep <pat> origin/main`; maintainer, 2026-12-17, #406); launch readiness runs --static-only; Stage 3 writes and
-    tests the code and is the full-suite check (standing drafter brief text, also in subagents.md). This supersedes the
-    full-suite requirement of CF-0122, CF-0175, CF-0178, CF-0196 and CF-0202 (those rows stay append-only history).
+    tests the code, and CI on the pull request is the full-suite check (maintainer, 2026-12-26; standing drafter brief
+    text, also in subagents.md). This supersedes the full-suite requirement of CF-0122, CF-0175, CF-0178, CF-0196 and
+    CF-0202 (those rows stay append-only history).
   - **Drafters enumerate callers and callees before launch (CF-0242)**: for every edited module the drafter lists its
     direct callers and callees inside the same package (`git grep <name> origin/main`) and adds each to scope or states
     in the intent why it stays unchanged; a halt for a file outside scope is resumed with an amended intent or parked,
@@ -527,15 +528,15 @@ a capped scale, so splitting inflates EV; the 718-PR audit tied risk to mixed co
 size.
 
 - **When to open one:** the improvement is one concern applied by one rule everywhere (inline wrappers, add types,
-  rename a symbol, swap an API) and its flow's Stage 3 passes the full suite.
+  rename a symbol, swap an API) and CI on its PR passes the full suite (maintainer, 2026-12-26).
 - **Drain:** stop launching new flows whose touch set hits the affected package; let running flows and their open PRs
   finish (never stop a running flow); then launch the whole remaining improvement as one solo flow on fresh
   `origin/main`.
 - **Fill other slots:** while the window drains and the sweep runs, other slots take disjoint work (the other repository
   or other packages) only within [the In progress limit](#finish-started-work-before-starting-more), and only on cards
   that advance an original card.
-- **Cap:** about 150 files, only when all hold: the change is uniform, Stage 3 passes the full suite, and the PR body
-  states the rule applied so reviewers check a pattern, not every line. Otherwise fall back to 7b limits.
+- **Cap:** about 150 files, only when all hold: the change is uniform, CI on the PR passes the full suite, and the PR
+  body states the rule applied so reviewers check a pattern, not every line. Otherwise fall back to 7b limits.
 - **Behavioural changes stay small:** one concern; when mixed, 14 or fewer files and 1,000 or fewer lines.
 - **Module splits:** 2-3 modules per PR, since each split needs its own design.
 - **Record:** each sweep records predicted EV, file count, P(clean) and slot-hours (including the drain wait), so
