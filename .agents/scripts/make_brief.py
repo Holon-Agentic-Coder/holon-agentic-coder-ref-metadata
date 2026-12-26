@@ -74,8 +74,11 @@ WRAPPER_CHECKS = {
     "base_ci_refusal": "on repair launches and resumes entering at review or calibrate only, waits for the base branch "
     "CI to be green, then refuses a base still red after HOLON_BASE_CI_RED_WAIT_SECONDS or still pending after "
     "HOLON_BASE_CI_PENDING_SECONDS (the engine gates Stage 3)",
+    "unproven_repair_refusal": "refuses an intent that declares repairs_base without --repairs-base or a checkpoint "
+    "that already carries the mark",
     "catch_up_refusal": "on resume, fast-forwards a flow branch that is only behind origin, and refuses one that moved "
-    "on both sides or is behind with uncommitted changes",
+    "on both sides, one that is behind with uncommitted changes or a file the fast-forward would overwrite, and a "
+    "worktree with a detached head or a branch of another flow",
     "resume_preflight_refusal": "on resume, refuses a recorded branch missing on origin, refuses a plan behind "
     "origin/main before Stage 3 only when main changed one of its files or cannot be fetched, and checks "
     "ruff and Prettier on branch-changed files outside scope and touch set",

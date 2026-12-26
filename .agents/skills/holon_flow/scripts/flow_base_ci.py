@@ -123,21 +123,6 @@ def starting_base_sha_for_worktree(worktree: Path, base: str, slug: str = "") ->
     return None
 
 
-def declares_repairs_base(intent_data: Mapping[str, object], checkpoint: Path | None) -> bool:
-    if intent_data.get("repairs_base") is True:
-        return True
-    if checkpoint is None:
-        return False
-    try:
-        data = json.loads(checkpoint.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    if not isinstance(data, dict):
-        return False
-    recorded = [holder.get("intent_data") for holder in (data, data.get("context")) if isinstance(holder, dict)]
-    return any(isinstance(intent, dict) and intent.get("repairs_base") is True for intent in recorded)
-
-
 def open_critical_issue(issue: str) -> bool:
     if issue_ref.gh_issue_state(issue) != "open":
         return False
@@ -166,8 +151,8 @@ def _api_within(seconds: float, api: main_ci_check.Api) -> main_ci_check.Api:
     return call
 
 
-def within_one_limit(check: Callable[..., str | None], red_waits: bool = True) -> Callable[[], str | None]:
-    limits = wait_limits() if red_waits else WaitLimits(pending_timeout_seconds(), 0.0)
+def within_one_limit(check: Callable[..., str | None]) -> Callable[[], str | None]:
+    limits = wait_limits()
     started: float | None = None
 
     def call() -> str | None:
@@ -289,9 +274,16 @@ def base_red_refusal(
         ci, waited = _settled_base_ci(repo, base, api, limits, sleep, clock, log)
     except CI_READ_ERRORS as error:
         return f"Refusing to start: could not read {repo} {base} CI ({error}); a flow never starts on unknown CI."
+    short = ci.sha[:8]
+    if repairs_issue is not None and not open_critical_issue(repairs_issue):
+        state = f"red ({', '.join(ci.failing)})" if ci.state == main_ci_check.RED else ci.state
+        return (
+            f"Refusing to start: --repairs-base {repairs_issue} does not name an open critical issue; "
+            f"{repo} {base} `{short}` is {state}. A flow that does not repair a red base starts without the flag and "
+            "without repairs_base in its intent."
+        )
     if waited is None:
         return None
-    short = ci.sha[:8]
     if ci.state == main_ci_check.PENDING:
         if starting_base_sha and starting_base_sha != ci.sha:
             with contextlib.suppress(*CI_READ_ERRORS):
@@ -303,12 +295,7 @@ def base_red_refusal(
             "re-run once it settles."
         )
     if repairs_issue is not None:
-        if open_critical_issue(repairs_issue):
-            return None
-        return (
-            f"Refusing to start: --repairs-base {repairs_issue} does not name an open critical issue; "
-            f"{repo} {base} `{short}` is red ({', '.join(ci.failing)})."
-        )
+        return None
     return (
         f"Refusing to start: {repo} {base} `{short}` is red after {int(waited)} s of waiting, failing "
         f"{', '.join(ci.failing_runs)}. "

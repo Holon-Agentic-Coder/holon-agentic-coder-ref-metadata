@@ -7,10 +7,12 @@ from test_flow_base_ci import (
     HEAD,
     NEWER,
     PENDING,
+    RED,
     RED_RUN,
     REPO,
     ApiReply,
     CheckRuns,
+    fake_api,
     moving_base_wait,
     red_base_run,
     run_resume,
@@ -74,19 +76,48 @@ def test_a_repair_flow_allowed_at_its_launch_resumes_on_a_red_base(
     assert launched == ["worktree", "run"]
 
 
-def test_a_repair_mark_only_in_the_intent_is_refused_without_a_wait(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("from_stage", [None, "review"])
+def test_a_repair_mark_only_in_the_intent_is_refused_whatever_the_base_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], from_stage: str | None
 ) -> None:
-    seen: list[flow_base_ci.WaitLimits] = []
-
-    def gate(*_arguments: object, limits: flow_base_ci.WaitLimits, **_kwargs: object) -> str:
-        seen.append(limits)
-        return "red"
-
+    read: list[str] = []
     intent = {"slug": "demo", "goal": "g", "scope": ["a.py"], "repairs_base": True}
-    code, launched = red_base_run(tmp_path, monkeypatch, gate=gate, intent=intent)
-    assert (code, launched) == (2, [])
-    assert [limits.red for limits in seen] == [0]
+    green = lambda *_a, **_k: read.append("ci")  # noqa: E731
+    code, launched = red_base_run(tmp_path, monkeypatch, gate=green, intent=intent, from_stage=from_stage)
+    assert (code, launched, read) == (2, [], [])
+    assert "--repairs-base <issue>" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("runs", [GREEN, RED])
+def test_the_repair_flag_needs_an_open_critical_issue_on_any_base(
+    monkeypatch: pytest.MonkeyPatch, runs: CheckRuns
+) -> None:
+    allowed = False
+    monkeypatch.setattr(flow_base_ci, "open_critical_issue", lambda _issue: allowed)
+
+    def message() -> str | None:
+        return flow_base_ci.base_red_refusal(REPO, "repo#7", api=fake_api(runs), sleep=lambda _s: None)
+
+    assert "repo#7 does not name an open critical issue" in (message() or "")
+    allowed = True
+    assert message() is None
+
+
+def test_github_is_read_for_the_whole_red_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = 0.0
+    answer = fake_api(RED)
+
+    def nap(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    def api(path: str) -> ApiReply:
+        return fake_api(GREEN)(path) if now >= 1800 else answer(path)
+
+    monkeypatch.setattr(flow_base_ci.time, "monotonic", lambda: now)
+    limits = flow_base_ci.WaitLimits(60, 3600)
+    assert flow_base_ci.base_red_refusal(REPO, None, api=api, limits=limits, clock=lambda: now, sleep=nap) is None
+    assert 1800 <= now < 3600
 
 
 def test_a_resume_from_review_on_a_red_base_starts_by_itself_when_it_is_green(
