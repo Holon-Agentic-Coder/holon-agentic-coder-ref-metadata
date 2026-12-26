@@ -285,14 +285,13 @@ maintainer's word, and only then is the record below required. The coverage file
 intent's base (ledger CF-0175):
 `{"full_suite": {"base_sha": "<origin/main sha>", "exit_code": 0, "passed": <count>, "failed": 0}}`. With `--issue` and
 the opt-in, a new launch whose file has no such record, a pending one, or a non-zero exit code or failure count is
-refused (exit 2, `intent_coverage.full_suite_refusal`); a pending full suite means wait, never launch. Run that opt-in
-full suite under the shared suite slot (the test guard refuses this command when an agent types it; it runs only from
-the maintainer's own shell):
-`uv run python .agents/scripts/suite_lock.py run --workspace <worktree> -- uv run task test`. It takes one of the
-target's `HOLON_TEST_SLOTS` slots (the engine's own full-suite lease under the git common dir), so opt-in and flow
-suites share one host-wide count; the suite runs with the git guard's `.agents/bin` removed from its PATH, so fixtures
-that run `git add -A` in temp repos pass without any maintainer bypass; never run an opt-in full suite without it, and
-never delete a slot by hand (dead or expired holders are recovered automatically).
+refused (exit 2, `intent_coverage.full_suite_refusal`); a pending full suite means wait, never launch. That opt-in full
+suite is the maintainer's own `uv run task test` in their own shell. No agent runs it: the test guard refuses it, and
+`suite_lock.py run` applies the same refusal to its own command. `suite_lock.py run` serves runs that name their test
+files: `uv run python .agents/scripts/suite_lock.py run --workspace <worktree> -- uv run pytest <files>`. It takes one
+of the target's `HOLON_TEST_SLOTS` slots (the engine's own test lease under the git common dir), and the run has the git
+guard's `.agents/bin` removed from its PATH, so fixtures that run `git add -A` in temp repos pass without any maintainer
+bypass. Never delete a slot by hand (dead or expired holders are recovered automatically).
 
 The wrapper owns the flow log: every launch and resume appends to `todo/flow-<slug>.log` (truncated slug; directory
 override `HOLON_FLOW_LOG_DIR`) under a UTC-stamped `===== LAUNCH` or `===== RESUME` header, with every wrapper and

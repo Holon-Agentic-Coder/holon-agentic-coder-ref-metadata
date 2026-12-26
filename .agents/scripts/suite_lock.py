@@ -20,6 +20,7 @@ from pathlib import Path
 from types import FrameType
 from typing import TextIO
 
+import test_guard
 from harness_shell import run_captured, without_guard
 
 SLOTS_ENV = "HOLON_TEST_SLOTS"
@@ -339,8 +340,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
-    if not command:
-        parser.error("run needs a command after --")
+    problem = test_guard.refusal(command, str(args.workspace.resolve())) if command else "run needs a command after --"
+    if problem:
+        parser.error(problem)
     return run_locked(command, args.workspace, args.timeout)
 
 
