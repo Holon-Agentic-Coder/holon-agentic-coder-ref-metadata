@@ -84,6 +84,23 @@ def _amended_in_place(context: Mapping[str, Any], recorded: Mapping[str, Any], p
     return is_root_plan and PLAN_ID.fullmatch(plan_parts[-1]) is not None and not recorded.get("parent_intent_id")
 
 
+def dropped_fields_refusal(checkpoint_data: Mapping[str, Any], intent: Mapping[str, Any]) -> str | None:
+    recorded = mapping_field(mapping_field(checkpoint_data, "context"), "intent_data")
+    dropped = [
+        key
+        for key, value in recorded.items()
+        if key not in ENGINE_WRITTEN_FIELDS
+        and key not in intent
+        and not (key == "scope_expansion" and isinstance(value, list) and all(map(_is_engine_recorded, value)))
+    ]
+    if not dropped:
+        return None
+    return (
+        f"Refused (amendment-drops-fields): the amended intent leaves out {', '.join(dropped)}, which the checkpoint "
+        "records and the engine refuses to drop. Put each field back as the checkpoint has it, then resume again."
+    )
+
+
 def narrowing_amendment_refusal(checkpoint_data: Mapping[str, Any], intent: Mapping[str, Any]) -> str | None:
     context = mapping_field(checkpoint_data, "context")
     recorded = mapping_field(context, "intent_data")

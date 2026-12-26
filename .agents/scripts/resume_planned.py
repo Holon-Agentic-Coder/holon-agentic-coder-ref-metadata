@@ -68,14 +68,18 @@ def recorded_touch_set(worktree: Path, ref: str, plan_id: str) -> set[str]:
     return found
 
 
-def _with_shortened_names(worktree: Path, ref: str, names: set[str]) -> set[str]:
-    tree = set((git_stdout(worktree, "ls-tree", "-r", "-t", "-z", "--name-only", ref) or "").split("\0"))
+def _tree_names(worktree: Path, ref: str) -> set[str]:
+    return set((git_stdout(worktree, "ls-tree", "-r", "-t", "-z", "--name-only", ref) or "").split("\0")) - {""}
+
+
+def _with_shortened_names(tree: set[str], names: set[str]) -> set[str]:
     # why: a plan may name a file without its directory, so a name that is no path in the tree holds at any depth
     return names | {f"**/{name}" for name in names if name.rstrip("/") not in tree}
 
 
 def _plan_paths(worktree: Path, ref: str, plan_branch: str) -> set[str]:
     parts = plan_branch.removesuffix("/_").split("/")
+    tree = _tree_names(worktree, ref)
     found: set[str] = set()
     for depth in range(2, len(parts) + 1):
         rel = f"plans/{'/'.join(parts[:depth])}.md"
@@ -84,10 +88,10 @@ def _plan_paths(worktree: Path, ref: str, plan_branch: str) -> set[str]:
         written = set().union(*map(loosely_named, touch_set_lines(markdown) or []))
         if not recorded and depth == len(parts):
             try:
-                written |= touch_set_paths(markdown)
+                written |= touch_set_paths(markdown, tree)
             except NotUnderstood as error:
                 raise NotUnderstood(f"{rel}: {error}") from error
-        found |= recorded | _with_shortened_names(worktree, ref, written)
+        found |= recorded | _with_shortened_names(tree, written)
     return found
 
 

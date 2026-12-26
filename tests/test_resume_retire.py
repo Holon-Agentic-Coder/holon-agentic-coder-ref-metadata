@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import resume_retire
 import run_holon_flow as rhf
 from resume_retire import PlanRetireFailed, retire_plan_branches
 from test_resume_preflight import (
@@ -156,3 +157,22 @@ def test_the_wrapper_retires_two_plans_in_one_start(wt: Path, tmp_path: Path, mo
     assert (code, len(executed)) == (0, 1)
     assert not published(wt, PLAN_BRANCH) and not published(wt, SECOND)
     assert subprocess.run(["git", "-C", str(wt), "fsck"], capture_output=True).returncode == 0
+
+
+def test_a_branch_that_moves_on_origin_after_it_was_read_is_not_deleted(
+    wt: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pushed: list[str] = []
+    back_up = resume_retire._back_up
+
+    def someone_pushes_meanwhile(repo: Path, slug: str, plan: resume_retire.RetiringPlan) -> list[str]:
+        made = _git(wt, "commit-tree", "-p", plan.local, "-m", "late", f"{plan.local}^{{tree}}").strip()
+        _git(wt, "push", "-q", "origin", f"{made}:refs/heads/{plan.branch}")
+        pushed.append(made)
+        return back_up(repo, slug, plan)
+
+    monkeypatch.setattr(resume_retire, "_back_up", someone_pushes_meanwhile)
+    with pytest.raises(PlanRetireFailed):
+        retire_plan_branches(wt, "demo", [PLAN_BRANCH])
+    assert published(wt, PLAN_BRANCH).split()[0] == pushed[0]
+    assert _git(wt, "rev-parse", "--verify", PLAN_BRANCH)
