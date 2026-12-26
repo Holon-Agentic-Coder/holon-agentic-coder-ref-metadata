@@ -176,6 +176,10 @@ maintainer to say PRs merged or for the coordinator. A merge-queue watcher alway
   it runs on a child card whose PR says `Closes #<child>` and `Refs #<parent>` (see
   [Parent and child cards](#parent-and-child-cards-for-slices-maintainer-2026-12-18)), and the parent's
   `## Pull request` section is not required.
+- **The independent check uses the launch list** (maintainer, 2026-12-26): the PR is checked against the criteria as
+  they stood when the flow started. A new finding gets its own card, unless the PR makes something worse than on `main`,
+  breaks a hard rule or misses a listed criterion; a criterion may be made clearer, never wider. See
+  [coordination.md](coordination.md#acceptance-criteria-are-final-at-launch).
 - **Ready-PR drift check**: every pass the watcher also runs
   `uv run python .agents/scripts/check_ready_prs_in_review.py --json` (read-only); it exits 1 for each open non-draft
   MERGEABLE/CLEAN PR whose linked issue (`Closes`/`Refs #N`) is not `In review`, lacks a `## Pull request` section

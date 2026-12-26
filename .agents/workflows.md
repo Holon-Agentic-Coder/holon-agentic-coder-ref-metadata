@@ -20,7 +20,9 @@ column is the single source of truth for workflow status: `Ready`, `In progress`
   add it to Project #2 (`gh project item-add 2 --owner Holon-Agentic-Coder --url <issue-url>`) and set its Status and
   Priority field in the same step, never leaving an item without them. The body carries the evidence, the proposed
   change and a `## Acceptance` checklist of `- [ ]` items; the issue labels hold metadata only (priority, type, area,
-  component), never a status.
+  component), never a status. Each criterion names the real command or entry point and at least one failure case, and
+  lists the places instead of "everywhere"; the list is
+  [final at launch](coordination.md#acceptance-criteria-are-final-at-launch).
 - **Reading an issue**: `gh issue view <N> --repo Holon-Agentic-Coder/<repo> --json title,body,state,labels`. The
   helpers `.agents/scripts/gh_card_intent.py`, `gh_card_parse.py` and `gh_cross_host_checkpoint.py` parse the card and
   acceptance checklist and carry a flow's checkpoint between hosts.

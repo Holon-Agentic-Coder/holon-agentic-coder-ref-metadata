@@ -81,6 +81,13 @@ These apply to every task. Each links to the file that holds the full rule.
   documented on the issue and the pr"): every blocker is recorded on the blocked issue (`## Blocked` and GitHub "blocked
   by"), on the blocker (`Blocks:`) and in the `## Dependencies` block of every open PR of both, updated in the same step
   as each change. Full rule: [coordination.md](.agents/coordination.md#dependencies-on-the-issue-and-the-pull-request).
+- **Acceptance criteria are final at launch** (maintainer, 2026-12-26): for all cards and flows, (a) each criterion
+  names the real command or entry point and at least one failure case, and lists the places instead of "everywhere"; (b)
+  before the launch the drafter reads the merged code, names the counterexamples an independent checker would try and
+  puts them in the criteria; (c) the list is final when the flow starts: a later finding gets its own card, unless the
+  PR makes something worse than on `main`, breaks a hard rule or misses a listed criterion; a criterion may later be
+  made clearer, never wider. Full rule:
+  [coordination.md](.agents/coordination.md#acceptance-criteria-are-final-at-launch).
 - **Sole change path**: every change to `holon-agentic-coder` or `holon-coherence` is produced by the 5-stage Holon
   flow, driven with `holon flow <intent.json>`; never hand-patch a target repository outside it. The harness files in
   this repository (`.agents/`, `AGENTS.md`) stay directly editable. See [holon-flow.md](.agents/holon-flow.md).

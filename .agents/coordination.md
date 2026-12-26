@@ -340,6 +340,28 @@ The rule:
 - In multi-turn workflows, inspect output artifacts (e.g. `.subagent/<repo>_pr<N>_dry_run_review_iter_*.md`, namespaced
   per the `pr-review-loop` skill's artifact convention) and verify commits before proceeding to subsequent phases.
 
+## Acceptance criteria are final at launch
+
+Maintainer, 2026-12-26, for all cards and flows: of 12 recent pull requests 2 met every criterion at the first
+independent check, and `holon-agentic-coder#2128` grew from 1 criterion to 11. The engine part is
+`holon-agentic-coder#2200`.
+
+Every drafter brief states all three:
+
+- **(a) Real and checkable**: each acceptance criterion names the real command or entry point that shows it and at least
+  one failure case. Vague wording such as "in every place" or "everywhere" is replaced by the list of places.
+- **(b) Counterexamples first**: before the launch the drafter reads the merged code (`git show origin/main:<path>`,
+  `git grep <pat> origin/main`), names the counterexamples an independent checker would try (other entry points and
+  callers, resume and retry paths, empty and failing inputs) and writes them into the criteria then, on the card and in
+  the intent.
+- **(c) Final at launch**: the list is final when the flow starts. A finding of a later check gets its own card, except
+  when the pull request makes something worse than on `main`, breaks a hard rule, or a criterion on the list is not met.
+  A criterion may be made clearer afterwards, never wider.
+
+Check: `launch_readiness.py` and the wrapper warn on a new launch (`Warning (acceptance-criteria)`) for each intent
+criterion that names no command, path, test or failure case. They do not refuse yet, and resumes and amendments are not
+checked. The warning is a floor: it does not show that (a) or (b) was done.
+
 ## Finish started work before starting more
 
 Maintainer, 2026-12-24: "the delivery efficiency principals are we pick up unmet criteria first / we pick up work that

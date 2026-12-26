@@ -865,6 +865,21 @@ invariants:
       - "script:.agents/scripts/check_board_invariants.py"
       - "test:tests/test_board_dependencies.py::test_a_one_sided_or_missing_record_is_flagged"
       - "test:tests/test_board_dependencies.py::test_a_blocker_recorded_on_both_issues_and_both_pull_requests_passes"
+  - id: "acceptance-criteria-final-at-launch"
+    agents_rules:
+      - "Acceptance criteria are final at launch"
+    status: "partial"
+    issues:
+      - "holon-agentic-coder#2200"
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/launch_readiness_criteria.py"
+      - "test:tests/test_acceptance_criteria_warning.py::test_a_criterion_naming_none_of_them_is_warned_about"
+      - "test:tests/test_acceptance_criteria_warning.py::test_launch_readiness_warns_and_does_not_refuse"
+      - "test:tests/test_acceptance_criteria_warning.py::test_the_wrapper_warns_on_a_new_launch_and_still_launches"
+      - "test:tests/test_acceptance_criteria_warning.py::test_the_wrapper_does_not_warn_on_a_resume"
   - id: "finish-started-work-wip-limit"
     agents_rules:
       - "Finish started work before starting more"
