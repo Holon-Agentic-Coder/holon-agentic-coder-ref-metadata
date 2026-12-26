@@ -45,6 +45,7 @@ class Flow:
     halt_line: str
     log_path: str
     intent_issue: int | None
+    limit: str = ""
 
 
 @dataclass(frozen=True)

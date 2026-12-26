@@ -56,6 +56,9 @@ Titles: **Blocked cards** and **Pull requests being worked on**. Columns of both
 
 After the tables:
 
+- **Slow flows** (named first, before the tables' other rows): each flow the facts mark "slow flow, no recorded cause"
+  or "over the limit, no decision recorded", with its card; leave the heading out when there is none. See
+  [coordination.md](../../coordination.md#slow-flows).
 - **Mismatches**: the script's mismatch list in plain words; leave the heading out when the list is empty.
 - A live flow with no open pull request yet gets its own row in the second table, with "no PR yet" as its state.
 - **Waiting on you**: what only the maintainer can do, such as a decision or a merge, each merge as a full pull request

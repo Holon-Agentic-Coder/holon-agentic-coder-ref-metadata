@@ -34,7 +34,8 @@ Subagent delegation in this ecosystem is primarily targeted towards the **Antigr
   smaller than its issue's acceptance, it also creates the child card (sub-issue of the parent, only the slice's
   acceptance criteria verbatim, parent's labels and Priority, on Project #2), annotates the parent's acceptance criteria
   `(slice: <repo>#<child>)`, and writes the intent for the child with `Closes #<child>` and `Refs #<parent>`; never a
-  pre-split (maintainer, 2026-12-18; coordination.md 7b).
+  pre-split (maintainer, 2026-12-18; coordination.md 7b). Acceptance criteria are real, checkable and
+  [final at launch](coordination.md#acceptance-criteria-are-final-at-launch) (maintainer, 2026-12-26).
 - **Subagent names**: see [Subagent names](#subagent-names).
 - **Brief builder**: start launch, resume, post-merge, review and audit briefs from
   `uv run python .agents/scripts/make_brief.py <kind>`; it embeds the preamble below verbatim with live PR state and a

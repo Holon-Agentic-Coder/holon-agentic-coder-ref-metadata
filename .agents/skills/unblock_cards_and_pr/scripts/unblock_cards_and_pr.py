@@ -3,12 +3,15 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import project_cards
+import slow_flows
 from board_dependencies import ALIASES
 from unblock_cards_and_pr_facts import BlockedCard, OpenPullRequest, Report, collect
 from unblock_cards_and_pr_flows import Flow, read_host
+from unblock_cards_and_pr_limits import Inspector, mark_limits
 
 
 def short_ref(text: str) -> str:
@@ -20,7 +23,8 @@ def short_ref(text: str) -> str:
 def flow_text(flow: Flow) -> str:
     state = "live" if flow.live else "not live"
     runner = f"{flow.agent or 'agent not recorded'} / {flow.model or 'model not recorded'}"
-    return f"{flow.slug} {state}; stage {flow.stage}; {runner}; status {flow.status}"
+    limit = f"; {flow.limit}" if flow.limit else ""
+    return f"{flow.slug} {state}; stage {flow.stage}; {runner}; status {flow.status}{limit}"
 
 
 def card_lines(card: BlockedCard) -> list[str]:
@@ -90,7 +94,9 @@ def main(argv: list[str] | None = None, gh: project_cards.GhRunner = project_car
     parser.add_argument("--json", action="store_true", help="Print JSON instead of Markdown.")
     args = parser.parse_args(argv)
     try:
-        report = collect(gh, read_host(Path(args.repo_root).resolve()))
+        root = Path(args.repo_root).resolve()
+        inspector = Inspector(gh, root / slow_flows.REGISTER)
+        report = mark_limits(collect(gh, read_host(root)), inspector, datetime.now(UTC))
     except RuntimeError as failure:
         print(f"unblock-cards-and-pr: facts not collected: {failure}", file=sys.stderr)
         return 2

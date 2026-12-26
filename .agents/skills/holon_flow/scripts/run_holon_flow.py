@@ -102,6 +102,7 @@ from launch_readiness import (
     reserved_path_refusal,
 )
 from launch_readiness_checks import launch_advisories
+from launch_readiness_criteria import criteria_warnings
 from launch_readiness_hygiene import (
     budget_headroom_refusal,
     harness_reference_refusal,
@@ -1112,7 +1113,7 @@ def run_flow(
         if reserved:
             log_error(reserved)
             return 2
-        for advisory in launch_advisories(intent_data, target_worktree, issue):
+        for advisory in launch_advisories(intent_data, target_worktree, issue) + criteria_warnings(intent_data):
             log_warn(advisory)
     elif from_stage == "plan":
         if not dry_run and target_worktree.is_dir():

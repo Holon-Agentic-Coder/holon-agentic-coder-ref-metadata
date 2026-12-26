@@ -19,6 +19,7 @@ from launch_readiness_checks import (
 )
 from launch_readiness_companions import companion_report
 from launch_readiness_compatibility import compatibility_refusal
+from launch_readiness_criteria import print_new_launch_criteria_warnings
 from launch_readiness_holders import (
     GITHUB_ORIGIN,
     PLAN_BRANCH,
@@ -311,6 +312,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     repo_dir = (local / "main" if (local / "main").is_dir() else local) if local is not None else None
     refusals += extra_readiness_lines(args, _load_intent(args.intent), repo_dir, HARNESS_ROOT)
+    print_new_launch_criteria_warnings(_load_intent(args.intent), args.from_stage, repo_dir)
     if args.intent is None and not args.files:
         return 1 if refusals else 0
     return _check_target(args, refusals, files, intent_slug or "", local, repo)

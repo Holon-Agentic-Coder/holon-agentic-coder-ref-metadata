@@ -865,6 +865,37 @@ invariants:
       - "script:.agents/scripts/check_board_invariants.py"
       - "test:tests/test_board_dependencies.py::test_a_one_sided_or_missing_record_is_flagged"
       - "test:tests/test_board_dependencies.py::test_a_blocker_recorded_on_both_issues_and_both_pull_requests_passes"
+  - id: "acceptance-criteria-final-at-launch"
+    agents_rules:
+      - "Acceptance criteria are final at launch"
+    status: "partial"
+    issues:
+      - "holon-agentic-coder#2200"
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/launch_readiness_criteria.py"
+      - "test:tests/test_acceptance_criteria_warning.py::test_a_criterion_naming_none_of_them_is_warned_about"
+      - "test:tests/test_acceptance_criteria_warning.py::test_launch_readiness_warns_and_does_not_refuse"
+      - "test:tests/test_acceptance_criteria_warning.py::test_the_wrapper_warns_on_a_new_launch_and_still_launches"
+      - "test:tests/test_acceptance_criteria_warning.py::test_the_wrapper_does_not_warn_on_a_resume"
+  - id: "slow-flows-are-inspected"
+    agents_rules:
+      - "Slow flows are inspected by hand"
+    status: "partial"
+    issues:
+      - "holon-agentic-coder#2029"
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/slow_watch.py"
+      - "script:.agents/scripts/slow_flows.py"
+      - "test:tests/test_slow_flows.py::test_each_slow_sign_puts_a_flow_on_the_register"
+      - "test:tests/test_slow_flows.py::test_the_register_only_grows_and_gets_one_row_per_new_sign"
+      - "test:tests/test_slow_flows.py::test_a_flow_on_the_register_without_a_recorded_cause_is_marked"
+      - "test:tests/test_slow_flows.py::test_a_dated_note_covers_the_next_four_hours"
   - id: "finish-started-work-wip-limit"
     agents_rules:
       - "Finish started work before starting more"
