@@ -831,6 +831,9 @@ invariants:
       - "test:tests/test_flow_targeted_tests_forwarding.py::test_the_slot_keeper_passes_both_flags"
       - "test:tests/test_flow_targeted_tests_forwarding.py::test_a_new_intent_without_the_constraint_is_refused"
       - "test:tests/test_flow_targeted_tests_forwarding.py::test_a_resume_of_an_intent_without_the_constraint_only_warns"
+      - "script:.agents/scripts/test_guard.py"
+      - "test:tests/test_test_guard.py::test_a_whole_or_wide_run_in_a_target_checkout_is_refused"
+      - "test:tests/test_test_guard.py::test_the_uv_shim_stops_a_script_and_passes_the_rest_on"
   - id: "drafters-never-run-the-full-suite"
     agents_rules:
       - "Drafters never run the target's full test suite"
