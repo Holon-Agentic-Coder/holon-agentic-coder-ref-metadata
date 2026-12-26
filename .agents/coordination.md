@@ -391,10 +391,12 @@ checked). The bug card's sections and its guard are not checked by a script.
 Maintainer, 2026-12-26: the orchestrator notes down every flow that is not finishing quickly and inspects it by hand.
 The time is what kills the efficiency of a flow, not the number of review rounds.
 
-**Register**: `.agents/ledger/slow-flows.jsonl`, append-only, written by `uv run python .agents/scripts/slow_watch.py`
-(`--watch` waits for the next new sign) and committed like the other ledgers. A flow enters it at the first of these
-signs: 4 h since its first start; 60 min in review without new code on the branch; stopped twice; no log line for 30
-min; CI red three times.
+**Register**: `uv run python .agents/scripts/slow_watch.py` (`--watch` waits for the next new sign) writes new rows to
+the git-ignored `.subagent/slow-flows.jsonl`. The committed, append-only copy is `.agents/ledger/slow-flows.jsonl`: from
+an own worktree, `slow_watch.py --publish --repo-root <root checkout>` adds the missing rows for a pull request. Readers
+see both files. _Why_: a watcher writing a tracked file in the root checkout blocks its fast-forward. A flow enters the
+register at the first of these signs: 4 h since its first start; 60 min in review without new code on the branch;
+stopped twice; no log line for 30 min; CI red three times.
 
 - **Inspect at once, by hand**: read the log, the last rounds and the real commits on the branch, not only the driver's
   report (`hac#2179` and `hac#2183` reported "applied" for rounds in which no fix reached the branch).

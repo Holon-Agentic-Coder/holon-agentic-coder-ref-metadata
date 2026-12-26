@@ -10,6 +10,7 @@ from typing import Any
 HOURS_LIMIT = 4
 OVER_LIMIT = "over 4 h since first start"
 REGISTER = Path(".agents") / "ledger" / "slow-flows.jsonl"
+LIVE_REGISTER = Path(".subagent") / "slow-flows.jsonl"
 INSPECTION = re.compile(r"^\W*Flow inspection\b", re.MULTILINE)
 CAUSE_AND_ACTION = (re.compile(r"\bcause:", re.IGNORECASE), re.compile(r"\baction:", re.IGNORECASE))
 STAMPED_LINE = re.compile(r"^\[(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)\] (.*)")
@@ -37,10 +38,18 @@ def flow_events(todo: Path, slug: str) -> list[tuple[datetime, str]]:
     return sorted(found, key=lambda event: event[0])
 
 
-def register_rows(register: Path) -> list[dict[str, Any]]:
-    if not register.is_file():
+def file_rows(path: Path) -> list[dict[str, Any]]:
+    if not path.is_file():
         return []
-    return [json.loads(line) for line in register.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def register_rows(register: Path) -> list[dict[str, Any]]:
+    rows = file_rows(register)
+    if register.parts[-len(REGISTER.parts) :] != REGISTER.parts:
+        return rows
+    live = file_rows(register.parents[len(REGISTER.parts) - 1] / LIVE_REGISTER)
+    return rows + [row for row in live if row not in rows]
 
 
 def latest_inspection(comments: Iterable[dict[str, str]], since: datetime) -> datetime | None:
