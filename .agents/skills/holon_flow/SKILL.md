@@ -184,9 +184,8 @@ uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> 
   --model <model>
 ```
 
-Issue-only launch is the default for a whole card (meta#465): with no intent path the wrapper forwards
-`--issue <owner>/<repo>#<N>` to `holon flow` and Stage 1 builds the intent from the issue, refusing open blocked-by
-links and overlaps itself.
+Issue-only launch (meta#465; no intent path, `--issue` only) is refused since 2026-12-26: the intent Stage 1 builds from
+an issue lacks the required test constraint. Write an intent file for every new launch.
 
 ```bash
 uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py \
@@ -209,11 +208,14 @@ resume (`--checkpoint`, `--from-stage`, `--amend-intent`) always takes the inten
 | `--targeted-execute-tests` | execute | Runs only the tests the plan names plus those importing changed modules    |
 | `--targeted-review-tests`  | review  | Runs only the tests the findings name plus those importing changed modules |
 
-**Pass both on every launch and resume** (maintainer, 2026-12-26: "targeted tests should be the default"), until the
-engine has them as its own default (`holon-agentic-coder#2185`); neither the engine nor the wrapper turns them on by
-itself. CI on the pull request is the full test gate: a PR is ready only when the ubuntu unit test step ran and passed
-at the head, or at an earlier head with the same code. A skipped step or `not_measured` is never a pass. See
-[holon-flow.md](../../holon-flow.md#targeted-tests-are-the-default). The wrapper forwards the flags unchanged.
+**No flow runs the full test suite in any stage** (maintainer, 2026-12-26). The wrapper passes both flags to
+`holon flow` on every launch and resume, also when you leave them out, and logs it. A new intent must carry in
+`constraints`: "The plan and every step name only the test files the change affects; no step runs the complete unit test
+task, because CI on the pull request runs it." The wrapper refuses a new launch without it (so write an intent file; an
+issue-only launch is refused) and only warns on a resume. Add it to every amended intent too. CI on the pull request is
+the only full run: a PR is ready only when the ubuntu unit test step ran and passed at the head, or at an earlier head
+with the same code. An empty or `not_measured` selection is a halt. See
+[holon-flow.md](../../holon-flow.md#targeted-tests-are-the-default).
 
 ```bash
 uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> \
@@ -225,11 +227,7 @@ uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> 
   --targeted-review-tests
 ```
 
-Passing a flag on a resume (`--checkpoint`, `--from-stage` or an automatic one) turns that mode on, so pass both on
-every resume, also for a flow started without them. The wrapper also reads `targeted_execute_tests` and
-`targeted_review_tests` from the flow checkpoint and forwards each one recorded there; it has no switch that turns a
-recorded mode off. A direct `holon flow` resume must repeat them, because the engine does not inherit them and then
-records them as off.
+A direct `holon flow` command must carry both flags itself: the engine does not inherit them on a resume.
 
 ### GitHub Issue & Project #2 Lifecycle (`Ready -> In progress -> In review`)
 
@@ -282,12 +280,13 @@ closing the issue until every acceptance item has a merged PR. Never write harne
 
 Drafters never run the target's full suite (meta#374) and never build a prototype worktree, `proto-*` branch or patch
 (they read `origin/main` read-only): launch readiness defaults to static-only and CI on the pull request is the
-full-suite check (maintainer, 2026-12-26). The record below is only required when the opt-in `--full-suite` or
-`HOLON_LAUNCH_FULL_SUITE=1` is used. The coverage file then records the full-suite run on the intent's base (ledger
-CF-0175): `{"full_suite": {"base_sha": "<origin/main sha>", "exit_code": 0, "passed": <count>, "failed": 0}}`. With
-`--issue` and the opt-in, a new launch whose file has no such record, a pending one, or a non-zero exit code or failure
-count is refused (exit 2, `intent_coverage.full_suite_refusal`); a pending full suite means wait, never launch. Run that
-opt-in full suite under the shared suite slot:
+full-suite check (maintainer, 2026-12-26). `--full-suite` and `HOLON_LAUNCH_FULL_SUITE=1` are used only on the
+maintainer's word, and only then is the record below required. The coverage file then records the full-suite run on the
+intent's base (ledger CF-0175):
+`{"full_suite": {"base_sha": "<origin/main sha>", "exit_code": 0, "passed": <count>, "failed": 0}}`. With `--issue` and
+the opt-in, a new launch whose file has no such record, a pending one, or a non-zero exit code or failure count is
+refused (exit 2, `intent_coverage.full_suite_refusal`); a pending full suite means wait, never launch. Run that opt-in
+full suite under the shared suite slot:
 `uv run python .agents/scripts/suite_lock.py run --workspace <worktree> -- uv run task test`. It takes one of the
 target's `HOLON_TEST_SLOTS` slots (the engine's own full-suite lease under the git common dir), so opt-in and flow
 suites share one host-wide count; the suite runs with the git guard's `.agents/bin` removed from its PATH, so fixtures

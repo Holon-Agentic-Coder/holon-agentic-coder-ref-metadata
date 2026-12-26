@@ -805,6 +805,23 @@ invariants:
       - "test:tests/test_check_required_checks.py::test_a_rule_with_an_empty_check_list_fails"
       - "test:tests/test_check_required_checks.py::test_an_unreadable_ruleset_fails_closed"
       - "test:tests/test_check_required_checks.py::test_the_post_merge_skill_runs_the_check"
+  - id: "no-flow-runs-the-full-suite"
+    agents_rules:
+      - "No flow runs the full test suite"
+    status: "partial"
+    issues:
+      - "holon-agentic-coder#2185"
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "script:.agents/skills/holon_flow/scripts/flow_targeted_tests.py"
+      - "test:tests/test_flow_targeted_tests_forwarding.py::test_a_launch_passes_both_flags_without_being_asked_and_logs_it"
+      - "test:tests/test_flow_targeted_tests_forwarding.py::test_a_resume_from_any_checkpoint_passes_both_flags"
+      - "test:tests/test_flow_targeted_tests_forwarding.py::test_a_resume_without_a_checkpoint_passes_both_flags"
+      - "test:tests/test_flow_targeted_tests_forwarding.py::test_the_slot_keeper_passes_both_flags"
+      - "test:tests/test_flow_targeted_tests_forwarding.py::test_a_new_intent_without_the_constraint_is_refused"
+      - "test:tests/test_flow_targeted_tests_forwarding.py::test_a_resume_of_an_intent_without_the_constraint_only_warns"
   - id: "drafters-never-run-the-full-suite"
     agents_rules:
       - "Drafters never run the target's full test suite"

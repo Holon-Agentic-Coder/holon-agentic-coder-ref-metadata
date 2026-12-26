@@ -115,11 +115,15 @@ These apply to every task. Each links to the file that holds the full rule.
 - **One worktree per agent**, named for the flow or issue; the `main` worktrees are off-limits (never edit, stage,
   commit or build in them). Hand-authored harness branches: squash once at the very end, never over commits you did not
   author; never rewrite or force-push a flow branch. See [worktrees-and-git.md](.agents/worktrees-and-git.md).
-- **Tests**: only `uv run pytest`; never `unittest`, bare `pytest` or a `PYTHONPATH` override. Targeted tests are the
-  default (maintainer, 2026-12-26): every flow launch and resume passes `--targeted-execute-tests` and
-  `--targeted-review-tests` until `holon-agentic-coder#2185`, and CI on the PR is the full test gate
-  ([holon-flow.md](.agents/holon-flow.md#targeted-tests-are-the-default)). See
+- **Tests**: only `uv run pytest`; never `unittest`, bare `pytest` or a `PYTHONPATH` override. See
   [engineering-rules.md](.agents/engineering-rules.md).
+- **No flow runs the full test suite** (maintainer, 2026-12-26: "from now on for all flow don't execute the full test
+  suite"): none in any stage, with any agent; only CI on the pull request runs it. Every launch and resume passes
+  `--targeted-execute-tests` and `--targeted-review-tests`. Every new or amended intent carries in `constraints`: "The
+  plan and every step name only the test files the change affects; no step runs the complete unit test task, because CI
+  on the pull request runs it." A PR is ready only when the ubuntu unit test step ran and passed at the head, or at an
+  earlier head with the same code. An empty or `not_measured` test selection is a halt, never a reason to run
+  everything. See [holon-flow.md](.agents/holon-flow.md#targeted-tests-are-the-default).
 - **When a card enters `In review`** (maintainer, 2026-12-17; confirmed 2026-12-23 on hac#1406, superseding its
   2026-12-15 wording): A card moves to `In review` when its flow reports the PR ready, even when only some acceptance
   criteria are met, provided every acceptance criterion has been verified against the PR diff (each met one ticked with

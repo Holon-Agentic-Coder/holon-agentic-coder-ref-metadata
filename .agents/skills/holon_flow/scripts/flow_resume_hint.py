@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from flow_targeted_tests import stored_targeted_flags
+from flow_targeted_tests import TARGETED_TEST_FLAGS
 
 HALTED_NEEDS_RECUT = "halted-needs-recut"
 
@@ -23,7 +23,7 @@ def stop_hint_lines(
     checkpoint_path: object,
     checkpoint_exists: bool,
 ) -> tuple[str, str]:
-    targeted = "".join(f" {flag}" for flag in stored_targeted_flags(checkpoint))
+    targeted = "".join(f" {flag}" for flag in TARGETED_TEST_FLAGS)
     if is_halted_needs_recut(checkpoint):
         return (
             "Flow halted and resume is refused for an unchanged intent and plan. "

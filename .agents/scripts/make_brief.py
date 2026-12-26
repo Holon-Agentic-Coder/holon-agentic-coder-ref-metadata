@@ -39,6 +39,8 @@ WRAPPER_CHECKS = {
     "budget_change_refusal": "an intent touching the module budget file carries the maintainer's instruction",
     "coverage_refusal": "every issue acceptance item is covered, mapped or excluded in todo/intent-coverage-<issue>"
     "[-<slug>].json (new launches with --issue)",
+    "full_suite_constraint_refusal": "a new intent's constraints carry the sentence that no step runs the complete "
+    "unit test task (a resume only warns)",
     "full_suite_refusal": "the coverage file records a passing full-suite run on the base (new launches with "
     "--issue and HOLON_LAUNCH_FULL_SUITE=1; skipped by default since meta#374)",
     "maintainer_only_acceptance_refusal": "no unchecked acceptance item names module_budgets.json without a "

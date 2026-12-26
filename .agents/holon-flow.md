@@ -36,19 +36,28 @@ sole, complete flow entry point).
 | Detached runs with list, attach and stop          | `--detach`, `--foreground`, `--list`, `--attach`, `--stop`, `--wait` | `holon-agentic-coder#1456` |
 
 Engine pass-through flags the wrapper also accepts (not wrapper-only capabilities; maintainer, 2026-12-24;
-`holon-agentic-coder#1967`): `--targeted-execute-tests` and `--targeted-review-tests`, forwarded unchanged on launch and
-resume; agents pass both on every launch and resume ([Targeted tests are the default](#targeted-tests-are-the-default)).
+`holon-agentic-coder#1967`): `--targeted-execute-tests` and `--targeted-review-tests`, which every launch and resume
+passes ([Targeted tests are the default](#targeted-tests-are-the-default)).
 
 ## Targeted tests are the default
 
-Maintainer, 2026-12-26: "targeted tests should be the default".
+Maintainer, 2026-12-26: "targeted tests should be the default", then "from now on for all flow don't execute the full
+test suite".
 
+- **Hard rule: no flow runs the full test suite in any stage, with any agent.** Only CI on the pull request runs it.
 - **Every launch and resume passes `--targeted-execute-tests` and `--targeted-review-tests`**, until the engine has them
-  as its own default (`holon-agentic-coder#2185`). The engine and the wrapper still leave both off when they are not
-  passed.
-- **A resume that passes them turns them on**, also for a flow started without them.
-- **CI on the pull request is the full test gate.** A PR is ready only when the ubuntu unit test step ran and passed at
+  as its own default (`holon-agentic-coder#2185`). `run_holon_flow.py` and `slot_keeper.py` always add both and log it;
+  this forwards engine flags and is not a new wrapper capability. A direct `holon flow` command must carry both.
+- **Every new or amended intent carries in `constraints`**: "The plan and every step name only the test files the change
+  affects; no step runs the complete unit test task, because CI on the pull request runs it." The wrapper refuses a new
+  launch without it, also an issue-only launch, whose engine-built intent has none; a resume only warns. The slot keeper
+  holds such a new entry.
+- **CI on the pull request is the only full run.** A PR is ready only when the ubuntu unit test step ran and passed at
   the head, or at an earlier head with the same code. A skipped step or `not_measured` is never a pass.
+- **An empty or not measured test selection is a halt**, never a reason to run everything.
+- **Engine gaps, until `holon-agentic-coder#2185` closes them**: `holon watch-slots` passes neither flag, so do not
+  launch flows through it; and with the flags the engine still runs the full suite when the synced-head retest of a
+  child flow selects no test. Halt and report such a run.
 - Resume behaviour: [SKILL.md](skills/holon_flow/SKILL.md#targeted-test-flags).
 - **The meta#438 clean 24 h run** uses 8 slots, all `antigravity-agent` on Gemini Neon (maintainer, 2026-12-26: "yes",
   "yes 8"), as listed in [slot-table.json](slot-table.json); the engine's quota ladder steps down to Carbon, then

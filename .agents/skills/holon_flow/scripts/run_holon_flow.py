@@ -82,7 +82,7 @@ from flow_resume_hint import stop_hint_lines
 from flow_runs import record_flow_run
 from flow_state import find_live_branch_pr, write_running_state
 from flow_target import target_description, target_mismatch_refusal
-from flow_targeted_tests import targeted_test_flags
+from flow_targeted_tests import TARGETED_TEST_ARGUMENTS, full_suite_constraint_refusal, targeted_test_flags
 from flow_transient_recovery import DEFAULT_TRANSIENT_RETRY_CAP, attempt_transient_recovery
 from flow_worktree import clean_slug as sanitize_slug
 from flow_worktree import refresh_stale_flow_worktree
@@ -965,8 +965,6 @@ def run_flow(
     amend_intent: bool = False,
     max_concurrent_flows: int | None = None,
     max_review_iterations: int | None = None,
-    targeted_execute_tests: bool = False,
-    targeted_review_tests: bool = False,
 ) -> int:
     outcome = outcome if outcome is not None else {}
     issue_only = intent_path is None
@@ -1037,6 +1035,14 @@ def run_flow(
         return 2
 
     resuming = checkpoint is not None or from_stage is not None
+    constraint_refusal = full_suite_constraint_refusal(intent_data)
+    if constraint_refusal and resuming:
+        log_warn(f"Resuming an intent without the test constraint. {constraint_refusal}")
+    elif constraint_refusal:
+        if issue_only:
+            log_error("An issue-only launch builds an intent without it; write an intent file and pass its path.")
+        log_error(constraint_refusal)
+        return 2
     if resuming:
         log_info("Resuming from a checkpoint; the issue intent-coverage check is skipped.")
         with steps.step("preflight:resume"):
@@ -1286,10 +1292,7 @@ def run_flow(
                 cmd.extend(["--checkpoint", str(current_checkpoint)])
             if amend_intent and current_checkpoint:
                 cmd.append("--amend-intent")
-            resume_checkpoint = current_checkpoint or (
-                target_worktree / f".holon/flow/checkpoint-{slug}.json" if current_from_stage else None
-            )
-            cmd.extend(targeted_test_flags(targeted_execute_tests, targeted_review_tests, resume_checkpoint, log_info))
+            cmd.extend(targeted_test_flags(log_info))
             cmd.extend(["--max-concurrent-flows", str(configured_cap(max_concurrent_flows))])
             if max_review_iterations is not None:
                 cmd.extend(["--max-review-iterations", str(max_review_iterations)])
@@ -1658,7 +1661,7 @@ def park_action(slug: str, outcome: dict, worktree: Path | None, prs: list[int],
     intent = outcome.get("intent") or "<intent.json>"
     return (
         f"park: Stage 3 overlap refusal; wait for {', '.join(blockers) or 'the overlapping flow'} to merge or finish, "
-        f"then resume with: holon flow {intent} --checkpoint {checkpoint}"
+        f"then resume with: holon flow {intent} --checkpoint {checkpoint} {TARGETED_TEST_ARGUMENTS}"
     )
 
 
@@ -1684,7 +1687,7 @@ def quota_park_action(slug: str, outcome: dict, worktree: Path | None, park: dic
     intent = outcome.get("intent") or "<intent.json>"
     return (
         f"resume at {park['resume_after']}: runner quota exhausted at stage {park.get('stage') or 'unknown'}; "
-        f"resume with: holon flow {intent} --checkpoint {checkpoint}"
+        f"resume with: holon flow {intent} --checkpoint {checkpoint} {TARGETED_TEST_ARGUMENTS}"
     )
 
 
@@ -1693,7 +1696,8 @@ def outage_park_action(slug: str, outcome: dict, worktree: Path | None) -> str:
         worktree / f".holon/flow/checkpoint-{slug}.json" if worktree else Path(f".holon/flow/checkpoint-{slug}.json")
     )
     intent = outcome.get("intent") or "<intent.json>"
-    return f"relaunch from checkpoint later after connectivity recovers: holon flow {intent} --checkpoint {checkpoint}"
+    resume = f"holon flow {intent} --checkpoint {checkpoint} {TARGETED_TEST_ARGUMENTS}"
+    return f"relaunch from checkpoint later after connectivity recovers: {resume}"
 
 
 def flow_status(exit_code: int, quota_park: dict | None, parked: bool, outage: bool = False) -> str:
@@ -2028,12 +2032,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--targeted-execute-tests",
         action="store_true",
-        help="Forwarded to holon flow; a resume keeps the mode the flow checkpoint records.",
+        help="Accepted for compatibility; every launch and resume passes it to holon flow.",
     )
     parser.add_argument(
         "--targeted-review-tests",
         action="store_true",
-        help="Forwarded to holon flow; a resume keeps the mode the flow checkpoint records.",
+        help="Accepted for compatibility; every launch and resume passes it to holon flow.",
     )
     return parser
 
@@ -2171,8 +2175,6 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         amend_intent=bool(getattr(args, "amend_intent", False)),
         max_concurrent_flows=getattr(args, "max_concurrent_flows", None),
         max_review_iterations=getattr(args, "max_review_iterations", None),
-        targeted_execute_tests=bool(getattr(args, "targeted_execute_tests", False)),
-        targeted_review_tests=bool(getattr(args, "targeted_review_tests", False)),
     )
     outcome["step_log"].close_open("stopped")
     outcome.setdefault("intent", None if args.intent is None else str(args.intent))
