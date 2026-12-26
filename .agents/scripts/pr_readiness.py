@@ -166,7 +166,8 @@ def _sweep_ledger_result(
     heads = {report.pr_number: report.head_sha for report in reports if report.state not in CLOSED_OR_MERGED_STATES}
     if not heads:
         return {"ok": False, "repo": target_repo, "base_sha": base_sha, "ready_prs": [], "held": []}
-    return batch_ledger.verify_sweep(ledger or batch_ledger.LEDGER, target_repo, base_sha, heads)
+    ready = {report.pr_number for report in reports if report.ready}
+    return batch_ledger.verify_sweep(ledger or batch_ledger.LEDGER, target_repo, base_sha, heads, ready)
 
 
 def _verify_sweep(
@@ -320,17 +321,15 @@ def _run_batch(
             )
         except combined_check.CombinedCheckError as error:
             batch_ready, line, result = False, f"batch not ready: combined check could not run: {error}", None
-        if (post_superseded := check_superseded()) or (result is not None and result.superseded):
-            batch_ready, line, verdict = False, post_superseded or line, batch_ledger.SUPERSEDED
-        elif result is not None and result.environment_cause:
-            batch_ready, verdict = False, batch_ledger.ENVIRONMENT
-        elif result is not None and result.tests_not_run:
-            batch_ready, verdict = False, batch_ledger.NOT_RUN
+        post = check_superseded()
+        batch_ready, line, verdict = batch_ledger.resolve_verdict(reports, batch_ready, line, result, post)
     ended_at = batch_ledger.stamp.current_stamp()
     resolved_ledger = _record_batch_row(reports, ledger, batch_ready, line, result, verdict, started_at, ended_at)
     print()
     print(f"Batch verdict recorded in {resolved_ledger}")
     print(line)
+    if verdict == batch_ledger.NOT_RUN and len(reports) == 1:
+        return _single_pr_exit_code(reports[0], args.record)
     return 0 if (batch_ready or args.record) else 1
 
 

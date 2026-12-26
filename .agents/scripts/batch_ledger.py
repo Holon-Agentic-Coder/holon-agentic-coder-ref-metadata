@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -169,11 +169,30 @@ def _held_reason(number: int, not_ready_numbers: set[int], not_run_numbers: set[
     return "no covering BATCH READY row on current origin/main"
 
 
+def resolve_verdict(
+    reports: Sequence[Any], batch_ready: bool, line: str, result: Any, post_superseded: str | None
+) -> tuple[bool, str, str | None]:
+    if post_superseded or (result is not None and result.superseded):
+        return False, post_superseded or line, SUPERSEDED
+    if result is not None and result.environment_cause:
+        return False, line, ENVIRONMENT
+    if result is not None and result.tests_not_run and all(report.ready for report in reports):
+        return False, line, NOT_RUN
+    return batch_ready, line, None
+
+
+def _decided_by_own_ci(requested: list[int], own_ci_ready: Collection[int], not_run_numbers: set[int]) -> list[int]:
+    if len(requested) != 1 or requested[0] not in not_run_numbers or requested[0] not in own_ci_ready:
+        return []
+    return list(requested)
+
+
 def verify_sweep(
     ledger: Path,
     repo: str,
     base_sha: str,
     heads: Mapping[int, str],
+    own_ci_ready: Collection[int] = (),
 ) -> dict[str, Any]:
     requested = [int(number) for number in heads]
     if not base_sha:
@@ -186,10 +205,12 @@ def verify_sweep(
         }
     on_base = [row for row in rows(ledger) if row.get("repo") == repo and row.get("base_sha") == base_sha]
     best_ready = _best_ready(on_base, heads, requested)
-    ready_set = set(best_ready)
     not_ready_numbers = _numbers_on_rows(on_base, heads, NOT_READY, same_head=True)
     stale_head_numbers = _numbers_on_rows(on_base, heads, READY, same_head=False)
     not_run_numbers = _numbers_on_rows(on_base, heads, NOT_RUN, same_head=True)
+    own_ci = [] if best_ready else _decided_by_own_ci(requested, own_ci_ready, not_run_numbers - not_ready_numbers)
+    best_ready = best_ready or own_ci
+    ready_set = set(best_ready)
     held = [
         {"number": number, "reason": _held_reason(number, not_ready_numbers, not_run_numbers, stale_head_numbers)}
         for number in requested
@@ -202,4 +223,5 @@ def verify_sweep(
         "base_sha": base_sha,
         "ready_prs": best_ready,
         "held": held,
+        "own_ci": bool(own_ci),
     }

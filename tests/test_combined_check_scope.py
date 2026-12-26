@@ -5,6 +5,7 @@ from pathlib import Path
 import batch_ledger
 import combined_check
 import combined_check_scope
+import flow_batch_readiness
 import pr_readiness
 import pytest
 import suite_lock
@@ -225,6 +226,18 @@ def test_a_git_failure_is_not_measurable_and_the_slot_wait_is_shorter_than_the_p
         "git merge-base failed",
     )
     assert combined_check_scope.SLOT_WAIT_SECONDS < combined_check.STALE_WORKTREE_SECONDS / 2
+
+
+def test_a_not_run_row_holds_no_single_pr_that_is_ready_on_its_own(tmp_path: Path) -> None:
+    ledger = tmp_path / "batch-readiness.jsonl"
+    heads = {1: "a" * 40, 2: "b" * 40}
+    row = batch_ledger.batch_row(HAC, list(heads.items()), "base", False, "not run", verdict=batch_ledger.NOT_RUN)
+    batch_ledger.append(row, ledger)
+    alone = batch_ledger.verify_sweep(ledger, HAC, "base", {1: heads[1]}, {1})
+    assert alone["ok"] and alone["own_ci"]
+    assert not batch_ledger.verify_sweep(ledger, HAC, "base", {1: heads[1]})["ok"]
+    assert not batch_ledger.verify_sweep(ledger, HAC, "base", heads, {1, 2})["ok"]
+    assert flow_batch_readiness._batch_status(False, batch_ledger.NOT_RUN) == "not_run"
 
 
 @pytest.mark.parametrize(
