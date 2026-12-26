@@ -121,6 +121,9 @@ Every subagent brief includes this block verbatim. It overrides any conflicting 
   other agents' files. On the shared harness branch do not stage or commit by hand: commit through
   `uv run python .agents/scripts/harness_commit.py "<message>" <paths...>`.
 - Never check out, edit, build or measure in a `main` worktree.
+- A scratch clone of a local repository is made only with `git clone --no-hardlinks` (or `--shared`), never linked with
+  `cp -l`. A plain local clone hard-links the shared objects, and containers can then no longer open them
+  (`unable to open loose object ... Permission denied`); proven 2026-12-26, after it had stopped several flows.
 - Never force-push or rebase a flow branch, and never push to `main`.
 - No co-author or attribution trailers on commits unless the user's own instructions require them.
 - Clock-read UTC timestamps only: read every timestamp you write from `date -u +%Y-%m-%dT%H:%M:%SZ` at write time; never
