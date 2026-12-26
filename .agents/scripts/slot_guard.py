@@ -15,10 +15,8 @@ import flow_base_ci
 import flow_stops
 import linked_objects
 import project_cards
-import running_suites
 import slot_keeper_queue
 import slow_watch
-import test_guard
 import timestamps
 
 IN_PROGRESS = "In progress"
@@ -257,14 +255,6 @@ def look(root: Path, gh: project_cards.GhRunner, cap: int) -> list[Finding]:
         cards = f"{type(failure).__name__}: {failure}"
     found = findings(cards, read_runs(root, slow_watch.live_wrapper_pids(processes)), cap)
     return [*found, *stop_findings(root, gh), *linked_object_findings(root)]
-
-
-def suite_findings() -> list[Finding]:
-    try:
-        suites = running_suites.running_suites(test_guard.process_table())
-    except BOARD_FAILURES as failure:
-        return [Finding("suite check", f"test runs: could not be checked: {type(failure).__name__}: {failure}")]
-    return [Finding(f"{SUITE_KEY}{suite.pid}", suite.text()) for suite in suites]
 
 
 def stop_findings(root: Path, gh: project_cards.GhRunner) -> list[Finding]:
