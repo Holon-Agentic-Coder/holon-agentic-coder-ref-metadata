@@ -75,9 +75,7 @@ def test_engine_exit_4_that_says_nothing_about_the_check_is_a_failure_and_no_out
     assert state["status"] == "failed"
 
 
-def test_a_state_file_left_by_an_earlier_run_is_no_evidence(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_a_state_file_left_by_an_earlier_run_is_no_evidence(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     engine_state(tmp_path, STATUS)
     exit_code, state, _ = run_wrapper(monkeypatch, tmp_path, 4, "boom\n")
     assert (exit_code, state["status"]) == (1, "failed")
