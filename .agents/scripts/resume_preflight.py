@@ -30,7 +30,7 @@ FORMAT_FAIL_LINE = re.compile(r"Would reformat:\s+(.+?)\s*$")
 CHECK_FAIL_LINE = re.compile(r"^([^:\s][^:]*\.py):\d+:\d+:")
 
 
-def _resolve_flow_worktree(worktree: Path, slug: str) -> Path:
+def existing_flow_worktree(worktree: Path, slug: str) -> Path:
     resolved = worktree.resolve()
     if resolved.name == "main" and slug:
         candidate = resolved.parent / f"flow-{clean_slug(slug)}"
@@ -39,7 +39,7 @@ def _resolve_flow_worktree(worktree: Path, slug: str) -> Path:
     return resolved
 
 
-def _read_checkpoint(checkpoint: Path | None, worktree: Path, slug: str) -> dict[str, Any]:
+def read_recorded_checkpoint(checkpoint: Path | None, worktree: Path, slug: str) -> dict[str, Any]:
     target = checkpoint
     if (target is None or not target.is_file()) and slug:
         candidate = worktree / ".holon" / "flow" / f"checkpoint-{clean_slug(slug)}.json"
@@ -261,8 +261,8 @@ def evaluate_resume_preflight(
     state_dir: Path | None = None,
     run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
 ) -> dict[str, Any]:
-    flow_wt = _resolve_flow_worktree(worktree, slug)
-    checkpoint_data = _read_checkpoint(checkpoint, flow_wt, slug)
+    flow_wt = existing_flow_worktree(worktree, slug)
+    checkpoint_data = read_recorded_checkpoint(checkpoint, flow_wt, slug)
     failures: list[dict[str, str]] = []
     standing_approvals: list[str] = []
     changed = branch_changed_files(flow_wt)
@@ -316,11 +316,11 @@ def resume_preflight_refusal(
 ) -> str | None:
     if worktree is None:
         return None
-    flow_wt = _resolve_flow_worktree(worktree, slug)
+    flow_wt = existing_flow_worktree(worktree, slug)
     if not flow_wt.is_dir() or git_stdout(flow_wt, "rev-parse", "--git-dir") is None:
         return None
     retiring = tuple(retired) if from_stage == "plan" else ()
-    if missing := missing_branch_refusals(flow_wt, _read_checkpoint(checkpoint, flow_wt, slug), retiring):
+    if missing := missing_branch_refusals(flow_wt, read_recorded_checkpoint(checkpoint, flow_wt, slug), retiring):
         return "\n".join(missing)
     report = evaluate_resume_preflight(
         flow_wt,

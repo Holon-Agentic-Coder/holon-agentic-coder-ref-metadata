@@ -284,7 +284,7 @@ def test_run_flow_stops_without_step_down_on_provider_wide_quota(
         return 1, error_output
 
     monkeypatch.setattr(flow_fallback, "probe_runner_tiers", lambda r, tier="top": _probe_result(CLAUDE_LADDER))
-    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda *a: None)
+    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda *a, **k: None)
     monkeypatch.setattr(run_holon_flow, "launch_refusal", lambda *a: None)
     monkeypatch.setattr(run_holon_flow, "target_mismatch_refusal", lambda *a: None)
     monkeypatch.setattr(run_holon_flow, "resolve_flow_worktree", lambda *a, **k: tmp_path)
@@ -308,7 +308,7 @@ def test_run_flow_steps_down_on_model_quota_without_reset_time(tmp_path: Path, m
         return next(responses)
 
     monkeypatch.setattr(flow_fallback, "probe_runner_tiers", lambda r, tier="top": _probe_result(CLAUDE_LADDER))
-    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda *a: None)
+    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda *a, **k: None)
     monkeypatch.setattr(run_holon_flow, "launch_refusal", lambda *a: None)
     monkeypatch.setattr(run_holon_flow, "target_mismatch_refusal", lambda *a: None)
     monkeypatch.setattr(run_holon_flow, "resolve_flow_worktree", lambda *a, **k: tmp_path)

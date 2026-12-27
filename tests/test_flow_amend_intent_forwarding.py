@@ -18,7 +18,7 @@ def stub_launch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, 
 
     intent_path = tmp_path / "intent.json"
     intent_path.write_text(json.dumps({"slug": "demo", "goal": "g", "scope": ["a.py"]}))
-    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda worktree, base, issue: None)
+    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda *a, **k: None)
     monkeypatch.setattr(run_holon_flow, "resolve_flow_worktree", lambda *a, **k: tmp_path)
     monkeypatch.setattr(run_holon_flow, "target_mismatch_refusal", lambda *a: None)
     monkeypatch.setattr(run_holon_flow, "resume_preflight_refusal", lambda *a, **k: None)

@@ -17,7 +17,7 @@ def stub_launch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[list[l
         cmds.append(cmd)
         return 0, ""
 
-    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda worktree, base, issue: None)
+    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda *a, **k: None)
     monkeypatch.setattr(run_holon_flow, "resolve_flow_worktree", lambda *a, **k: tmp_path)
     monkeypatch.setattr(run_holon_flow, "target_mismatch_refusal", lambda *a: None)
     monkeypatch.setattr(run_holon_flow, "run_prerequisites_check", lambda w: None)

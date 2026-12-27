@@ -13,7 +13,7 @@ import stat
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import IO, Any
@@ -21,7 +21,6 @@ from typing import IO, Any
 import independent_check
 from flow_base_ci import (
     base_ci_refusal,
-    declares_repairs_base,
     flow_base_branch,
     starting_base_sha_for_worktree,
     within_one_limit,
@@ -85,6 +84,7 @@ from flow_registry import (
     release_flow_claim,
     update_flow_claim_phase,
 )
+from flow_repair_mark import checkpoint_allows_repair, unproven_repair_refusal
 from flow_resume_hint import stop_hint_lines
 from flow_runs import record_flow_run
 from flow_state import find_live_branch_pr, write_running_state
@@ -122,6 +122,7 @@ from launch_readiness_resume import (
     prettier_check_refusal,
 )
 from resume_amendment import narrowing_amendment_refusal
+from resume_catch_up import catch_up_refusal
 from resume_plan import read_flow_checkpoint
 from resume_preflight import resume_preflight_refusal
 from resume_retire import PlanRetireFailed, retire_plan_branches
@@ -934,6 +935,30 @@ def wait_for_overlapping_prs(numbers: list[int], repo_dir: Path, poll_seconds: i
             time.sleep(poll_seconds)
 
 
+def _catch_up_exit_code(
+    steps: Any,
+    outcome: dict[str, Any],
+    target_worktree: Path,
+    slug: str,
+    checkpoint: Path | None,
+    from_stage: str | None,
+    retired: Sequence[str],
+) -> int | None:
+    with steps.step("preflight:flow-branch"):
+        refusal, outage = retry_preflight_check(
+            lambda: catch_up_refusal(target_worktree, slug, checkpoint, from_stage, retired, log=log_info),
+            label="preflight:flow-branch",
+            warn=log_warn,
+        )
+    if refusal is None:
+        return None
+    log_error(refusal)
+    if outage:
+        outcome["outage_give_up"] = True
+        return OUTAGE_RETRY_EXIT_CODE
+    return 2
+
+
 def _is_post_execution_resume(from_stage: str | None, checkpoint: Path | None) -> bool:
     if from_stage in ("review", "calibrate"):
         return True
@@ -1044,6 +1069,11 @@ def run_flow(
         log_error(budget_refusal)
         return 2
 
+    repair_refusal = unproven_repair_refusal(intent_data, checkpoint, repairs_base)
+    if repair_refusal:
+        log_error(repair_refusal)
+        return 2
+
     resuming = checkpoint is not None or from_stage is not None
     constraint_refusal = full_suite_constraint_refusal(intent_data)
     if constraint_refusal and resuming:
@@ -1055,6 +1085,10 @@ def run_flow(
         return 2
     if resuming:
         log_info("Resuming from a checkpoint; the issue intent-coverage check is skipped.")
+        if not dry_run and (
+            stopped := _catch_up_exit_code(steps, outcome, target_worktree, slug, checkpoint, from_stage, retire_plans)
+        ):
+            return stopped
         with steps.step("preflight:resume"):
             resume_err = resume_preflight_refusal(
                 target_worktree,
@@ -1188,10 +1222,9 @@ def run_flow(
             log_error(overlap)
             return 2
 
-    launcher_checks_base_ci = (
-        repairs_base is not None
-        or declares_repairs_base(intent_data, checkpoint)
-        or _is_post_execution_resume(from_stage, None if from_stage else checkpoint)
+    launcher_checks_base_ci = repairs_base is not None or (
+        _is_post_execution_resume(from_stage, None if from_stage else checkpoint)
+        and not checkpoint_allows_repair(checkpoint)
     )
     if not (dry_run or launcher_checks_base_ci):
         log_info("Base CI: launch preflight does not wait; the engine requires a green base before Stage 3.")
@@ -1221,6 +1254,10 @@ def run_flow(
         if red_base:
             log_error(red_base)
             return 2
+        if resuming and (
+            stopped := _catch_up_exit_code(steps, outcome, target_worktree, slug, checkpoint, from_stage, retire_plans)
+        ):
+            return stopped
 
     if not (dry_run or skip_preflight):
         with steps.step("preflight:runner-image"):
