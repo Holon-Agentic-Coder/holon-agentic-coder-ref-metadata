@@ -22,12 +22,25 @@ def _read_status(path: Path) -> str:
     return str(data.get("status") or "") if isinstance(data, dict) else ""
 
 
-def engine_waits(exit_code: int, output: str, worktree: Path, slug: str) -> bool:
+def engine_state_path(worktree: Path, slug: str) -> Path:
+    clean = SLUG_UNSAFE.sub("-", slug).strip("-") or "default"
+    return worktree / ".holon" / "flow" / f"state-{clean}.json"
+
+
+def engine_state_mark(worktree: Path, slug: str) -> int | None:
+    try:
+        return engine_state_path(worktree, slug).stat().st_mtime_ns
+    except OSError:
+        return None
+
+
+def engine_waits(exit_code: int, output: str, worktree: Path, slug: str, mark_before: int | None) -> bool:
     if exit_code != ENGINE_EXIT_CODE:
         return False
-    clean = SLUG_UNSAFE.sub("-", slug).strip("-") or "default"
-    state = worktree / ".holon" / "flow" / f"state-{clean}.json"
-    return GATE_LINE.search(output) is not None or _read_status(state) == STATUS
+    if GATE_LINE.search(output) is not None:
+        return True
+    written = engine_state_mark(worktree, slug) not in (None, mark_before)
+    return written and _read_status(engine_state_path(worktree, slug)) == STATUS
 
 
 def flow_waits(harness: Path, slug: str) -> bool:

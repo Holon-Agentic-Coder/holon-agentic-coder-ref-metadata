@@ -1392,6 +1392,7 @@ def run_flow(
                 on_poll=None if dry_run else poll_run_id,
                 on_signal_shutdown=on_signal_shutdown,
             ):
+                state_mark = independent_check.engine_state_mark(target_worktree, slug)
                 returncode, output = execute_flow_process(
                     cmd, dry_run=dry_run, env=flow_env, on_line=engine_stage_tracker(steps, check_stage_prettier)
                 )
@@ -1405,7 +1406,7 @@ def run_flow(
                 log_error(f"Holon flow '{slug}' interrupted by signal (exit {returncode}); checkpoint saved.")
                 return returncode
 
-            returncode = _wrapper_exit_code(returncode, output, target_worktree, slug, outcome)
+            returncode = _wrapper_exit_code(returncode, output, target_worktree, slug, outcome, state_mark)
             if returncode == 0:
                 if not dry_run:
                     clear_run_record(target_worktree, slug, state_dir=_effective_state_dir())
@@ -1424,6 +1425,8 @@ def run_flow(
                 with steps.step("verify"):
                     verification = verify_pr_and_calibration(target_worktree, verify_slug, dry_run=dry_run)
                 outcome["verification"] = verification
+                if verification.get("merge_state") == "MERGED":
+                    outcome.pop("independent_check", None)
                 if not verification["ok"]:
                     log_error(
                         "The flow exited 0 but its deliverables are incomplete: " + "; ".join(verification["problems"])
@@ -1633,11 +1636,13 @@ def run_flow(
             return returncode
 
 
-def _wrapper_exit_code(returncode: int, output: str, worktree: Path, slug: str, outcome: dict) -> int:
+def _wrapper_exit_code(
+    returncode: int, output: str, worktree: Path, slug: str, outcome: dict, state_mark: int | None
+) -> int:
     outcome.pop("independent_check", None)
     if returncode != independent_check.ENGINE_EXIT_CODE:
         return returncode
-    if independent_check.engine_waits(returncode, output, worktree, slug):
+    if independent_check.engine_waits(returncode, output, worktree, slug, state_mark):
         outcome["independent_check"] = True
         return 0
     log_error(f"The engine exited {returncode} without saying that the flow {independent_check.WAITS}; it failed.")

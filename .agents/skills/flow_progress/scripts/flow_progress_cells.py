@@ -123,6 +123,8 @@ def _worktree_progress_note(wt: WorktreeFlow, live: LiveFlowTree | None) -> str:
     rev_stage = _dict_field(sr, "review")
     rev_status = rev_stage.get("status")
     if _dict_field(sr, "calibrate").get("status") == "success":
+        if independent_check.flow_waits(wt.path.parent.parent.parent, wt.slug):
+            return f"Finished, {independent_check.WAITS}"
         if rev_status == "skipped":
             return "Ready for review (Stage 4 skipped via --skip-review)"
         return "Ready for maintainer merge"
@@ -135,8 +137,15 @@ def _worktree_progress_note(wt: WorktreeFlow, live: LiveFlowTree | None) -> str:
     return ""
 
 
-def _worktree_notes(wt: WorktreeFlow, live: LiveFlowTree | None) -> list[str]:
-    notes = [note for note in [_worktree_progress_note(wt, live)] if note]
+def _held_note(note: str, pr: PullRequestInfo | None) -> str:
+    broken = pr is not None and (pr.mergeable == "CONFLICTING" or " fail" in pr.ci_summary)
+    if broken and note.endswith(independent_check.WAITS):
+        return "Not ready: CI fails or merge conflict"
+    return note
+
+
+def _worktree_notes(wt: WorktreeFlow, live: LiveFlowTree | None, pr: PullRequestInfo | None) -> list[str]:
+    notes = [note for note in [_held_note(_worktree_progress_note(wt, live), pr)] if note]
     if wt.dirty_count and not (live and live.kind == "running"):
         notes.append(f"dirty: {wt.dirty_count} file(s)")
     return notes
@@ -172,8 +181,7 @@ def _derive_notes(
 ) -> str:
     notes = _attention_notes(group_cards, wt, pr, live)
     if wt:
-        held = pr is not None and pr.is_draft and _dict_field(wt.stage_results, "calibrate").get("status") == "success"
-        notes.extend([f"Finished, {independent_check.WAITS}"] if held and not live else _worktree_notes(wt, live))
+        notes.extend(_worktree_notes(wt, live, pr))
 
     if not notes and group_cards:
         notes.append(_card_fallback_note(group_cards[0]))
