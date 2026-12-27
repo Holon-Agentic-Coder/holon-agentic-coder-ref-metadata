@@ -14,6 +14,7 @@ from pathlib import Path
 import flow_base_ci
 import flow_stops
 import hand_fix_cards
+import independent_check
 import linked_objects
 import project_cards
 import running_suites
@@ -185,6 +186,8 @@ def _not_started_finding(ref: str, run: Run) -> Finding | None:
 def _card_finding(ref: str, card: Card, run: Run | None) -> Finding | None:
     if run is not None and run.live:
         return _not_started_finding(ref, run) if run.waiting else None
+    if run is not None and independent_check.STATUS in run.reason and not card.waits_for:
+        return Finding(ref, f"{ref}: {independent_check.WAITS} ({run.slug})", known_reason=True)
     what = f"NOT RUNNING ({run.slug}): {run.reason}" if run else f"no flow found: {card.title}"
     if card.waits_for:
         return Finding(ref, f"{ref}: waits for {card.waits_for}; {what}", known_reason=True)

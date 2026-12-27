@@ -12,6 +12,7 @@ from typing import Any
 
 import flow_card
 import harness_shell
+import independent_check
 import issue_ref
 from pr_readiness_evaluate import DEFAULT_REPO, PR_URL_RE
 from slot_keeper_queue import Entry, Environment, stamp
@@ -71,6 +72,8 @@ def _exit_outcome(state: Mapping[str, Any]) -> str | None:
     status, exit_code = str(state.get("status") or ""), state.get("exit_code")
     if status == "running" or exit_code is None or status in PARKED_STATUSES:
         return None
+    if status == independent_check.STATUS:
+        return status
     if status == "completed" or exit_code == 0:
         return "completed"
     return "halted" if isinstance(exit_code, int) and not isinstance(exit_code, bool) else None
@@ -273,6 +276,27 @@ def _handle_halted(ctx: _FlowCtx, slug: str, state: Mapping[str, Any]) -> Lifecy
     return LifecycleAction(slug, "halted", ctx.pr_number, ctx.issue, **kw)
 
 
+def _handle_waiting(ctx: _FlowCtx, slug: str) -> LifecycleAction:
+    pr = f" (PR #{ctx.pr_number})" if ctx.pr_number is not None else ""
+    _stamp_note(ctx, f"Flow {slug} finished{pr} and {independent_check.WAITS}.")
+    return LifecycleAction(slug, independent_check.STATUS, ctx.pr_number, ctx.issue, errors=ctx.errors)
+
+
+def _settle_exit(
+    environment: Environment, ctx: _FlowCtx, slug: str, outcome: str, state: Mapping[str, Any]
+) -> tuple[LifecycleAction, str | None]:
+    if outcome == independent_check.STATUS:
+        return _handle_waiting(ctx, slug), None
+    if outcome != "completed":
+        action = _handle_halted(ctx, slug, state)
+        blocked = partial(flow_card.mark_blocked, reason=_halt_cause(state))
+        return action, _update_card(environment, ctx.issue, blocked)
+    action = _handle_completed(ctx, slug)
+    if ctx.pr_number is None:
+        return action, None
+    return action, _update_card(environment, ctx.issue, flow_card.mark_in_review)
+
+
 def process_exited_flows(environment: Environment) -> list[LifecycleAction]:
     state_dir = environment.root / ".subagent"
     if not state_dir.is_dir():
@@ -294,13 +318,7 @@ def process_exited_flows(environment: Environment) -> list[LifecycleAction]:
         slug = str(state.get("slug") or path.name.removeprefix("flow_").removesuffix("_state.json"))
         issue = _resolve_issue(state)
         ctx = _FlowCtx(environment.root, _resolve_repo(state), runner, _resolve_pr_number(state), issue)
-        action = _handle_completed(ctx, slug) if outcome == "completed" else _handle_halted(ctx, slug, state)
-        if outcome == "completed" and ctx.pr_number is not None:
-            card_error = _update_card(environment, issue, flow_card.mark_in_review)
-        elif outcome != "completed":
-            card_error = _update_card(environment, issue, partial(flow_card.mark_blocked, reason=_halt_cause(state)))
-        else:
-            card_error = None
+        action, card_error = _settle_exit(environment, ctx, slug, outcome, state)
         if card_error:
             action.errors.append(card_error)
         updated = dict(state)

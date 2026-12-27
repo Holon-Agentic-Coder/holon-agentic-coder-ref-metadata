@@ -5,11 +5,10 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
+import independent_check
 import slow_flows
 from unblock_cards_and_pr_facts import BlockedCard, Blocker, FlowWithoutPullRequest, OpenPullRequest, Report
 from unblock_cards_and_pr_flows import Flow
-
-FINISHED_STATUS = "completed"
 
 
 @dataclass(frozen=True)
@@ -19,7 +18,7 @@ class Inspector:
 
 
 def _marked(inspector: Inspector, flow: Flow | None, cards: Sequence[str], now: datetime) -> Flow | None:
-    if flow is None or flow.status == FINISHED_STATUS:
+    if flow is None or flow.status in independent_check.FINISHED_STATUSES:
         return flow
     return replace(
         flow, limit=slow_flows.slow_note(inspector.gh, flow.slug, flow.log_path, cards, now, inspector.register)

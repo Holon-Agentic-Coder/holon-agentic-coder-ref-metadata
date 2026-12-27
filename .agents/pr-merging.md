@@ -55,7 +55,9 @@ names its current head SHA as independently verified against the acceptance crit
 `Hold Cleared — Ready for Merge` comment is not that. An engine comment that claims readiness earlier is marked
 `Not valid` by the orchestrator at once, naming the head, and the PR stays a draft. _Why_: the engine claims readiness
 before the independent acceptance check is done. This holds until the engine fix (filed with the `hac#2218` work) is
-installed.
+installed. With that fix the engine exits 4 for a finished flow held in draft. The wrapper reads this as success: it
+exits 0, records status `awaiting_independent_check` in the state file and the run row, and starts no retry. Its own
+exit code 4 still means only a connectivity outage. Start the independent check for such a flow; do not resume it.
 
 **Harness pull requests start as drafts** (2026-12-26): a harness pull request is opened as a draft and marked ready
 only when its CI is green and the orchestrator has said it is checked, because meta#638 was open as ready, was merged
