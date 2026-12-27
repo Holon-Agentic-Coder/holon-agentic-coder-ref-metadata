@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import independent_check
 import slow_flows
 import stamp
 import timestamps
@@ -88,7 +89,9 @@ def _finished(root: Path, slug: str, log_text: str) -> bool:
     if FINISHED_LINE in WRAPPER_PID.split(log_text)[-1]:
         return True
     state = root / ".subagent" / f"flow_{slug}_state.json"
-    return state.is_file() and json.loads(state.read_text(encoding="utf-8")).get("status") == "completed"
+    if not state.is_file():
+        return False
+    return json.loads(state.read_text(encoding="utf-8")).get("status") in independent_check.FINISHED_STATUSES
 
 
 def live_wrapper_pids(processes: str) -> set[str]:

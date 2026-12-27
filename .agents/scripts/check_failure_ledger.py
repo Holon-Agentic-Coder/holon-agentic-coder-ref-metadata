@@ -9,12 +9,13 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import independent_check
 import timestamps
 
 LEDGER = Path(__file__).resolve().parents[1] / "ledger" / "coordinator-failures.jsonl"
 FLOW_RUNS = Path(__file__).resolve().parents[2] / ".subagent" / "flow_runs.jsonl"
 COVERAGE_SINCE = "2026-12-13T16:00:00Z"
-NON_FAILURE_STATUSES = frozenset({"completed", "parked_quota"})
+NON_FAILURE_STATUSES = independent_check.FINISHED_STATUSES | {"parked_quota"}
 NON_FAILURE_HALT_KINDS = frozenset({"quota", "parked_quota"})
 REQUIRED = ("id", "created_at", "session_date", "category", "failure", "my_part", "cost", "rule", "refs")
 CATEGORIES = {

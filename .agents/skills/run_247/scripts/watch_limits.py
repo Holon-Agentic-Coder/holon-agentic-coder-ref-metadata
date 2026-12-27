@@ -13,6 +13,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import independent_check
 from flow_env import AuthRouteMissing, build_flow_env
 from limit_reset import describe
 
@@ -168,6 +169,8 @@ def relaunch(info: dict[str, str], dry_run: bool, log_path: Path | None = None) 
     worktree = Path(info["worktree"])
     slug = intent_slug(info["intent"])
     checkpoint = worktree / ".holon" / "flow" / f"checkpoint-{slug}.json"
+    if independent_check.flow_waits(HARNESS, slug):
+        return f"not relaunched: the flow finished and {independent_check.WAITS}"
     cmd = [
         sys.executable,
         str(HARNESS / ".agents/skills/holon_flow/scripts/run_holon_flow.py"),

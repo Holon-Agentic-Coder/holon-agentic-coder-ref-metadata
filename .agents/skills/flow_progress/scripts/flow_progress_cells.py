@@ -4,6 +4,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import independent_check
 from flow_progress_models import (
     ACTIVE_CARD_STATUSES,
     STAGE_ORDER,
@@ -171,7 +172,8 @@ def _derive_notes(
 ) -> str:
     notes = _attention_notes(group_cards, wt, pr, live)
     if wt:
-        notes.extend(_worktree_notes(wt, live))
+        held = pr is not None and pr.is_draft and _dict_field(wt.stage_results, "calibrate").get("status") == "success"
+        notes.extend([f"Finished, {independent_check.WAITS}"] if held and not live else _worktree_notes(wt, live))
 
     if not notes and group_cards:
         notes.append(_card_fallback_note(group_cards[0]))
