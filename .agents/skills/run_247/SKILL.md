@@ -42,11 +42,12 @@ secrets file, never printed). **Credit reset with no reset time named**: the wat
 answers. Review loops are conversation-driven, so they are logged only, never resumed.
 
 - Try it: `uv run python .agents/skills/run_247/scripts/watch_limits.py --once --dry-run`; `--self-test` checks it.
-- Starts itself: `.claude/settings.json` has a `SessionStart` hook that launches `watch_limits.py --relaunch` detached
-  (async, output to `~/.holon/limit-watch/watch.log`). The watcher takes an exclusive lock on
-  `~/.holon/limit-watch/watch.lock`, so a second session's launch exits at once and only one watcher ever runs. A
-  detached process survives the session losing its tokens. A limit that resets while no session is open is logged and
-  acted on at the next session start (state is kept in `~/.holon/limit-watch/state.json`; history before the first poll
-  is not logged).
+- Starts itself: `.claude/settings.json` has a `SessionStart` hook that launches `watch_limits.py` detached, without
+  `--relaunch` until `holon-agentic-coder-ref-metadata#612` is fixed, so it logs limits and relaunches nothing (async,
+  output to `~/.holon/limit-watch/watch.log`). The watcher takes an exclusive lock on `~/.holon/limit-watch/watch.lock`,
+  so a second session's launch exits at once and only one watcher ever runs. A detached process survives the session
+  losing its tokens. A limit that resets while no session is open is logged at the next session start (state is kept in
+  `~/.holon/limit-watch/state.json`; history before the first poll is not logged).
 - Without a session (reboot, no terminal open): copy `scripts/com.holon.limit-watch.plist` to `~/Library/LaunchAgents/`
-  and `launchctl load` it; the same lock keeps it single.
+  and `launchctl load` it; the same lock keeps it single. The plist still passes `--relaunch`, so do not load it until
+  that issue is fixed.
