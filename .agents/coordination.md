@@ -452,8 +452,8 @@ the main conversation stood still for 37 h after a usage limit.
   (a harness card, a draft, an independent check) takes it the same way and renews it.
 - **Not ours**: flows of another session (Hermes, a terminal) are recognised by their live claim and left out. A card
   whose flow ended unseen is marked once with `stoppages.py --foreign <card>`.
-- **A note must be newer than the stop**: a card with an open blocker waits only while its `## Blocked` entry carries a
-  time after the last run ended. A run that stopped later is listed again until the entry gets an update with its time.
+- **Date the note**: write the time into the `## Blocked` entry. A run that stopped after that time is listed again
+  until the entry gets an update with its time. An entry without a time explains every stop except a killed flow.
 - **An ordered stop** (exit 143) is a stoppage until a comment on the card has a line `Ordered by: <name>`.
 - **Woken**: `.agents/scripts/wake_orchestrator.py` runs once per machine and types one fixed line into the main
   conversation while a stoppage is untaken. The line is not from the maintainer and approves nothing. The main

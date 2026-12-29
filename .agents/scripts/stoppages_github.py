@@ -40,10 +40,14 @@ FACT_FIELDS = (
     "... on PullRequest { state closedAt headRefOid " + COMMENTS + " } }"
 )
 STRUCK = re.compile(r"~~.*?~~", re.DOTALL)
-CLEARED_ENTRY = re.compile(r"\A[\s*-]*Cleared\b", re.IGNORECASE)
-IN_BRACKETS = re.compile(r"\([^()]*\)")
-SENTENCE_END = re.compile(r"(?<=\.)\s+")
-OR_ELSE = re.compile(r"\belse\b", re.IGNORECASE)
+LINK_TARGET = re.compile(r"\]\(([^()]*)\)")
+IN_BRACKETS = re.compile(r"\((?!\s*(?:and|also|plus)\b)[^()]*\)", re.IGNORECASE)
+SENTENCE_END = re.compile(r"(?<=\.)\s+|\n\s*\n")
+WAITING = re.compile(
+    r"\b(?:blockers?|blocked|unblocks|waits?|waiting|awaits|awaiting|needs?|held|on hold|pending)\b", re.IGNORECASE
+)
+CLEARED = re.compile(r"\A\W*Cleared\b", re.IGNORECASE)
+OTHER_WAY = re.compile(r"[;,]\s*else\b|\bor\b(?! (?:no|not)\b)", re.IGNORECASE)
 STAMPS = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 BLOCKER_PHRASE = re.compile(r"\b(?:blockers?|blocked (?:by|on)|waits? for)\b", re.IGNORECASE)
 END_OF_BLOCKERS = re.compile(r"\b(?:why|unblock(?:s|ed)?|original card)\b", re.IGNORECASE)
@@ -174,7 +178,7 @@ def _blocking_texts(body: str) -> list[str]:
         block
         for section in board_dependencies.BLOCKED_SECTION.finditer(live)
         for block in board_dependencies.BLOCK_BOUNDARY.split(section[1])
-        if block.strip() and not CLEARED_ENTRY.match(block)
+        if block.strip()
     ]
     waits_for = slot_guard.waits_for(body)
     return texts + ([f"Waits for {waits_for}"] if waits_for else [])
@@ -186,17 +190,15 @@ def _named(text: str, repository: str) -> tuple[str, ...]:
         return ()
     named = END_OF_BLOCKERS.split(text[phrase.end() :])[0]
     # why: a name in brackets only explains the one before it, like the check that refused or the blocker's pull request
-    outside = board_dependencies.references(IN_BRACKETS.sub(" ", named), repository)
+    outside = board_dependencies.references(IN_BRACKETS.sub(" ", LINK_TARGET.sub(r"] \1 ", named)), repository)
     return outside or board_dependencies.references(named, repository)
 
 
 def _is_decision(text: str, repository: str) -> bool:
-    if not _named(text, repository):
-        return MAINTAINER_DECIDES.search(text) is not None
     return any(
-        BLOCKER_PHRASE.search(sentence) and MAINTAINER_DECIDES.search(sentence) and not OR_ELSE.search(sentence)
+        MAINTAINER_DECIDES.search(sentence) and WAITING.search(sentence) and not OTHER_WAY.search(sentence)
         for sentence in SENTENCE_END.split(text)
-        if not board_dependencies.references(sentence, repository)
+        if not CLEARED.match(sentence) and not _named(sentence, repository)
     )
 
 
@@ -205,14 +207,14 @@ def named_blockers(ref: str, body: str) -> set[str]:
     return {name for name in names - {ref} if name.split("#")[0] in board_dependencies.REPOSITORIES}
 
 
-def wait_of(ref: str, card: dict[str, Any], facts: dict[str, Any], own_pull: str) -> Wait:
+def wait_of(ref: str, card: dict[str, Any], facts: dict[str, Any], own_pull: str, now: str) -> Wait:
     # why: a blocker nobody has looked up yet counts as open, so a card is never called free on a guess
     unread = {"state": "OPEN", "closed_at": ""}
     in_text = named_blockers(ref, card["body"]) - {own_pull}
     named = {name: facts.get(name, unread) for name in in_text} | card["blocked_by"]
     named = {name: fact for name, fact in named.items() if fact["state"] != MISSING}
     texts, repository = _blocking_texts(card["body"]), ref.split("#")[0]
-    noted_at = max(STAMPS.findall(" ".join(texts)), default="")
+    noted_at = max((noted for noted in STAMPS.findall(" ".join(texts)) if noted <= now), default="")
     if still_open := sorted(name for name, fact in named.items() if fact["state"] == "OPEN"):
         return Wait("open", f"blocked by {', '.join(still_open)}", noted_at=noted_at)
     if any(_is_decision(text, repository) for text in texts):

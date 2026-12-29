@@ -521,7 +521,7 @@ def test_a_refused_start_of_a_merged_card_blocks_no_launch(
 
 def test_a_blocker_not_looked_up_yet_counts_as_open() -> None:
     card = {"body": "## Blocked\n\nBlocked by hac#7.\n", "blocked_by": {}}
-    assert stoppages_github.wait_of(CARD, card, {}, "").state == "open"
+    assert stoppages_github.wait_of(CARD, card, {}, "", at(0)).state == "open"
 
 
 def test_a_struck_out_blocker_no_longer_blocks(harness: Harness) -> None:
@@ -540,6 +540,10 @@ def test_a_run_that_stopped_after_the_blocker_was_noted_is_not_explained_by_it(h
     harness.flow(row={}, quiet=40)
     assert harness.stopped() == {}
     harness.flow(row={}, quiet=20)
+    assert harness.stopped() == {CARD: "error"}
+    harness.card(body=f"## Blocked\n\nBlocked by hac#7 since {at(30)} until {at(-9000)}.\n")
+    harness.now += timedelta(minutes=5)
+    harness.merge_watcher_polled(0)
     assert harness.stopped() == {CARD: "error"}
     harness.card(body=f"## Blocked\n\nBlocked by hac#7 since {at(30)}. Update {at(10)}: stopped again.\n")
     harness.now += timedelta(minutes=5)
@@ -564,13 +568,27 @@ def test_a_killed_flow_is_a_stoppage_beside_an_undated_open_blocker(harness: Har
         ("~~Blocked by hac#7.~~ Cleared 2026-12-26T13:58:20Z: the maintainer allowed one start.", "none"),
         ("Blocker: the gate (hac#9): hac#7 (PR hac#8).", "cleared"),
         ("Blocked by the gate (hac#9).", "open"),
+        (f"Blocked by [the fix](https://github.com/Holon-Agentic-Coder/{HAC}/issues/8) and hac#7.", "open"),
+        ("Blocked by hac#7 (and hac#8).", "open"),
+        ("~~Blocked by hac#7.~~ Cleared 2026-12-26T13:58:20Z: merged. Still blocked by hac#8.", "open"),
+        ("Blocked by hac#7.\n\n- Unblocked by: hac#7 landing, or the maintainer merging #382", "cleared"),
+        ("Blocked by hac#7.\n\nUnblocks: its merge, or a yes of the maintainer.", "cleared"),
+        ("Blocked by hac#7.\n\nUpdate 2026-12-26T13:58:20Z: the maintainer allowed one start; it ran.", "cleared"),
+        (
+            "1. Blocked by hac#7\n2. ~~hac#6~~ Cleared 2026-12-26T13:58:20Z: the maintainer allowed one start.",
+            "cleared",
+        ),
+        ("Blocked by hac#7. Waits for the maintainer to decide on the budget; nobody else can.", "held"),
+        ("Blocked by hac#7. Unblocks: the maintainer's yes or no.", "held"),
+        ("Blocked by hac#7 until the maintainer merges it.", "cleared"),
+        ("Blocked by hac#7.\n\n~~hac#6~~ Cleared 2026-12-26T13:58:20Z: the maintainer needs no wait.", "cleared"),
     ],
 )
 def test_the_blocked_text_names_a_decision_or_blockers(text: str, kind: str) -> None:
     closed, still_open = {"state": "CLOSED", "closed_at": at(9)}, {"state": "OPEN", "closed_at": ""}
     facts = {f"{HAC}#7": closed, f"{HAC}#8": still_open, f"{HAC}#9": still_open}
     card = {"body": f"## Blocked\n\n{text}\n", "blocked_by": {}}
-    assert stoppages_github.wait_of(CARD, card, facts, "").state == kind
+    assert stoppages_github.wait_of(CARD, card, facts, "", at(0)).state == kind
 
 
 @pytest.mark.parametrize("line", ["Ordered by:\nCause: out of memory", "Ordered by: nobody", "Ordered by: unknown"])
@@ -589,6 +607,14 @@ def test_an_order_without_a_name_is_no_order(harness: Harness, line: str) -> Non
         (f"Ready to merge: approved on head {HEAD}. The independent acceptance check is still open.", False),
         (f"Ready to merge: head {HEAD} is not yet independently verified.", False),
         (f"Ready to merge: head {HEAD}. The independent check has not passed.", False),
+        (f"Ready to merge: head {HEAD}: independent check passed, CI green, not behind main.", True),
+        (f"Ready to merge: head {HEAD}: independently verified, one is confirmed after the merge.", True),
+        (f"Ready to merge: head {HEAD}: independent check passed, nothing pending, CI passed.", True),
+        (f"Ready to merge: head {HEAD}. The independent check is open, CI passed.", False),
+        (f"Ready to merge once the independent check has passed: {HEAD}", False),
+        (f"Ready to merge: head {HEAD}. It will be independently verified next.", False),
+        (f"Ready to merge: head {HEAD}. The independent check must pass first.", False),
+        (f"Ready to merge: head {HEAD}. The independent check never passed.", False),
         (f"Not valid. Ready to merge: head {HEAD} independently verified", False),
     ],
 )

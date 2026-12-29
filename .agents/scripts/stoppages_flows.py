@@ -13,6 +13,7 @@ import flow_stops
 import independent_check
 import slot_guard
 import slow_watch
+import stoppages_github as github
 from harness_shell import STAMP_FORMAT
 
 QUIET = timedelta(minutes=30)
@@ -23,10 +24,8 @@ ORDERED_BY = re.compile(
     re.MULTILINE | re.IGNORECASE,
 )
 READY = re.compile(r"\A\W*Ready to merge\b", re.IGNORECASE)
-CHECKED = re.compile(
-    r"(?<!not )(?<!yet )\bindependently verified\b|\bindependent(?:ly)?\b[^.]*(?<!not )(?<!yet )\bpass(?:ed)?\b",
-    re.IGNORECASE,
-)
+CHECKED = re.compile(r"\bindependently verified\b|\bindependent(?:ly)?\b.*?\bpass(?:ed)?\b", re.IGNORECASE | re.DOTALL)
+NOT_DONE = re.compile(r"\b(?:not|never|once|until|must|will|before|after|pending|open|needs?)\b", re.IGNORECASE)
 PULL_URL = re.compile(r"github\.com/[\w.-]+/([\w.-]+)/pull/(\d+)")
 LOGGED_WAIT = re.compile(
     r"(?<!without )\bwaiting (?:up to |for |\d)|polling every|Overlapping pull request #\d+ is still open",
@@ -156,14 +155,18 @@ def hung(flows: Flows, card: str, run: slot_guard.Run) -> Stoppage | None:
     return Stoppage(card, "hung", at, f"{run.slug} runs, but has no log line for 30 min and names no wait")
 
 
+def _says_checked(text: str) -> bool:
+    found = (CHECKED.search(sentence) for sentence in github.SENTENCE_END.split(text))
+    verdicts = (match.string[: match.end()] for match in found if match)
+    return READY.match(text) is not None and any(not NOT_DONE.search(verdict) for verdict in verdicts)
+
+
 def _checked(facts: Mapping[str, Any], pull: str) -> bool:
     fact = facts.get(pull)
     if fact is None:
         return False
     comments = (comment["body"] for comment in fact["comments"])
-    return fact["state"] == "MERGED" or any(
-        READY.match(text) and CHECKED.search(text) and fact["head"][:8] in text for text in comments
-    )
+    return fact["state"] == "MERGED" or any(_says_checked(text) and fact["head"][:8] in text for text in comments)
 
 
 def _is_ordered(facts: Mapping[str, Any], card: str, ended: str) -> bool:

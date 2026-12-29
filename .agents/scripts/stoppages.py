@@ -122,7 +122,7 @@ def _place_card(listing: Listing, flows: Flows, board: Mapping[str, Any], ref: s
         listing.waiting.append(end)
         return
     row = flows.ends.get(ref)
-    wait = github.wait_of(ref, card, board["facts"], pull_of(row) if row else "")
+    wait = github.wait_of(ref, card, board["facts"], pull_of(row) if row else "", stamp(flows.now))
     if _stopped_after_the_note(end, wait):
         listing.stoppages.append(
             Stoppage(ref, end.kind, end.at, f"{end.detail}; stopped after its note: {wait.detail}")
