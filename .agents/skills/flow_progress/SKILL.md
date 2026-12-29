@@ -23,6 +23,9 @@ scanning any repository-local task files.
 
 ---
 
+Who runs it ([two orchestrators](../../coordination.md#two-orchestrators)): a background agent for the main
+orchestrator. A slot orchestrator reads only its own flow.
+
 ## Core Invariants & Rules
 
 1. **GitHub Project #2 Source of Truth (No Local Task-File Scan)**:

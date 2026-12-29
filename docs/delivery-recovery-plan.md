@@ -1,6 +1,7 @@
 # Delivery recovery plan
 
-Started 2026-12-26T13:59:49Z, ordered by the maintainer. Owner: the orchestrator.
+Started 2026-12-26T13:59:49Z, ordered by the maintainer. Owner: the
+[main orchestrator](../.agents/coordination.md#two-orchestrators).
 
 ## What went wrong
 
@@ -20,7 +21,7 @@ Building Holon with Holon is the right approach. The shortfall was in the orches
 
 ## What is done about it
 
-| Problem                                         | What the orchestrator does                                                                                                                                           | Permanent fix                                                                                                                    | Done when                                                                              |
+| Problem                                         | What the main orchestrator does                                                                                                                                      | Permanent fix                                                                                                                    | Done when                                                                              |
 | :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------- |
 | A small fault stops a flow                      | Fixes it by hand at once, in a small tested pull request; every stop gets a diagnosis and a bug card                                                                 | `hac#2209` red main, `hac#2211` and `hac#2208` flaky tests, `hac#2183` git reads (merged)                                        | The same stop does not come back; each bug card has a guard that fails without its fix |
 | Finished work is written again                  | Puts the saved fix in before the restart                                                                                                                             | `hac#2212` saved fix is used, `hac#2161` colliding fixes are kept                                                                | No round writes a fix a second time                                                    |
@@ -84,5 +85,5 @@ calibration when its own log block says "calibrate: ok". Two counts of the same 
 calibrated and 23 with exit code 1 by log block, 40 and 22 by the agent that grouped the reasons. The daily count uses
 the log-block method.
 
-When a target is missed two days in a row, the orchestrator says so to the maintainer, names the reason and changes the
-plan. The plan ends when all targets have held for three days.
+When a target is missed two days in a row, the main orchestrator says so to the maintainer, names the reason and changes
+the plan. The plan ends when all targets have held for three days.
