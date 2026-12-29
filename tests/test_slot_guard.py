@@ -234,3 +234,8 @@ def test_a_hand_fix_card_does_not_explain_a_free_place() -> None:
     fix = slot_guard.Card("title", "", hand_fix=True)
     found = slot_guard.findings({REF: fix}, [], 1)
     assert [(f.key, f.known_reason) for f in found] == [("free places", False), (REF, True)]
+
+
+def test_a_run_carries_the_process_id_of_its_last_start(tmp_path: Path) -> None:
+    write_flow(tmp_path)
+    assert slot_guard.read_runs(tmp_path, set())[0].pid == "4242"

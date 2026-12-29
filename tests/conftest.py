@@ -24,6 +24,15 @@ def no_real_runner_image_check(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
 
 
 @pytest.fixture(autouse=True)
+def no_real_stoppage_listing(monkeypatch: pytest.MonkeyPatch) -> None:
+    # why: the launch gate reads the real board, processes and flow logs; its own test puts the listing in place
+    import launch_readiness_gates
+    import stoppages
+
+    monkeypatch.setattr(launch_readiness_gates, "stoppage_listing", lambda root: stoppages.Listing())
+
+
+@pytest.fixture(autouse=True)
 def intents_without_the_test_constraint_are_launchable(
     monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:

@@ -67,6 +67,7 @@ class Run:
     written: float
     open_step: str = ""
     step_age: timedelta = timedelta()
+    pid: str = ""
 
     @property
     def waiting(self) -> bool:
@@ -152,6 +153,7 @@ def read_run(root: Path, log: Path, live_pids: set[str]) -> Run | None:
         written=log.stat().st_mtime,
         open_step=open_step,
         step_age=step_age,
+        pid=last[1],
     )
 
 
@@ -165,7 +167,7 @@ def read_runs(root: Path, live_pids: set[str]) -> list[Run]:
     return [run for log in logs if (run := read_run(root, log, live_pids))]
 
 
-def _not_started_finding(ref: str, run: Run) -> Finding | None:
+def not_started_finding(ref: str, run: Run) -> Finding | None:
     minutes = int(run.step_age.total_seconds() // 60)
     where = f"{ref}: wrapper of {run.slug}"
     if run.open_step == BASE_CI_STEP:
@@ -185,7 +187,7 @@ def _not_started_finding(ref: str, run: Run) -> Finding | None:
 
 def _card_finding(ref: str, card: Card, run: Run | None) -> Finding | None:
     if run is not None and run.live:
-        return _not_started_finding(ref, run) if run.waiting else None
+        return not_started_finding(ref, run) if run.waiting else None
     if run is not None and independent_check.STATUS in run.reason and not card.waits_for:
         return Finding(ref, f"{ref}: {independent_check.WAITS} ({run.slug})", known_reason=True)
     what = f"NOT RUNNING ({run.slug}): {run.reason}" if run else f"no flow found: {card.title}"

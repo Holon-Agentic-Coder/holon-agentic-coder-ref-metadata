@@ -1,13 +1,18 @@
 from __future__ import annotations
 
+import os
 import re
 import shlex
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
+import issue_ref
+import stoppages
+import timestamps
 from harness_shell import run_captured
 from launch_readiness_symbols import RepoSnapshot, text_entries
+from stoppages_github import read_github
 
 JSONL_FILE_RE = re.compile(r"\b([\w./-]+\.jsonl)\b")
 GateRunner = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]
@@ -92,3 +97,26 @@ def gate_failure_refusals(
             surfaced.append(f"Gate failure outside scope ({label}): {listed}")
             refusals.append(f"Refused (gate failure outside scope): {label} failed on {listed}")
     return surfaced, refusals
+
+
+def stoppage_listing(root: Path) -> stoppages.Listing:
+    table = stoppages.process_table()
+    if stoppages.is_foreign_process(table, str(os.getpid())):
+        return stoppages.Listing()
+    return stoppages.collect(root, read_github, table, timestamps.utc_now())
+
+
+def stoppage_refusals(issue: str | None, intent_path: Path | None, root: Path) -> list[str]:
+    if intent_path is None:
+        return []
+    listing = stoppage_listing(root)
+    untaken = listing.stoppages
+    named = issue or issue_ref.issue_ref_from_intent_name(intent_path.name)
+    card = stoppages.full_ref(named) if named else ""
+    if not untaken or card in {stop.card for stop in untaken + listing.taken}:
+        return []
+    listed = ", ".join(f"{stop.card} ({stop.kind})" for stop in untaken)
+    return [
+        f"Refused (stoppage-first): nobody handles {listed}; resume them or take them first with "
+        "'uv run python .agents/scripts/stoppages.py --take <card> --by <name>'"
+    ]
