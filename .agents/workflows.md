@@ -2,6 +2,9 @@
 
 This document describes the workflow protocols you must follow when executing a task or coordinating code updates.
 
+**Who does what** ([two orchestrators](coordination.md#two-orchestrators)): the main orchestrator picks and orders cards
+and never does a task's work inline; a slot orchestrator takes only the card in its brief through this cycle to merge.
+
 ---
 
 ## 🔄 Task Lifecycle (GitHub Issues + Project #2)

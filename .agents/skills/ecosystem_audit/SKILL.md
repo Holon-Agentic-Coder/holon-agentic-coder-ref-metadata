@@ -16,7 +16,7 @@ description: >-
 > (`scripts/ecosystem_audit_render.py`) are mechanical and run on any tier. **LLM synthesis is opt-in:** routine
 > session-start and fifth-merge audits use only those two scripts (0 LLM calls for scoring, report, deltas, threshold
 > findings and issue filing); qualitative scoring and regression synthesis run on the session model or one tier below
-> ([model-tiers.md](../../model-tiers.md)) only when the user or the coordinator explicitly requests an open-ended
+> ([model-tiers.md](../../model-tiers.md)) only when the user or the main orchestrator explicitly requests an open-ended
 > architectural review, named by the `--llm-synthesis` flag of the renderer or by an explicit instruction. Do not
 > hard-code a model name here.
 

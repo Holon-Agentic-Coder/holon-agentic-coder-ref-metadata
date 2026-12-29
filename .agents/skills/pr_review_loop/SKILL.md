@@ -171,9 +171,9 @@ resolution step is executed in a dedicated, fresh subagent**.
    on reasoning and returns no final message, a usage-limit kill (HTTP 429 naming its reset time), or a launch/transport
    error whose rejection tears down the enclosing orchestration. A pass death never ends the loop and never cancels the
    iteration. **A usage-limit kill that names its reset time is waited out, never terminal (maintainer rule,
-   2026-11-11)**: the orchestrator records state (`_state.json`, with the dead pass's `done` / `remaining`), waits until
-   about one minute after the named reset, then salvages the dead pass (capture any uncommitted resolver edits to a
-   concurrent patch, verify them against the open findings, finish on top) and continues the loop automatically --
+   2026-11-11)**: the loop orchestrator records state (`_state.json`, with the dead pass's `done` / `remaining`), waits
+   until about one minute after the named reset, then salvages the dead pass (capture any uncommitted resolver edits to
+   a concurrent patch, verify them against the open findings, finish on top) and continues the loop automatically --
    without waiting for a human "continue". Every pass therefore MUST:
    - **ensure child write capability**: every review, consensus, and resolution child MUST possess file-writing tools
      (`write_to_file`, `replace_file_content`, or child equivalent) to write its report file directly to disk. A pass
@@ -333,9 +333,9 @@ resolution step is executed in a dedicated, fresh subagent**.
        Nit on unchanged code (rule 1: resolver disposition `rejected: deferred: unchanged code -> <issue ref>`, recorded
        in the coordination ledger); a surviving mutant in the increment is a finding like any other.
     3. **Scope freeze.** Resolvers fix only the findings handed to them and add no unrelated tests, docs or behaviour. A
-       test a fix needs is part of the fix; a test "while I am here" is not. The orchestrator adds no scope mid-loop (no
-       CI-runtime fix, `main` sync or full sweep beyond rule 2) without the maintainer's say-so; real out-of-scope work
-       goes to a new issue (Convergence Escalation Ladder rung 5).
+       test a fix needs is part of the fix; a test "while I am here" is not. The loop orchestrator adds no scope
+       mid-loop (no CI-runtime fix, `main` sync or full sweep beyond rule 2) without the maintainer's say-so; real
+       out-of-scope work goes to a new issue (Convergence Escalation Ladder rung 5).
     4. **Single source for behaviour docs.** When a resolver finds one behaviour described in several docs, it makes one
        authoritative section and turns the others into one-line references to it, instead of editing every copy.
     5. **Convergence report.** After every complete ensemble, append the PR's diff size
@@ -349,10 +349,11 @@ resolution step is executed in a dedicated, fresh subagent**.
        clean votes at one head with CI green at that head; any push still voids earlier votes; no approval is ever
        fabricated or aggregated across heads.
 13. **Background Orchestrator Delegation (holon-agentic-coder-ref-metadata#149)**: When
-    `/pr-review-loop <PR_URL_OR_NUMBER>` is invoked in the main interactive session, the main agent MUST NOT execute the
-    loop inline. Running the multi-iteration loop directly in the main interactive thread hijacks the user's
-    conversation across dozens of subagent wakeups. Instead, the main agent immediately delegates the entire loop
-    lifecycle to a dedicated background **PR Review Loop Orchestrator** subagent via the matching recipe from
+    `/pr-review-loop <PR_URL_OR_NUMBER>` is invoked in the main interactive session, the
+    [main orchestrator](../../coordination.md#two-orchestrators) MUST NOT execute the loop inline. Running the
+    multi-iteration loop directly in the main interactive thread hijacks the user's conversation across dozens of
+    subagent wakeups. Instead, the main orchestrator immediately delegates the entire loop lifecycle to a dedicated
+    background **PR Review Loop Orchestrator** subagent via the matching recipe from
     [subagents.md Dispatch Recipes](../../subagents.md#dispatch-recipes-per-runtime) (in AGY: `invoke_subagent` with
     `TypeName: "self"`, `Model: "inherit"`, `Role: "#<N> - review loop orchestrator"`, named per
     [subagents.md, "Subagent names"](../../subagents.md#subagent-names)) and immediately returns control to the user
@@ -370,15 +371,15 @@ Follow these steps when executing the `pr-review-loop` skill:
 Before executing any loop setup or iteration steps, evaluate the **Re-Entrancy Guard**:
 
 - **Re-Entrancy Guard**: If the currently executing agent is _already_ the spawned `#<N> - review loop orchestrator`
-  subagent (or a background flow orchestrator subagent executing Stage 4 of the Holon flow), **DO NOT spawn another
-  nested loop orchestrator**. Proceed directly to [Step 1: Parse Parameters](#step-1-parse-parameters).
-- **Main Interactive Agent Delegation**: When the user (or a parent interactive session) invokes
-  `/pr-review-loop <PR_URL_OR_NUMBER>`, the main interactive agent **MUST NOT execute the loop inline**. Instead:
+  subagent (or a slot orchestrator executing Stage 4 of the Holon flow), **DO NOT spawn another nested loop
+  orchestrator**. Proceed directly to [Step 1: Parse Parameters](#step-1-parse-parameters).
+- **Main Orchestrator Delegation**: When the user (or a parent interactive session) invokes
+  `/pr-review-loop <PR_URL_OR_NUMBER>`, the main orchestrator **MUST NOT execute the loop inline**. Instead:
   1. Resolve `<repo>`, PR number `<N>`, the target worktree path, and `<max_iterations>` (default `25`).
   2. Immediately spawn a single background **PR Review Loop Orchestrator** subagent via the matching recipe from
      [subagents.md Dispatch Recipes](../../subagents.md#dispatch-recipes-per-runtime) for the orchestrating runtime and
-     return control to the user in the same turn so the main agent remains responsive for concurrent work across other
-     PRs or tasks. In Antigravity (AGY) the spawn is:
+     return control to the user in the same turn so the main orchestrator remains responsive for concurrent work across
+     other PRs or tasks. In Antigravity (AGY) the spawn is:
 
      ```json
      {
@@ -393,8 +394,8 @@ Before executing any loop setup or iteration steps, evaluate the **Re-Entrancy G
      print-mode child per the [pi child sessions recipe](../../subagents.md#pi-child-sessions-and-other-cli-only-agents)
      carrying the same `Prompt` text (for pi:
      `timeout <budget_s> pi -p --model <model> --provider <provider> --session-dir <session_dir> "<prompt>" </dev/null`,
-     launched detached so the parent stays responsive); a background flow orchestrator executing Stage 4 already passes
-     the re-entrancy guard and skips this spawn entirely.
+     launched detached so the parent stays responsive); a slot orchestrator executing Stage 4 already passes the
+     re-entrancy guard and skips this spawn entirely.
 
   3. The spawned `#<N> - review loop orchestrator` subagent owns the entire loop lifecycle across all phases and
      iterations:
@@ -408,8 +409,8 @@ Before executing any loop setup or iteration steps, evaluate the **Re-Entrancy G
        CI.
      - Running Stage 5 (`holon calibrate <execution_branch>`) and fast-forwarding/merging the calibration commit into
        the PR branch when the PR was produced by the Holon flow.
-     - Notifying the main interactive agent via `send_message` **only on terminal completion** (`APPROVED` + calibrated)
-       or a terminal non-approval stop (`MAX_ITERATIONS_REACHED` or `DIVERGING`).
+     - Notifying the main orchestrator via `send_message` **only on terminal completion** (`APPROVED` + calibrated) or a
+       terminal non-approval stop (`MAX_ITERATIONS_REACHED` or `DIVERGING`).
 
 ---
 
@@ -529,7 +530,7 @@ Execute the review pass in a clean, isolated subagent context.
   > 4. **Conditional CI Check**: Verify CI build status via `gh pr checks` **ONLY IF** zero Critical (🔴), Important
   >    (🟡) and Nit (🟢) findings are found in the code review. If any finding exists, do not check or wait for CI:
   >    report `CI: SKIPPED`, because a resolver will push and supersede this head. Do not wait more than about two
-  >    minutes for pending checks. Report `CI: PENDING` honestly and let the orchestrator's CI watcher gate the
+  >    minutes for pending checks. Report `CI: PENDING` honestly and let the loop orchestrator's CI watcher gate the
   >    ensemble.
   > 5. Do **NOT** post comments to GitHub (Dry-Run mode is ON).
   > 6. Save the detailed review findings and report to a markdown file:
@@ -646,10 +647,10 @@ Wait for the subagent to complete and inspect its report.
        - The PR has received unanimous ensemble consensus approval with zero blocking, important or open Nit issues left
          to action.
        - **Pre-Posting & Pre-Calibration Conflict Resolution Gate (Mandatory)**: Before posting the official approved
-         review to GitHub and before running Stage 5 calibration, the orchestrator MUST verify
+         review to GitHub and before running Stage 5 calibration, the loop orchestrator MUST verify
          `gh pr view <pr> --json mergeable,mergeStateStatus`. If `mergeable == "CONFLICTING"` or
          `mergeStateStatus == "DIRTY"`, the PR branch has encountered merge conflicts against the target base branch
-         (`origin/main`). The orchestrator MUST:
+         (`origin/main`). The loop orchestrator MUST:
          1. Run `git fetch origin main` and `git merge origin/main`.
          2. Resolve the conflicts immediately:
             - **Ledger-Only Conflicts**: If conflicts are strictly confined to ledgers

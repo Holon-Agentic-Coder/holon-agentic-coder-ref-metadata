@@ -17,7 +17,7 @@ An audit that is due is not skipped because flows are running; it is read-only a
 
 ## How it runs
 
-- **In a subagent, never inline.** The main agent spawns one dedicated subagent and returns to its work.
+- **In a subagent, never inline.** The main orchestrator spawns one dedicated subagent and returns to its work.
 - **The brief says what it is.** The prompt states plainly that this is a comprehensive audit carried out for the
   self-improvement of the harness and of the Holon flow, that it is not a task on any issue, and that its output is a
   set of suggestions, each logged as a GitHub issue.
@@ -192,7 +192,7 @@ improvements, comprehensive timing around all the steps are to be done").
   owns the work, added to Project #2, and lists its acceptance items as `- [ ]` bullets under a top-level
   `## Acceptance` heading, so `holon flow --issue` reads the same level on every issue. Before creating an issue it
   searches open issues (`gh issue list --search`) and adds to an existing one instead of duplicating it.
-- **A short report** to the main agent: the suggestions ranked by value, the updated architecture & code-quality
+- **A short report** to the main orchestrator: the suggestions ranked by value, the updated architecture & code-quality
   scorecard, the issues created or extended, which untouched critical/high harness issues moved since the last audit
   (holon-agentic-coder-ref-metadata#233), and what was examined but found in order.
 - **An entry in the audit log**, `docs/self-improvement-audits.md`: the date and time (UTC), the trigger (session start
@@ -205,13 +205,13 @@ improvements, comprehensive timing around all the steps are to be done").
     summary/table, architecture summary, issues created/extended) in a git-ignored scratch file (`todo/`) first, and
     insert it into `docs/self-improvement-audits.md` in **one single edit at the end**, after the architecture report
     and all issues are written. If the subagent cannot finish (e.g. quota exhaustion or timeout), it writes **nothing**
-    to `docs/self-improvement-audits.md`; the coordinator re-runs the audit or, if a partial entry already exists,
+    to `docs/self-improvement-audits.md`; the main orchestrator re-runs the audit or, if a partial entry already exists,
     writes a supersede entry naming the replaced entry (`supersedes the YYYY-MM-DDTHH:MM:SSZ entry` / `Supersede note:`)
     or adds a `Superseded by <timestamp>` marker. `.agents/scripts/check_audit_log.py` rejects any entry containing
     `"not completed"` without an explicit supersede marker or supersede entry at pre-commit and in CI.
 
-The main agent passes the ranked suggestions to the maintainer. It does not start work on a suggestion without the usual
-priority order or the maintainer's word.
+The main orchestrator passes the ranked suggestions to the maintainer. It does not start work on a suggestion without
+the usual priority order or the maintainer's word.
 
 ## Coordinator failure ledger
 

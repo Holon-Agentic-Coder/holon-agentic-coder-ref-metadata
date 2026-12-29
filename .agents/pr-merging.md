@@ -53,15 +53,16 @@ comment from a halt, first post
 **Only an independently verified head is ready** (maintainer, 2026-12-26): a target PR is ready only when a comment
 names its current head SHA as independently verified against the acceptance criteria. Holon's own
 `Hold Cleared — Ready for Merge` comment is not that. An engine comment that claims readiness earlier is marked
-`Not valid` by the orchestrator at once, naming the head, and the PR stays a draft. _Why_: the engine claims readiness
-before the independent acceptance check is done. This holds until the engine fix (filed with the `hac#2218` work) is
-installed. With that fix the engine exits 4 for a finished flow held in draft. The wrapper reads this as success: it
-exits 0, records status `awaiting_independent_check` in the state file and the run row, and starts no retry. Its own
-exit code 4 still means only a connectivity outage. Start the independent check for such a flow; do not resume it.
+`Not valid` by the slot orchestrator at once, naming the head, and the PR stays a draft. _Why_: the engine claims
+readiness before the independent acceptance check is done. This holds until the engine fix (filed with the `hac#2218`
+work) is installed. With that fix the engine exits 4 for a finished flow held in draft. The wrapper reads this as
+success: it exits 0, records status `awaiting_independent_check` in the state file and the run row, and starts no retry.
+Its own exit code 4 still means only a connectivity outage. Start the independent check for such a flow; do not resume
+it.
 
 **Harness pull requests start as drafts** (2026-12-26): a harness pull request is opened as a draft and marked ready
-only when its CI is green and the orchestrator has said it is checked, because meta#638 was open as ready, was merged
-while its check was still running, and the check then failed and turned `main` red.
+only when its CI is green and the slot orchestrator has said it is checked, because meta#638 was open as ready, was
+merged while its check was still running, and the check then failed and turned `main` red.
 
 **Batch readiness: combined check (holon-agentic-coder-ref-metadata#248).** Each PR green on its own base does not make
 a batch green: on 2026-12-05 sibling PRs broke `main` in both targets (a path-keyed ratchet allowance against a moved
@@ -116,9 +117,9 @@ PRs are exempt: harness branches are the operational logbook and their merge to 
 checkpoint needing no reaction:
 
 1. **Update the issues**: comment on the issue(s) the PR delivered with a summary (PR number, merge commit, review id,
-   calibration commit and EV predicted vs actual), confirm the acceptance criteria are already ticked (the coordinator
-   ticks them while the card is `In review`, see below; tick any the merged diff delivers that are missing), and refresh
-   any related issues the merge unblocks or supersedes.
+   calibration commit and EV predicted vs actual), confirm the acceptance criteria are already ticked (the slot
+   orchestrator ticks them while the card is `In review`, see below; tick any the merged diff delivers that are
+   missing), and refresh any related issues the merge unblocks or supersedes.
 2. **Update Project #2**: move the card to `Done` once every acceptance criterion is verified, and read the next work
    item from the top of the `Ready` column on GitHub Project #2.
 3. **Backfill open flow slots (never past the slot cap or the
@@ -169,10 +170,10 @@ checks are green and the PR is MERGEABLE/CLEAN and not draft.
 ## Merge-queue watcher (maintainer, 2026-12-10)
 
 The watcher keeps its name and merged-PR polling although the queue is disabled (above). Post-merge never waits for the
-maintainer to say PRs merged or for the coordinator. A merge-queue watcher always runs:
+maintainer to say PRs merged or for the main orchestrator. A merge-queue watcher always runs:
 
-- **Who**: one dedicated lowest-tier subagent (name `merge-queue-watcher`), started by the coordinator at session start
-  and restarted whenever it stops
+- **Who**: one dedicated lowest-tier subagent (name `merge-queue-watcher`), started by the main orchestrator at session
+  start and restarted whenever it stops
   ([coordination.md](coordination.md#7a-merges-never-hold-flow-slots-maintainer-2026-12-10)).
 - **Poll**: every ~4 min (`--interval 240` default), run `uv run python .agents/scripts/merge_queue_watcher.py` (or
   `--once` / `--apply`): read-only GraphQL via `gh` on `holon-agentic-coder` and `holon-coherence` lists PRs merged into
@@ -186,14 +187,14 @@ maintainer to say PRs merged or for the coordinator. A merge-queue watcher alway
   criteria are met, provided every acceptance criterion has been verified against the PR diff (each met one ticked with
   a comment citing PR + head SHA), every unmet one is named with why this PR cannot meet it and where it will be
   delivered, and deliberate slices live on child cards (the parent keeps the full `## Acceptance`). `Done` still
-  requires every acceptance criterion ticked and verified, the change merged to `main` and CI green. The coordinator
-  ticks before moving the card, because a merged PR's `Closes #N` sends it straight to `Done`. The issue body starts
-  with a `## Pull request` section (full PR URL + head SHA, kept current). All acceptance criteria met: PR body
-  `Closes #N`. Otherwise the section says `Partial: N of M acceptance criteria met` (legacy `boxes met` still accepted)
-  with, per unmet criterion, why this PR cannot meet it and where it will be delivered (follow-up slice/flow or
-  post-merge step), the PR body says `Refs #N` (merging does not close it) and repeats the reason, and the same text is
-  posted as an issue comment. Post-merge then only confirms the ticks. A deliberate slice is not a partial on one card:
-  it runs on a child card whose PR says `Closes #<child>` and `Refs #<parent>` (see
+  requires every acceptance criterion ticked and verified, the change merged to `main` and CI green. The slot
+  orchestrator ticks before moving the card, because a merged PR's `Closes #N` sends it straight to `Done`. The issue
+  body starts with a `## Pull request` section (full PR URL + head SHA, kept current). All acceptance criteria met: PR
+  body `Closes #N`. Otherwise the section says `Partial: N of M acceptance criteria met` (legacy `boxes met` still
+  accepted) with, per unmet criterion, why this PR cannot meet it and where it will be delivered (follow-up slice/flow
+  or post-merge step), the PR body says `Refs #N` (merging does not close it) and repeats the reason, and the same text
+  is posted as an issue comment. Post-merge then only confirms the ticks. A deliberate slice is not a partial on one
+  card: it runs on a child card whose PR says `Closes #<child>` and `Refs #<parent>` (see
   [Parent and child cards](#parent-and-child-cards-for-slices-maintainer-2026-12-18)), and the parent's
   `## Pull request` section is not required.
 - **The independent check uses the launch list** (maintainer, 2026-12-26): the PR is checked against the criteria as
@@ -205,8 +206,8 @@ maintainer to say PRs merged or for the coordinator. A merge-queue watcher alway
   MERGEABLE/CLEAN PR whose linked issue (`Closes`/`Refs #N`) is not `In review`, lacks a `## Pull request` section
   naming the PR URL, or (with `Refs` or any unticked acceptance criterion) lacks a `Partial:` line with a reason per
   unmet criterion; unticked acceptance criteria alone never fail it. A linked issue that is a parent (has sub-issues) is
-  skipped; its child is checked as a normal `Closes` card. The coordinator fixes each at once (PRs with no linked issue
-  are skipped).
+  skipped; its child is checked as a normal `Closes` card. The main orchestrator has each fixed at once (PRs with no
+  linked issue are skipped).
 - **Comment acceptance criteria count (maintainer, 2026-12-17)**: every `- [ ]` / `N. [ ]` item in an issue comment
   (audit, verification, maintainer or re-scope comments) is an acceptance criterion like a body acceptance criterion:
   verify and tick it by editing the comment (`gh api -X PATCH repos/<o>/<r>/issues/comments/<id>`, appending the
@@ -229,9 +230,10 @@ maintainer to say PRs merged or for the coordinator. A merge-queue watcher alway
   another flow's worktree, checkpoint or files.
 - **Commit**: harness updates through `uv run python .agents/scripts/harness_commit.py "<message>" <paths...>` only.
 - **Never**: merge, enqueue, dequeue, comment on or label a PR (the promotion PR above is the one exception to opening
-  none), or launch flows; backfill stays with the coordinator.
-- **Report**: one dense line to the coordinator per batch (repo, PRs, merge commits, issues closed or noted, worktrees
-  pruned) plus each poll's queue length per repo; a queue length that rises across three polls is reported as such.
+  none), or launch flows; backfill stays with the main orchestrator.
+- **Report**: one dense line to the main orchestrator per batch (repo, PRs, merge commits, issues closed or noted,
+  worktrees pruned) plus each poll's queue length per repo; a queue length that rises across three polls is reported as
+  such.
 - **Session-start check**: `uv run python .agents/scripts/merge_queue_watcher.py --status` exits non-zero when no
   merge-queue watcher has polled within the last 10 minutes (600 s).
 
