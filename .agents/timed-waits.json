@@ -17,10 +17,18 @@
   {
     "file": ".agents/scripts/flow_changes.py",
     "github": "no",
-    "why": "a flow that ends writes two files within moments and one look covers both"
+    "why": "waits for local events; signs such as 30 min without a log line have none, so one look at local files each 15 min"
   },
-  { "file": ".agents/scripts/harness_commit.py", "github": "no", "why": "waits under a second for a local lock" },
-  { "file": ".agents/scripts/harness_lock.py", "github": "no", "why": "waits under a second for a local lock" },
+  {
+    "file": ".agents/scripts/harness_commit.py",
+    "github": "no",
+    "why": "waits under a second for a local lock"
+  },
+  {
+    "file": ".agents/scripts/harness_lock.py",
+    "github": "no",
+    "why": "waits under a second for a local lock"
+  },
   {
     "file": ".agents/scripts/local_changes.py",
     "github": "no",
@@ -29,12 +37,12 @@
   {
     "file": ".agents/scripts/main_ci_check_runs.py",
     "github": "timer",
-    "why": "used by the launcher before a start; main_ci_wait.py is the push version (meta#91)"
+    "why": "the launcher and the post-merge step of the merge watcher wait with it; main_ci_wait.py is the push version (meta#91)"
   },
   {
     "file": ".agents/scripts/main_ci_wait.py",
     "github": "after-failure",
-    "why": "only while the webhook program does not run"
+    "why": "while the webhook program does not run or is cut off; one more look 30 s after an event or when no check is registered yet"
   },
   {
     "file": ".agents/scripts/merge_push.py",
@@ -54,7 +62,7 @@
   {
     "file": ".agents/scripts/slot_guard.py",
     "github": "timer",
-    "why": "only with --interval, the old way beside the new one"
+    "why": "reads the board itself at each local look while the copy of the wake loop is missing or old; the board has no event"
   },
   {
     "file": ".agents/scripts/slot_keeper_queue.py",
@@ -66,7 +74,11 @@
     "github": "no",
     "why": "only with --interval, the old way beside the new one"
   },
-  { "file": ".agents/scripts/suite_lock.py", "github": "no", "why": "waits for a local lock" },
+  {
+    "file": ".agents/scripts/suite_lock.py",
+    "github": "no",
+    "why": "waits for a local lock"
+  },
   {
     "file": ".agents/scripts/sync_main.py",
     "github": "after-failure",
@@ -76,6 +88,11 @@
     "file": ".agents/scripts/wait_for.py",
     "github": "after-failure",
     "why": "only with --poll or after GitHub has refused the listener"
+  },
+  {
+    "file": ".agents/scripts/wait_push.py",
+    "github": "after-failure",
+    "why": "waits for events; the deadline is the time limit of the caller, and a failed read or an event brings one more look"
   },
   {
     "file": ".agents/scripts/wake_orchestrator.py",
@@ -111,6 +128,11 @@
     "file": ".agents/skills/holon_flow/scripts/flow_transient_recovery.py",
     "github": "timer",
     "why": "launcher; its waits move to the engine (hac#1454)"
+  },
+  {
+    "file": ".agents/skills/holon_flow/scripts/host_sleep.py",
+    "github": "no",
+    "why": "writes the sign of life of a running flow into its local state file and notices that the host slept"
   },
   {
     "file": ".agents/skills/holon_flow/scripts/run_holon_flow.py",

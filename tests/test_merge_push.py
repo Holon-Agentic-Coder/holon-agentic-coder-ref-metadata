@@ -10,13 +10,17 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
+import local_changes
 import merge_push
 import merge_queue_watcher
+import merge_queue_watcher_gh
 import merge_watch_state
 import pull_announcements
+import pull_listeners
 import pytest
 from cleanup_guard import DEFERRED_EXIT
 from fake_event_gh import REPO, FakeEventGh, event_gh, reply
+from harness_shell import utc_now
 from merge_queue_watcher_post import MergedPull, RepoApplyResult
 
 __all__ = ["event_gh"]
@@ -203,15 +207,17 @@ def test_a_refused_listener_is_named_tried_again_and_shown_as_blind(
     assert f"listener for {REPO}#7 ended with exit code 1: subscription limit reached" in capsys.readouterr().out
     # why: the watcher ends right after the third look and can stop that listener before it has written its call
     assert len(event_gh.calls("event", "listen")) >= 2
-    problem = merge_watch_state.push_problem(merge_watch_state.load_state(watched.state_path))
-    assert problem is not None and "none of its listeners" in problem[0]
+    problem = merge_watch_state.push_problem(
+        merge_watch_state.load_state(watched.state_path), utc_now() + merge_watch_state.BLIND_GRACE * 2
+    )
+    assert problem is not None and "not every open pull request" in problem[0]
 
 
 def test_tries_come_with_growing_pauses(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(merge_push, "FIRST_RETRY_SECONDS", 5.0)
     retry = merge_push.Retry()
     pauses = [round(retry.next_due() - time.monotonic()) for _ in range(10)]
-    assert pauses == [5, 10, 20, 40, 80, 160, 320, 640, 900, 900]
+    assert pauses == [5, 10, 20, 40, 80, 160, 300, 300, 300, 300]
 
 
 def test_a_killed_listener_is_named_and_started_again(
@@ -281,6 +287,115 @@ def test_ten_pulls_at_once_are_each_reported_once(event_gh: FakeEventGh, watched
     until(lambda: len(watched.applied) >= 10)
     time.sleep(1)
     assert sorted(watched.applied) == list(numbers)
+
+
+def test_a_merge_that_the_search_does_not_show_yet_is_read_itself(event_gh: FakeEventGh, watched: Watched) -> None:
+    event_gh.opens(7, 8)
+    watched.in_background()
+    until(lambda: watched.looks == 2)
+    event_gh.is_pull(7, event_gh.pull(7, MERGED_AT))
+    event_gh.opens(8)
+    event_gh.cut(8)
+    until(lambda: watched.applied == [7])
+
+
+def test_a_merge_while_no_watcher_ran_is_reported_by_the_next_one(event_gh: FakeEventGh, watched: Watched) -> None:
+    event_gh.opens(7)
+    watched.watch(looks=1, until=False)
+    event_gh.is_pull(7, event_gh.pull(7, MERGED_AT))
+    event_gh.opens()
+    assert watched.watch() == 0
+    assert watched.applied == [7]
+
+
+def test_unreadable_bytes_do_not_silence_a_listener(event_gh: FakeEventGh, watched: Watched) -> None:
+    event_gh.opens(7)
+    event_gh.is_pull(7, event_gh.pull(7, MERGED_AT))
+    event_gh.fault(7, "writes bytes that are no text")
+    event_gh.event(7)
+    assert watched.watch() == 0
+
+
+def test_a_listener_that_never_attaches_is_named_and_its_merge_is_found(
+    event_gh: FakeEventGh, watched: Watched, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(pull_listeners, "ATTACH_SECONDS", 2.0)
+    event_gh.opens(7, 8)
+    event_gh.fault(8, "hang")
+    watched.in_background()
+    until(lambda: watched.looks == 2)
+    state = merge_watch_state.load_state(watched.state_path)
+    assert merge_watch_state.push_problem(state, utc_now() + merge_watch_state.BLIND_GRACE * 2) is not None
+    event_gh.is_pull(8, event_gh.pull(8, MERGED_AT))
+    event_gh.opens(7)
+    until(lambda: watched.applied == [8])
+    assert f"listener for {REPO}#8 ended with exit code 124: it did not attach in time" in capsys.readouterr().out
+
+
+def test_a_listener_that_dies_after_attaching_waits_longer_each_time(
+    event_gh: FakeEventGh, watched: Watched, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pauses: list[float] = []
+
+    class Counted(merge_push.Retry):
+        def next_due(self) -> float:
+            pauses.append(self._pause)
+            return super().next_due()
+
+    monkeypatch.setattr(merge_push, "Retry", Counted)
+    event_gh.opens(7)
+    event_gh.fault(7, "dies")
+    watched.in_background()
+    until(lambda: len(pauses) >= 4)
+    assert pauses[:4] == [0.3, 0.6, 1.2, 2.4]
+
+
+def test_a_gh_without_an_answer_is_a_failed_look(monkeypatch: pytest.MonkeyPatch, event_gh: FakeEventGh) -> None:
+    monkeypatch.setattr(merge_queue_watcher_gh, "GH_SECONDS", 0.2)
+    (event_gh.home / "gh").write_text("#!/bin/sh\nexec sleep 60\n")
+    with pytest.raises(RuntimeError, match="no answer within"):
+        merge_queue_watcher.run_gh_args(["api", "x"])
+
+
+def test_a_deleted_announcement_folder_is_made_again(event_gh: FakeEventGh, watched: Watched) -> None:
+    watched.in_background()
+    until(lambda: watched.looks == 1)
+    folder = watched.root / pull_announcements.FOLDER
+    folder.rmdir()
+    until(folder.is_dir)
+    event_gh.opens(8)
+    (folder / "mine").touch()
+    until(lambda: len(event_gh.calls("event", "listen")) == 1)
+
+
+def test_a_second_watcher_and_a_single_look_leave_the_sign_of_life_alone(tmp_path: Path) -> None:
+    state = tmp_path / "state.json"
+    first = subprocess.Popen(["sleep", "600"])
+    try:
+        assert merge_watch_state.record_watcher(state, first.pid) is None
+        assert merge_watch_state.record_watcher(state, os.getpid()) == first.pid
+        merge_watch_state.record_end(state, os.getpid())
+        merge_queue_watcher.main(["--once", "--state", str(state), "--repo", REPO], gh_call=lambda _args: "{}")
+        assert merge_queue_watcher.main(["--status", "--state", str(state)]) == 0
+    finally:
+        first.kill()
+        first.wait()
+    assert merge_queue_watcher.main(["--status", "--state", str(state)]) == 1
+
+
+def test_the_listener_of_a_killed_watcher_is_ended_by_the_next_one(event_gh: FakeEventGh, tmp_path: Path) -> None:
+    event_gh.opens(7)
+    command = [sys.executable, str(SCRIPT), "--root", str(tmp_path), "--state", str(tmp_path / "s"), "--repo", REPO]
+    watcher = subprocess.Popen(command, stdout=subprocess.DEVNULL)
+    noted = event_gh.home / "pid-7"
+    until(noted.exists)
+    until(lambda: bool(noted.read_text()))
+    listener = int(noted.read_text())
+    watcher.kill()
+    watcher.wait()
+    assert local_changes.is_alive(listener)
+    pull_listeners.end_orphans()
+    until(lambda: not local_changes.is_alive(listener))
 
 
 def test_the_status_follows_the_process_and_the_command_never_ends_silently(

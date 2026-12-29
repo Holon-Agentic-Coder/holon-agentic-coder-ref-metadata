@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SLEEP = re.compile(r"\b(?:sleep|sleep_fn)\(")
+SLEEP = re.compile(r"\b(?:sleep|sleep_fn)\(|\.(?:wait|control)\((?:\w+, \d+, )?(?!\)|None\)|\[|timeout=)[^)]")
 KINDS = {"no", "after-failure", "timer"}
 
 

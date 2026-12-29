@@ -239,8 +239,8 @@ merged or for the main orchestrator. A merge-queue watcher always runs:
   worktrees pruned) plus each look's queue length per repo; a queue length that rises across three looks is reported as
   such.
 - **Session-start check**: `uv run python .agents/scripts/merge_queue_watcher.py --status` exits non-zero when the
-  process of the watcher has ended or none of its listeners is attached. With the old `--interval` way it exits non-zero
-  when the last poll is older than 10 minutes (600 s).
+  process of the watcher has ended or an open PR has had no attached listener for 3 minutes. With the old `--interval`
+  way it exits non-zero when the last poll is older than 10 minutes (600 s).
 
 ## Parent and child cards for slices (maintainer, 2026-12-18)
 

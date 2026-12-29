@@ -238,6 +238,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    try:
+        return _wait(args)
+    except FileNotFoundError as failure:
+        emit_redacted(f"gh could not be started: {failure}", sys.stderr)
+        return EXIT_ERROR
+
+
+def _wait(args: argparse.Namespace) -> int:
     if not args.poll:
         # why: wait_push reads this module, so it can only be loaded once this one is complete
         import wait_push

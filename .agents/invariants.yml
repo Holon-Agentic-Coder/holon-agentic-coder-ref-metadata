@@ -500,6 +500,8 @@ invariants:
       - "test:tests/test_timed_waits.py::test_each_script_that_sleeps_is_listed_with_the_reason_no_event_serves_it"
       - "test:tests/test_merge_push.py::test_nothing_is_asked_while_nothing_happens"
       - "test:tests/test_merge_push.py::test_a_listener_that_attaches_again_brings_a_look"
+      - "test:tests/test_merge_push.py::test_a_listener_that_never_attaches_is_named_and_its_merge_is_found"
+      - "test:tests/test_merge_push.py::test_a_merge_that_the_search_does_not_show_yet_is_read_itself"
       - "test:tests/test_webhook_events.py::test_only_checked_fields_of_a_delivery_go_on"
       - "test:tests/test_webhook_events.py::test_what_a_killed_program_left_is_removed_and_foreign_hooks_stay"
   - id: "merge-queue-watcher"

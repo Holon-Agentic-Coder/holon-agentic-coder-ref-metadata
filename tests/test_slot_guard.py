@@ -278,3 +278,8 @@ def test_an_unreadable_shared_board_alarms_only_after_its_deadline(tmp_path: Pat
         board_file(tmp_path, 1, **failed, wakes_at=(now + timedelta(minutes=minutes)).isoformat())
         (board,) = [found for found in slot_guard.look(tmp_path, no_board_read, 1) if found.key == "board"]
         assert board.known_reason is is_known
+
+
+def test_a_flow_started_after_the_last_good_board_read_is_no_fault() -> None:
+    assert [found.key for found in slot_guard.findings({}, [RUNNING], 1, is_read=False)] == []
+    assert len(slot_guard.findings({}, [RUNNING], 1)) == 1

@@ -34,6 +34,7 @@ def check_runs(gh: GhCall, repo: str, commit: str) -> list[dict[str, Any]]:
 class PushedEvents:
     def __init__(self, folder: Path, repo: str, commit: str) -> None:
         self._path = folder / "events.jsonl"
+        self._hooks = folder / "hooks.json"
         self._pid_file = folder / webhook_events.PROGRAM
         self._repo = repo
         self._commit = commit
@@ -44,13 +45,30 @@ class PushedEvents:
             pid = int(self._pid_file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return None
-        return pid if self._path.is_file() and local_changes.is_alive(pid) else None
+        works = self._path.is_file() and local_changes.is_alive(pid) and self._is_connected()
+        return pid if works else None
+
+    def _is_connected(self) -> bool:
+        try:
+            forwarders = json.loads(self._hooks.read_text(encoding="utf-8"))
+            ours = [one for one in forwarders if one["repo"] == self._repo]
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+        # why: a program from before this field writes only forwarders that are connected
+        return any(one.get("connected", one.get("hook") is not None) for one in ours)
 
     def _concerns(self, line: bytes) -> bool:
-        event = json.loads(line)
-        if event["repo"] != self._repo:
-            return False
-        return event["event"] == "connected" or (event["event"] == "check_suite" and event["commit"] == self._commit)
+        try:
+            event = json.loads(line)
+            if event["repo"] != self._repo:
+                return False
+            return event["event"] == "connected" or (
+                event["event"] == "check_suite" and event["commit"] == self._commit
+            )
+        except (ValueError, KeyError, TypeError) as failure:
+            # why: an unreadable event could be the one waited for, so the checks are read once more
+            say(f"an event could not be read: {type(failure).__name__}: {failure}")
+            return True
 
     def _found(self) -> bool:
         with self._path.open("rb") as events:
@@ -66,7 +84,7 @@ class PushedEvents:
             pid = self.program()
             if pid is None:
                 return False
-            changes = local_changes.watch([pid], [self._path], say)
+            changes = local_changes.watch([pid], [self._path, self._hooks], say)
             try:
                 if self._found():
                     return True
@@ -78,11 +96,12 @@ class PushedEvents:
 
 def wait_until_finished(gh: GhCall, repo: str, commit: str, pushed: PushedEvents, limit: float) -> list[dict[str, Any]]:
     deadline = time.monotonic() + limit
-    second_look, told, runs = False, False, []
+    second_look, told, runs, found_none = False, False, [], False
     while True:
         try:
             runs = check_runs(gh, repo, commit)
-            retry = not runs
+            # why: checks that are not registered yet get one more look, and then their event wakes this wait
+            retry, found_none = not runs and not found_none, not runs
         except FAILURES as failure:
             say(f"ERROR: the checks could not be read: {failure}")
             retry = True
@@ -93,7 +112,7 @@ def wait_until_finished(gh: GhCall, repo: str, commit: str, pushed: PushedEvents
             return runs
         if pushed.program() is None:
             if not told:
-                say(f"the webhook program does not run, asking once in {POLL_SECONDS:.0f} s instead")
+                say(f"the webhook program does not run or is cut off, asking each {POLL_SECONDS:.0f} s")
             told = True
             time.sleep(min(POLL_SECONDS, left))
             continue

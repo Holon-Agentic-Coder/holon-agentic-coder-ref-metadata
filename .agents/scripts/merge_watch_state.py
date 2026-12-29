@@ -5,6 +5,7 @@ import fcntl
 import json
 import os
 from collections.abc import Generator, Sequence
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,8 @@ KEPT_NUMBERS = 500
 WATCHER_PID = "watcher_pid"
 ENDED_AT = "watcher_ended_at"
 BLIND_SINCE = "watcher_blind_since"
+OPEN = "open_pulls"
+BLIND_GRACE = timedelta(minutes=3)
 
 
 def load_state(state_path: Path) -> dict[str, Any]:
@@ -57,12 +60,36 @@ def _record(state_path: Path, **facts: object) -> None:
             save_state(state_path, {**state, **facts})
 
 
-def record_watcher(state_path: Path, pid: int | None) -> None:
-    _record(state_path, **{WATCHER_PID: pid, ENDED_AT: None, BLIND_SINCE: None})
+def living_watcher(state: dict[str, Any]) -> int | None:
+    pid = state.get(WATCHER_PID)
+    return pid if isinstance(pid, int) and not state.get(ENDED_AT) and dead_watcher(state) is None else None
 
 
-def record_end(state_path: Path) -> None:
-    _record(state_path, **{ENDED_AT: utc_stamp()})
+def record_watcher(state_path: Path, pid: int | None) -> int | None:
+    # why: a single look or a second watcher must not take over the sign of life of the one that runs
+    other = living_watcher(load_state(state_path))
+    if other is None or other == pid:
+        _record(state_path, **{WATCHER_PID: pid, ENDED_AT: None, BLIND_SINCE: None})
+        return None
+    return other
+
+
+def record_end(state_path: Path, pid: int) -> None:
+    if load_state(state_path).get(WATCHER_PID) == pid:
+        _record(state_path, **{ENDED_AT: utc_stamp()})
+
+
+def open_before(state_path: Path, repo: str) -> list[int]:
+    return list((load_state(state_path)["repos"].get(repo) or {}).get(OPEN) or [])
+
+
+def record_open(state_path: Path, repo: str, numbers: Sequence[int]) -> None:
+    if open_before(state_path, repo) == list(numbers):
+        return
+    with locked(state_path):
+        state = load_state(state_path)
+        state["repos"].setdefault(repo, {})[OPEN] = list(numbers)
+        save_state(state_path, state)
 
 
 def record_blind(state_path: Path, blind: bool) -> None:
@@ -71,14 +98,15 @@ def record_blind(state_path: Path, blind: bool) -> None:
         _record(state_path, **{BLIND_SINCE: utc_stamp() if blind else None})
 
 
-def push_problem(state: dict[str, Any]) -> tuple[str, str] | None:
+def push_problem(state: dict[str, Any], now: datetime) -> tuple[str, str] | None:
     last_sign = str(state.get(ENDED_AT) or state.get("last_polled_at") or "")
     if state.get(ENDED_AT):
         return f"it ended at {last_sign}", last_sign
     if dead := dead_watcher(state):
         return f"its process {dead} is gone, last polled {last_sign}", last_sign
-    if since := state.get(BLIND_SINCE):
-        return f"none of its listeners has been attached since {since}", str(since)
+    since = state.get(BLIND_SINCE)
+    if since and now - datetime.fromisoformat(since) > BLIND_GRACE:
+        return f"not every open pull request has had an attached listener since {since}", str(since)
     return None
 
 

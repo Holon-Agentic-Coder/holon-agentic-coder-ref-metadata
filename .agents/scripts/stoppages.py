@@ -167,7 +167,7 @@ def _merge_watcher(state_dir: Path, now: datetime) -> list[Stoppage]:
     code, message = merge_queue_watcher.check_status(path, now_fn=lambda: now)
     if code == 0:
         return []
-    since = re.search(r"(?:last polled|ended at|attached since) (\S+)", message)
+    since = re.search(r"(?:last polled|ended at|listener since) (\S+)", message)
     return [Stoppage(MERGE_WATCHER, MERGE_WATCHER, since[1] if since else "", message)]
 
 

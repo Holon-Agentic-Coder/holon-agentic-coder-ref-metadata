@@ -189,7 +189,7 @@ def check_status(
         return 1, f"MERGE WATCHER DOWN: {error}"
     if state.get(WATCHER_PID) is not None:
         # why: a watcher that GitHub pushes to lives while its process and a listener do, however old its last look is
-        if problem := push_problem(state):
+        if problem := push_problem(state, now_fn()):
             return 1, f"MERGE WATCHER DOWN: {problem[0]}"
         return 0, f"MERGE WATCHER OK: process {state[WATCHER_PID]} listens"
     raw_polled = state.get("last_polled_at")
@@ -334,7 +334,8 @@ def main(
     if not (args.once or args.interval):
         settings = merge_push.Settings(repos, state_path, args.until_merge, args.max_cycles, root)
         return merge_push.watch(settings, gh_call, look, apply_fn)
-    record_watcher(state_path, None)
+    if not args.once:
+        record_watcher(state_path, None)
     with contextlib.suppress(KeyboardInterrupt):
         while True:
             merged = look().merged

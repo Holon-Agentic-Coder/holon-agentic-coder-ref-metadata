@@ -537,17 +537,19 @@ GitHub was rejected too ("are you using polling again?"). _Why_: `hac#2308` was 
 
 - **Events are lost while a connection is down**, so each command looks once when it attaches, attaches again or loses
   its listener. That look replaces the timed one.
-- **A failure is named and never ends silently**: a refused or ended listener is logged, tried again with growing pauses
-  (5 s to 15 min) and shown as an alarm when none is left. No event says that GitHub answers again, so only a failed
-  read has a timer.
+- **A failure is named and never ends silently**: a listener that is refused, ends or does not attach within 60 s is
+  logged and tried again with growing pauses (5 s to 5 min). `merge_queue_watcher.py --status` alarms when an open PR
+  has had no attached listener for 3 minutes. No event says that GitHub answers again, so only a failed read has a
+  timer.
 - **"Nothing happened for N minutes" has no event**: one deadline that each event moves on, read from local files.
 - **Announce a PR you open**: `touch <root checkout>/.subagent/pull-announcements/<any new name>`. A flow's log and the
   webhook announce it too.
 - **Webhooks**: `uv run python .agents/scripts/webhook_events.py --repo-root <root checkout>` forwards `pull_request`
   and `check_suite` of the three repositories to `.subagent/webhooks/events.jsonl` through `gh webhook forward`
   (`gh extension install cli/gh-webhook --pin v0.2.0`; local receiver, signature checked, no text of a payload is kept).
-  Its hooks end with it; `--remove` clears what a killed run left. GitHub supports the forwarder for testing only, so
-  `gh event listen` stays the way for merges and nothing depends on webhooks alone.
+  Its hooks end with it, a second one is refused, and `--remove` clears what a killed run left. GitHub supports the
+  forwarder for testing only, so `gh event listen` stays the way for merges and nothing depends on webhooks alone.
+- **Killed outright** (SIGKILL), a program cannot end its listeners; the next one that starts ends them.
 - **No event exists** for the project board (organisation webhooks need `admin:org_hook`), for the end of a usage limit
   and for signs that are the absence of something. [timed-waits.json](timed-waits.json) lists each script that still
   sleeps, with the reason; `tests/test_timed_waits.py` fails for one that is not listed.

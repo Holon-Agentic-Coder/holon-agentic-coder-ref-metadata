@@ -31,8 +31,17 @@ if args[:2] == ["event", "listen"]:
     if refusal.exists():
         print(refusal.read_text(), file=sys.stderr)
         sys.exit(1)
-    print("Listening for events.", file=sys.stderr, flush=True)
     (home / ("pid-" + number)).write_text(str(os.getpid()))
+    fault = home / ("fault-" + number)
+    if fault.exists() and fault.read_text() == "hang":
+        print("Could not create the subscription, retrying", file=sys.stderr, flush=True)
+        time.sleep(600)
+    print("Listening for events.", file=sys.stderr, flush=True)
+    if fault.exists() and fault.read_text() == "dies":
+        sys.exit(1)
+    if fault.exists():
+        sys.stdout.buffer.write(b"\\xff\\xfe\\n")
+        sys.stdout.flush()
     event = home / ("event-" + number)
     cut = home / ("cut-" + number)
     for _ in range(600):
@@ -103,6 +112,9 @@ class FakeEventGh:
 
     def refuse(self, number: int, text: str = "subscription limit reached") -> None:
         (self.home / f"refuse-{number}").write_text(text)
+
+    def fault(self, number: int, kind: str) -> None:
+        (self.home / f"fault-{number}").write_text(kind)
 
     def calls(self, *start: str) -> list[list[str]]:
         path = self.home / "calls.log"

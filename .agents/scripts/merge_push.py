@@ -30,7 +30,7 @@ from pull_listeners import (
 )
 
 FIRST_RETRY_SECONDS = 5.0
-LAST_RETRY_SECONDS = 900.0
+LAST_RETRY_SECONDS = 300.0
 # why: ten listeners attach within seconds of each other and one look answers all of them
 TOGETHER_SECONDS = 2.0
 BASE_BRANCH = "main"
@@ -114,7 +114,11 @@ class MergeWatch:
         self._apply_fn = apply_fn
         self._attached: set[Pull] = set()
         self._changed: set[Pull] = set()
-        self._wanted: set[Pull] = set()
+        self._wanted = {
+            (repo, number)
+            for repo in settings.repos
+            for number in merge_watch_state.open_before(settings.state_path, repo)
+        }
         self._looking = Retry()
         self._listening = Retry()
 
@@ -127,12 +131,11 @@ class MergeWatch:
                 say(f"ERROR: open pull requests of {repo} could not be read, the listeners stay as they are: {failure}")
                 whole = False
                 continue
-            gone = {pull for pull in listeners.pulls | self._attached if pull[0] == repo} - wanted
-            for pull in gone:
-                listeners.drop(pull)
-            self._attached -= gone
+            ours = {pull for pull in listeners.pulls | self._attached | self._wanted if pull[0] == repo}
+            # why: the search can show a merge late, so each pull request that left the open list is read itself
+            self._changed |= ours - wanted
             listeners.listen(wanted)
-            self._wanted = {pull for pull in self._wanted if pull[0] != repo} | wanted
+            self._wanted |= wanted
         return whole
 
     def _merged_now(self, listeners: PullListeners, pull: Pull) -> bool:
@@ -177,16 +180,21 @@ class MergeWatch:
     def _look_everywhere(self, listeners: PullListeners, reason: str) -> Look:
         # why: the listeners start first, so one of the two sees a merge between them
         whole = self._listen_to_open_pulls(listeners)
+        merged, settled = self._read_changed(listeners)
         seen = self._look()
         say(f"looked because {reason}; {len(self._attached)} of {len(listeners.pulls)} listeners attached")
-        return Look(seen.merged, seen.failed or not whole)
+        return Look(merged or seen.merged, seen.failed or not (whole and settled))
 
     def _one_round(self, listeners: PullListeners, reason: str) -> tuple[bool, bool]:
-        merged, whole = self._read_changed(listeners)
         if reason:
             seen = self._look_everywhere(listeners, reason)
-            merged, whole = merged or seen.merged, whole and not seen.failed
-        merge_watch_state.record_blind(self._settings.state_path, bool(self._wanted) and not self._attached)
+            merged, whole = seen.merged, not seen.failed
+        else:
+            merged, whole = self._read_changed(listeners)
+        for repo in self._settings.repos:
+            numbers = sorted(number for name, number in self._wanted | self._changed if name == repo)
+            merge_watch_state.record_open(self._settings.state_path, repo, numbers)
+        merge_watch_state.record_blind(self._settings.state_path, not whole or bool(self._wanted - self._attached))
         return merged, whole
 
     def _follow_announcements(self, listeners: PullListeners) -> None:
@@ -218,9 +226,10 @@ class MergeWatch:
         found = self._next_signals(listeners, None if due == NEVER else due - time.monotonic())
         for one in found:
             self._note(one)
-        if any(one.kind == ATTACHED for one in found):
-            self._listening = Retry()
-        if any(one.is_failure for one in found):
+        if failures := [one for one in found if one.is_failure]:
+            # why: only a listener that worked for a while may start again soon, else it would start in a tight loop
+            if not any(one.was_short for one in failures):
+                self._listening = Retry()
             due = min(due, self._listening.next_due())
         return _reason(found) or ("a new try is due" if time.monotonic() >= due else ""), due
 
@@ -243,7 +252,8 @@ def _stop(number: int, _frame: FrameType | None) -> None:
 def watch(settings: Settings, gh_call: GhCall, look: Callable[[], Look], apply_fn: ApplyBatch | None) -> int:
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGHUP, _stop)
-    merge_watch_state.record_watcher(settings.state_path, os.getpid())
+    if other := merge_watch_state.record_watcher(settings.state_path, os.getpid()):
+        say(f"watcher {other} runs already and keeps the sign of life; each merge is still reported once")
     reason = "an unexpected error"
     try:
         code = MergeWatch(settings, gh_call, look, apply_fn).run()
@@ -253,5 +263,5 @@ def watch(settings: Settings, gh_call: GhCall, look: Callable[[], Look], apply_f
         reason = f"stopped from outside ({type(stop).__name__} {stop})"
         raise
     finally:
-        merge_watch_state.record_end(settings.state_path)
         say(f"MERGE WATCHER ENDED: {reason}")
+        merge_watch_state.record_end(settings.state_path, os.getpid())

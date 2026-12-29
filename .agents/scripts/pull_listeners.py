@@ -2,8 +2,12 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import queue
+import re
+import signal
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable, Generator, Iterable, Sequence
@@ -20,9 +24,15 @@ CHECKS_CHANGED = "com.github.pull_request.check_suite.status.changed.v1"
 LISTEN_SECONDS = 86400
 TIMED_OUT = 8
 NOT_STARTED = 127
+NOT_ATTACHED = 124
 SHORT_LIFE_SECONDS = 30
+ATTACH_SECONDS = 60.0
+# why: gh joins a broken stream again by itself, with pauses of up to about 36 s
+RECONNECT_SECONDS = 600.0
+ORPHAN = re.compile(rf"^\s*(\d+)\s+1\s+\S.* event listen .*--timeout {LISTEN_SECONDS}s", re.MULTILINE)
 ATTACHED_LINE = "listening for events"
 BROKEN_LINE = "reconnecting"
+NEVER = float("inf")
 ATTACHED, EVENT, BROKEN, ENDED = "attached", "event", "broken", "ended"
 
 Pull = tuple[str, int]
@@ -39,7 +49,11 @@ class PullSignal:
 
     @property
     def is_failure(self) -> bool:
-        return self.kind == ENDED and (self.code not in (0, TIMED_OUT) or self.lifetime < SHORT_LIFE_SECONDS)
+        return self.kind == ENDED and (self.code not in (0, TIMED_OUT) or self.was_short)
+
+    @property
+    def was_short(self) -> bool:
+        return self.lifetime < SHORT_LIFE_SECONDS
 
     def failure_text(self) -> str:
         repo, number = self.pull
@@ -52,6 +66,7 @@ class PullListeners:
         self._seconds = seconds
         self._signals: queue.Queue[PullSignal] = queue.Queue()
         self._running: dict[Pull, subprocess.Popen[str]] = {}
+        self._attach_by: dict[Pull, float] = {}
 
     @property
     def pulls(self) -> set[Pull]:
@@ -73,20 +88,23 @@ class PullListeners:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
+                errors="replace",
                 env=harness_shell.without_guard(),
             )
         except OSError as failure:
             self._signals.put(PullSignal(ENDED, pull, NOT_STARTED, last_line=str(failure)))
             return
         self._running[pull] = process
+        self._attach_by[pull] = time.monotonic() + ATTACH_SECONDS
         threading.Thread(target=self._read, args=(pull, process), daemon=True).start()
 
     def _read(self, pull: Pull, process: subprocess.Popen[str]) -> None:
-        started, last_line = time.monotonic(), ""
+        attached_at, last_line = None, ""
         for line in process.stdout or ():
             if line.startswith("{"):
                 self._signals.put(PullSignal(EVENT, pull))
             elif ATTACHED_LINE in line.lower():
+                attached_at = attached_at or time.monotonic()
                 self._signals.put(PullSignal(ATTACHED, pull))
             else:
                 last_line = line.strip() or last_line
@@ -95,9 +113,24 @@ class PullListeners:
         code = process.wait()
         if self._running.get(pull) is process:
             del self._running[pull]
-            self._signals.put(PullSignal(ENDED, pull, code, time.monotonic() - started, last_line))
+            lifetime = time.monotonic() - attached_at if attached_at else 0.0
+            self._signals.put(PullSignal(ENDED, pull, code, lifetime, last_line))
+
+    def _give_up_the_overdue(self) -> list[PullSignal]:
+        overdue = [pull for pull, moment in self._attach_by.items() if moment <= time.monotonic()]
+        for pull in overdue:
+            self.drop(pull)
+        return [PullSignal(ENDED, pull, NOT_ATTACHED, last_line="it did not attach in time") for pull in overdue]
+
+    def _follow_attaching(self, found: Iterable[PullSignal]) -> None:
+        for one in found:
+            if one.kind == BROKEN and one.pull in self._running:
+                self._attach_by[one.pull] = time.monotonic() + RECONNECT_SECONDS
+            elif one.kind == ENDED or one.kind == ATTACHED:
+                self._attach_by.pop(one.pull, None)
 
     def drop(self, pull: Pull) -> None:
+        self._attach_by.pop(pull, None)
         if process := self._running.pop(pull, None):
             process.terminate()
 
@@ -107,24 +140,47 @@ class PullListeners:
     def pids(self) -> list[int]:
         return [process.pid for process in self._running.values()]
 
-    def wait(self, seconds: float | None) -> list[PullSignal]:
+    def _next(self, deadline: float) -> list[PullSignal]:
         try:
-            found = [self._signals.get(timeout=None if seconds is None else max(seconds, 0))]
+            due = min([deadline, *self._attach_by.values()])
+            found = [self._signals.get(timeout=None if due == NEVER else max(due - time.monotonic(), 0))]
         except queue.Empty:
-            return []
+            return self._give_up_the_overdue()
         while True:
             try:
                 found.append(self._signals.get_nowait())
             except queue.Empty:
+                self._follow_attaching(found)
                 return list(dict.fromkeys(found))
+
+    def wait(self, seconds: float | None) -> list[PullSignal]:
+        deadline = NEVER if seconds is None else time.monotonic() + seconds
+        while True:
+            if (found := self._next(deadline)) or time.monotonic() >= deadline:
+                return found
 
     def close(self) -> None:
         for pull in list(self._running):
             self.drop(pull)
 
 
+def end_orphans() -> None:
+    # why: a parent that was killed outright cannot end its listeners, and they would live for a day
+    try:
+        shown = subprocess.run(
+            ["ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True, check=False
+        ).stdout
+    except OSError as failure:
+        print(f"listeners of killed programs were not looked for: {failure}", file=sys.stderr, flush=True)
+        return
+    for pid in ORPHAN.findall(shown):
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(int(pid), signal.SIGTERM)
+
+
 @contextlib.contextmanager
 def listening(events: Sequence[str]) -> Generator[PullListeners]:
+    end_orphans()
     listeners = PullListeners(events)
     try:
         yield listeners

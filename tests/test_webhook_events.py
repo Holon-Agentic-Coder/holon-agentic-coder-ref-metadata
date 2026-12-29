@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
+import local_changes
 import main_ci_wait
 import pull_announcements
 import pytest
@@ -23,7 +24,7 @@ REPO = "Holon-Agentic-Coder/holon-coherence"
 COMMIT = "a" * 40
 SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
 FAKE_GH = """#!%s -I
-import json, os, pathlib, sys, time
+import json, os, pathlib, subprocess, sys, time
 home = pathlib.Path(%r)
 args = sys.argv[1:]
 hooks = home / "hooks.json"
@@ -34,9 +35,18 @@ if args[:2] == ["webhook", "forward"]:
     number = int((home / "next").read_text())
     (home / "next").write_text(str(number + 1))
     (home / "args").write_text(json.dumps(args))
-    hooks.write_text(json.dumps([*known, {"id": number, "name": "cli", "active": True}]))
+    child = subprocess.Popen(["sleep", "600"])
+    (home / "extension").write_text(str(child.pid))
+    active = not (home / "inactive").exists()
+    hooks.write_text(json.dumps([*known, {"id": number, "name": "cli", "active": active}]))
+    if (home / "early").exists():
+        (home / "forwarder").write_text(str(os.getpid()))
+        time.sleep(600)
     print("Forwarding Webhook events from GitHub...", flush=True)
     (home / "forwarder").write_text(str(os.getpid()))
+    if (home / "dies").exists():
+        child.kill()
+        sys.exit(1)
     time.sleep(60)
 elif "DELETE" in args:
     number = int(args[-1].rsplit("/", 1)[1])
@@ -197,6 +207,62 @@ def test_a_refused_forwarder_is_named_and_tried_again_later(machine: Machine) ->
     assert machine.events() == []
 
 
+def is_gone(machine: Machine, name: str) -> bool:
+    return not local_changes.is_alive(int((machine.home / name).read_text()))
+
+
+def test_a_stop_ends_the_extension_that_gh_started(machine: Machine) -> None:
+    machine.start()
+    until(lambda: "webhook 11" in machine.said())
+    assert machine.program is not None
+    machine.program.terminate()
+    machine.program.wait(120)
+    until(lambda: is_gone(machine, "extension"))
+
+
+def test_a_run_killed_before_its_hook_was_confirmed_leaves_nothing_behind(machine: Machine) -> None:
+    (machine.home / "early").touch()
+    machine.start()
+    until((machine.home / "forwarder").exists)
+    until(lambda: machine.hooks() == [5, 11])
+    assert machine.program is not None
+    machine.program.kill()
+    machine.program.wait()
+    machine.start("--remove")
+    assert machine.program.wait(120) == 0
+    assert machine.hooks() == [5]
+    until(lambda: is_gone(machine, "extension") and is_gone(machine, "forwarder"))
+
+
+def test_a_hook_that_stays_inactive_is_given_up_and_tried_again(machine: Machine) -> None:
+    (machine.home / "inactive").touch()
+    machine.start()
+    until(lambda: "did not become active; its forwarder is stopped" in machine.said())
+    until(lambda: "it starts again in 5 s" in machine.said())
+
+
+def test_a_forwarder_that_dies_after_connecting_waits_longer_each_time(machine: Machine) -> None:
+    (machine.home / "dies").touch()
+    machine.start()
+    until(lambda: "it starts again in 10 s" in machine.said())
+    assert "it starts again in 0 s" not in machine.said()
+
+
+@pytest.mark.parametrize("more", [[], ["--remove"]])
+def test_a_second_program_is_refused_and_the_first_goes_on(machine: Machine, more: list[str]) -> None:
+    machine.start()
+    until(lambda: "webhook 11" in machine.said())
+    first = machine.program
+    machine.start(*more)
+    assert machine.program is not None and first is not None
+    assert machine.program.wait(120) == 1
+    assert "runs already" in machine.said()
+    machine.program = first
+    assert machine.hooks() == [5, 11]
+    assert (machine.root / webhook_events.STATE / "secret").exists()
+    assert (machine.root / webhook_events.STATE / webhook_events.PROGRAM).read_text() == f"{first.pid}\n"
+
+
 class FakeTime:
     def __init__(self) -> None:
         self.now = 0.0
@@ -261,6 +327,11 @@ class PushedCi:
 
     def runs(self, pid: int | None = None) -> None:
         (self.folder / webhook_events.PROGRAM).write_text(str(pid or os.getpid()))
+        self.connected(True)
+
+    def connected(self, is_connected: bool) -> None:
+        kept = [{"repo": REPO, "hook": 11, "pid": 1, "connected": is_connected}]
+        (self.folder / "hooks.json").write_text(json.dumps(kept))
 
     def event(self, after: float, commit: str = COMMIT, kind: str = "check_suite") -> None:
         line = json.dumps({"repo": REPO, "event": kind, "action": "completed", "number": None, "commit": commit})
@@ -326,3 +397,32 @@ def test_main_ci_goes_on_when_the_program_ends_and_stops_at_the_limit(tmp_path: 
     clock.after(100, lambda: ci.runs(ended.pid))
     assert ci.wait(limit=250) == 1
     assert ci.asked == [0, 100, 160, 220, 250]
+
+
+def test_main_ci_asks_while_the_forwarder_is_cut_off_and_waits_again_afterwards(
+    tmp_path: Path, clock: FakeTime
+) -> None:
+    ci = PushedCi(tmp_path, clock, ["waiting"])
+    ci.runs()
+    clock.after(100, lambda: ci.connected(False))
+    clock.after(250, lambda: ci.connected(True))
+    assert ci.wait(limit=1000) == 1
+    assert ci.asked == [0, 100, 160, 220, 280, 1000]
+
+
+def test_main_ci_reads_once_more_after_an_unreadable_event(
+    tmp_path: Path, clock: FakeTime, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ci = PushedCi(tmp_path, clock, ["waiting"], ["success"])
+    ci.runs()
+    clock.after(100, lambda: ci.events.write_text("{broken\n"))
+    assert ci.wait() == 0
+    assert ci.asked == [0, 100]
+    assert "an event could not be read" in capsys.readouterr().out
+
+
+def test_main_ci_without_checks_does_not_ask_on_a_timer(tmp_path: Path, clock: FakeTime) -> None:
+    ci = PushedCi(tmp_path, clock, [])
+    ci.runs()
+    assert ci.wait(limit=1000) == 1
+    assert ci.asked == [0, 30, 1000]

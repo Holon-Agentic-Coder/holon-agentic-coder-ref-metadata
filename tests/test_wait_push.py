@@ -1,5 +1,8 @@
+import subprocess
 import time
+from collections.abc import Sequence
 
+import pull_listeners
 import pytest
 import wait_for
 import wait_push
@@ -74,3 +77,39 @@ def test_a_missing_gh_falls_back_and_ends_at_the_timeout(monkeypatch: pytest.Mon
     code = wait_push.wait_with_push(REPO, 7, ["x"], 30, lambda: None, lambda left: polled.append(left) or 2)
     assert code == wait_for.EXIT_TIMEOUT
     assert len(polled) == 1
+
+
+def test_a_listener_that_never_attaches_leads_to_polling(
+    event_gh: FakeEventGh, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(pull_listeners, "ATTACH_SECONDS", 1.0)
+    event_gh.fault(7, "hang")
+    event_gh.answers("checks.json", PENDING, GREEN)
+    assert wait_push.ci(REPO, 7, None, 600, 1) == wait_for.EXIT_OK
+    assert "did not attach in time; polling from here on" in capsys.readouterr().out
+
+
+def test_one_error_after_a_good_read_is_no_verdict(event_gh: FakeEventGh) -> None:
+    event_gh.answers("checks.json", PENDING, reply("", 1, "HTTP 502"), GREEN)
+    event_gh.event(7)
+    assert wait_push.ci(REPO, 7, None, 600, 30) == wait_for.EXIT_OK
+
+
+def test_a_gh_without_an_answer_is_not_read_as_closed(event_gh: FakeEventGh, monkeypatch: pytest.MonkeyPatch) -> None:
+    answers = iter([subprocess.TimeoutExpired("gh", 60), None])
+    real = wait_for.run_gh
+
+    def run_gh(args: Sequence[str], timeout: float | None = None) -> subprocess.CompletedProcess[str]:
+        if failure := next(answers, None):
+            raise failure
+        return real(args, timeout)
+
+    monkeypatch.setattr(wait_for, "run_gh", run_gh)
+    event_gh.is_pull(7, event_gh.pull(7, "2026-12-29T14:00:00Z"))
+    assert wait_push.merged(REPO, 7, 600, 60) == wait_for.EXIT_OK
+
+
+@pytest.mark.parametrize("command", ["ci", "merged"])
+def test_a_missing_gh_is_an_error_and_no_verdict(monkeypatch: pytest.MonkeyPatch, tmp_path, command: str) -> None:
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert wait_for.main([command, REPO, "7", "--timeout", "30"]) == wait_for.EXIT_ERROR

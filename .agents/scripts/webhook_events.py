@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import fcntl
 import json
 import os
 import queue
@@ -10,7 +12,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import FrameType
@@ -33,7 +35,8 @@ PULL_CHANGES = ("opened", "reopened", "closed")
 STATE = Path(".subagent") / "webhooks"
 ANNOUNCEMENTS = Path(".subagent") / "pull-announcements"
 FIRST_RETRY_SECONDS = 5.0
-LAST_RETRY_SECONDS = 900.0
+LAST_RETRY_SECONDS = 300.0
+LONG_LIFE_SECONDS = 30.0
 FAILURES = (RuntimeError, ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError)
 
 GhCall = Callable[[Sequence[str]], str]
@@ -44,7 +47,8 @@ class Forwarder:
     repo: str
     process: subprocess.Popen[str] | None = None
     hook: int | None = None
-    was_connected: bool = False
+    connected_at: float | None = None
+    before: list[int] = field(default_factory=list)
     retry: float = FIRST_RETRY_SECONDS
     start_at: float = field(default=0.0)
 
@@ -87,7 +91,13 @@ class WebhookEvents:
 
     def _remember(self) -> None:
         kept = [
-            {"repo": one.repo, "hook": one.hook, "pid": one.process.pid if one.process else None}
+            {
+                "repo": one.repo,
+                "hook": one.hook,
+                "pid": one.process.pid if one.process else None,
+                "connected": one.connected_at is not None,
+                "before": one.before,
+            }
             for one in self._forwarders.values()
             if one.hook is not None or one.process is not None
         ]
@@ -107,57 +117,85 @@ class WebhookEvents:
         path = self._folder / "hooks.json"
         for kept in json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []:
             if kept["pid"] and _is_forwarder(kept["pid"], kept["repo"]):
-                os.kill(kept["pid"], signal.SIGTERM)
+                _end_group(kept["pid"])
             if kept["hook"] is not None:
                 self._remove_hook(kept["repo"], kept["hook"])
+            elif "before" in kept:
+                self._remove_unknown_hooks(kept["repo"], kept["before"])
+
+    def _remove_unknown_hooks(self, repo: str, before: Sequence[int]) -> None:
+        # why: a run killed before GitHub confirmed its hook knows only which hooks were there before it
+        try:
+            left_over = sorted(set(self._hooks(repo)) - set(before))
+        except FAILURES as failure:
+            self.say(redact(f"ERROR: the webhooks of {repo} could not be read: {failure}"))
+            return
+        for hook in left_over:
+            self._remove_hook(repo, hook)
 
     def _start(self, one: Forwarder) -> None:
-        one.was_connected = False
+        one.connected_at = None
         try:
-            before = set(self._hooks(one.repo))
+            one.before = sorted(self._hooks(one.repo))
             command = ["gh", "webhook", "forward", f"--repo={one.repo}", f"--events={EVENTS}"]
             # why: the extension takes the secret only as an argument, so it is made anew at every start of this program
             command += [f"--url={self._receiver.url}", f"--secret={self._receiver.secret}"]
             one.process = subprocess.Popen(
-                command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+                command,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                errors="replace",
+                # why: gh runs the extension as a child of its own, and only the group reaches both
+                start_new_session=True,
             )
+            self._remember()
         except FAILURES as failure:
             self._signals.put((one.repo, "ended", redact(str(failure))))
             return
-        threading.Thread(target=self._follow, args=(one.repo, one.process, before), daemon=True).start()
+        threading.Thread(target=self._follow, args=(one.repo, one.process), daemon=True).start()
 
-    def _follow(self, repo: str, process: subprocess.Popen[str], before: set[int]) -> None:
+    def _follow(self, repo: str, process: subprocess.Popen[str]) -> None:
+        def end_the_rest() -> None:
+            # why: the extension keeps the output open when only gh ends, and the end would never be seen
+            process.wait()
+            _end_group(process.pid)
+
+        threading.Thread(target=end_the_rest, daemon=True).start()
         last = ""
         for line in process.stdout or ():
             if line.startswith(CONNECTED):
-                self._signals.put((repo, "connected", json.dumps(sorted(before))))
+                self._signals.put((repo, "connected", ""))
             elif line.strip() and not line.startswith(("Usage", " ", "Flags")):
                 last = last or line.strip()[:200].replace(self._receiver.secret, "***")
         self._signals.put((repo, "ended", redact(f"exit code {process.wait()}: {last or 'no message'}")))
 
-    def _connected(self, one: Forwarder, before: set[int]) -> None:
+    def _connected(self, one: Forwarder) -> None:
         if one.hook is not None:
             self._remove_hook(one.repo, one.hook)
         for _ in range(10):
-            new = {hook: active for hook, active in self._hooks(one.repo).items() if hook not in before}
+            new = {hook: active for hook, active in self._hooks(one.repo).items() if hook not in one.before}
             if any(new.values()):
                 one.hook = next(hook for hook, active in new.items() if active)
                 break
             time.sleep(1)
         else:
             raise RuntimeError("its webhook did not become active")
-        one.was_connected, one.retry = True, FIRST_RETRY_SECONDS
+        one.connected_at = time.monotonic()
         self._remember()
         self.say(f"{one.repo}: webhook {one.hook} for {EVENTS} is active")
         self.deliver({"repo": one.repo, "event": "connected", "action": "", "number": None, "commit": None})
 
     def _ended(self, one: Forwarder, why: str) -> None:
-        wait = 0.0 if one.was_connected else one.retry
-        one.retry = FIRST_RETRY_SECONDS if one.was_connected else min(one.retry * 2, LAST_RETRY_SECONDS)
+        # why: only a forwarder that worked for a while may start again at once, else it would start in a tight loop
+        lasted = one.connected_at is not None and time.monotonic() - one.connected_at >= LONG_LIFE_SECONDS
+        wait = 0.0 if lasted else one.retry
+        one.retry = FIRST_RETRY_SECONDS if lasted else min(one.retry * 2, LAST_RETRY_SECONDS)
         self.say(f"{one.repo}: the forwarder ended ({why}); it starts again in {wait:.0f} s")
         if one.hook is not None and self._remove_hook(one.repo, one.hook):
             one.hook = None
-        was_connected, one.was_connected = one.was_connected, False
+        was_connected, one.connected_at = one.connected_at is not None, None
         one.process, one.start_at = None, time.monotonic() + wait
         self._remember()
         if was_connected:
@@ -169,11 +207,11 @@ class WebhookEvents:
             self._ended(one, detail)
             return
         try:
-            self._connected(one, set(json.loads(detail)))
+            self._connected(one)
         except FAILURES as failure:
             self.say(redact(f"ERROR: {repo}: {failure}; its forwarder is stopped"))
             if one.process is not None:
-                one.process.terminate()
+                _end_group(one.process.pid)
 
     def run(self) -> None:
         (self._folder / PROGRAM).write_text(f"{os.getpid()}\n", encoding="utf-8")
@@ -193,8 +231,9 @@ class WebhookEvents:
 
     def stop(self) -> None:
         for one in self._forwarders.values():
+            one.connected_at = None
             if one.process is not None:
-                one.process.terminate()
+                _end_group(one.process.pid)
                 one.process.wait()
                 one.process = None
             if one.hook is not None and self._remove_hook(one.repo, one.hook):
@@ -202,6 +241,22 @@ class WebhookEvents:
         self._remember()
         (self._folder / "secret").unlink(missing_ok=True)
         self._receiver.server_close()
+
+
+def _end_group(pid: int) -> None:
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(pid, signal.SIGTERM)
+
+
+@contextlib.contextmanager
+def only_one(folder: Path) -> Generator[None]:
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / "lock").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as failure:
+            raise SystemExit("the webhook program runs already; stop it first") from failure
+        yield
 
 
 def _is_forwarder(pid: int, repo: str) -> bool:
@@ -220,6 +275,11 @@ def main(argv: Sequence[str] | None = None, gh: GhCall = project_cards.run_gh) -
     parser.add_argument("--repo", action="append", dest="repos")
     parser.add_argument("--remove", action="store_true", help="Only remove webhooks that a killed run left behind.")
     args: Any = parser.parse_args(argv)
+    with only_one(args.repo_root / STATE):
+        return _forward(args, gh)
+
+
+def _forward(args: Any, gh: GhCall) -> int:
     events = WebhookEvents(args.repo_root, args.repos or REPOS, gh)
     for number in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, _stop)

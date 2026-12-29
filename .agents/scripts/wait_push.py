@@ -57,11 +57,19 @@ def ci(repo: str, pr: int, sha: str | None, timeout: float, interval: int) -> in
     def poll(left: float) -> int:
         return wait_for.wait_ci(repo, pr, sha, left, interval)
 
+    was_read = False
+
     def look() -> int | None:
+        nonlocal was_read
         try:
-            return wait_for.look_at_ci(repo, pr, sha)
+            verdict = wait_for.look_at_ci(repo, pr, sha)
         except (TimeoutError, subprocess.TimeoutExpired) as failure:
             raise Unread(str(failure)) from failure
+        # why: an error of gh after a good read is a short failure of GitHub and no wrong login or number
+        if verdict == wait_for.EXIT_ERROR and was_read:
+            raise Unread("gh gave an error instead of the checks")
+        was_read = True
+        return verdict
 
     return wait_with_push(repo, pr, [CHECKS_CHANGED, HEAD_CHANGED, STATE_CHANGED], timeout, look, poll)
 
@@ -76,7 +84,9 @@ def merged(repo: str, pr: int, timeout: float, interval: int) -> int:
     def look() -> int | None:
         try:
             facts = read_pull(gh_call, (repo, pr))
-        except (RuntimeError, OSError) as failure:
+        except FileNotFoundError:
+            raise
+        except (RuntimeError, OSError, subprocess.TimeoutExpired) as failure:
             raise Unread(str(failure)) from failure
         if facts["state"] == "open":
             return None

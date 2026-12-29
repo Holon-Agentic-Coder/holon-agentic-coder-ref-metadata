@@ -213,7 +213,7 @@ def _explains_a_place(finding: Finding, cards: Mapping[str, Card], of_issue: Map
     return finding.known_reason and finding.key not in on_top and not _is_live(of_issue.get(finding.key))
 
 
-def findings(cards: Mapping[str, Card] | str, runs: Sequence[Run], cap: int) -> list[Finding]:
+def findings(cards: Mapping[str, Card] | str, runs: Sequence[Run], cap: int, is_read: bool = True) -> list[Finding]:
     of_issue = {run.issue: run for run in sorted(runs, key=lambda run: (run.live, run.written)) if run.issue}
     if isinstance(cards, str):
         free = _free_places(runs, cap, 0)
@@ -225,7 +225,8 @@ def findings(cards: Mapping[str, Card] | str, runs: Sequence[Run], cap: int) -> 
     found.extend(
         Finding(ref, f"{ref}: running ({run.slug}), but the card is not In progress")
         for ref, run in of_issue.items()
-        if run.live and ref not in cards
+        # why: a card that moved after the last good read is not in it, and that is no fault of its flow
+        if is_read and run.live and ref not in cards
     )
     return [*([free] if free else []), *found]
 
@@ -269,7 +270,7 @@ def look(root: Path, gh: project_cards.GhRunner, cap: int) -> list[Finding]:
     except BOARD_FAILURES as failure:
         cards = f"{type(failure).__name__}: {failure}"
     unreadable = [Finding("board", *unread(board, timestamps.utc_now()))] if board and board["error"] else []
-    found = [*findings(cards, runs, cap), *unreadable]
+    found = [*findings(cards, runs, cap, not unreadable), *unreadable]
     return [*found, *stop_findings(root, gh), *linked_object_findings(root), *suite_findings()]
 
 
