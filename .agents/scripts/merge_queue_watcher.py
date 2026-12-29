@@ -20,6 +20,7 @@ import merge_queue_post_merge
 import merge_queue_watcher_gh as gh_helper
 import post_merge_prune
 import project_cards
+from cleanup_guard import DEFERRED_EXIT
 from merge_queue_post_merge import CmdRunner
 from merge_queue_watcher_gh import GhRunner, run_gh_args
 from merge_queue_watcher_post import MergedPull, RepoApplyResult
@@ -150,7 +151,8 @@ def _poll_locked(
         if apply_fn is not None and result.merges:
             applied = apply_fn(repo, result.merges)
             apply_results.append(applied)
-            if applied.prune_exit_code != 0:
+            # why: a postponed cleanup is noted for later; without the cursor every poll would repeat the whole batch
+            if applied.prune_exit_code not in (0, DEFERRED_EXIT):
                 errors.append(f"{repo}: post-merge prune exited {applied.prune_exit_code}")
                 continue
         advance_cursor(repo_state, result.merges)

@@ -381,7 +381,10 @@ def test_a_closed_issue_with_unticked_acceptance_is_reopened_and_a_closed_comple
     assert gh.field_values[done_item]["Status"] == "Done"
 
 
-def test_pruning_removes_merged_worktree_and_leaves_unrelated_worktree(tmp_path: Path) -> None:
+def test_pruning_removes_merged_worktree_and_leaves_unrelated_worktree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("clean_workspace_todo.issue_state_via_gh", lambda _ref: "CLOSED")
     origin = tmp_path / "origin.git"
     _git("init", "-q", "--bare", "-b", "main", str(origin), cwd=tmp_path)
     repo = tmp_path / "apps" / "holon-coherence"
@@ -450,6 +453,30 @@ def test_pruning_removes_merged_worktree_and_leaves_unrelated_worktree(tmp_path:
     assert merged_head not in local_branches
     assert unrelated_intent.exists()
     assert unrelated_subagent.exists()
+
+
+@pytest.mark.parametrize(("prune_exit", "cursor_moves"), [(0, True), (3, True), (1, False)])
+def test_a_postponed_cleanup_is_not_repeated_with_every_poll(
+    tmp_path: Path, prune_exit: int, cursor_moves: bool
+) -> None:
+    repo = "Holon-Agentic-Coder/holon-coherence"
+    node = _pr_node(7, "2026-12-10T11:30:00Z", "abc123456", "I-100-feat-a/P-101-M/E-102-M/_")
+    batches: list[int] = []
+
+    def apply(name: str, merges: Any) -> merge_queue_watcher.RepoApplyResult:
+        batches.append(len(merges))
+        return merge_queue_watcher.RepoApplyResult(name, [], True, prune_exit)
+
+    for _ in range(2):
+        merge_queue_watcher.poll_once(
+            repos=[repo],
+            state_path=tmp_path / "state.json",
+            since="2026-12-10T11:00:00Z",
+            gh_call=FakeGraphQL({repo: [_page([node], queue_count=0)] * 2}),
+            now_fn=lambda: NOW,
+            apply_fn=apply,
+        )
+    assert batches == ([1] if cursor_moves else [1, 1])
 
 
 def test_status_exits_zero_when_polled_within_ten_minutes_and_nonzero_when_stopped(
