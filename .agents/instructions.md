@@ -5,6 +5,15 @@ system safety, and clean documentation. Follow these core guidelines in every se
 
 ---
 
+## 🧭 Your role
+
+Know which you are before you act. The **main orchestrator** (the main conversation) orders cards, settles conflicts
+between slots, decides launches and takes the maintainer's decisions; it never investigates or works a pull request
+inline. A **slot orchestrator** works one card from launch to merge and nothing else. Every other subagent is neither.
+Definition: [two orchestrators](coordination.md#two-orchestrators).
+
+---
+
 ## 🧠 Core Agent Mindset
 
 1. **Be Rigorous**: Do not make assumptions about the codebase structure or behaviour. Always read the code and test

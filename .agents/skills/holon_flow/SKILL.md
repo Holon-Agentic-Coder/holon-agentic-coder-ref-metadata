@@ -25,9 +25,10 @@ multi-hour containerised lifecycle, **the flow is executed inside a dedicated ba
 ## 📐 Architecture & Principles
 
 1. **Background Subagent Execution (Issue Flow Delegation)**: Running `holon flow` across all 5 stages takes between 15
-   minutes and several hours depending on plan complexity and review iterations. The main interactive agent **MUST NOT
-   execute the flow inline**. Instead, it delegates to a background `Holon Flow Subagent` (`invoke_subagent` with
-   `TypeName: "self"`, `Role: "<repo>#<N> - holon flow <slug>"` (named per
+   minutes and several hours depending on plan complexity and review iterations. The main orchestrator **MUST NOT
+   execute the flow inline**. Instead, it delegates to the card's
+   [slot orchestrator](../../coordination.md#two-orchestrators) (`invoke_subagent` with `TypeName: "self"`,
+   `Role: "<repo>#<N> - holon flow <slug>"` (named per
    [subagents.md, "Subagent names"](../../subagents.md#subagent-names)), `Model` = the lowest tier per
    `.agents/model-tiers.md`) and immediately returns control to the user. Flows up to the slot cap may run at once (each
    in its own `flow-<slug>` worktree), with automatic backfill, within
@@ -90,33 +91,33 @@ multi-hour containerised lifecycle, **the flow is executed inside a dedicated ba
    already on main, then commit and push.
 8. **Human-Only Merge Boundary (holon-agentic-coder-ref-metadata#130 / Rule 8)**: Agents MUST NEVER merge a PR that
    targets `main` (`gh pr merge` is strictly forbidden). The subagent completes when Stage 5 calibration is included in
-   the PR, confirms the PR is clean and mergeable, and notifies the parent agent that the PR is ready for human merge.
+   the PR, confirms the PR is clean and mergeable, and reports to the main orchestrator that the PR is ready for human
+   merge.
 
 ---
 
 ## 🛠️ Step-by-Step Execution Guide
 
-### Step 0: Entrypoint Delegation — Spawn the Background Flow Subagent
+### Step 0: Entrypoint Delegation — Spawn the Slot Orchestrator
 
 Before executing any flow commands, evaluate the **Re-Entrancy Guard**:
 
 - **Re-Entrancy Guard**: If the currently executing agent is _already_ the spawned `<repo>#<N> - holon flow <slug>`
   subagent, **DO NOT spawn another nested subagent**. Proceed directly to
   [Step 1: Validate Prerequisites & Parameters](#step-1-validate-prerequisites--parameters).
-- **Main Interactive Agent Delegation**: When the user (or parent session) requests running a flow (e.g.
+- **Main Orchestrator Delegation**: When the user (or parent session) requests running a flow (e.g.
   `/holon-flow <intent.json>`):
   1. Parse the GitHub issue (`--issue <repo>#<N>`), intent file path, target worktree, and optional `--agent` and
      `--model`.
-  2. Immediately spawn a single background **Holon Flow Subagent**, the card's
-     [slot orchestrator](../../coordination.md#slot-orchestrators-and-token-measurement), via `invoke_subagent` and
-     return control to the user in the same turn:
+  2. Immediately spawn the card's single background [slot orchestrator](../../coordination.md#two-orchestrators), via
+     `invoke_subagent` and return control to the user in the same turn:
 
      ```json
      {
        "TypeName": "self",
        "Role": "<repo>#<N> - holon flow <slug>",
        "Model": "<lowest-tier model, probed per .agents/model-tiers.md>",
-       "Prompt": "You are the background Holon Flow Subagent for issue `<repo>#<N>` and intent `<intent_path>` (target_worktree: `<target_worktree>`, agent: `<agent>`, model: `<model>`). Execute `.agents/skills/holon_flow/SKILL.md`. Because you are already the spawned Holon Flow Subagent, pass the Step 0 re-entrancy guard and proceed directly to Step 1. Drive the entire 5-stage Holon flow lifecycle (Intent -> Plan -> Execute -> Review Loop -> Calibration). Ensure PR creation, handle model fallback ladders on quota errors, verify that the calibration report is committed and pushed into the PR diff, check mergeability against target branch, and record state in `.subagent/flow_<slug>_state.json`. After launching, start your own watcher script in the background and end your turn; never poll and never wake per stage. You are woken when the flow process ends or has been silent for 30 minutes. Send no intermediate messages; call `send_message` to the parent agent only to report ready (PR approved, calibrated, awaiting human merge), stuck or needs a decision."
+       "Prompt": "You are the slot orchestrator (not the main orchestrator) for issue `<repo>#<N>` and intent `<intent_path>` (target_worktree: `<target_worktree>`, agent: `<agent>`, model: `<model>`). Execute `.agents/skills/holon_flow/SKILL.md`. You own this flow, its pull request and card only, from launch to merge; never touch another card, set card order or take a maintainer decision. Because you are already the spawned slot orchestrator, pass the Step 0 re-entrancy guard and proceed directly to Step 1. Drive the entire 5-stage Holon flow lifecycle (Intent -> Plan -> Execute -> Review Loop -> Calibration). Ensure PR creation, handle model fallback ladders on quota errors, verify that the calibration report is committed and pushed into the PR diff, check mergeability against target branch, and record state in `.subagent/flow_<slug>_state.json`. After launching, start your own watcher script in the background and end your turn; never poll and never wake per stage. You are woken when the flow process ends or has been silent for 30 minutes. Send no intermediate messages; call `send_message` to the main orchestrator only to report ready (PR approved, calibrated, awaiting human merge), stuck or needs a decision."
      }
      ```
 
@@ -144,7 +145,7 @@ Inside the background subagent, perform pre-flight verification:
    compute and record the exact post-expansion baseline on `origin/main` in `assumptions` or `constraints` (`CF-0102`).
 4. **Verify Target Worktree**: Ensure `--target-worktree` is a dedicated `flow-<slug>` worktree (never the `main`
    worktree itself) that exists and is a clean git repository. Create it from `origin/main` first if it does not exist.
-   **Never edit, copy, or rewrite `todo/intent-*.json` files** inside a `holon-flow` driver subagent (never create
+   **Never edit, copy, or rewrite `todo/intent-*.json` files** as a slot orchestrator (never create
    `todo/intent-modified-*` or `todo/intent-truncated-*` copies or alter `"slug"`), and **never add `intent-<id>-`
    prefixes to `flow-<slug>` worktree names** (holon-agentic-coder-ref-metadata#194).
 5. **Intent check (holon-agentic-coder#1206, PR #348)**: with the target worktree at current `origin/main`, run
@@ -164,7 +165,7 @@ Inside the background subagent, perform pre-flight verification:
 
 ### Step 2: Execute the 5-Stage Flow
 
-Execute the flow using the canonical `holon flow` CLI runner or the companion Python orchestrator:
+Execute the flow using the canonical `holon flow` CLI runner or the companion Python wrapper:
 
 ```bash
 # Direct CLI execution
@@ -174,7 +175,7 @@ holon flow <intent_path> \
   --model <model>
 ```
 
-Or using the automated companion orchestrator (GitHub Issue + Project #2 workflow):
+Or using the automated companion wrapper (GitHub Issue + Project #2 workflow):
 
 ```bash
 # Target GitHub Issues + Project #2 workflow (`Ready -> In progress -> In review`):
@@ -253,13 +254,13 @@ A direct `holon flow` command must carry both flags itself: the engine does not 
    comment. A deliberate slice runs with `--issue <child>`: the PR says `Closes #<child>` and `Refs #<parent>`, and the
    parent needs no `## Pull request` section.
 
-Build the driver's launch or resume brief with `uv run python .agents/scripts/make_brief.py launch|resume` (see
-[coordination.md](../../coordination.md)); it lists the checks below so a brief never repeats them as preconditions. On
-a fresh launch, verify coverage of every acceptance criterion from the linked GitHub issue (pass `--issue <repo>#<N>`).
-`scripts/intent_coverage.py` extracts Acceptance, Check, Common acceptance, Gaps to close, Next step and Done when items
-(headings match case-insensitively by prefix at any level from `##` to `####`, so `### Acceptance Criteria` counts, and
-a section ends at the next heading of the same or higher level) and requires each to be covered by an intent
-`acceptance_criteria` item (normalised fuzzy match, code spans verbatim), mapped in
+Build the slot orchestrator's launch or resume brief with `uv run python .agents/scripts/make_brief.py launch|resume`
+(see [coordination.md](../../coordination.md)); it lists the checks below so a brief never repeats them as
+preconditions. On a fresh launch, verify coverage of every acceptance criterion from the linked GitHub issue (pass
+`--issue <repo>#<N>`). `scripts/intent_coverage.py` extracts Acceptance, Check, Common acceptance, Gaps to close, Next
+step and Done when items (headings match case-insensitively by prefix at any level from `##` to `####`, so
+`### Acceptance Criteria` counts, and a section ends at the next heading of the same or higher level) and requires each
+to be covered by an intent `acceptance_criteria` item (normalised fuzzy match, code spans verbatim), mapped in
 `todo/intent-coverage-<id>-<slug>.json` (so slices of one issue keep separate files) (`{issue_item: intent_item}` with
 match scores recorded in `"scores"` and per-item `"ledger"` rows via `intent_coverage.py --write`; the intent item must
 exist verbatim and share at least two content tokens at or above `EXPLICIT_MATCH_THRESHOLD` on multi-token items — a
@@ -548,9 +549,9 @@ hand-run `holon calibrate` that the maintainer is waiting on, and only once cali
    (status, PR number/url, stage reached, consensus, calibration EV when logged, merge state, next action, `log_path`,
    and `steps`: wrapper step timings with UTC start/end and elapsed seconds for pre-flight and its worktree,
    prerequisites and auth-env parts, each `holon-run`, each engine stage, overlap and limit waits, and verify; the same
-   start/end lines are in the log); the driver only reads it and may add fields. A merged PR is a clean finish. Dry runs
-   skip all of this. A "spend limit" message is a quota error: with no reset time the wrapper steps down the ladder,
-   with a named reset it waits (within the 60-minute `limit-wait` bound).
+   start/end lines are in the log); the slot orchestrator only reads it and may add fields. A merged PR is a clean
+   finish. Dry runs skip all of this. A "spend limit" message is a quota error: with no reset time the wrapper steps
+   down the ladder, with a named reset it waits (within the 60-minute `limit-wait` bound).
 1. **Write State Artifact**: Record completion summary to `.subagent/flow_<slug>_state.json`:
 
    ```json
@@ -567,8 +568,8 @@ hand-run `holon calibrate` that the maintainer is waiting on, and only once cali
    }
    ```
 
-2. **Notify Parent Agent**: Call `send_message` to the parent conversation ID to report ready (below), stuck or needs a
-   decision:
+2. **Notify the main orchestrator**: Call `send_message` to the parent conversation ID to report ready (below), stuck or
+   needs a decision:
 
    ```text
    Holon Flow for '<slug>' has completed all 5 stages.

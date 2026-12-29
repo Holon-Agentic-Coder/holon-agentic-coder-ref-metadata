@@ -37,11 +37,11 @@ When `/pr-review-loop <PR_URL_OR_NUMBER>` is invoked, the harness uses a **2-tie
 [`pr-review-loop` Step 0](skills/pr_review_loop/SKILL.md#step-0-entrypoint-delegation--spawn-the-background-loop-orchestrator-subagent))
 so that long-running multi-iteration review loops never hijack the user's primary conversation thread:
 
-- **Tier 1 (Main Interactive Agent -> Background Loop Orchestrator)**: The main interactive agent MUST NOT run the
-  review loop inline. Instead, it immediately spawns 1 background **PR Review Loop Orchestrator** subagent via
+- **Tier 1 (Main Interactive Agent -> Background Loop Orchestrator)**: The main orchestrator MUST NOT run the review
+  loop inline. Instead, it immediately spawns 1 background **PR Review Loop Orchestrator** subagent via
   `invoke_subagent` (`TypeName: "self"`, `Model: "inherit"`, `Role: "#<N> - review loop orchestrator"`) and returns
   control to the user immediately. Multiple PR review loops across different PRs can run concurrently in isolated Tier 1
-  orchestrator subagents without blocking the main agent.
+  orchestrator subagents without blocking the main orchestrator.
 - **Tier 2 (`PR Review Loop Orchestrator` Subagent -> Per-Pass Reviewer & Resolver Subagents)**: The background
   `PR Review Loop Orchestrator` subagent owns the entire loop lifecycle across all iterations (up to
   `max_iterations: 25`). Per iteration, it spawns the isolated dry-run reviewer, the 3 parallel `pr-reviewer` ensemble
@@ -50,27 +50,27 @@ so that long-running multi-iteration review loops never hijack the user's primar
   upon `APPROVED`, runs Stage 5 `holon calibrate` for Holon flow PRs, and notifies the Tier 1 parent agent via
   `send_message` **only once** on terminal completion (`APPROVED` + calibrated) or a terminal stop
   (`MAX_ITERATIONS_REACHED` / `DIVERGING`).
-- **Re-Entrancy Guard**: If the executing agent is already the spawned `PR Review Loop Orchestrator` subagent (or a
-  background flow orchestrator subagent executing Stage 4), it proceeds directly to Step 1 of `pr-review-loop` without
-  spawning a nested loop orchestrator.
+- **Re-Entrancy Guard**: If the executing agent is already the spawned `PR Review Loop Orchestrator` subagent (or a slot
+  orchestrator executing Stage 4), it proceeds directly to Step 1 of `pr-review-loop` without spawning a nested loop
+  orchestrator.
 
-### 3. Holon Flow Delegation (Background Flow Subagent)
+### 3. Holon Flow Delegation (Slot Orchestrator)
 
 Executing the 5-stage Holon flow (`holon flow <intent.json>`) runs containerised agents through Intent, Plan, Execute,
 Stage 4 Review Loop, and Stage 5 Calibration, requiring between 15 minutes and several hours. To ensure the main
 interactive session remains responsive:
 
-- **Interactive Agent Delegation**: The main interactive agent MUST NOT execute `holon flow` inline. Instead, it
-  immediately spawns 1 background **Holon Flow Subagent**, the card's
-  [slot orchestrator](#slot-orchestrators-and-token-measurement), via `invoke_subagent` (`TypeName: "self"`,
-  `Role: "issue <N> - holon flow <slug>"`, `Model: "inherit"`) and returns control to the user immediately (see
-  [holon-flow Step 0](skills/holon_flow/SKILL.md#step-0-entrypoint-delegation--spawn-the-background-flow-subagent)).
+- **Interactive Agent Delegation**: The [main orchestrator](#two-orchestrators) MUST NOT execute `holon flow` inline.
+  Instead, it immediately spawns the card's [slot orchestrator](#two-orchestrators) via `invoke_subagent`
+  (`TypeName: "self"`, `Role: "issue <N> - holon flow <slug>"`, `Model: "inherit"`) and returns control to the user
+  immediately (see
+  [holon-flow Step 0](skills/holon_flow/SKILL.md#step-0-entrypoint-delegation--spawn-the-slot-orchestrator)).
 - **Subagent Flow Ownership**: The slot orchestrator launches the flow, starts its [watcher script](#watching) and ends
   its turn. When woken it reads the log and the checkpoint (`.holon/flow/checkpoint-<slug>.json`), applies the model
   fallback ladder on quota or session exhaustion, verifies PR creation and Stage 5 calibration inclusion in the PR diff,
-  and reports to the parent via `send_message` only ready, stuck or needs a decision.
-- **Re-Entrancy Guard**: If the executing agent is already the spawned `Holon Flow Subagent`, it proceeds directly to
-  flow execution without spawning another nested subagent.
+  and reports to the parent via `send_message` to the main orchestrator only ready, stuck or needs a decision.
+- **Re-Entrancy Guard**: If the executing agent is already the spawned slot orchestrator, it proceeds directly to flow
+  execution without spawning another nested subagent.
 - **Slot Cap & Merge Backfill**: up to the slot count (`slot_keeper_queue.DEFAULT_CAP`, see "Flow concurrency & merge
   backfill" in [AGENTS.md](../AGENTS.md)) flows may run at once, each in its own dedicated `flow-<slug>` worktree and
   honouring dependencies, solo-sweep rules, and disjoint touch sets. Once a target-repo PR merges, open slots take the
@@ -213,8 +213,8 @@ interactive session remains responsive:
   - **Excluded-companion acks are narrow (CF-0244)**: `--ack-excluded-companions` never covers a test file that imports
     or exercises a scoped module's changed symbol, nor a generated manifest (for example `flow/lazy_exports.json`) that
     lists a scoped module; those go in scope. Every intent drafted before a new ledger rule is re-checked against it
-    (CF-0242 caller/callee list included) before launch. HAC home: `holon admission-check` and the slot orchestrator
-    eligibility check (holon-agentic-coder#1536); holon-agentic-coder#1514.
+    (CF-0242 caller/callee list included) before launch. HAC home: `holon admission-check` and the eligibility check of
+    the slot-orchestrator program (holon-agentic-coder#1536); holon-agentic-coder#1514.
   - **New-module allowance and acceptance-to-scope (CF-0245)**: an intent that adds a new module declares a "(new)
     sibling modules allowed under <package>/" allowance so a review fix may add a module beside the scoped ones; an
     intent whose acceptance names another command's behaviour (for example a flow's structured exit) scopes that
@@ -250,8 +250,8 @@ interactive session remains responsive:
     such as `module_budget_change`), the git-ignored intent is edited and the flow resumes with
     `holon flow ... --amend-intent`, launched through `run_holon_flow.py --checkpoint <checkpoint> --amend-intent`
     (holon-agentic-coder#1604). `--accept-resume-failure` values are used only with the maintainer's approval per flow.
-    The coordinator never starts a new slug for a card that has a flow, and records no re-cut in the ledger because
-    there is none.
+    No orchestrator ever starts a new slug for a card that has a flow, and records no re-cut in the ledger because there
+    is none.
   - **A PR replaced by maintainer decision (holon-agentic-coder#1316, CF-0115)**: should the maintainer nevertheless
     decide that a new PR replaces an open one, list the open flow PRs whose files overlap the new intent's scope first.
     Whenever a flow halts with an open PR, immediately revert it to draft (`gh pr ready --undo <PR>`) and comment that
@@ -354,17 +354,27 @@ until the holon work is complete. This is really inefficient in terms of token u
 _Why_: before this, one conversation of about 360,000 tokens was woken at every stage change of eight flows. Engine
 home: `hac#1850` (slot orchestrators), `hac#1792` (measurement), epic `hac#1773`.
 
-Where other rules say "the orchestrator", work on one card is its slot orchestrator's and work across cards is the main
-thread's.
+### Two orchestrators
 
-### Roles
+|                    | **Main orchestrator**                                                                    | **Slot orchestrator**                                                                 |
+| :----------------- | :--------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------ |
+| Who it is          | The main conversation, which talks to the maintainer                                     | One background agent for one card                                                     |
+| What it owns       | Card order, conflicts between slots, launches and relaunches, the maintainer's decisions | Its card from launch to merge: that flow, pull request and card only                  |
+| What it does       | Decides and delegates, and stays free to answer                                          | Acts when its watcher wakes it and writes the notes on its card (stop, slow, by hand) |
+| What it never does | Investigation, flow or pull request work inline                                          | Another card's work, card order, a launch nobody asked for, a maintainer's decision   |
+| Model tier         | The session's own model                                                                  | Lowest                                                                                |
+| How many           | One per main conversation                                                                | One per card in a slot                                                                |
+| Reports to         | The maintainer                                                                           | The main orchestrator, and only **ready**, **stuck** or **needs a decision**          |
 
-- **Main thread**: card order, conflicts between slots, the maintainer's decisions and relaunching stopped flows. It
-  hands every investigation to a background agent and stays free to answer.
-- **Slot orchestrator**: one lowest-tier agent per card, from launch to merge. It handles the end or stop of its flow,
-  the pull request and the card, including the notes those rules ask for (flow stop, slow flow, hand edit). It reports
-  only three things: **ready**, **stuck** or **needs a decision**.
-- **Independent check**: a separate agent on a stronger tier than the slot orchestrator, counted under the same slot.
+The main orchestrator decides a launch or relaunch; the card's slot orchestrator runs the command.
+
+The **independent check** is neither of the two: a separate agent on a stronger tier than the slot orchestrator, counted
+under the same slot. Watchers, drafters, reviewers and the PR review loop orchestrator are neither as well.
+
+Names elsewhere: the "overall flow orchestrator" of `hac#1850` is the main orchestrator and its "per-slot orchestrator"
+is the slot orchestrator. The engine's own program (`apps/slot-orchestrator` in `holon-agentic-coder`) is always called
+**the slot-orchestrator program**; it is not an agent of this harness. "The coordinator failure ledger" is a file's name
+and records failures of either orchestrator.
 
 ### Watching
 
@@ -374,8 +384,8 @@ an ignored wake-up costs tokens. No committed script does both yet. The
 [merge-queue watcher](pr-merging.md#merge-queue-watcher-maintainer-2026-12-10) still runs post-merge.
 
 **State on 2026-12-29**: seven running flows have such an orchestrator, at about 45,000 tokens each to start. The
-approved plan was one flow first, then the rest, but the coordinator had already attached all seven. The first flow to
-end is the proof; **until then, handling the end of a flow is unproven**.
+approved plan was one flow first, then the rest, but the main orchestrator had already attached all seven. The first
+flow to end is the proof; **until then, handling the end of a flow is unproven**.
 
 ### What is measured
 
@@ -433,10 +443,10 @@ cards should say why it happend and what is being done to fix the issue".
 **Why**: on 2026-12-26 seven flows stopped within one hour, and the first cause given for `hac#1845` was wrong because
 nobody had read the log.
 
-- **Diagnose at once**: for every stop the driver reads the log and writes on the **original card** a comment that
-  starts with `Flow stop` and has these lines: `Stopped:` (time from the log), `Cause:` (proven from the log or code, or
-  marked likely), `Bug card:` (link), `Guard:` (the test or check that keeps it from happening again), `Now:` (what is
-  done to go on).
+- **Diagnose at once**: for every stop the slot orchestrator reads the log and writes on the **original card** a comment
+  that starts with `Flow stop` and has these lines: `Stopped:` (time from the log), `Cause:` (proven from the log or
+  code, or marked likely), `Bug card:` (link), `Guard:` (the test or check that keeps it from happening again), `Now:`
+  (what is done to go on).
 - **One cause, one bug card** (`type:bug`): search first; a repeat is a comment on the existing card. The bug card links
   the original card and has the sections `Why it happened`, `What is being done` and `Acceptance`, with a criterion for
   a guard that reproduces the stop.
@@ -450,8 +460,8 @@ checked). The bug card's sections and its guard are not checked by a script.
 
 ## Slow flows
 
-Maintainer, 2026-12-26: the orchestrator notes down every flow that is not finishing quickly and inspects it by hand.
-The time is what kills the efficiency of a flow, not the number of review rounds.
+Maintainer, 2026-12-26: every flow that is not finishing quickly is noted down and inspected by hand, by its slot
+orchestrator. The time is what kills the efficiency of a flow, not the number of review rounds.
 
 **Register**: `uv run python .agents/scripts/slow_watch.py` (`--watch` waits for the next new sign) writes new rows to
 the git-ignored `.subagent/slow-flows.jsonl`. The committed, append-only copy is `.agents/ledger/slow-flows.jsonl`: from
@@ -461,8 +471,8 @@ register at the first of these signs: 4 h since its first start; 60 min in revie
 stopped twice; no log line for 30 min; CI red three times.
 
 - **Inspect at once, by hand**: the card's slot orchestrator reads the log, the last rounds and the real commits on the
-  branch, not only the driver's report (`hac#2179` and `hac#2183` reported "applied" for rounds in which no fix reached
-  the branch).
+  branch, not only the flow's own report (`hac#2179` and `hac#2183` reported "applied" for rounds in which no fix
+  reached the branch).
 - **Write it on the card**: a comment that starts with `Flow inspection` and holds `Cause:` and `Action:` (cut, repair,
   engine card, or "let it finish" with the reason). A cut says what stays and what moves to its own card. GitHub dates
   the comment, so no time is typed.
@@ -494,9 +504,9 @@ home for later: `holon-agentic-coder#2209` and `holon-agentic-coder#2029`.
    fewer live flows than slots and a board it cannot read. It exits only for a new or repeated alarm (every 20 minutes),
    never for a line with a known reason. _Why_: the [slow-flow watch](#slow-flows) sees live flows and recently stopped
    logs, not the board, so a dead flow could vanish and nothing compared board and processes.
-3. **A driver reports every exit at once**, with the exact reason and who acts next; **the coordinator answers an alarm
-   in the same turn**: resume, start the next card, or write on the card why it waits. _Why_: the guard only raises an
-   alarm, it restarts nothing.
+3. **A slot orchestrator reports every exit at once**, with the exact reason and who acts next; **the main orchestrator
+   answers an alarm in the same turn**: resume, start the next card, or write on the card why it waits. _Why_: the guard
+   only raises an alarm, it restarts nothing.
 4. **An empty slot always has a written reason** (for example: `main` red with the run id, or the
    [In progress limit](#finish-started-work-before-starting-more)) **and the next cards in order**, in the status
    report; a waiting card carries a body line `Waits for: <reason>`, which the guard lists apart, struck when the wait
@@ -513,7 +523,7 @@ home for later: `holon-agentic-coder#2209` and `holon-agentic-coder#2029`.
 Maintainer, 2026-12-26: "small problems are supposed to be fixed - use hand written code if you have to". The order of
 work is in the [delivery recovery plan](../docs/delivery-recovery-plan.md).
 
-**What**: when a flow stops because of a small engine or test fault, the orchestrator has it fixed at once by a
+**What**: when a flow stops because of a small engine or test fault, the main orchestrator has it fixed at once by a
 hand-written pull request in the target repository instead of a new flow, only when all of these hold:
 
 - it is small and changes only the cause, in its own worktree;
@@ -538,7 +548,7 @@ turned into an improvement will be needed again.
 **Excuses are not a diagnosis**: a report says what is being done. A cause of lost time, slow CI included, is
 improvement work of its own with priority, not a reason to report.
 
-## The orchestrator looks ahead
+## The main orchestrator looks ahead
 
 Maintainer, 2026-12-26: "flow getting in each other's way is why the orchestrator is so important".
 
@@ -586,8 +596,8 @@ seem more efficient use of LLM."
 - **Pick unblocking cards first.** They rank directly after `unmet-acceptance` cards and ahead of resumable flows,
   launch-ready intents and every new card; all available effort goes into them until the original card is unblocked.
 - **Maintainer-only blockers.** A blocker only a maintainer can clear becomes a `type:task` card that names the
-  decision, and is reported. HAC home: the slot orchestrator (`holon-agentic-coder#1535`, hac#2030) picks unblocking
-  cards second.
+  decision, and is reported. HAC home: the slot-orchestrator program (`holon-agentic-coder#1535`, hac#2030) picks
+  unblocking cards second.
 
 ### Dependencies on the issue and the pull request
 
@@ -632,12 +642,12 @@ with `Blocks: hac#2054 (and PR #2111)`, and PR #2126 carries
 - **Harness operations run through their skills in subagents, never inline** (maintainer, 2026-11-23): flows
   (`holon-flow`), conflict resolution (`resolve-conflict`), review loops and calibration (`pr-review-loop`). A quick
   manual check does not excuse skipping the skill. When a resolve-conflict subagent escalates a code conflict, spawn a
-  new one a tier up with the decision in its prompt; the main session only decides and delegates.
+  new one a tier up with the decision in its prompt; the main orchestrator only decides and delegates.
 - **Name every subagent**: description `#<PR> - <what>` (or `issue <N> - <what>` before a PR exists), and set its name
   field too (`pr<PR>-<what>` or `issue<N>-<what>`, letters, digits, `_` and `-` only).
-- **Keep the main thread for coordination** (maintainer, 2026-11-24, narrowed 2026-12-29): the main thread only manages
-  [slot orchestrators](#slot-orchestrators-and-token-measurement) and answers the maintainer. Every investigation,
-  measurement, edit and test goes to a background agent on the lowest tier that fits.
+- **Keep the main orchestrator for coordination** (maintainer, 2026-11-24, narrowed 2026-12-29): the
+  [main orchestrator](#two-orchestrators) only manages slot orchestrators and answers the maintainer. Every
+  investigation, measurement, edit and test goes to a background agent on the lowest tier that fits.
 
 ### 7a. Merges never hold flow slots (maintainer, 2026-12-10)
 

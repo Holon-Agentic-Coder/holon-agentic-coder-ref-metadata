@@ -19,12 +19,16 @@ description: >-
 > [subagents.md, "Subagent names"](../../subagents.md#subagent-names)).
 
 > [!NOTE] **Normally invoked by the merge-queue watcher** (`.agents/scripts/merge_queue_watcher.py`), once per batch of
-> PRs merged since its last poll, without waiting for the maintainer or the coordinator (see
+> PRs merged since its last poll, without waiting for the maintainer or the main orchestrator (see
 > [pr-merging.md](../../pr-merging.md#merge-queue-watcher-maintainer-2026-12-10)). Under the watcher: close an issue
 > only when every Acceptance item is delivered (note multi-slice issues instead), and prune with `--no-sweep`.
 
 This skill orchestrates the end-to-end post-merge lifecycle across the Holon ecosystem (`holon-agentic-coder`,
 `holon-coherence`, and `holon-agentic-coder-ref-metadata`) once a Pull Request is merged into `main`.
+
+Who runs it ([two orchestrators](../../coordination.md#two-orchestrators)): the merge watcher's post-merge subagent,
+which is neither orchestrator, or the card's slot orchestrator for its own card. The main orchestrator never runs these
+steps inline.
 
 ---
 
@@ -81,8 +85,8 @@ or has tracked changes, do not paper over it: report it, because something ran i
 
 Run `uv run python .agents/scripts/check_main_worktrees.py` before the fast-forward and again after it; a non-zero exit
 means something ran in a `main` worktree (including a created or changed git-ignored `.venv` or tool cache), so report
-it and record it in the failure ledger instead of continuing. Do not pass `--accept-tool-state` here; the coordinator
-re-baselines with it only after the violation is in the ledger.
+it and record it in the failure ledger instead of continuing. Do not pass `--accept-tool-state` here; the main
+orchestrator re-baselines with it only after the violation is in the ledger.
 
 ```bash
 uv run python .agents/scripts/sync_main.py apps/holon-agentic-coder/main
@@ -118,7 +122,7 @@ The script waits (bounded, `--timeout` seconds per commit, default 900) for the 
   Project #2) with the failing jobs and the breaking commit. It never logs a duplicate: when an open `critical` issue
   names the repository and every failing job (or the open issue carrying the same breaking commit), or the issue given
   with `--known-issue <repo>#<N>`, it comments the new evidence (head, failing jobs, sweep) on that issue and reports it
-  instead. Copy its `HOLD LAUNCHES: <repo>` line into the report: the coordinator launches no new flow on that
+  instead. Copy its `HOLD LAUNCHES: <repo>` line into the report: the main orchestrator launches no new flow on that
   repository until the issue is fixed, and Step 6 does not backfill on it. The engine refuses Stage 3 on a red `main`,
   and `run_holon_flow.py` refuses resumes that enter at review or calibrate, except for the repair flow
   (`--repairs-base <repo>#<N>`). Still finish Steps 2 to 5 and report the new issue in Step 6.
@@ -175,7 +179,7 @@ It reads the harness `pyproject.toml` and each target's freshly fetched `origin/
 Each pass run `uv run python .agents/scripts/check_ready_prs_in_review.py --json` (read-only, report-only): it exits 1
 for each ready-to-merge PR whose issue is not `In review`, lacks a `## Pull request` section naming the PR URL, or (with
 `Refs` or an unticked acceptance criterion) lacks a `Partial:` line with a reason per unmet one (a parent linked by
-`Refs` is skipped); report the findings to the coordinator.
+`Refs` is skipped); report the findings to the main orchestrator.
 
 The rule it checks (maintainer, 2026-12-17; confirmed 2026-12-23 on hac#1406, superseding its 2026-12-15 wording): A
 card moves to `In review` when its flow reports the PR ready, even when only some acceptance criteria are met, provided
@@ -284,8 +288,8 @@ touch the branch of a PR whose flow is still running.
   `--rebase`) and wait for CI on the new head; a head that was reported ready is reported again with the new SHA.
 - `error`: the PR was not checked. Report the detail; never count it as clean.
 
-Under the merge-queue watcher, only list: it never comments, re-runs or updates a PR, so the coordinator does the
-resync.
+Under the merge-queue watcher, only list: it never comments, re-runs or updates a PR, so the main orchestrator has the
+slot orchestrator of each such PR do the resync.
 
 ---
 
@@ -387,10 +391,10 @@ repository, one `--pr` each:
 uv run python .agents/scripts/post_merge_prune.py --repo apps/<repo> --pr <N> [--pr <M> ...] [--supersedes <S> ...] --close-superseded [--no-sweep] [--dry-run]
 ```
 
-Pass `--no-sweep` whenever any other flow, driver or audit is live in the workspace (the usual case): the run then
-removes only the merged PRs' own flow files and review artifacts in the real harness root and leaves every other `todo/`
-file and `.subagent` archive alone (holon-agentic-coder-ref-metadata#286). Never point the script at a scratch harness
-root to get that effect; it also switches off the scoped cleanup. The workspace-wide sweep belongs to the
+Pass `--no-sweep` whenever any other flow, slot orchestrator or audit is live in the workspace (the usual case): the run
+then removes only the merged PRs' own flow files and review artifacts in the real harness root and leaves every other
+`todo/` file and `.subagent` archive alone (holon-agentic-coder-ref-metadata#286). Never point the script at a scratch
+harness root to get that effect; it also switches off the scoped cleanup. The workspace-wide sweep belongs to the
 `clean-workspace` skill.
 
 For each `MERGED`/`CLOSED` PR it takes the `I-<ts>-<slug>/` prefix from the head ref and, scoped strictly to that

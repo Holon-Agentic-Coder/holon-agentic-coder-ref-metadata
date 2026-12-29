@@ -36,16 +36,19 @@ Subagent delegation in this ecosystem is primarily targeted towards the **Antigr
   `(slice: <repo>#<child>)`, and writes the intent for the child with `Closes #<child>` and `Refs #<parent>`; never a
   pre-split (maintainer, 2026-12-18; coordination.md 7b). Acceptance criteria are real, checkable and
   [final at launch](coordination.md#acceptance-criteria-are-final-at-launch) (maintainer, 2026-12-26).
-- **Driver brief**: a start counts as running only when the log shows the first stage line (`Entering stage:`) after the
-  last preflight step; report every exit at once with the exact reason and who acts next (maintainer, 2026-12-26;
-  [why](coordination.md#no-flow-and-no-slot-slips-through)). The driver is the card's slot orchestrator: it reports only
-  ready, stuck or needs a decision, and is woken by its watcher script, never by polling
-  ([rule](coordination.md#slot-orchestrators-and-token-measurement), maintainer, 2026-12-29).
-- **Hand edits**: a driver that changes a target by hand writes the `Hand edit` note at once
+- **Flow launch brief**: a start counts as running only when the log shows the first stage line (`Entering stage:`)
+  after the last preflight step; report every exit at once with the exact reason and who acts next (maintainer,
+  2026-12-26; [why](coordination.md#no-flow-and-no-slot-slips-through)). This brief goes to the slot orchestrator (next
+  point).
+- **Slot orchestrator brief**: you are the slot orchestrator of one card, not the main orchestrator. You own its flow,
+  pull request and card from launch to merge. You never touch another card, set card order or take a maintainer's
+  decision. Start your watcher script and end your turn; never poll. Report to the main orchestrator only ready, stuck
+  or needs a decision ([two orchestrators](coordination.md#two-orchestrators), maintainer, 2026-12-29).
+- **Hand edits**: a slot orchestrator that changes a target by hand writes the `Hand edit` note at once
   ([rule](coordination.md#small-causes-are-fixed-by-hand)).
 - **Subagent names**: see [Subagent names](#subagent-names).
-- **Flow stops**: on every stop the driver writes the `Flow stop` comment on the original card and its bug card at once
-  ([rule](coordination.md#every-flow-stop-is-diagnosed)).
+- **Flow stops**: on every stop the slot orchestrator writes the `Flow stop` comment on the original card and its bug
+  card at once ([rule](coordination.md#every-flow-stop-is-diagnosed)).
 - **Brief builder**: start launch, resume, post-merge, review and audit briefs from
   `uv run python .agents/scripts/make_brief.py <kind>`; it embeds the preamble below verbatim with live PR state and a
   clock-read time (see [coordination.md](coordination.md)).
@@ -54,7 +57,7 @@ Subagent delegation in this ecosystem is primarily targeted towards the **Antigr
 
 Pick the recipe matching the orchestrating agent's runtime. All recipes share the same contract: fresh context per
 child, the skill's brief as the child prompt, the child writes its artifact to the on-disk path named in the brief
-(report-first), and the orchestrator reads the verdict from that file, never from chat. On local runtimes (see
+(report-first), and the spawning agent reads the verdict from that file, never from chat. On local runtimes (see
 [coordination.md §6](coordination.md#6-dispatch-concurrency-local-vs-hosted-runtimes)) children run strictly one at a
 time; on hosted runtimes they may run concurrently.
 
@@ -97,7 +100,7 @@ timeout <budget_s> pi -p --model <model> --provider <provider> --session-dir <se
 - Each invocation is a fresh context: never pass a prior child's output into the next child's prompt.
 - Isolate each child's session directory with `--session-dir <session_dir>` (for example `/tmp/pi-child-<id>`) so child
   runs never collide on default session state.
-- Pin `--model` and `--provider` to the same endpoint the orchestrator uses; on a local backend that means serial
+- Pin `--model` and `--provider` to the same endpoint the spawning agent uses; on a local backend that means serial
   dispatch only.
 - Wrap every child in `timeout` with a budget from the brief; a timeout is an infrastructure event handled by
   [pr_review_loop/LOCAL_RUNTIME.md §5](skills/pr_review_loop/LOCAL_RUNTIME.md), not a review outcome.

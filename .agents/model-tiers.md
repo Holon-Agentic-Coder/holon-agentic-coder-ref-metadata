@@ -13,11 +13,11 @@ applies to one harness only and goes stale; do not use either.
 
 ## Harness roles
 
-| Role                                                                    | Tier   |
-| ----------------------------------------------------------------------- | ------ |
-| Slot orchestrators (flow drivers), post-merge, merge watcher, readiness | lowest |
-| Intent drafting, re-cuts, harness issue delivery, audits                | middle |
-| The same roles after a middle-tier attempt failed or its intent halted  | top    |
+| Role                                                                   | Tier   |
+| ---------------------------------------------------------------------- | ------ |
+| Slot orchestrators, post-merge, merge watcher, readiness               | lowest |
+| Intent drafting, re-cuts, harness issue delivery, audits               | middle |
+| The same roles after a middle-tier attempt failed or its intent halted | top    |
 
 The [independent check](coordination.md#slot-orchestrators-and-token-measurement) of a ready PR runs on a stronger tier
 than the slot orchestrator.
