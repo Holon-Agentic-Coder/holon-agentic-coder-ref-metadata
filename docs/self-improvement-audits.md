@@ -9,6 +9,31 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
 
 ## Entries
 
+### 2026-12-29T14:24:04Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
+
+- **Trigger:** fifth merge, overdue (`0-LLM`; only `ecosystem_audit.py` and `ecosystem_audit_render.py`), since the
+  2026-12-26T21:30:48Z entry.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-29T14-19-48Z.md](../docs/ecosystem-audit-report-2026-12-29T14-19-48Z.md) (HAC
+  9.18 (+0.01); COH 9.17 (=); Harness 8.23 (-0.04)).
+- **Fell:** Aspect 12 HAC 5.1 (-0.2), Coherence 4.8 (-0.1), harness 6.5 (-0.2) (idle share 79.6% at cap 8, was 70.8%);
+  harness Aspect 7 9.8 (-0.2) (one flaky hygiene run of 108, fixed by harness#677). **Rose:** Aspect 11 HAC 7.6 (+0.2),
+  Aspect 10 HAC and Coherence 10.0 (+0.1).
+- **Merges:** 31 into `main` since the previous entry (28 holon-agentic-coder, 3 holon-coherence). Last merged
+  holon-agentic-coder#2304, holon-coherence#383, harness#685. The audit was late because only step 7 of post-pr-merge
+  runs the due check and nothing else does: filed meta#694.
+- **Measured commits:** hac 66e0445be, coherence d8de2e0e1, harness 6fc99b865 (all `origin/main`), from fresh clones:
+  the script adds and prunes worktrees, so the shared repositories were not used. Flow logs and state were read from the
+  root harness checkout.
+- **Threshold findings:** 3, covered by meta#393, coh#364 and meta#350. None new.
+- **Coordinator failures:** CF-0353 to CF-0356 are new. `overlap-scheduling` repeats (CF-0353, CF-0355, CF-0356):
+  flagged on meta#669.
+- **Not measured:** context compaction loss, diff package dispersion, intent concerns, merge-queue and ready-to-queue
+  wait (all columns); harness budgets, knowledge, ratchet, held-out, EV and slice economics, tokens, tool failures,
+  stage-4 CI wait and orchestrator tokens; coherence wrapper ratchet, window review iterations and orchestrator tokens;
+  the per-step flow timing table and why slots stood idle.
+- **Issues filed:** meta#694. **Commented on:** meta#554, meta#393, meta#350, meta#669, coh#364.
+
 ### 2026-12-26T21:30:48Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
 
 - **Trigger:** fifth merge (`0-LLM` deterministic renderer), since the 2026-12-26T13:34:33Z report.
