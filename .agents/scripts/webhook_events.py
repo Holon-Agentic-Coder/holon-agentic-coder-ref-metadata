@@ -62,6 +62,7 @@ class WebhookEvents:
         self._folder = root / STATE
         self._announcements = root / ANNOUNCEMENTS
         self._gh = gh
+        self._asked = tuple(repos)
         self._forwarders = {repo: Forwarder(repo) for repo in repos}
         self._signals: queue.Queue[tuple[str, str, str]] = queue.Queue()
         self._writing = threading.Lock()
@@ -249,11 +250,13 @@ class WebhookEvents:
         threading.Thread(target=self._receiver.serve_forever, daemon=True).start()
         self.remove_left_over()
         while True:
-            for one in self._forwarders.values():
+            # why: a left-over hook of a repository nobody asked for is only removed, never forwarded again
+            asked = [self._forwarders[repo] for repo in self._asked]
+            for one in asked:
                 if one.process is None and time.monotonic() >= one.start_at:
                     one.start_at = float("inf")
                     self._start(one)
-            next_start = min(one.start_at for one in self._forwarders.values())
+            next_start = min(one.start_at for one in asked)
             try:
                 left = max(0.0, next_start - time.monotonic())
                 self._handle(*self._signals.get(timeout=left if left != float("inf") else None))

@@ -145,12 +145,13 @@ class MergeWatch:
         facts = read_pull(self._gh_call, pull)
         if facts["state"] != "open":
             merged = merged_pull(facts)
-            reported = merged is not None and report_merge(self._settings, pull[0], merged, self._apply_fn)
+            if merged is not None and not report_merge(self._settings, pull[0], merged, self._apply_fn):
+                say(f"{pull[0]}#{pull[1]} is merged and was reported before")
             listeners.drop(pull)
             self._attached.discard(pull)
             self._wanted.discard(pull)
             self._changed.discard(pull)
-            return reported
+            return merged is not None
         self._changed.discard(pull)
         return False
 
@@ -222,10 +223,12 @@ class MergeWatch:
 
     def _due_after(self, whole: bool, looked: bool, due: float) -> float:
         # why: no event says that GitHub answers again, so a failed look and a refused listener set a deadline
-        if not whole:
+        if not whole and (looked or due == NEVER):
             return self._looking.next_due()
+        if not looked:
+            return due
         self._looking = Retry()
-        return NEVER if looked else due
+        return NEVER
 
     def _next_start(self, listeners: PullListeners) -> float:
         return min((self._not_before.get(pull, NEVER) for pull in self._wanted - listeners.pulls), default=NEVER)

@@ -426,6 +426,42 @@ def test_a_waiting_second_watcher_ends_at_once(event_gh: FakeEventGh, tmp_path: 
             one.wait()
 
 
+def test_a_merge_that_another_watcher_reported_still_ends_the_wait_for_it(
+    event_gh: FakeEventGh, watched: Watched, capsys: pytest.CaptureFixture[str]
+) -> None:
+    event_gh.opens(7)
+    event_gh.is_pull(7, event_gh.pull(7))
+
+    def merged_and_reported_elsewhere() -> merge_push.Look:
+        event_gh.is_pull(7, event_gh.pull(7, MERGED_AT))
+        with merge_watch_state.locked(watched.state_path):
+            state = merge_watch_state.load_state(watched.state_path)
+            state["repos"].setdefault(REPO, {})[merge_watch_state.REPORTED] = {"7": MERGED_AT}
+            merge_watch_state.save_state(watched.state_path, state)
+        event_gh.event(7)
+        return watched.look()
+
+    assert watched.watch(look=merged_and_reported_elsewhere) == 0
+    assert watched.applied == []
+    assert f"{REPO}#7 is merged and was reported before" in capsys.readouterr().out
+
+
+def test_the_pause_after_a_failed_look_grows_whatever_the_listeners_say(
+    event_gh: FakeEventGh, watched: Watched, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(merge_push, "FIRST_RETRY_SECONDS", 1.0)
+    event_gh.opens(7)
+    event_gh.is_pull(7, event_gh.pull(7))
+    watched.failed_looks = 1000
+    watched.in_background()
+    until(lambda: watched.looks >= 2)
+    looks, end = watched.looks, time.monotonic() + 15
+    while time.monotonic() < end:
+        event_gh.event(7)
+        time.sleep(0.5)
+    assert 1 <= watched.looks - looks <= 4
+
+
 def test_a_deleted_state_file_names_the_watcher_again(event_gh: FakeEventGh, tmp_path: Path) -> None:
     state = tmp_path / "state.json"
     watcher = watcher_process(tmp_path, state)

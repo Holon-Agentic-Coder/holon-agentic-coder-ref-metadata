@@ -279,6 +279,19 @@ def test_a_hook_that_could_not_be_removed_stays_ours_and_goes_later(machine: Mac
     assert machine.hooks() == [5, 12]
 
 
+def test_a_left_over_hook_of_another_repository_is_removed_and_not_forwarded(machine: Machine) -> None:
+    folder = machine.root / webhook_events.STATE
+    folder.mkdir(parents=True)
+    other = {"repo": "Holon-Agentic-Coder/other", "hook": 5, "pid": None, "before": [], "started": ""}
+    (folder / "hooks.json").write_text(json.dumps([other]))
+    (machine.home / "hooks.json").write_text(json.dumps([{"id": 5, "name": "cli", "active": True}]))
+    machine.start()
+    until(lambda: "webhook 11" in machine.said())
+    assert machine.hooks() == [11]
+    assert "other: webhook" not in machine.said()
+    assert [one["repo"] for one in json.loads((folder / "hooks.json").read_text())] == [REPO]
+
+
 def test_an_unreadable_record_of_hooks_is_named_and_stops_nothing(machine: Machine) -> None:
     folder = machine.root / webhook_events.STATE
     folder.mkdir(parents=True)
