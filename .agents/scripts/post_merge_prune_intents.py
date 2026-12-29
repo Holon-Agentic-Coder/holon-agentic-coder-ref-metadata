@@ -224,6 +224,11 @@ def _attach_branches_and_worktrees(repo: Path | str, intent: Intent, locals_: li
     ]
 
 
+def _is_locked(place: Path) -> bool:
+    mark = git(place, "rev-parse", "--path-format=absolute", "--git-path", "locked", check=False)
+    return mark.returncode == 0 and Path(mark.stdout.strip()).exists()
+
+
 def local_refusal(repo: Path | str, intent: Intent, processes: list[str]) -> str | None:
     slugs = clean_workspace._expand_slugs({intent.slug})
     lock_dir = common_dir(repo)
@@ -238,6 +243,8 @@ def local_refusal(repo: Path | str, intent: Intent, processes: list[str]) -> str
         ):
             return f"live process: {command}"
     for place in intent.worktrees:
+        if _is_locked(place):
+            return f"locked worktree {place}"
         if clean_workspace._has_active_or_parked_checkpoint(place, pr_state="MERGED"):
             return f"parked or active checkpoint in {place}"
     return None

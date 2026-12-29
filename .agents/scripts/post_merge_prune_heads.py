@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import clean_workspace
-from cleanup_backup import BackupFailed, backup_stamp, bundle_refs, delete_on_origin, save_worktree
+from cleanup_backup import BackupFailed, backup_stamp, bundle_refs, delete_on_origin, origin_tips, save_worktree
 from harness_shell import git
 from post_merge_prune_intents import (
     INTENT_SEGMENT,
@@ -52,6 +52,7 @@ def _keep_reason(place: str, branch: str, tip: str, oid: str, live: set[str]) ->
 def _remove_head(context: PruneContext, outcome: PruneOutcome, number: int, place: str, branch: str) -> None:
     ref = f"refs/heads/{branch}" if place == "local" else f"refs/remotes/origin/{branch}"
     target = context.args.backup_dir / f"{branch.replace('/', '-')}-{place}-{backup_stamp()}.bundle"
+    tips = origin_tips(context.repo, [branch])
     try:
         bundle_refs(context.repo, [ref], target)
     except BackupFailed as error:
@@ -62,7 +63,7 @@ def _remove_head(context: PruneContext, outcome: PruneOutcome, number: int, plac
     if place == "local":
         deleted = git(context.repo, "branch", "-D", branch, check=False).returncode == 0
     else:
-        deleted = delete_on_origin(context.repo, [branch])
+        deleted = delete_on_origin(context.repo, tips)
     if not deleted:
         print(f"HEAD FAILED: could not delete {place} {branch} (PR #{number})")
         outcome.failed = True

@@ -35,17 +35,20 @@ HASH_NUMBER = re.compile(r"#(\d+)")
 
 @runtime_checkable
 class _OpenPullsSource(Protocol):
-    def open_pulls(self) -> list[dict[str, Any]]: ...
+    def open_pulls(self) -> list[dict[str, Any]]:
+        raise NotImplementedError
 
 
 @runtime_checkable
 class _ClosePullSource(Protocol):
-    def close_pull(self, number: int, comment: str) -> None: ...
+    def close_pull(self, number: int, comment: str) -> None:
+        raise NotImplementedError
 
 
 @runtime_checkable
 class _HeadPullsSource(Protocol):
-    def pulls_of_head(self, branch: str) -> list[dict[str, Any]] | None: ...
+    def pulls_of_head(self, branch: str) -> list[dict[str, Any]] | None:
+        raise NotImplementedError
 
 
 def fetch_open_pulls(github: PullSource) -> list[dict[str, Any]]:
@@ -222,6 +225,7 @@ class PruneContext:
     guard: CleanupGuard
     pull_cache: dict[int, dict[str, Any]] = field(default_factory=dict)
     handled_prefix_ok: dict[str, bool] = field(default_factory=dict)
+    pulls_unreadable: bool = False
 
     def cached_pull(self, number: int) -> dict[str, Any]:
         if number in self.pull_cache:
@@ -247,6 +251,7 @@ class PruneContext:
         if isinstance(self.github, _HeadPullsSource):
             listed = self.github.pulls_of_head(head)
             if listed is None:
+                self.pulls_unreadable = True
                 return "the pull requests of the repository cannot be read"
             pulls += listed
         slugs = clean_workspace._expand_slugs({slug}) if slug else set()

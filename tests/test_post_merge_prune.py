@@ -235,7 +235,7 @@ def test_an_open_pr_is_refused_and_nothing_is_deleted(repos: Repos) -> None:
 def test_a_branch_that_survives_deletion_fails_the_post_check(
     repos: Repos, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(post_merge_prune, "delete_origin_branches", lambda repo, branches: None)
+    monkeypatch.setattr(post_merge_prune, "delete_on_origin", lambda repo, tips: False)
     assert run(repos, merged_pull()) == 1
     out = capsys.readouterr().out
     assert "REMAINING" in out and f"origin/{MERGED}/_" in out

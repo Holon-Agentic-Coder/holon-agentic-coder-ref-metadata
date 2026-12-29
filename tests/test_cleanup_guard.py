@@ -379,6 +379,7 @@ def test_an_unreadable_pull_request_list_keeps_everything(
     monkeypatch.setattr(clean_workspace_cards, "pulls_of_repository", lambda _repo: None)
     cleanup()
     assert world.untouched()
+    assert prune(world) == 1
 
 
 def listed_pulls(monkeypatch: pytest.MonkeyPatch, code: int, text: str) -> tuple[Any, list[str]]:
@@ -500,9 +501,44 @@ def test_a_failed_fetch_deletes_nothing(world: World, cleanup: Any, capsys: pyte
 
 
 def test_a_commit_pushed_after_the_backup_keeps_the_origin_branch(world: World) -> None:
-    tip = push_from_elsewhere(world)
-    assert not cleanup_backup.delete_on_origin(world.repo / "main", [HEAD])
-    assert git("rev-parse", HEAD, cwd=world.origin) == tip
+    tips = cleanup_backup.origin_tips(world.repo / "main", [HEAD])
+    pushed = push_from_elsewhere(world)
+    assert not cleanup_backup.delete_on_origin(world.repo / "main", tips)
+    assert git("rev-parse", HEAD, cwd=world.origin) == pushed
+
+
+def test_a_commit_pushed_and_fetched_right_after_the_bundle_stays_on_origin(
+    world: World, cleanup: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make_bundle, pushed = cleanup_backup.bundle_refs, []
+
+    def bundle_and_then_push(*args: Any) -> Path | None:
+        bundle = make_bundle(*args)
+        if not pushed and any(ref.startswith("refs/remotes/") for ref in args[1]):
+            pushed.append(push_from_elsewhere(world))
+            git("fetch", "-q", "origin", cwd=world.repo / "main")
+        return bundle
+
+    for module in ("post_merge_prune_intents", "clean_workspace_git"):
+        monkeypatch.setattr(f"{module}.bundle_refs", bundle_and_then_push)
+    cleanup()
+    assert [git("rev-parse", HEAD, cwd=world.origin)] == pushed
+
+
+def test_a_worktree_on_the_flow_branch_is_kept_by_the_open_card_of_its_pull_request(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world.states |= {1: "CLOSED", 2207: "OPEN"}
+    git("checkout", "-q", "-b", f"flow-{SLUG}", cwd=world.worktree)
+    (world.harness / "todo" / f"intent-1-{SLUG}.json").write_text(json.dumps({"slug": SLUG, "work_item": 1}))
+    assert sweep(world, monkeypatch) == 0
+    assert world.untouched() and f"flow-{SLUG}" in world.local()
+
+
+def test_a_merged_pull_request_named_like_a_card_does_not_keep_the_flow(world: World, cleanup: Any) -> None:
+    world.states[2207] = "MERGED"
+    assert cleanup() == 0
+    assert world.gone()
 
 
 def test_branches_that_only_share_a_folder_name_with_the_worktree_stay(
@@ -516,9 +552,9 @@ def test_branches_that_only_share_a_folder_name_with_the_worktree_stay(
     assert "fix/one" not in world.local() and "fix/two" in world.local()
 
 
-def test_a_locked_worktree_stays(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_locked_worktree_stays_with_its_branches(world: World, cleanup: Any) -> None:
     git("worktree", "lock", str(world.worktree), cwd=world.repo / "main")
-    assert sweep(world, monkeypatch) == 0
+    cleanup()
     assert world.untouched()
 
 

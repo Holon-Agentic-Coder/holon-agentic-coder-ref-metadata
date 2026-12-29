@@ -13,6 +13,8 @@ from clean_workspace_flows import _expand_slugs
 from harness_shell import run_cmd
 from project_cards import DEFAULT_OWNER, IssueRef
 
+# why: a number in "Refs" may be a merged pull request, whose state never becomes CLOSED
+FINISHED_CARD_STATES = frozenset({clean_workspace_todo.CLOSED_ISSUE_STATE, "MERGED"})
 PULL_LIMIT = 10000
 INTENT_HEAD = re.compile(r"^(I-\d+-([^/]+))(?:/|$)")
 Pull = dict[str, Any]
@@ -103,9 +105,16 @@ def cards_of_slugs(root: Path, slugs: set[str], gh_repo: str) -> set[IssueRef]:
     return cards
 
 
+def cards_of_flow(root: Path, gh_repo: str, slugs: set[str], pulls: list[Pull]) -> set[IssueRef]:
+    cards = cards_of_slugs(root, slugs, gh_repo)
+    for pull in pulls:
+        cards |= cards_of_pull(str(pull.get("body") or ""), gh_repo)
+    return cards
+
+
 def open_card(cards: Iterable[IssueRef]) -> str | None:
     for card in sorted(cards, key=str):
         state = clean_workspace_todo.issue_state_via_gh(card)
-        if state != clean_workspace_todo.CLOSED_ISSUE_STATE:
+        if state not in FINISHED_CARD_STATES:
             return f"card {card} is {state.lower() if state else 'not readable'}"
     return None

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import filecmp
 import shutil
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -45,15 +45,19 @@ def bundle_refs(repo: Path | str, refs: Sequence[str], target: Path) -> Path | N
     return bundle
 
 
-def delete_on_origin(repo: Path | str, branches: Sequence[str]) -> bool:
-    leases: list[str] = []
-    for branch in branches:
-        tip = git(repo, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}").stdout.strip()
-        if not tip:
-            return False
-        # why: only the commit that was backed up may go; a push since the fetch makes origin refuse the deletion
-        leases.append(f"--force-with-lease=refs/heads/{branch}:{tip}")
-    return git(repo, "push", *leases, "origin", *[f":refs/heads/{branch}" for branch in branches]).returncode == 0
+def origin_tips(repo: Path | str, branches: Sequence[str]) -> dict[str, str]:
+    tips = {
+        branch: git(repo, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}").stdout.strip()
+        for branch in branches
+    }
+    return {branch: tip for branch, tip in tips.items() if tip}
+
+
+def delete_on_origin(repo: Path | str, tips_before_backup: Mapping[str, str]) -> bool:
+    # why: a push or fetch after the backup moves the branch, and then origin refuses to delete the unsaved commit
+    leases = [f"--force-with-lease=refs/heads/{branch}:{tip}" for branch, tip in tips_before_backup.items()]
+    deletions = [f":refs/heads/{branch}" for branch in tips_before_backup]
+    return bool(deletions) and git(repo, "push", *leases, "origin", *deletions).returncode == 0
 
 
 def _copy(source: Path, target: Path) -> None:

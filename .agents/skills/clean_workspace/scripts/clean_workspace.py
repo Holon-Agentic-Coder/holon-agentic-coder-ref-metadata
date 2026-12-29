@@ -4,7 +4,15 @@ from pathlib import Path
 import clean_workspace_cli
 import cleanup_guard
 import harness_root_guard
-from clean_workspace_cards import cards_of_pull, cards_of_slugs, open_card, pulls_of_flow, pulls_of_head, pulls_of_slugs
+from clean_workspace_cards import (
+    cards_of_flow,
+    cards_of_pull,
+    cards_of_slugs,
+    open_card,
+    pulls_of_flow,
+    pulls_of_head,
+    pulls_of_slugs,
+)
 from clean_workspace_common import (
     ATTEMPT_LOG,
     CLOSED_ISSUE_STATE,
@@ -70,6 +78,7 @@ __all__ = [
     "_has_held_run_lock",
     "_names_slug_in_flow_command",
     "_names_worktree_in_command",
+    "cards_of_flow",
     "cards_of_pull",
     "cards_of_slugs",
     "clean_flow_todo_files",

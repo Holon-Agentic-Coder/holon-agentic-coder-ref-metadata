@@ -13,7 +13,7 @@ import harness_bootstrap
 import batch_readiness_commit
 import clean_workspace
 import harness_root_guard
-from cleanup_backup import delete_on_origin
+from cleanup_backup import delete_on_origin, origin_tips
 from cleanup_guard import CleanupDeferred, CleanupGuard
 from harness_shell import git
 from post_merge_prune_heads import prune_leftover_worktrees, prune_merged_heads
@@ -83,14 +83,10 @@ def delete_local_branches(repo: Path | str, branches: list[str]) -> None:
         git(repo, "branch", "-D", *branches, check=False)
 
 
-def delete_origin_branches(repo: Path | str, branches: list[str]) -> None:
-    if branches:
-        delete_on_origin(repo, branches)
-
-
 def prune_intent(
     guard: CleanupGuard, repo: Path | str, intent: Intent, backup_dir: Path, preserved: Iterable[str] = ()
 ) -> None:
+    tips = origin_tips(repo, [*intent.remote, intent.flow_branch])
     bundle = backup(repo, intent, backup_dir, guard.baseline_dir)
     if bundle is not None:
         print(f"backed up {intent.prefix} to {bundle}")
@@ -106,9 +102,9 @@ def prune_intent(
     flow_local = [intent.flow_branch] if intent.flow_branch in local_branches(repo) else []
     guard.require_no_live_flow()
     delete_local_branches(repo, [b for b in intent.local + flow_local if b not in preserved_set])
-    flow_remote = [intent.flow_branch] if intent.flow_branch in origin_branches(repo) else []
+    on_origin = set(origin_branches(repo)) - preserved_set
     guard.require_no_live_flow()
-    delete_origin_branches(repo, [b for b in intent.remote + flow_remote if b not in preserved_set])
+    delete_on_origin(repo, {branch: tip for branch, tip in tips.items() if branch in on_origin})
 
 
 def remaining(
@@ -293,6 +289,7 @@ def _prune(
     handle_all(context, outcome)
     prune_leftover_worktrees(context, outcome, processes)
     prune_merged_heads(context, outcome)
+    outcome.failed |= context.pulls_unreadable
     skip_reason = sweep_skip_reason(args, outcome.sweep_blocked)
     transients_clean = clean_transients(args, outcome.pr_states, outcome.cleared_slugs, processes, skip_reason)
     return _finish(context, outcome, transients_clean)

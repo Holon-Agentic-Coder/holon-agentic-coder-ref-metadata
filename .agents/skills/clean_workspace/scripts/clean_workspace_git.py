@@ -7,7 +7,15 @@ from pathlib import Path
 import clean_workspace
 from clean_workspace_common import FINISHED_PR_STATES, format_rel
 from clean_workspace_flows import _has_active_or_parked_checkpoint, _is_live_runner, _worktree_slugs
-from cleanup_backup import BackupFailed, backup_stamp, bundle_refs, delete_on_origin, save_records, save_worktree
+from cleanup_backup import (
+    BackupFailed,
+    backup_stamp,
+    bundle_refs,
+    delete_on_origin,
+    origin_tips,
+    save_records,
+    save_worktree,
+)
 from cleanup_guard import BACKUP_DIRECTORY, CleanupGuard
 from project_cards import DEFAULT_OWNER
 
@@ -33,11 +41,10 @@ def _card_verdict(root: Path, gh_repo: str, branch: str, slugs: set[str]) -> _Ca
     pulls, same_slug = found
     if any(pull["state"] not in FINISHED_PR_STATES for pull in [*pulls, *same_slug]):
         return _CardVerdict("it has an open pull request", False)
-    cards = clean_workspace.cards_of_slugs(root, slugs, gh_repo)
-    for pull in pulls:
-        cards |= clean_workspace.cards_of_pull(str(pull.get("body") or ""), gh_repo)
+    cards = clean_workspace.cards_of_flow(root, gh_repo, slugs, pulls)
     if not cards and not pulls:
         return _CardVerdict("it names no card and has no pull request", False)
+    cards |= clean_workspace.cards_of_flow(root, gh_repo, slugs, same_slug)
     return _CardVerdict(clean_workspace.open_card(cards), True)
 
 
@@ -67,6 +74,7 @@ def _delete_remote_branches(
     if dry_run:
         return [f"[dry-run] origin/{branch}" for branch in branches]
     target = guard.workspace / BACKUP_DIRECTORY / f"{label.replace('/', '-')}-origin-{backup_stamp()}.bundle"
+    tips = origin_tips(repo_worktree, branches)
     try:
         bundle_refs(repo_worktree, [f"refs/remotes/origin/{branch}" for branch in branches], target)
     except BackupFailed as error:
@@ -75,7 +83,7 @@ def _delete_remote_branches(
     deleted: list[str] = []
     for branch in branches:
         guard.require_no_live_flow()
-        if delete_on_origin(repo_worktree, [branch]):
+        if branch in tips and delete_on_origin(repo_worktree, {branch: tips[branch]}):
             deleted.append(f"origin/{branch}")
     return deleted
 
@@ -285,7 +293,7 @@ def _is_orphaned_dir(item: Path, bare_dir: Path, registered: set[Path], process_
 
 def _authored_file(item: Path) -> Path | None:
     for directory, names, files in os.walk(item):
-        names[:] = [name for name in names if name not in REGENERATED_DIRECTORIES]
+        names[:] = [name for name in names if name not in REGENERATED_DIRECTORIES and not name.endswith(".egg-info")]
         links = [name for name in names if (Path(directory) / name).is_symlink()]
         for name in [*files, *links]:
             if name not in REGENERATED_FILES and not name.endswith(REGENERATED_SUFFIXES):
@@ -300,9 +308,7 @@ def _orphan_keep_reason(root: Path, gh_repo: str, item: Path) -> str | None:
         return "its pull requests cannot be read"
     if any(pull["state"] not in FINISHED_PR_STATES for pull in pulls):
         return "it has an open pull request"
-    cards = clean_workspace.cards_of_slugs(root, slugs, gh_repo)
-    for pull in pulls:
-        cards |= clean_workspace.cards_of_pull(str(pull.get("body") or ""), gh_repo)
+    cards = clean_workspace.cards_of_flow(root, gh_repo, slugs, pulls)
     authored = _authored_file(item)
     return clean_workspace.open_card(cards) or (f"it holds {authored}" if authored else None)
 
