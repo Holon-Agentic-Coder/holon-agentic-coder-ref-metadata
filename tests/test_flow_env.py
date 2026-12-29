@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, Never
@@ -282,7 +283,16 @@ def test_an_overlap_is_waited_out_and_stage_3_resumes_from_the_checkpoint(
     monkeypatch.setattr(run_holon_flow, "verify_pr_and_calibration", lambda *a, **k: {"ok": True})
     monkeypatch.setattr(run_holon_flow, "execute_flow_process", fake_engine)
     monkeypatch.setattr(run_holon_flow, "pr_state", fake_pr_state)
-    monkeypatch.setattr("time.sleep", slept.append)
+    real_sleep = time.sleep
+
+    def record_flow_wait(seconds: float) -> None:
+        # why: subprocess polls its child with millisecond sleeps through the same time.sleep
+        if seconds >= 1:
+            slept.append(seconds)
+        else:
+            real_sleep(seconds)
+
+    monkeypatch.setattr("time.sleep", record_flow_wait)
     code = run_holon_flow.run_flow(intent, worktree, "claude-agent", "claude-opus-5-5", overlap_poll_seconds=7)
     assert code == 0 and len(launched) == 2
     assert all("--allow-overlap" not in cmd for cmd in launched)
