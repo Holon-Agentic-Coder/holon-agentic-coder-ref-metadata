@@ -38,7 +38,9 @@ Subagent delegation in this ecosystem is primarily targeted towards the **Antigr
   [final at launch](coordination.md#acceptance-criteria-are-final-at-launch) (maintainer, 2026-12-26).
 - **Driver brief**: a start counts as running only when the log shows the first stage line (`Entering stage:`) after the
   last preflight step; report every exit at once with the exact reason and who acts next (maintainer, 2026-12-26;
-  [why](coordination.md#no-flow-and-no-slot-slips-through)).
+  [why](coordination.md#no-flow-and-no-slot-slips-through)). The driver is the card's slot orchestrator: it reports only
+  ready, stuck or needs a decision, and is woken by its watcher script, never by polling
+  ([rule](coordination.md#slot-orchestrators-and-token-measurement), maintainer, 2026-12-29).
 - **Hand edits**: a driver that changes a target by hand writes the `Hand edit` note at once
   ([rule](coordination.md#small-causes-are-fixed-by-hand)).
 - **Subagent names**: see [Subagent names](#subagent-names).

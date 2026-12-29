@@ -351,10 +351,18 @@ Before removing any worktree, run the live-runner and checkpoint guard: verify
 `MERGED`/`CLOSED`) `.holon/flow/checkpoint-*.json` is not an active/parked checkpoint. Never remove a worktree held by a
 live runner, even after its PR merges.
 
+Before any worktree is removed (here, by the prune script, or in 4b and 4c), copy its token and time record to the
+harness root, because removal deletes it ([why](../../coordination.md#slot-orchestrators-and-token-measurement)). If the
+file exists and the copy fails, keep the worktree and report it.
+
 Remove the temporary worktree created for the flow/PR:
 
 ```bash
 # 0. Guard: confirm no live flock on apps/<repo>/.git/holon-flow-run-<slug>.lock and no live ps runner
+# 0a. Keep the measurement record: <harness> is the harness root checkout; a worktree without the file has nothing to keep
+mkdir -p <harness>/todo/flow-baseline
+record=apps/<repo>/flow-<slug>/.holon/observability/turns.jsonl
+[ ! -f "$record" ] || cp "$record" <harness>/todo/flow-baseline/<slug>.turns.jsonl || exit 1
 # 1. Remove the flow's worktree (`flow-<slug>`) or the PR worktree, and any leftover `build-images-<sha>` worktree
 git -C apps/<repo> worktree remove apps/<repo>/flow-<slug>
 git -C apps/<repo> worktree remove apps/<repo>/pr<N>-<slug>  # only if one was created

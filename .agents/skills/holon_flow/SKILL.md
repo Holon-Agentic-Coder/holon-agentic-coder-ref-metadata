@@ -107,15 +107,16 @@ Before executing any flow commands, evaluate the **Re-Entrancy Guard**:
   `/holon-flow <intent.json>`):
   1. Parse the GitHub issue (`--issue <repo>#<N>`), intent file path, target worktree, and optional `--agent` and
      `--model`.
-  2. Immediately spawn a single background **Holon Flow Subagent** via `invoke_subagent` and return control to the user
-     in the same turn:
+  2. Immediately spawn a single background **Holon Flow Subagent**, the card's
+     [slot orchestrator](../../coordination.md#slot-orchestrators-and-token-measurement), via `invoke_subagent` and
+     return control to the user in the same turn:
 
      ```json
      {
        "TypeName": "self",
        "Role": "<repo>#<N> - holon flow <slug>",
        "Model": "<lowest-tier model, probed per .agents/model-tiers.md>",
-       "Prompt": "You are the background Holon Flow Subagent for issue `<repo>#<N>` and intent `<intent_path>` (target_worktree: `<target_worktree>`, agent: `<agent>`, model: `<model>`). Execute `.agents/skills/holon_flow/SKILL.md`. Because you are already the spawned Holon Flow Subagent, pass the Step 0 re-entrancy guard and proceed directly to Step 1. Drive the entire 5-stage Holon flow lifecycle (Intent -> Plan -> Execute -> Review Loop -> Calibration). Ensure PR creation, handle model fallback ladders on quota errors, verify that the calibration report is committed and pushed into the PR diff, check mergeability against target branch, and record state in `.subagent/flow_<slug>_state.json`. Do NOT send intermediate messages; call `send_message` to the parent agent ONLY ONCE upon terminal completion (PR approved, calibrated, and awaiting human merge) or an unresolvable blocker."
+       "Prompt": "You are the background Holon Flow Subagent for issue `<repo>#<N>` and intent `<intent_path>` (target_worktree: `<target_worktree>`, agent: `<agent>`, model: `<model>`). Execute `.agents/skills/holon_flow/SKILL.md`. Because you are already the spawned Holon Flow Subagent, pass the Step 0 re-entrancy guard and proceed directly to Step 1. Drive the entire 5-stage Holon flow lifecycle (Intent -> Plan -> Execute -> Review Loop -> Calibration). Ensure PR creation, handle model fallback ladders on quota errors, verify that the calibration report is committed and pushed into the PR diff, check mergeability against target branch, and record state in `.subagent/flow_<slug>_state.json`. After launching, start your own watcher script in the background and end your turn; never poll and never wake per stage. You are woken when the flow process ends or has been silent for 30 minutes. Send no intermediate messages; call `send_message` to the parent agent only to report ready (PR approved, calibrated, awaiting human merge), stuck or needs a decision."
      }
      ```
 
@@ -315,7 +316,8 @@ every Stage 4 reviewer exit with code 1 and no reason.
 
 #### Monitoring Stage Progress
 
-The subagent monitors the output and checkpoint file at `<target_worktree>/.holon/flow/checkpoint-<slug>.json`:
+When its watcher script wakes it, the subagent reads the output and the checkpoint file at
+`<target_worktree>/.holon/flow/checkpoint-<slug>.json`; the stages leave:
 
 1. **Stage 1 (Intent)**: Verifies `I-.../_` branch creation and `intents.jsonl` entry.
 2. **Stage 2 (Plan)**: Verifies `P-.../_` branch, `plans/P-*.md`, and predicted EV in `plans.jsonl`.
@@ -565,7 +567,8 @@ hand-run `holon calibrate` that the maintainer is waiting on, and only once cali
    }
    ```
 
-2. **Notify Parent Agent**: Call `send_message` to the parent conversation ID **only once** upon terminal completion:
+2. **Notify Parent Agent**: Call `send_message` to the parent conversation ID to report ready (below), stuck or needs a
+   decision:
 
    ```text
    Holon Flow for '<slug>' has completed all 5 stages.

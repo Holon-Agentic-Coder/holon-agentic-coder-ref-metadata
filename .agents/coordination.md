@@ -61,13 +61,14 @@ Stage 4 Review Loop, and Stage 5 Calibration, requiring between 15 minutes and s
 interactive session remains responsive:
 
 - **Interactive Agent Delegation**: The main interactive agent MUST NOT execute `holon flow` inline. Instead, it
-  immediately spawns 1 background **Holon Flow Subagent** via `invoke_subagent` (`TypeName: "self"`,
+  immediately spawns 1 background **Holon Flow Subagent**, the card's
+  [slot orchestrator](#slot-orchestrators-and-token-measurement), via `invoke_subagent` (`TypeName: "self"`,
   `Role: "issue <N> - holon flow <slug>"`, `Model: "inherit"`) and returns control to the user immediately (see
   [holon-flow Step 0](skills/holon_flow/SKILL.md#step-0-entrypoint-delegation--spawn-the-background-flow-subagent)).
-- **Subagent Flow Ownership**: The background subagent executes `holon flow` directly, watches checkpoints
-  (`.holon/flow/checkpoint-<slug>.json`), applies the automatic model fallback ladder on quota/session exhaustion,
-  verifies PR creation and Stage 5 calibration inclusion in the PR diff, and notifies the parent agent via
-  `send_message` **only once** upon terminal completion or an unresolvable blocker.
+- **Subagent Flow Ownership**: The slot orchestrator launches the flow, starts its [watcher script](#watching) and ends
+  its turn. When woken it reads the log and the checkpoint (`.holon/flow/checkpoint-<slug>.json`), applies the model
+  fallback ladder on quota or session exhaustion, verifies PR creation and Stage 5 calibration inclusion in the PR diff,
+  and reports to the parent via `send_message` only ready, stuck or needs a decision.
 - **Re-Entrancy Guard**: If the executing agent is already the spawned `Holon Flow Subagent`, it proceeds directly to
   flow execution without spawning another nested subagent.
 - **Slot Cap & Merge Backfill**: up to the slot count (`slot_keeper_queue.DEFAULT_CAP`, see "Flow concurrency & merge
@@ -341,6 +342,66 @@ The rule:
 - In multi-turn workflows, inspect output artifacts (e.g. `.subagent/<repo>_pr<N>_dry_run_review_iter_*.md`, namespaced
   per the `pr-review-loop` skill's artifact convention) and verify commits before proceeding to subsequent phases.
 
+## Slot orchestrators and token measurement
+
+Maintainer, 2026-12-29: "When the watcher returns each slot's orchestrator should respond to it or ignore it. You the
+main thread should not do anything apart from managing the orchestrator. That way we can record the number of tokens
+used by each orchestrator agent, as well as each slot execution token, review tokens, etc. The idea is to accurately
+measure the tokens, time, (anything else I've missed?) so that we can accurately measure and optimise the whole holon
+flow". Also: "Since you the main thread is doing work, you can't answer do execute the things that I want you to do
+until the holon work is complete. This is really inefficient in terms of token usage as well as my time".
+
+_Why_: before this, one conversation of about 360,000 tokens was woken at every stage change of eight flows. Engine
+home: `hac#1850` (slot orchestrators), `hac#1792` (measurement), epic `hac#1773`.
+
+Where other rules say "the orchestrator", work on one card is its slot orchestrator's and work across cards is the main
+thread's.
+
+### Roles
+
+- **Main thread**: card order, conflicts between slots, the maintainer's decisions and relaunching stopped flows. It
+  hands every investigation to a background agent and stays free to answer.
+- **Slot orchestrator**: one lowest-tier agent per card, from launch to merge. It handles the end or stop of its flow,
+  the pull request and the card, including the notes those rules ask for (flow stop, slow flow, hand edit). It reports
+  only three things: **ready**, **stuck** or **needs a decision**.
+- **Independent check**: a separate agent on a stronger tier than the slot orchestrator, counted under the same slot.
+
+### Watching
+
+Each slot orchestrator starts its own watcher script in the background and ends its turn. There is no polling and no
+wake-up per stage: the script wakes it only when the flow process ends or has been silent for 30 minutes, because even
+an ignored wake-up costs tokens. No committed script does both yet. The
+[merge-queue watcher](pr-merging.md#merge-queue-watcher-maintainer-2026-12-10) still runs post-merge.
+
+**State on 2026-12-29**: seven running flows have such an orchestrator, at about 45,000 tokens each to start. The
+approved plan was one flow first, then the rest, but the coordinator had already attached all seven. The first flow to
+end is the proof; **until then, handling the end of a flow is unproven**.
+
+### What is measured
+
+Measure the whole flow:
+
+- **Tokens** by type (fresh input, cached, cache write, output), model and stage.
+- **Time and waiting** by cause: CI, usage limit, another card, a human.
+- **Outcome**: merged or not, review rounds, later bugs.
+- **Waste**: stopped or repeated work.
+- **Wake-ups**, and how many led to action.
+- **Work outside the flow**: drafting, checks, post-merge.
+
+Never report one total across models and token types.
+
+**Recorded today**: `.holon/observability/turns.jsonl` in each flow worktree, one row per model turn. It is copied to
+the git-ignored `todo/flow-baseline/` before the worktree is removed
+([post-pr-merge](skills/post_pr_merge/SKILL.md#step-4-clean-up-pr-worktree--branches)).
+
+**Gaps**: no cached tokens; no review round, reviewer or attempt; rows labelled only `turn`; calibration counts only the
+coding stage.
+
+**Example**, `hac#2296`, output tokens: plan 104,000; code 108,000; review 586,000 (6 rounds of 3 reviewers); other
+turns 23,000. Review is 71%.
+
+**Decision**: measure about 10 merged cards before optimising, then change one thing at a time, starting with review.
+
 ## Acceptance criteria are final at launch
 
 Maintainer, 2026-12-26, for all cards and flows: of 12 recent pull requests 2 met every criterion at the first
@@ -399,8 +460,9 @@ see both files. _Why_: a watcher writing a tracked file in the root checkout blo
 register at the first of these signs: 4 h since its first start; 60 min in review without new code on the branch;
 stopped twice; no log line for 30 min; CI red three times.
 
-- **Inspect at once, by hand**: read the log, the last rounds and the real commits on the branch, not only the driver's
-  report (`hac#2179` and `hac#2183` reported "applied" for rounds in which no fix reached the branch).
+- **Inspect at once, by hand**: the card's slot orchestrator reads the log, the last rounds and the real commits on the
+  branch, not only the driver's report (`hac#2179` and `hac#2183` reported "applied" for rounds in which no fix reached
+  the branch).
 - **Write it on the card**: a comment that starts with `Flow inspection` and holds `Cause:` and `Action:` (cut, repair,
   engine card, or "let it finish" with the reason). A cut says what stays and what moves to its own card. GitHub dates
   the comment, so no time is typed.
@@ -573,9 +635,9 @@ with `Blocks: hac#2054 (and PR #2111)`, and PR #2126 carries
   new one a tier up with the decision in its prompt; the main session only decides and delegates.
 - **Name every subagent**: description `#<PR> - <what>` (or `issue <N> - <what>` before a PR exists), and set its name
   field too (`pr<PR>-<what>` or `issue<N>-<what>`, letters, digits, `_` and `-` only).
-- **Keep the main thread for coordination** (maintainer, 2026-11-24): diagnosing failures, measuring, reading across
-  several files and editing or testing harness code go to subagents on the lowest tier that fits. Inline only: status
-  checks, briefing subagents, single small edits and replies.
+- **Keep the main thread for coordination** (maintainer, 2026-11-24, narrowed 2026-12-29): the main thread only manages
+  [slot orchestrators](#slot-orchestrators-and-token-measurement) and answers the maintainer. Every investigation,
+  measurement, edit and test goes to a background agent on the lowest tier that fits.
 
 ### 7a. Merges never hold flow slots (maintainer, 2026-12-10)
 
