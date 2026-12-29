@@ -514,6 +514,9 @@ invariants:
     checks:
       - "script:.agents/scripts/merge_queue_watcher.py"
       - "script:.agents/scripts/merge_push.py"
+      - "script:.agents/scripts/merge_handover.py"
+      - "test:tests/test_merge_handover.py::test_two_merges_within_ten_seconds_are_both_queued_by_a_watcher_that_goes_on"
+      - "test:tests/test_stoppages.py::test_a_merge_nobody_took_for_two_minutes_is_a_stoppage_without_asking_github"
       - "script:.agents/scripts/merge_queue_watcher_gh.py"
       - "script:.agents/scripts/merge_queue_watcher_post.py"
       - "script:.agents/scripts/post_merge_prune.py"

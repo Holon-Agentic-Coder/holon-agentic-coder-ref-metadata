@@ -345,6 +345,19 @@ HEAD = "036685cc687ce92b314d6e17be46c342e502c1ae"
 HOLD = f"**Hold cleared: do not merge yet** at head {HEAD}. The independent acceptance check is still open"
 
 
+def test_a_merge_nobody_took_for_two_minutes_is_a_stoppage_without_asking_github(harness: Harness) -> None:
+    harness.listing()
+    entry = {"merged_at": at(3), "commit": "sha"}
+    late, fresh = {**entry, "at": at(2)}, {**entry, "at": at(1.5)}
+    path = harness.state_dir / "merges_to_handle.json"
+    path.write_text(json.dumps({"waiting": {f"o/{HAC}#7": late, f"o/{HAC}#8": fresh}, "taken": {f"o/{HAC}#6": late}}))
+    reads = harness.board_reads
+    assert harness.stopped() == {f"{HAC}#7": stoppages.MERGE_UNTAKEN}
+    assert harness.board_reads == reads
+    path.write_text("{")
+    assert harness.stopped() == {stoppages.MERGE_UNTAKEN: stoppages.MERGE_UNTAKEN}
+
+
 def test_a_finished_flow_waits_for_its_checker_and_then_for_its_merge(harness: Harness) -> None:
     harness.card()
     harness.flow(row={"exit_code": 0, "status": "awaiting_independent_check", **PULL})

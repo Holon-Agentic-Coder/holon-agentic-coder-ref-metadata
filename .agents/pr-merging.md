@@ -175,14 +175,20 @@ merged or for the main orchestrator. A merge-queue watcher always runs:
 - **Who**: one dedicated lowest-tier subagent (name `merge-queue-watcher`), started by the main orchestrator at session
   start and restarted whenever it stops
   ([coordination.md](coordination.md#7a-merges-never-hold-flow-slots-maintainer-2026-12-10)).
-- **Push, no timer**: run `uv run python .agents/scripts/merge_queue_watcher.py --apply` (`--until-merge` ends it at the
-  first merge) in the background. One `gh event listen` per open PR reports the merge. It looks once at the start, when
-  a listener attaches again or ends, and when a new PR is announced ([push first](coordination.md#push-first)); after a
-  failed look it tries again with growing pauses. `--interval <s>` is the old polling, `--once` one look. The look:
-  read-only GraphQL via `gh` on `holon-agentic-coder` and `holon-coherence` lists PRs merged into `main` by `mergedAt`
-  with cursor pagination since the last handled merge (state kept outside the tracked tree in
-  `.subagent/merge_queue_watcher_state.json`) and counts each repo's merge-queue length (always 0 while the queue is
-  disabled).
+- **Push, no timer**: run `uv run python .agents/scripts/merge_queue_watcher.py --apply` in the background. One
+  `gh event listen` per open PR reports the merge. It looks once at the start, when a listener attaches again or ends,
+  and when a new PR is announced ([push first](coordination.md#push-first)); after a failed look it tries again with
+  growing pauses. `--interval <s>` is the old polling, `--once` one look. The look: read-only GraphQL via `gh` on
+  `holon-agentic-coder` and `holon-coherence` lists PRs merged into `main` by `mergedAt` with cursor pagination since
+  the last handled merge (state kept outside the tracked tree in `.subagent/merge_queue_watcher_state.json`) and counts
+  each repo's merge-queue length (always 0 while the queue is disabled).
+- **Handover by a queue file, never by a process end**: the watcher keeps running and writes each merge into
+  `.subagent/merges_to_handle.json` before it reports it. Handlers wait with
+  `uv run python .agents/scripts/merge_handover.py --wait` (ends as soon as an entry waits, at once if one was left) and
+  take entries out with `--take-all --by <name>` or `--take <repo>#<N> --by <name>`; each entry goes to one handler. An
+  entry that nobody took for 2 minutes is a stoppage of kind `merge-untaken`, read from the file without asking GitHub.
+  Run both in the root checkout. Do not use `--until-merge` for this. _Why_: on 2026-12-29 the watcher ended at each
+  merge; seven PRs merged within 100 s, five were seen by nobody until an alarm 7 minutes later.
 - **Batch**: every PR merged since the last look is one batch per repo; each PR is reported once, also after a restart;
   run the `post-pr-merge` skill once per batch at once (in its own lowest-tier subagent, or inline when the watcher is
   itself that subagent), passing the PR facts.

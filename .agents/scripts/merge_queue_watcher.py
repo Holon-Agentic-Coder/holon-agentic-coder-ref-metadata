@@ -8,18 +8,20 @@ import sys
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import harness_bootstrap
 import archive_old_project_done
 import harness_shell
+import merge_handover
 import merge_push
 import merge_queue_post_merge
 import merge_queue_watcher_gh as gh_helper
 import post_merge_prune
 import project_cards
+import timestamps
 from cleanup_guard import DEFERRED_EXIT
 from merge_queue_post_merge import CmdRunner
 from merge_queue_watcher_gh import GhRunner, run_gh_args
@@ -144,6 +146,7 @@ def _poll_locked(
         repo_state = repos_state.setdefault(repo, {})
         try:
             result = poll_repo(repo, repo_state, polled_at, since=since, gh_call=gh_call)
+            merge_handover.put(merge_handover.queue_path(state_path.parent), repo, result.merges)
         except (RuntimeError, ValueError) as error:
             errors.append(f"{repo}: {error}")
             continue
@@ -164,17 +167,6 @@ def _poll_locked(
     return PollReport(polled_at=polled_at, batches=batches, errors=errors), apply_results
 
 
-def _parse_iso_utc(raw: object) -> datetime | None:
-    if not isinstance(raw, str) or not raw:
-        return None
-    normalized = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
-    try:
-        parsed = datetime.fromisoformat(normalized)
-    except ValueError:
-        return None
-    return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
-
-
 def check_status(
     state_path: Path,
     *,
@@ -193,7 +185,7 @@ def check_status(
             return 1, f"MERGE WATCHER DOWN: {problem[0]}"
         return 0, f"MERGE WATCHER OK: process {state[WATCHER_PID]} listens"
     raw_polled = state.get("last_polled_at")
-    polled_dt = _parse_iso_utc(raw_polled)
+    polled_dt = timestamps.parse_lenient(raw_polled) if raw_polled else None
     if polled_dt is None:
         return 1, "MERGE WATCHER DOWN: no poll timestamp recorded"
     age = (now_fn() - polled_dt).total_seconds()

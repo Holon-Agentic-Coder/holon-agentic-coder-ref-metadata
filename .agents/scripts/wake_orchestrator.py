@@ -256,7 +256,10 @@ def alert_loss(folder: Path, tools: Tools, conversation: Mapping[str, Any]) -> s
 def _is_ripe(stop: stoppages.Stoppage, now: datetime) -> bool:
     if stop.wakes_at and now < datetime.fromisoformat(stop.wakes_at):
         return False
-    return not stop.at or now - datetime.fromisoformat(stop.at) >= LET_ITS_HANDLER_ACT
+    # why: a merge is listed only after its two minutes for a handler
+    if not stop.at or stop.kind == stoppages.MERGE_UNTAKEN:
+        return True
+    return now - datetime.fromisoformat(stop.at) >= LET_ITS_HANDLER_ACT
 
 
 def wake(root: Path, folder: Path, tools: Tools, state: Mapping[str, Any]) -> str:

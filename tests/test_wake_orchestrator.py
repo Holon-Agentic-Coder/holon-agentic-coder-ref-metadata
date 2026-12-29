@@ -552,6 +552,12 @@ def test_a_task_list_between_the_working_line_and_the_box_does_not_hide_the_work
     assert wake_screen.read_screen(screen).problem == wake_screen.BUSY
 
 
+def test_a_merge_nobody_took_wakes_without_a_further_delay(machine: Machine) -> None:
+    machine.untaken = [stoppages.Stoppage("holon-agentic-coder#7", stoppages.MERGE_UNTAKEN, machine.ago(2), "merged")]
+    machine.start()
+    assert "typed the line" in machine.cycle()
+
+
 def test_an_unreadable_board_types_nothing_before_its_deadline_but_a_real_stop_does(machine: Machine) -> None:
     real = machine.untaken
     machine.untaken = [stoppages.Stoppage("board", "board", machine.ago(10), "HTTP 502", wakes_at=machine.ago(-5))]
