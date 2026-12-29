@@ -550,3 +550,16 @@ def test_a_task_list_between_the_working_line_and_the_box_does_not_hide_the_work
     tasks = [f"  ☐ task {number}" for number in range(12)]
     screen = ["✳ Zesting… (9s · ↓ 253 tokens)", *tasks, "", RULE, "❯\xa0", RULE, FOOTER]
     assert wake_screen.read_screen(screen).problem == wake_screen.BUSY
+
+
+def test_an_unreadable_board_types_nothing_before_its_deadline_but_a_real_stop_does(machine: Machine) -> None:
+    real = machine.untaken
+    machine.untaken = [stoppages.Stoppage("board", "board", machine.ago(10), "HTTP 502", wakes_at=machine.ago(-5))]
+    machine.start()
+    machine.cycle()
+    assert machine.keys == []
+    machine.untaken += real
+    assert "typed the line" in machine.cycle(1)
+    machine.untaken = machine.untaken[:1]
+    machine.keys.clear()
+    assert "typed the line" in machine.cycle(6)

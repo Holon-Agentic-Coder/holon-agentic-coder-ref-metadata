@@ -16,14 +16,18 @@ Shared wait primitive for the harness.
 Replaces the hand-written polling loops that sessions used to re-type for every wait. Waiting costs zero model
 tokens: the caller runs this as one blocking (or background) command and branches on its exit status.
 
+Both subcommands listen to GitHub events (``gh event listen``) and read the state only at the start, after
+each (re)attaching and after an event. When GitHub refuses the listener they say so and poll. ``--poll``
+polls from the start.
+
 Subcommands and exit codes:
 
 ``ci <repo> <pr> [--sha SHA]``
-    Wraps ``gh pr checks <pr> --repo <repo> --watch``.
+    Reads ``gh pr checks <pr> --repo <repo>``; polling adds ``--watch``.
     0 all checks passed, 1 a check failed, 2 timeout, 3 the PR head is not (or is no longer) ``--sha``.
 
 ``merged <repo> <pr>``
-    Bounded poll of ``gh pr view <pr> --repo <repo> --json state,mergeCommit``.
+    Reads ``gh api repos/<repo>/pulls/<pr>``; polling reads ``gh pr view``.
     0 merged, 1 closed without merging, 2 timeout.
 
 Exit code 4 is reserved for usage and ``gh`` errors that are not a CI result (for example authentication failure).
@@ -35,6 +39,7 @@ EXIT_FAILED = 1
 EXIT_TIMEOUT = 2
 EXIT_SUPERSEDED = 3
 EXIT_ERROR = 4
+CHECKS_PENDING = 8
 
 TOKEN_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"gh[opsur]_[0-9A-Za-z]{16,}"),
@@ -105,6 +110,22 @@ def wait_ci(
         return EXIT_OK
     emit_redacted(f"ci failed: {repo}#{pr}")
     return EXIT_FAILED
+
+
+def look_at_ci(repo: str, pr: int, sha: str | None, runner: Runner = run_gh) -> int | None:
+    if sha is not None and (mismatch := _head_mismatch_before_wait(repo, pr, sha, runner)) is not None:
+        return mismatch
+    proc = runner(["pr", "checks", str(pr), "--repo", repo], 60)
+    if proc.returncode == CHECKS_PENDING or NO_CHECKS_MARKER in ((proc.stdout or "") + (proc.stderr or "")).lower():
+        return None
+    emit_redacted((proc.stdout or proc.stderr or "").strip())
+    if _is_gh_error(proc):
+        emit_redacted(f"gh pr checks exited {proc.returncode} without a result", sys.stderr)
+        return EXIT_ERROR
+    if sha is not None and (mismatch := _head_mismatch_before_wait(repo, pr, sha, runner)) is not None:
+        return mismatch
+    emit_redacted(f"ci {'passed' if proc.returncode == 0 else 'failed'}: {repo}#{pr}")
+    return EXIT_OK if proc.returncode == 0 else EXIT_FAILED
 
 
 def _head_mismatch_before_wait(repo: str, pr: int, sha: str, runner: Runner) -> int | None:
@@ -203,18 +224,36 @@ def build_parser() -> argparse.ArgumentParser:
     ci.add_argument("pr", type=int)
     ci.add_argument("--sha", help="only accept a result for this head SHA")
     ci.add_argument("--timeout", type=float, default=3600, help="seconds (default 3600)")
-    ci.add_argument("--interval", type=int, default=30, help="refresh interval in seconds (default 30)")
+    ci.add_argument("--interval", type=int, default=30, help="seconds between polls when polling (default 30)")
 
     merged = sub.add_parser("merged", help="wait for a PR to merge (0 merged, 1 closed, 2 timeout)")
     merged.add_argument("repo", help="OWNER/REPO")
     merged.add_argument("pr", type=int)
     merged.add_argument("--timeout", type=float, default=86400, help="seconds (default 86400)")
-    merged.add_argument("--interval", type=int, default=60, help="poll interval in seconds (default 60)")
+    merged.add_argument("--interval", type=int, default=60, help="seconds between polls when polling (default 60)")
+    for command in (ci, merged):
+        command.add_argument("--poll", action="store_true", help="poll instead of listening to GitHub events")
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    try:
+        return _wait(args)
+    except FileNotFoundError as failure:
+        emit_redacted(f"gh could not be started: {failure}", sys.stderr)
+        return EXIT_ERROR
+
+
+def _wait(args: argparse.Namespace) -> int:
+    if not args.poll:
+        # why: wait_push reads this module, so it can only be loaded once this one is complete
+        import wait_push
+
+        wait_push.end_listeners_when_stopped()
+        if args.command == "ci":
+            return wait_push.ci(args.repo, args.pr, args.sha, args.timeout, args.interval)
+        return wait_push.merged(args.repo, args.pr, args.timeout, args.interval)
     if args.command == "ci":
         return wait_ci(args.repo, args.pr, args.sha, args.timeout, args.interval)
     return wait_merged(args.repo, args.pr, args.timeout, args.interval)

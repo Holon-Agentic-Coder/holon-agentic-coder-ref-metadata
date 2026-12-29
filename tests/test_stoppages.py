@@ -1,3 +1,4 @@
+import fcntl
 import json
 import os
 import re
@@ -34,6 +35,7 @@ class Harness:
         self.facts: dict[str, dict[str, Any]] = {}
         self.processes = ["1 0 /sbin/launchd"]
         self.board_reads = 0
+        self.quota_reset = ""
         self.board_fails = False
         (root / "todo").mkdir()
         (self.state_dir / "flows").mkdir(parents=True)
@@ -83,18 +85,23 @@ class Harness:
     def gh(self, args: Sequence[str]) -> str:
         query = args[3]
         assert args[:2] == ["api", "graphql"] and "mutation" not in query
+        if query == f"query={stoppages_github.QUOTA_QUERY}":
+            quota = {"remaining": 0 if self.quota_reset else 4000, "resetAt": self.quota_reset or at(-60)}
+            return json.dumps({"data": {"rateLimit": quota}})
         if "items(first" in query:
             return self._board()
         found = re.findall(r'(r\d+): repository\([^)]*name: "([^"]+)"\) { issueOrPullRequest\(number: (\d+)', query)
-        for _, name, number in found:
-            if f"{name}#{number}" not in self.facts:
-                raise RuntimeError("Could not resolve to an issue or pull request")
+        missing = [number for _, name, number in found if f"{name}#{number}" not in self.facts]
+        if missing:
+            raise RuntimeError("\n".join(f"Could not resolve to an issue with the number of {one}." for one in missing))
         return json.dumps(
             {"data": {alias: {"issueOrPullRequest": self.facts[f"{name}#{number}"]} for alias, name, number in found}}
         )
 
     def _board(self) -> str:
         self.board_reads += 1
+        if self.board_fails and not self.quota_reset:
+            raise RuntimeError("HTTP 502")
         if self.board_fails:
             raise RuntimeError("API rate limit exceeded")
         nodes = []
@@ -432,7 +439,7 @@ def test_a_failed_board_read_is_a_stoppage_and_not_an_empty_list(harness: Harnes
     harness.board_fails = True
     (stop,) = harness.listing().stoppages
     assert (stop.card, stop.at) == (stoppages.BOARD, at(0))
-    assert "rate limit" in stop.detail
+    assert "HTTP 502" in stop.detail
     harness.now += timedelta(minutes=6)
     harness.merge_watcher_polled(-6)
     assert harness.listing().stoppages[0].at == at(0)
@@ -707,3 +714,88 @@ def test_the_handler_of_one_stopped_card_may_resume_it_while_another_one_is_unta
     stoppages.take(harness.root, CARD, "driver", harness.now)
     assert launch(tmp_path, CARD) == []
     assert "nobody handles holon-agentic-coder#2 (error)" in launch(tmp_path, f"{HAC}#3")[0]
+
+
+def test_an_unreadable_board_wakes_after_fifteen_minutes_without_a_good_read(harness: Harness) -> None:
+    harness.card()
+    harness.listing()
+    harness.board_fails = True
+    harness.now += timedelta(minutes=6)
+    harness.merge_watcher_polled(-6)
+    (stop,) = [found for found in harness.listing().stoppages if found.card == stoppages.BOARD]
+    assert (stop.card, stop.at, stop.wakes_at) == (stoppages.BOARD, at(-6), at(-21))
+    assert f"wakes nobody before {at(-21)}" in stop.detail
+
+
+def test_a_used_up_quota_wakes_one_minute_after_its_reset_and_is_read_again_then(harness: Harness) -> None:
+    harness.card()
+    harness.board_fails = True
+    harness.quota_reset = at(-2)
+    assert harness.listing().stoppages[0].wakes_at == at(-3)
+    harness.board_fails = False
+    harness.now += timedelta(minutes=1)
+    assert harness.listing().stoppages[0].card == stoppages.BOARD
+    harness.now += timedelta(minutes=1)
+    assert harness.stopped() == {CARD: "no-flow"}
+    assert harness.board_reads == 2
+
+
+def test_a_second_reset_time_does_not_move_the_deadline(harness: Harness) -> None:
+    harness.board_fails = True
+    harness.quota_reset = at(-2)
+    harness.listing()
+    harness.quota_reset = at(-62)
+    harness.now += timedelta(minutes=6)
+    harness.merge_watcher_polled(-6)
+    assert harness.listing().stoppages[0].wakes_at == at(-3)
+
+
+def test_an_unreadable_board_hides_no_stop_of_a_card_it_never_showed(harness: Harness) -> None:
+    harness.card()
+    harness.listing()
+    harness.board_fails = True
+    harness.now += timedelta(minutes=6)
+    harness.merge_watcher_polled(-6)
+    harness.flow(slug="new", card=f"{HAC}#2", row={"end": at(-5)}, quiet=-5)
+    stops = {stop.card: stop for stop in harness.listing().stoppages}
+    assert stops[f"{HAC}#2"].wakes_at == ""
+    assert stops[stoppages.BOARD].wakes_at == at(-21)
+
+
+def test_a_push_watcher_is_a_stoppage_by_its_process_and_not_by_the_age_of_its_look(harness: Harness) -> None:
+    path = harness.state_dir / "merge_queue_watcher_state.json"
+    alive = {"last_polled_at": at(500), "repos": {}, "watcher_pid": os.getpid()}
+    with path.with_name(f".{path.name}.watcher.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        path.write_text(json.dumps(alive))
+        assert harness.stopped() == {}
+        path.write_text(json.dumps(alive | {"watcher_blind_since": at(4)}))
+        assert [(stop.card, stop.at) for stop in harness.listing().stoppages] == [(stoppages.MERGE_WATCHER, at(4))]
+        path.write_text(json.dumps(alive | {"watcher_ended_at": at(3)}))
+        assert harness.listing().stoppages[0].at == at(3)
+    path.write_text(json.dumps(alive))
+    assert harness.stopped() == {stoppages.MERGE_WATCHER: "merge-watcher"}
+
+
+def test_numbers_that_never_existed_cost_one_more_call_and_not_one_each(harness: Harness) -> None:
+    asked: list[Sequence[str]] = []
+
+    def gh(args: Sequence[str]) -> str:
+        asked.append(args)
+        return harness.gh(args)
+
+    known = [f"{HAC}#{number}" for number in range(100, 120)]
+    for ref in known:
+        harness.fact(ref)
+    missing = [f"{HAC}-ref-metadata#{number}" for number in range(200, 210)]
+    facts = stoppages_github._read_facts(gh, [*missing, *known])
+    assert [facts[ref]["state"] for ref in missing] == ["MISSING"] * 10
+    assert {facts[ref]["state"] for ref in known} == {"OPEN"}
+    assert len(asked) == 2
+
+
+def test_the_same_number_missing_in_one_of_two_repositories_is_told_apart(harness: Harness) -> None:
+    harness.fact(f"{HAC}#300")
+    facts = stoppages_github._read_facts(harness.gh, [f"{HAC}-ref-metadata#300", f"{HAC}#300", CARD])
+    assert facts[f"{HAC}#300"]["state"] == "OPEN"
+    assert facts[f"{HAC}-ref-metadata#300"]["state"] == "MISSING"

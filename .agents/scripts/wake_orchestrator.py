@@ -254,6 +254,8 @@ def alert_loss(folder: Path, tools: Tools, conversation: Mapping[str, Any]) -> s
 
 
 def _is_ripe(stop: stoppages.Stoppage, now: datetime) -> bool:
+    if stop.wakes_at and now < datetime.fromisoformat(stop.wakes_at):
+        return False
     return not stop.at or now - datetime.fromisoformat(stop.at) >= LET_ITS_HANDLER_ACT
 
 

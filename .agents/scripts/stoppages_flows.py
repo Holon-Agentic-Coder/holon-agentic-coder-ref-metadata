@@ -49,6 +49,7 @@ class Stoppage:
     at: str
     detail: str
     handler: str = ""
+    wakes_at: str = ""
 
 
 @dataclass(frozen=True)
@@ -210,6 +211,16 @@ def run_end(flows: Flows, facts: Mapping[str, Any], card: str, run: slot_guard.R
     if kind == "killed" and _is_ordered(facts, card, row["end"]):
         return False, Stoppage(card, "ordered", row["end"], f"{run.slug}: stopped on order")
     return True, Stoppage(card, kind, row["end"], f"{run.slug}: {run.reason}")
+
+
+def ended_since(flows: Flows, moment: str, cards: Iterable[str]) -> list[str]:
+    found = []
+    for card, run in flows.runs.items():
+        row = row_of(flows, run)
+        ended = row["end"] if row else stamp(datetime.fromtimestamp(run.written, UTC))
+        if card not in cards and not is_running(flows, run) and ended > moment:
+            found.append(card)
+    return found
 
 
 def refused_starts(flows: Flows, cards: Iterable[str]) -> dict[str, dict[str, Any]]:

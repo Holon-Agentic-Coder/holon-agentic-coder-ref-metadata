@@ -14,8 +14,8 @@ from typing import Any
 
 import harness_bootstrap
 import archive_old_project_done
-import harness_root_guard
 import harness_shell
+import merge_push
 import merge_queue_post_merge
 import merge_queue_watcher_gh as gh_helper
 import post_merge_prune
@@ -24,16 +24,28 @@ from cleanup_guard import DEFERRED_EXIT
 from merge_queue_post_merge import CmdRunner
 from merge_queue_watcher_gh import GhRunner, run_gh_args
 from merge_queue_watcher_post import MergedPull, RepoApplyResult
+from merge_watch_state import (
+    WATCHER_PID,
+    advance_cursor,
+    is_reported,
+    load_state,
+    locked,
+    push_problem,
+    record_polling,
+    remember_reported,
+    save_state,
+)
 
 ROOT = harness_bootstrap.ROOT
 DEFAULT_REPOS: tuple[str, ...] = (
     "Holon-Agentic-Coder/holon-agentic-coder",
     "Holon-Agentic-Coder/holon-coherence",
 )
-DEFAULT_INTERVAL_SECONDS = 240
 STATUS_MAX_AGE_SECONDS = 600
 DEFAULT_STATE_REL = Path(".subagent") / "merge_queue_watcher_state.json"
 QUEUE_HISTORY_LIMIT = 3
+
+ApplyBatch = Callable[[str, Sequence[MergedPull]], RepoApplyResult]
 
 
 @dataclass(frozen=True)
@@ -57,47 +69,12 @@ def default_state_path(root: Path = ROOT) -> Path:
     return root / DEFAULT_STATE_REL
 
 
-def load_state(state_path: Path) -> dict[str, Any]:
-    if not state_path.exists():
-        return {"last_polled_at": None, "repos": {}}
-    try:
-        data = json.loads(state_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        raise RuntimeError(f"unreadable watcher state {state_path}: {error}") from error
-    if not isinstance(data, dict):
-        raise RuntimeError(f"invalid watcher state {state_path}: expected JSON object")
-    data.setdefault("repos", {})
-    return data
-
-
-def save_state(state_path: Path, state: dict[str, Any]) -> None:
-    refusal = harness_root_guard.real_workspace_refusal("merge_queue_watcher", "--state", state_path)
-    if refusal:
-        raise RuntimeError(refusal)
-    state_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = state_path.with_name(f".{state_path.name}.tmp")
-    tmp.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    tmp.replace(state_path)
-
-
 def _updated_queue_history(repo_state: dict[str, Any], queue_length: int) -> tuple[list[int], bool]:
     raw_history = repo_state.get("queue_history")
     history = [int(x) for x in raw_history if isinstance(x, int)] if isinstance(raw_history, list) else []
     history = (history + [queue_length])[-QUEUE_HISTORY_LIMIT:]
     rising = len(history) == QUEUE_HISTORY_LIMIT and history[0] < history[1] < history[2]
     return history, rising
-
-
-def _advance_cursor(repo_state: dict[str, Any], merges: Sequence[MergedPull]) -> None:
-    if not merges:
-        return
-    newest_at = merges[-1].merged_at
-    newest_prs = [pr.number for pr in merges if pr.merged_at == newest_at]
-    if repo_state.get("last_seen_merged_at") == newest_at:
-        prior = repo_state.get("last_seen_prs") or []
-        newest_prs = sorted({*(int(x) for x in prior if isinstance(x, int)), *newest_prs})
-    repo_state["last_seen_merged_at"] = newest_at
-    repo_state["last_seen_prs"] = newest_prs
 
 
 def poll_repo(
@@ -129,7 +106,10 @@ def poll_repo(
     history, rising = _updated_queue_history(repo_state, queue_length)
     repo_state["queue_history"] = history
     seen_prs = repo_state.get("last_seen_prs") or []
-    merges = gh_helper.filter_new_merges(pulls, str(last_seen), [int(x) for x in seen_prs if isinstance(x, int)])
+    found = gh_helper.filter_new_merges(pulls, str(last_seen), [int(x) for x in seen_prs if isinstance(x, int)])
+    merges = [pr for pr in found if not is_reported(repo_state, pr.number)]
+    if not merges:
+        advance_cursor(repo_state, found)
     return RepoPollResult(repo, merges, queue_length, history, rising, baselined=False)
 
 
@@ -140,7 +120,19 @@ def poll_once(
     since: str | None = None,
     gh_call: GhRunner = run_gh_args,
     now_fn: Callable[[], datetime] = harness_shell.utc_now,
-    apply_fn: Callable[[str, Sequence[MergedPull]], RepoApplyResult] | None = None,
+    apply_fn: ApplyBatch | None = None,
+) -> tuple[PollReport, list[RepoApplyResult]]:
+    with locked(state_path):
+        return _poll_locked(repos, state_path, since, gh_call, now_fn, apply_fn)
+
+
+def _poll_locked(
+    repos: Sequence[str],
+    state_path: Path,
+    since: str | None,
+    gh_call: GhRunner,
+    now_fn: Callable[[], datetime],
+    apply_fn: ApplyBatch | None,
 ) -> tuple[PollReport, list[RepoApplyResult]]:
     polled_at = now_fn().strftime(harness_shell.STAMP_FORMAT)
     state = load_state(state_path)
@@ -163,7 +155,9 @@ def poll_once(
             if applied.prune_exit_code not in (0, DEFERRED_EXIT):
                 errors.append(f"{repo}: post-merge prune exited {applied.prune_exit_code}")
                 continue
-        _advance_cursor(repo_state, result.merges)
+        advance_cursor(repo_state, result.merges)
+        for pr in result.merges:
+            remember_reported(repo_state, pr)
     if not errors:
         state["last_polled_at"] = polled_at
     save_state(state_path, state)
@@ -193,6 +187,11 @@ def check_status(
         state = load_state(state_path)
     except RuntimeError as error:
         return 1, f"MERGE WATCHER DOWN: {error}"
+    if state.get(WATCHER_PID) is not None:
+        # why: a watcher that GitHub pushes to lives while its process and a listener do, however old its last look is
+        if problem := push_problem(state_path, state, now_fn()):
+            return 1, f"MERGE WATCHER DOWN: {problem[0]}"
+        return 0, f"MERGE WATCHER OK: process {state[WATCHER_PID]} listens"
     raw_polled = state.get("last_polled_at")
     polled_dt = _parse_iso_utc(raw_polled)
     if polled_dt is None:
@@ -237,13 +236,14 @@ def format_report(report: PollReport, apply_results: Sequence[RepoApplyResult] =
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Poll target repositories for merged PRs and merge-queue length.")
+    parser = argparse.ArgumentParser(description="Report merged PRs by GitHub push events; --interval polls.")
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--state", type=Path, default=None)
     parser.add_argument("--repo", action="append", dest="repos", default=None)
-    parser.add_argument("--interval", type=int, default=DEFAULT_INTERVAL_SECONDS)
+    parser.add_argument("--interval", type=int, default=0, help="Poll at this interval instead of listening.")
     parser.add_argument("--since", default=None)
     parser.add_argument("--once", action="store_true")
+    parser.add_argument("--until-merge", action="store_true", help="End after the first report of a merge.")
     parser.add_argument("--max-cycles", type=int, default=0)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
@@ -266,7 +266,7 @@ def _make_apply_fn(
     processes: list[str] | None,
     issue_gh: GhRunner,
     cmd_runner: CmdRunner | None = None,
-) -> Callable[[str, Sequence[MergedPull]], RepoApplyResult] | None:
+) -> ApplyBatch | None:
     if not args.apply:
         return None
     return lambda repo, prs: merge_queue_post_merge.apply_post_merge_batch(
@@ -317,19 +317,30 @@ def main(
     max_cycles = 1 if args.once else args.max_cycles
     cycles = 0
     last_code = 0
+
+    def look() -> merge_push.Look:
+        nonlocal last_code
+        report, applied = poll_once(
+            repos=repos, state_path=state_path, since=args.since, gh_call=gh_call, now_fn=now_fn, apply_fn=apply_fn
+        )
+        last_code = 2 if report.errors else 0
+        if args.json:
+            print(json.dumps({"report": asdict(report), "applied": [asdict(a) for a in applied]}, default=str))
+        else:
+            print(format_report(report, applied), flush=True)
+        _maybe_archive_done(args, root, now_fn)
+        return merge_push.Look(any(batch.merges for batch in report.batches), bool(report.errors))
+
+    if not (args.once or args.interval):
+        settings = merge_push.Settings(repos, state_path, args.until_merge, args.max_cycles, root)
+        return merge_push.watch(settings, gh_call, look, apply_fn)
     with contextlib.suppress(KeyboardInterrupt):
         while True:
-            report, applied = poll_once(
-                repos=repos, state_path=state_path, since=args.since, gh_call=gh_call, now_fn=now_fn, apply_fn=apply_fn
-            )
-            last_code = 2 if report.errors else 0
-            if args.json:
-                print(json.dumps({"report": asdict(report), "applied": [asdict(a) for a in applied]}, default=str))
-            else:
-                print(format_report(report, applied), flush=True)
-            _maybe_archive_done(args, root, now_fn)
+            merged = look().merged
+            if not args.once:
+                record_polling(state_path)
             cycles += 1
-            if max_cycles and cycles >= max_cycles:
+            if (max_cycles and cycles >= max_cycles) or (merged and args.until_merge):
                 break
             sleep_fn(args.interval)
     return last_code

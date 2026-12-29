@@ -6,6 +6,7 @@ from pathlib import Path
 
 import linked_objects
 import pytest
+import shared_board
 import slot_guard
 import timestamps
 
@@ -239,3 +240,46 @@ def test_a_hand_fix_card_does_not_explain_a_free_place() -> None:
 def test_a_run_carries_the_process_id_of_its_last_start(tmp_path: Path) -> None:
     write_flow(tmp_path)
     assert slot_guard.read_runs(tmp_path, set())[0].pid == "4242"
+
+
+def board_file(root: Path, minutes_old: float, **more: object) -> None:
+    now = timestamps.utc_now()
+    read_at = (now - timedelta(minutes=minutes_old)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    card = {"column": "In progress", "title": "shared", "body": "", "since": "", "blocked_by": {}}
+    board = {"read_at": read_at, "good_at": read_at, "error": "", "failed_since": "", "wakes_at": "", **more}
+    path = root / shared_board.BOARD
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps(board | {"cards": {REF: card, "holon-coherence#2": card | {"column": "Ready"}}}))
+
+
+def no_board_read(args: object) -> str:
+    raise RuntimeError(f"asked GitHub: {args}")
+
+
+def test_a_fresh_shared_board_is_used_instead_of_a_second_read(tmp_path: Path) -> None:
+    board_file(tmp_path, 1)
+    shown = texts(slot_guard.look(tmp_path, no_board_read, 1))
+    assert any("no flow found: shared" in text for text in shown)
+    assert not any("could not be read" in text for text in shown)
+
+
+@pytest.mark.parametrize("content", [None, "{", "[]", '{"read_at": "2026-12-29T00:00:00Z"}'])
+def test_a_missing_broken_or_old_shared_board_is_not_used(tmp_path: Path, content: str | None) -> None:
+    board_file(tmp_path, 7)
+    if content is not None:
+        (tmp_path / shared_board.BOARD).write_text(content)
+    assert any("board: could not be read" in text for text in texts(slot_guard.look(tmp_path, no_board_read, 1)))
+
+
+def test_an_unreadable_shared_board_alarms_only_after_its_deadline(tmp_path: Path) -> None:
+    now = timestamps.utc_now()
+    failed = {"error": "HTTP 502", "failed_since": (now - timedelta(minutes=2)).isoformat()}
+    for minutes, is_known in ((5, True), (-5, False)):
+        board_file(tmp_path, 1, **failed, wakes_at=(now + timedelta(minutes=minutes)).isoformat())
+        (board,) = [found for found in slot_guard.look(tmp_path, no_board_read, 1) if found.key == "board"]
+        assert board.known_reason is is_known
+
+
+def test_a_flow_started_after_the_last_good_board_read_is_no_fault() -> None:
+    assert [found.key for found in slot_guard.findings({}, [RUNNING], 1, is_read=False)] == []
+    assert len(slot_guard.findings({}, [RUNNING], 1)) == 1

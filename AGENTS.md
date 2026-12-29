@@ -287,12 +287,16 @@ These apply to every task. Each links to the file that holds the full rule.
   ambitious"), and a drafter runs only while that limit admits another card and fewer than 3 drafted intents wait,
   following the pick order (maintainer, 2026-12-10; CF-0182; limited by "Finish started work before starting more",
   2026-12-24). See [coordination.md](.agents/coordination.md).
+- **Push first** (maintainer, 2026-12-29: "look for `every` and change all mechanism to a push where you can"): whoever
+  waits for something waits for its event, never for a timer that asks GitHub. A timer stays only where
+  [timed-waits.json](.agents/timed-waits.json) says why no event exists, and after a failed read. See
+  [coordination.md](.agents/coordination.md#push-first).
 - **Merge-queue watcher** (the queue itself is disabled since 2026-12-14; the maintainer merges directly once checks are
-  green and the PR is MERGEABLE/CLEAN): a low-tier watcher subagent always runs, polling both targets about every 4 min
-  for merged PRs and queue length and running `post-pr-merge` per batch at once, without waiting for the maintainer or
-  the main orchestrator; the main orchestrator starts it at session start and restarts it if it stops; it never merges,
-  enqueues or comments, never closes an issue with undelivered acceptance items and prunes only the merged flows'
-  worktrees (maintainer, 2026-12-10). See
+  green and the PR is MERGEABLE/CLEAN): a low-tier watcher subagent always runs `merge_queue_watcher.py`, which GitHub
+  wakes at each merge (it asks for merged PRs and queue length only then and when a listener attaches or ends), running
+  `post-pr-merge` per batch at once, without waiting for the maintainer or the main orchestrator; the main orchestrator
+  starts it at session start and restarts it if it stops; it never merges, enqueues or comments, never closes an issue
+  with undelivered acceptance items and prunes only the merged flows' worktrees (maintainer, 2026-12-10). See
   [pr-merging.md](.agents/pr-merging.md#merge-queue-watcher-maintainer-2026-12-10).
 - **Every flow stop is diagnosed** (maintainer, 2026-12-26): at once, as a `Flow stop` comment on the original card that
   links one bug card with a guard. See [coordination.md](.agents/coordination.md#every-flow-stop-is-diagnosed).

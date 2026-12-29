@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import flow_changes
 import independent_check
 import slow_flows
 import stamp
@@ -148,7 +149,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--register", type=Path, help="Register file (default: read ledger and live, write live).")
     parser.add_argument("--publish", action="store_true", help="Copy the repo root's missing rows into this checkout.")
     parser.add_argument("--watch", action="store_true", help="Wait until a flow gets a new sign.")
-    parser.add_argument("--interval", type=float, default=240)
+    parser.add_argument("--interval", type=float, help="Look at this interval instead of waiting for changes.")
     args = parser.parse_args(argv)
     if args.publish:
         for row in publish(args.repo_root, Path(__file__).resolve().parents[2]):
@@ -156,14 +157,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     register = args.register or args.repo_root / slow_flows.REGISTER
     target = args.register or args.repo_root / slow_flows.LIVE_REGISTER
-    while True:
+
+    def is_done() -> bool:
         live = live_wrapper_pids(_output(["ps", "-axo", "pid,command"]))
         rows = record(register, snapshot(args.repo_root, timestamps.utc_now(), live), target)
         for row in rows:
             print(json.dumps(row))
-        if rows or not args.watch:
-            return 0
+        return bool(rows) or not args.watch
+
+    if args.interval is None:
+        flow_changes.look_at_each_change(args.repo_root, is_done)
+        return 0
+    while not is_done():
         time.sleep(args.interval)
+    return 0
 
 
 if __name__ == "__main__":

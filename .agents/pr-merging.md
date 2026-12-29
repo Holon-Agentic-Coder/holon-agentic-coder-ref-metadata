@@ -164,24 +164,28 @@ checks are green and the PR is MERGEABLE/CLEAN and not draft.
 - **Re-enable criterion**: only if merge concurrency grows until post-merge semantic interactions occur on `main`, and
   then as a lightweight Ubuntu-only queue. Ruleset edits stay with the maintainer.
 - **Consequences for the harness**: queue states (`isInMergeQueue`) are always false, queue length is always 0, and
-  "merge-queue wait" in audits is the maintainer's ready-to-merge wait only. The merge-queue watcher keeps polling for
-  merged PRs and still runs post-merge (see below).
+  "merge-queue wait" in audits is the maintainer's ready-to-merge wait only. The merge-queue watcher still reports
+  merged PRs and runs post-merge (see below).
 
 ## Merge-queue watcher (maintainer, 2026-12-10)
 
-The watcher keeps its name and merged-PR polling although the queue is disabled (above). Post-merge never waits for the
-maintainer to say PRs merged or for the main orchestrator. A merge-queue watcher always runs:
+The watcher keeps its name although the queue is disabled (above). Post-merge never waits for the maintainer to say PRs
+merged or for the main orchestrator. A merge-queue watcher always runs:
 
 - **Who**: one dedicated lowest-tier subagent (name `merge-queue-watcher`), started by the main orchestrator at session
   start and restarted whenever it stops
   ([coordination.md](coordination.md#7a-merges-never-hold-flow-slots-maintainer-2026-12-10)).
-- **Poll**: every ~4 min (`--interval 240` default), run `uv run python .agents/scripts/merge_queue_watcher.py` (or
-  `--once` / `--apply`): read-only GraphQL via `gh` on `holon-agentic-coder` and `holon-coherence` lists PRs merged into
-  `main` by `mergedAt` with cursor pagination since the last handled merge (state kept outside the tracked tree in
+- **Push, no timer**: run `uv run python .agents/scripts/merge_queue_watcher.py --apply` (`--until-merge` ends it at the
+  first merge) in the background. One `gh event listen` per open PR reports the merge. It looks once at the start, when
+  a listener attaches again or ends, and when a new PR is announced ([push first](coordination.md#push-first)); after a
+  failed look it tries again with growing pauses. `--interval <s>` is the old polling, `--once` one look. The look:
+  read-only GraphQL via `gh` on `holon-agentic-coder` and `holon-coherence` lists PRs merged into `main` by `mergedAt`
+  with cursor pagination since the last handled merge (state kept outside the tracked tree in
   `.subagent/merge_queue_watcher_state.json`) and counts each repo's merge-queue length (always 0 while the queue is
   disabled).
-- **Batch**: every PR merged since the last poll is one batch per repo; run the `post-pr-merge` skill once per batch at
-  once (in its own lowest-tier subagent, or inline when the watcher is itself that subagent), passing the PR facts.
+- **Batch**: every PR merged since the last look is one batch per repo; each PR is reported once, also after a restart;
+  run the `post-pr-merge` skill once per batch at once (in its own lowest-tier subagent, or inline when the watcher is
+  itself that subagent), passing the PR facts.
 - **Ticks before merge** (maintainer, 2026-12-17; confirmed 2026-12-23 on hac#1406, superseding its 2026-12-15 wording);
   engine home hac#1502: A card moves to `In review` when its flow reports the PR ready, even when only some acceptance
   criteria are met, provided every acceptance criterion has been verified against the PR diff (each met one ticked with
@@ -201,7 +205,7 @@ maintainer to say PRs merged or for the main orchestrator. A merge-queue watcher
   they stood when the flow started. A new finding gets its own card, unless the PR makes something worse than on `main`,
   breaks a hard rule or misses a listed criterion; a criterion may be made clearer, never wider. See
   [coordination.md](coordination.md#acceptance-criteria-are-final-at-launch).
-- **Ready-PR drift check**: every pass the watcher also runs
+- **Ready-PR drift check**: after each batch the watcher also runs
   `uv run python .agents/scripts/check_ready_prs_in_review.py --json` (read-only); it exits 1 for each open non-draft
   MERGEABLE/CLEAN PR whose linked issue (`Closes`/`Refs #N`) is not `In review`, lacks a `## Pull request` section
   naming the PR URL, or (with `Refs` or any unticked acceptance criterion) lacks a `Partial:` line with a reason per
@@ -232,10 +236,11 @@ maintainer to say PRs merged or for the main orchestrator. A merge-queue watcher
 - **Never**: merge, enqueue, dequeue, comment on or label a PR (the promotion PR above is the one exception to opening
   none), or launch flows; backfill stays with the main orchestrator.
 - **Report**: one dense line to the main orchestrator per batch (repo, PRs, merge commits, issues closed or noted,
-  worktrees pruned) plus each poll's queue length per repo; a queue length that rises across three polls is reported as
+  worktrees pruned) plus each look's queue length per repo; a queue length that rises across three looks is reported as
   such.
-- **Session-start check**: `uv run python .agents/scripts/merge_queue_watcher.py --status` exits non-zero when no
-  merge-queue watcher has polled within the last 10 minutes (600 s).
+- **Session-start check**: `uv run python .agents/scripts/merge_queue_watcher.py --status` exits non-zero when the
+  process of the watcher has ended or an open PR has had no attached listener for 3 minutes. With the old `--interval`
+  way it exits non-zero when the last poll is older than 10 minutes (600 s).
 
 ## Parent and child cards for slices (maintainer, 2026-12-18)
 

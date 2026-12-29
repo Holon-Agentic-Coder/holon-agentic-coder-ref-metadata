@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -39,11 +40,20 @@ query($owner: String!, $name: String!, $searchQuery: String!, $cursor: String) {
 }
 """.strip()
 
+GH_SECONDS = 60.0
+
 GhRunner = Callable[[Sequence[str]], str]
 
 
+def _run_with_limit(command: Sequence[str], **options: Any) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(command, timeout=GH_SECONDS, **options)
+    except subprocess.TimeoutExpired as failure:
+        raise OSError(f"no answer within {GH_SECONDS:.0f} s") from failure
+
+
 def run_gh_args(args: Sequence[str]) -> str:
-    return harness_shell.gh(*args)
+    return harness_shell.gh(*args, runner=_run_with_limit)
 
 
 def split_repo(repo: str) -> tuple[str, str]:

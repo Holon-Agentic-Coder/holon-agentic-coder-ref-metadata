@@ -109,3 +109,9 @@ sizing. Moved verbatim from `AGENTS.md`.
       `subIssues`, `blockedBy`). Never run GraphQL in tight polling loops; throttle and cache Project V2 refreshes (for
       example, `watch-slots` must refresh on a slow interval and skip refreshes when all slots are busy or GraphQL
       budget is low).
+    - **Never `gh project item-list` or `gh project field-list`** (measured 2026-12-29): one listing of the whole board
+      costs 405 of the 5000 points per hour and one field list 102, because `gh` asks for all fields. A query for the
+      needed fields costs 4 (`BOARD_QUERY` in `.agents/scripts/stoppages_github.py`), and the copy in
+      `<root checkout>/.subagent/stoppages_board.json`, at most 5 minutes old, costs nothing.
+    - **Read the quota from a GraphQL answer** (`gh api graphql -f query='{rateLimit{remaining resetAt}}'`);
+      `gh api rate_limit` reported 3827 free calls while GraphQL refused every one.

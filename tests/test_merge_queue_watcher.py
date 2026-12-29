@@ -258,8 +258,7 @@ def test_same_second_merges_are_not_dropped_or_duplicated(tmp_path: Path) -> Non
     assert [pr.number for pr in report2.batches[0].merges] == [51]
 
 
-def test_default_interval_is_240_seconds_and_loop_polls_both_targets(tmp_path: Path) -> None:
-    assert merge_queue_watcher.DEFAULT_INTERVAL_SECONDS == 240
+def test_a_given_interval_still_polls_both_targets(tmp_path: Path) -> None:
     assert merge_queue_watcher.DEFAULT_REPOS == (
         "Holon-Agentic-Coder/holon-agentic-coder",
         "Holon-Agentic-Coder/holon-coherence",
@@ -272,7 +271,7 @@ def test_default_interval_is_240_seconds_and_loop_polls_both_targets(tmp_path: P
         }
     )
     rc = merge_queue_watcher.main(
-        ["--state", str(tmp_path / "state.json"), "--max-cycles", "2"],
+        ["--state", str(tmp_path / "state.json"), "--max-cycles", "2", "--interval", "240"],
         gh_call=fake_gh,
         now_fn=lambda: NOW,
         sleep_fn=sleeps.append,

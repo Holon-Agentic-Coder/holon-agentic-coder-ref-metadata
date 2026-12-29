@@ -488,6 +488,22 @@ invariants:
       - "test:tests/test_check_slot_utilisation.py::test_flagged_when_fewer_than_8_live_no_drafter_and_fewer_than_3_waiting"
       - "test:tests/test_check_slot_utilisation.py::test_clean_when_drafter_running_or_3_waiting_or_at_cap"
       - "test:tests/test_check_slot_utilisation.py::test_launch_cap_refuses_ninth_and_admits_eighth"
+  - id: "push-first"
+    agents_rules:
+      - "Push first"
+    status: "enforced"
+    issues: []
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "test:tests/test_timed_waits.py::test_each_script_that_sleeps_is_listed_with_the_reason_no_event_serves_it"
+      - "test:tests/test_merge_push.py::test_nothing_is_asked_while_nothing_happens"
+      - "test:tests/test_merge_push.py::test_a_listener_that_attaches_again_brings_a_look"
+      - "test:tests/test_merge_push.py::test_a_listener_that_never_attaches_is_named_and_its_merge_is_found"
+      - "test:tests/test_merge_push.py::test_a_merge_that_the_search_does_not_show_yet_is_read_itself"
+      - "test:tests/test_webhook_events.py::test_only_checked_fields_of_a_delivery_go_on"
+      - "test:tests/test_webhook_events.py::test_what_a_killed_program_left_is_removed_and_foreign_hooks_stay"
   - id: "merge-queue-watcher"
     agents_rules:
       - "Merge-queue watcher"
@@ -497,12 +513,14 @@ invariants:
       - "on-demand"
     checks:
       - "script:.agents/scripts/merge_queue_watcher.py"
+      - "script:.agents/scripts/merge_push.py"
       - "script:.agents/scripts/merge_queue_watcher_gh.py"
       - "script:.agents/scripts/merge_queue_watcher_post.py"
       - "script:.agents/scripts/post_merge_prune.py"
       - "test:tests/test_post_merge_prune.py::test_no_sweep_removes_only_the_merged_flows_files"
       - "test:tests/test_post_merge_prune.py::test_an_issue_that_stays_open_keeps_its_intent_and_coverage"
       - "test:tests/test_merge_queue_watcher.py::test_status_exits_zero_when_polled_within_ten_minutes_and_nonzero_when_stopped"
+      - "test:tests/test_stoppages.py::test_a_push_watcher_is_a_stoppage_by_its_process_and_not_by_the_age_of_its_look"
       - "test:tests/test_merge_queue_watcher.py::test_five_merges_in_one_poll_are_all_detected_and_state_recorded"
       - "test:tests/test_merge_queue_watcher.py::test_gh_calls_are_strictly_read_only"
       - "test:tests/test_merge_queue_watcher.py::test_issue_with_unticked_acceptance_is_noted_and_returned_to_ready_not_closed"
