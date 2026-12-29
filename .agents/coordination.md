@@ -456,7 +456,7 @@ the main conversation stood still for 37 h after a usage limit.
 - **Woken**: `.agents/scripts/wake_orchestrator.py` runs once per machine and types one fixed line into the main
   conversation while a stoppage is untaken. The line is not from the maintainer and approves nothing. The main
   orchestrator lists the stoppages and hands each to its slot orchestrator. Switch, log and limits are in the
-  [run-247 skill](skills/run_247/SKILL.md#waking-the-main-conversation-wake_orchestratorpy).
+  [run-247 skill](skills/run_247/SKILL.md#waking-the-main-conversation).
 
 Check: `launch_readiness.py --intent` refuses every other card while a stoppage is untaken and admits the resume of the
 stopped one. The launcher itself does not ask.

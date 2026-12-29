@@ -52,7 +52,7 @@ answers. Review loops are conversation-driven, so they are logged only, never re
   and `launchctl load` it; the same lock keeps it single. The plist still passes `--relaunch`, so do not load it until
   that issue is fixed.
 
-## Waking the main conversation (`wake_orchestrator.py`)
+## Waking the main conversation
 
 `.agents/scripts/wake_orchestrator.py` is one detached loop per machine. The `SessionStart` hook records the main
 conversation (an interactive `claude` in the root checkout; a headless one, one in a worktree and a second one beside a
