@@ -129,18 +129,19 @@ def waiting(step: str, minutes: int) -> slot_guard.Run:
 
 def test_a_base_ci_wait_is_a_known_reason_until_its_limit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("HOLON_BASE_CI_PENDING_SECONDS", "2700")
+    monkeypatch.delenv("HOLON_BASE_CI_RED_WAIT_SECONDS", raising=False)
     free, wait = slot_guard.findings({REF: CARD}, [waiting("preflight:base-ci", 12)], 2)
     assert free.text == "free places: 0 running, 1 waiting, of 2"
     assert wait.known_reason
     assert wait.text == f"{REF}: wrapper of demo waits in preflight:base-ci for 12 min"
     state = tmp_path / "state.json"
     assert slot_guard.fresh_findings(state, [wait], 0) == []
-    later = slot_guard.findings({REF: CARD}, [waiting("preflight:base-ci", 40)], 1)[-1]
+    later = slot_guard.findings({REF: CARD}, [waiting("preflight:base-ci", 67)], 1)[-1]
     assert slot_guard.fresh_findings(state, [later], 1800) == []
-    (over,) = [f for f in slot_guard.findings({REF: CARD}, [waiting("preflight:base-ci", 46)], 1) if f.key == REF]
+    (over,) = [f for f in slot_guard.findings({REF: CARD}, [waiting("preflight:base-ci", 68)], 1) if f.key == REF]
     assert not over.known_reason
-    assert "over the 2700 s limit" in over.text
-    assert slot_guard.fresh_findings(state, [over], 2760) == [over]
+    assert "over the 4050 s limit" in over.text
+    assert slot_guard.fresh_findings(state, [over], 4080) == [over]
 
 
 def test_any_other_preflight_step_open_over_ten_minutes_is_an_alarm() -> None:

@@ -208,7 +208,7 @@ def test_run_flow_runs_preflight_compatibility_on_new_launch_and_skips_on_resume
     monkeypatch.setattr(run_holon_flow, "forbidden_flag_refusal", lambda flags: None)
     monkeypatch.setattr(run_holon_flow, "target_mismatch_refusal", lambda *a: None)
     monkeypatch.setattr(run_holon_flow, "launch_refusal", lambda *a: None)
-    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda *a: None)
+    monkeypatch.setattr(run_holon_flow, "base_ci_refusal", lambda *a, **k: None)
     monkeypatch.setattr(run_holon_flow, "run_prerequisites_check", lambda w: None)
     monkeypatch.setattr(run_holon_flow, "build_flow_env", lambda agent: {})
     monkeypatch.setattr(run_holon_flow, "verify_pr_and_calibration", lambda *a, **k: {"ok": True, "problems": []})
