@@ -48,6 +48,10 @@ WAITING = re.compile(
     re.IGNORECASE,
 )
 CLEARED = re.compile(r"\A\W*Cleared\b", re.IGNORECASE)
+DECISION_ENTRY = re.compile(
+    r"(?:^|\.\s)\W*(?:\d+\.\W*)?Blocked by:?\W*(?:(?:a|the) )?maintainer(?:'s)? decision\b",
+    re.IGNORECASE | re.MULTILINE,
+)
 BLOCKED_BY = re.compile(r"\bblocked by\b", re.IGNORECASE)
 CHOICE = re.compile(r"\b(?:whether|between)\b", re.IGNORECASE)
 ALTERNATIVES = re.compile(r"\belse\b|\bor\b", re.IGNORECASE)
@@ -193,15 +197,18 @@ def _blocking_texts(body: str) -> list[str]:
     return texts + ([f"Waits for {waits_for}"] if waits_for else [])
 
 
-def _named(text: str, repository: str) -> tuple[str, ...]:
-    phrase = BLOCKER_PHRASE.search(text)
-    if phrase is None or board_dependencies.NOTHING.match(text[phrase.end() :].lstrip(" :*")):
+def _named_after(entry: str, repository: str) -> tuple[str, ...]:
+    if board_dependencies.NOTHING.match(entry.lstrip(" :*")):
         return ()
-    named = END_OF_BLOCKERS.split(text[phrase.end() :])[0]
-    entry = REASON.split(named)[0]
+    named = END_OF_BLOCKERS.split(entry)[0]
+    blocker = REASON.split(named)[0]
     # why: a name in brackets or in the reason only explains the blocker, like the check that refused
-    readings = (IN_BRACKETS.sub(" ", LINK_TARGET.sub(r"] \1 ", entry)), entry, named)
+    readings = (IN_BRACKETS.sub(" ", LINK_TARGET.sub(r"] \1 ", blocker)), blocker, named)
     return next((names for text in readings if (names := board_dependencies.references(text, repository))), ())
+
+
+def _named(text: str, repository: str) -> tuple[str, ...]:
+    return tuple(name for entry in BLOCKER_PHRASE.split(text)[1:] for name in _named_after(entry, repository))
 
 
 def _has_another_way(sentence: str) -> bool:
@@ -224,18 +231,25 @@ def named_blockers(ref: str, body: str) -> set[str]:
     return {name for name in names - {ref} if name.split("#")[0] in board_dependencies.REPOSITORIES}
 
 
-def wait_of(ref: str, card: dict[str, Any], facts: dict[str, Any], own_pull: str, now: str) -> Wait:
+def _blocker_facts(ref: str, card: dict[str, Any], facts: dict[str, Any], own_pull: str) -> dict[str, Any]:
     # why: a blocker nobody has looked up yet counts as open, so a card is never called free on a guess
     unread = {"state": "OPEN", "closed_at": ""}
     in_text = named_blockers(ref, card["body"]) - {own_pull}
     named = {name: facts.get(name, unread) for name in in_text} | card["blocked_by"]
-    named = {name: fact for name, fact in named.items() if fact["state"] != MISSING}
+    return {name: fact for name, fact in named.items() if fact["state"] != MISSING}
+
+
+def wait_of(ref: str, card: dict[str, Any], facts: dict[str, Any], own_pull: str, now: str) -> Wait:
+    named = _blocker_facts(ref, card, facts, own_pull)
     texts, repository = _blocking_texts(card["body"]), ref.split("#")[0]
     noted_at = max((noted for noted in STAMPS.findall(" ".join(texts)) if noted <= now), default="")
+    held = Wait("held", "held by the maintainer's decision", noted_at=noted_at)
+    if any(DECISION_ENTRY.search(text) for text in texts):
+        return held
     if still_open := sorted(name for name, fact in named.items() if fact["state"] == "OPEN"):
         return Wait("open", f"blocked by {', '.join(still_open)}", noted_at=noted_at)
     if any(_is_decision(text, repository) for text in texts):
-        return Wait("held", "held by the maintainer's decision", noted_at=noted_at)
+        return held
     if named:
         closed_at = max(fact["closed_at"] for fact in named.values())
         return Wait("cleared", f"every blocker is closed: {', '.join(sorted(named))}", closed_at)
