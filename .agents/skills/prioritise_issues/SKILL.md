@@ -1,6 +1,6 @@
 ---
 name: prioritise-issues
-description:
+description: >-
   Scans, triages and prioritises open GitHub Issues across holon-agentic-coder, holon-coherence and
   holon-agentic-coder-ref-metadata with their Project #2 cards, closes solved or superseded issues only with concrete
   evidence, and generates the standardised Active Issues Triage and Prioritisation Matrix. It can also write the
