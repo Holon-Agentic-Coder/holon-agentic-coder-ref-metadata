@@ -205,6 +205,15 @@ def _red_details(result: combined_check.CombinedResult) -> str:
     return f" ({'; '.join(parts)})" if parts else ""
 
 
+def _not_run_line(merged_onto: str, result: combined_check.CombinedResult, alone: bool) -> str:
+    head, decides = (
+        ("not-run", "; its own green CI and the clean merge with main decide")
+        if alone
+        else ("batch not ready", ", CI on the pull request decides")
+    )
+    return f"{head}: {merged_onto}: merge clean, combined tests not run: {result.tests_not_run}{decides}"
+
+
 def format_batch_line(reports: list[ReadinessReport], result: combined_check.CombinedResult | None) -> str:
     numbers = " ".join(f"#{report.pr_number}" for report in reports)
     not_ready = [f"#{report.pr_number}" for report in reports if not report.ready]
@@ -218,6 +227,8 @@ def format_batch_line(reports: list[ReadinessReport], result: combined_check.Com
     if result.environment_cause:
         line = f"batch environment: origin/main `{base}` + {merged}: {result.reason}{details}"
         return f"{line}\n\n```\n{result.output_tail}\n```" if result.output_tail else line
+    if result.tests_not_run:
+        return _not_run_line(f"origin/main `{base}` + {merged}", result, len(reports) == 1 and not not_ready)
     if not result.green:
         line = f"batch not ready: combined check red on origin/main `{base}` + {merged}: {result.reason}{details}"
         return f"{line}\n\n```\n{result.output_tail}\n```" if result.output_tail else line
@@ -326,8 +337,11 @@ def _format_sweep_report(result: dict[str, Any]) -> str:
     omitted_list = " ".join(f"#{int(n)}" for n in result.get("omitted_ready_prs", ()))
     if not result["ok"]:
         return _format_blocked_sweep(result, base, ready_list, omitted_list)
+    certified = f"certified BATCH READY on origin/main `{base}`"
+    if result.get("own_ci"):
+        certified = f"not-run on origin/main `{base}`: its own green CI and the clean merge with main decide"
     lines = [
-        f"SWEEP VERIFIED: {ready_list} certified BATCH READY on origin/main `{base}`",
+        f"SWEEP VERIFIED: {ready_list} {certified}",
         f"Merge list: {ready_list}",
     ]
     if omitted_list:

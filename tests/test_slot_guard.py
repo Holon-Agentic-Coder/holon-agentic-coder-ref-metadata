@@ -220,3 +220,17 @@ def test_the_short_second_link_of_a_new_object_is_not_counted(tmp_path: Path, mo
     monkeypatch.setattr(linked_objects, "_has_a_second_link", look_then_git_finishes)
     assert linked_objects.count_linked_objects(tmp_path) == 0
     assert answers == [True, False]
+
+
+def test_three_hand_fix_cards_without_a_flow_are_no_alarm_and_the_fourth_is() -> None:
+    fix = slot_guard.Card("title", "", hand_fix=True)
+    cards = {f"holon-agentic-coder#{number}": fix for number in range(2, 6)}
+    found = slot_guard.findings(cards, [], 1)
+    assert [f.key for f in found if not f.known_reason] == ["free places", "holon-agentic-coder#5"]
+    assert len([f for f in found if "hand fix on top of the limit" in f.text]) == 3
+
+
+def test_a_hand_fix_card_does_not_explain_a_free_place() -> None:
+    fix = slot_guard.Card("title", "", hand_fix=True)
+    found = slot_guard.findings({REF: fix}, [], 1)
+    assert [(f.key, f.known_reason) for f in found] == [("free places", False), (REF, True)]

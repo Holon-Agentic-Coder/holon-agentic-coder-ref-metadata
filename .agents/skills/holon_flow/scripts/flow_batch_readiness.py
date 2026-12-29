@@ -51,20 +51,9 @@ def _batch_status(batch_ready: bool, verdict: str | None) -> str:
         return "superseded"
     if verdict == batch_ledger.ENVIRONMENT:
         return "environment"
+    if verdict == batch_ledger.NOT_RUN:
+        return "not_run"
     return "ready" if batch_ready else "not_ready"
-
-
-def _resolve_batch_verdict(
-    batch_ready: bool,
-    line: str,
-    result: combined_check.CombinedResult | None,
-    check_superseded: Callable[[], str | None],
-) -> tuple[bool, str, str | None]:
-    if (post_superseded := check_superseded()) or (result is not None and result.superseded):
-        return False, post_superseded or line, batch_ledger.SUPERSEDED
-    if result is not None and result.environment_cause:
-        return False, line, batch_ledger.ENVIRONMENT
-    return batch_ready, line, None
 
 
 def _active_batch_path(ledger: Path | None, repo: str) -> Path:
@@ -196,7 +185,7 @@ def _run_batch_and_record(
         )
     except combined_check.CombinedCheckError as error:
         batch_ready, line, result = False, f"batch not ready: combined check could not run: {error}", None
-    batch_ready, line, verdict = _resolve_batch_verdict(batch_ready, line, result, check_superseded)
+    batch_ready, line, verdict = batch_ledger.resolve_verdict(reports, batch_ready, line, result, check_superseded())
     ended_at = batch_ledger.stamp.current_stamp()
     resolved_ledger = ledger or batch_ledger.LEDGER
     heads = [(report.pr_number, report.head_sha) for report in reports]

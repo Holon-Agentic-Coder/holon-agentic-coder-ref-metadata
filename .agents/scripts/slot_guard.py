@@ -13,10 +13,14 @@ from pathlib import Path
 
 import flow_base_ci
 import flow_stops
+import hand_fix_cards
+import independent_check
 import linked_objects
 import project_cards
+import running_suites
 import slot_keeper_queue
 import slow_watch
+import test_guard
 import timestamps
 
 IN_PROGRESS = "In progress"
@@ -26,6 +30,7 @@ LOG_AGE = timedelta(days=3)
 REASON_CHARS = 260
 STATE = Path(".subagent") / "slot_guard_state.json"
 FREE_PLACES = "free places"
+SUITE_KEY = "suite "
 BOARD_FAILURES = (RuntimeError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError)
 RUNS = Path(".subagent") / "flow_runs.jsonl"
 HEADER = re.compile(r"===== (?:LAUNCH|RESUME) run_holon_flow.py pid=(\d+)")
@@ -48,6 +53,7 @@ BOARD_QUERY = (
 class Card:
     title: str
     waits_for: str
+    hand_fix: bool = False
 
 
 @dataclass(frozen=True)
@@ -90,7 +96,8 @@ def cards_in_progress(gh: project_cards.GhRunner) -> dict[str, Card]:
             content = node.get("content")
             if content and (node.get("status") or {}).get("name") == IN_PROGRESS:
                 ref = f"{content['repository']['name']}#{content['number']}"
-                cards[ref] = Card(str(content["title"])[:70], waits_for(str(content.get("body") or "")))
+                body = str(content.get("body") or "")
+                cards[ref] = Card(str(content["title"])[:70], waits_for(body), hand_fix_cards.is_hand_fix(body))
         if not items["pageInfo"]["hasNextPage"]:
             return cards
         cursor = items["pageInfo"]["endCursor"]
@@ -179,6 +186,8 @@ def _not_started_finding(ref: str, run: Run) -> Finding | None:
 def _card_finding(ref: str, card: Card, run: Run | None) -> Finding | None:
     if run is not None and run.live:
         return _not_started_finding(ref, run) if run.waiting else None
+    if run is not None and independent_check.STATUS in run.reason and not card.waits_for:
+        return Finding(ref, f"{ref}: {independent_check.WAITS} ({run.slug})", known_reason=True)
     what = f"NOT RUNNING ({run.slug}): {run.reason}" if run else f"no flow found: {card.title}"
     if card.waits_for:
         return Finding(ref, f"{ref}: waits for {card.waits_for}; {what}", known_reason=True)
@@ -199,14 +208,28 @@ def _is_live(run: Run | None) -> bool:
     return run is not None and run.live
 
 
+def _card_findings(cards: Mapping[str, Card], of_issue: Mapping[str, Run]) -> list[Finding]:
+    on_top = hand_fix_cards.on_top_of_limit(ref for ref, card in cards.items() if card.hand_fix)
+    idle = sorted(ref for ref in on_top if not _is_live(of_issue.get(ref)))
+    limited = {ref: card for ref, card in cards.items() if ref not in idle}
+    found = [finding for ref, card in limited.items() if (finding := _card_finding(ref, card, of_issue.get(ref)))]
+    text = "hand fix on top of the limit"
+    return found + [Finding(ref, f"{ref}: {text}: {cards[ref].title}", known_reason=True) for ref in idle]
+
+
+def _explains_a_place(finding: Finding, cards: Mapping[str, Card], of_issue: Mapping[str, Run]) -> bool:
+    on_top = hand_fix_cards.on_top_of_limit(ref for ref, card in cards.items() if card.hand_fix)
+    return finding.known_reason and finding.key not in on_top and not _is_live(of_issue.get(finding.key))
+
+
 def findings(cards: Mapping[str, Card] | str, runs: Sequence[Run], cap: int) -> list[Finding]:
     of_issue = {run.issue: run for run in sorted(runs, key=lambda run: (run.live, run.written)) if run.issue}
     if isinstance(cards, str):
         free = _free_places(runs, cap, 0)
         board = Finding("board", f"board: could not be read, so no card is checked: {cards}")
         return [*([free] if free else []), board]
-    found = [finding for ref, card in cards.items() if (finding := _card_finding(ref, card, of_issue.get(ref)))]
-    named = sum(finding.known_reason and not _is_live(of_issue.get(finding.key)) for finding in found)
+    found = _card_findings(cards, of_issue)
+    named = sum(_explains_a_place(finding, cards, of_issue) for finding in found)
     free = _free_places(runs, cap, named)
     found.extend(
         Finding(ref, f"{ref}: running ({run.slug}), but the card is not In progress")
@@ -237,9 +260,11 @@ def fresh_findings(state_path: Path, found: Sequence[Finding], now: float) -> li
 
 def render(found: Sequence[Finding]) -> str:
     groups = (("NOBODY WORKS ON IT", False), ("WAITS FOR A KNOWN REASON", True))
-    lines: list[str] = []
+    suites = [finding.text for finding in found if finding.key.startswith(SUITE_KEY)]
+    cards = [finding for finding in found if not finding.key.startswith(SUITE_KEY)]
+    lines = ["WHOLE TEST RUNS ON THIS HOST:", *(f"- {text}" for text in suites)] if suites else []
     for title, known in groups:
-        if texts := [finding.text for finding in found if finding.known_reason is known]:
+        if texts := [finding.text for finding in cards if finding.known_reason is known]:
             lines.extend([f"{title}:", *(f"- {text}" for text in texts)])
     return "\n".join(lines)
 
@@ -251,7 +276,15 @@ def look(root: Path, gh: project_cards.GhRunner, cap: int) -> list[Finding]:
     except BOARD_FAILURES as failure:
         cards = f"{type(failure).__name__}: {failure}"
     found = findings(cards, read_runs(root, slow_watch.live_wrapper_pids(processes)), cap)
-    return [*found, *stop_findings(root, gh), *linked_object_findings(root)]
+    return [*found, *stop_findings(root, gh), *linked_object_findings(root), *suite_findings()]
+
+
+def suite_findings() -> list[Finding]:
+    try:
+        suites = running_suites.running_suites(test_guard.process_table())
+    except BOARD_FAILURES as failure:
+        return [Finding("suite check", f"test runs: could not be checked: {type(failure).__name__}: {failure}")]
+    return [Finding(f"{SUITE_KEY}{suite.pid}", suite.text()) for suite in suites]
 
 
 def stop_findings(root: Path, gh: project_cards.GhRunner) -> list[Finding]:

@@ -55,7 +55,9 @@ names its current head SHA as independently verified against the acceptance crit
 `Hold Cleared — Ready for Merge` comment is not that. An engine comment that claims readiness earlier is marked
 `Not valid` by the orchestrator at once, naming the head, and the PR stays a draft. _Why_: the engine claims readiness
 before the independent acceptance check is done. This holds until the engine fix (filed with the `hac#2218` work) is
-installed.
+installed. With that fix the engine exits 4 for a finished flow held in draft. The wrapper reads this as success: it
+exits 0, records status `awaiting_independent_check` in the state file and the run row, and starts no retry. Its own
+exit code 4 still means only a connectivity outage. Start the independent check for such a flow; do not resume it.
 
 **Harness pull requests start as drafts** (2026-12-26): a harness pull request is opened as a draft and marked ready
 only when its CI is green and the orchestrator has said it is checked, because meta#638 was open as ready, was merged
@@ -74,13 +76,20 @@ uv run python .agents/scripts/pr_readiness.py <pr> <pr> ... --repo <owner>/<targ
 Report the batch ready only when the last line reads `BATCH READY:`. A `batch not ready:` line names the PR whose
 addition turns the suites red (bisected over the batch order), the PR that does not merge, or
 `origin/main itself is red`; fix that PR (a resume or fix flow on top of the others) before reporting any PR of the
-batch to the maintainer. The check fails closed: an unknown target, a PR head that moved since its readiness line, or
-any git failure is `batch not ready`. A single PR may run the same check with `--combined`. Every batch verdict, ready
-or not, is appended to `.agents/ledger/batch-readiness.jsonl` (repo, PR numbers and heads, base SHA, verdict, clock-read
-`recorded_at`); rows are appended at run time in the main checkout (`main` is protected, so the writers cannot commit in
-place) and `post-pr-merge` Step 6 lands them with `uv run python .agents/scripts/batch_readiness_commit.py` (worktree,
-`harness_commit.py`, PR, then the checkout is restored), so the sweep stays auditable and no run leaves the checkout
-dirty.
+batch to the maintainer. The suites do not run whole on the host: only the test files affected by files that more than
+one side of the merge touches (two of the PRs, or a PR and `main` since its fork) run, at most 20, with `-n 2`, `nice`
+and a test slot, never those below an `e2e` folder. Every PR of the batch has to share a file with another PR or with
+`main`, and have a test affected by it. Otherwise, or when the selection is too large or cannot be measured, no slot
+frees or no selected test passes, the line reads
+`batch not ready: ... merge clean, combined tests not run: <reason>, CI on the pull request decides` and the row's
+verdict is `not-run`. A `not-run` PR is decided as a single PR is: by its own green CI and the clean merge with `main`.
+`--verify-sweep` still holds a list of two or more such PRs. The check fails closed: an unknown target, a PR head that
+moved since its readiness line, or any git failure is `batch not ready`. A single PR may run the same check with
+`--combined`. Every batch verdict, ready or not, is appended to `.agents/ledger/batch-readiness.jsonl` (repo, PR numbers
+and heads, base SHA, verdict, clock-read `recorded_at`); rows are appended at run time in the main checkout (`main` is
+protected, so the writers cannot commit in place) and `post-pr-merge` Step 6 lands them with
+`uv run python .agents/scripts/batch_readiness_commit.py` (worktree, `harness_commit.py`, PR, then the checkout is
+restored), so the sweep stays auditable and no run leaves the checkout dirty.
 
 Before recommending any multi-PR merge list to the maintainer, enforce the recorded gate:
 
@@ -91,7 +100,7 @@ uv run python .agents/scripts/pr_readiness.py <pr> <pr> ... --repo <owner>/<targ
 It exits zero (`SWEEP VERIFIED`) only when every PR in the list is covered by a `BATCH READY` row on the current
 `origin/main` head SHA and exact PR head SHAs. If any PR is flagged `not-ready` or uncovered, it exits non-zero and
 separates the `Safe BATCH READY subset` from `Held / excluded` PRs; never include held or uncovered PRs in the
-maintainer's merge sweep.
+maintainer's merge sweep. The one exception: a single PR whose row is `not-run` passes when it is ready on its own.
 
 Branch and worktree cleanup (removal of feature branch worktrees, pruning tracking refs) must only be performed
 **after** the human confirms the merge has completed, or when the user explicitly requests cleanup.

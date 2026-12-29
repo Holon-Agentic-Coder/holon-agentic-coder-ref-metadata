@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import flow_state
+import independent_check
 from flow_progress_intents import scan_intents
 from flow_progress_live import match_live_flows
 from flow_progress_models import LiveFlowTree, WorktreeFlow
@@ -113,6 +114,12 @@ def last_halt_line(log_path: str) -> str:
         if HALT_LINE_RE.search(PATH_RE.sub("", line)) and not NOISE_LINE_RE.search(line):
             return " ".join(line.split())[:HALT_LINE_CHARS]
     return ""
+
+
+def _halt_line(state: Mapping[str, Any], log_path: str) -> str:
+    if state.get("status") == independent_check.STATUS:
+        return f"none: the flow finished and {independent_check.WAITS}"
+    return last_halt_line(log_path)
 
 
 def _worktree_of(host: Host, repository: str, head: str) -> WorktreeFlow | None:
@@ -224,7 +231,7 @@ def flow_of(host: Host, repository: str, url: str, head: str) -> Flow | None:
         agent=_runner_field("agent", tree, state, worktree),
         model=stepped or _runner_field("model", tree, state, worktree),
         status=str(state.get("status") or "not recorded"),
-        halt_line="" if live else last_halt_line(log_path),
+        halt_line="" if live else _halt_line(state, log_path),
         log_path=log_path,
         intent_issue=_intent_issue(state),
     )

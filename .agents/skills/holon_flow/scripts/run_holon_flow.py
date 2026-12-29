@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import IO, Any
 
+import independent_check
 from flow_base_ci import (
     base_ci_refusal,
     flow_base_branch,
@@ -812,7 +813,7 @@ def execute_flow_process(
     env: dict[str, str] | None = None,
     on_line: Callable[[str], None] | None = None,
 ) -> tuple[int, str]:
-    return _run_engine_process(cmd, dry_run=dry_run, env=env, on_line=on_line, popen=subprocess.Popen)
+    return _run_engine_process(cmd, dry_run=dry_run, env=without_guard(env), on_line=on_line, popen=subprocess.Popen)
 
 
 def resolve_flow_worktree(target_worktree: Path, slug: str, dry_run: bool = False) -> Path:
@@ -1431,6 +1432,7 @@ def run_flow(
                 on_poll=None if dry_run else poll_run_id,
                 on_signal_shutdown=on_signal_shutdown,
             ):
+                state_mark = independent_check.engine_state_mark(target_worktree, slug)
                 returncode, output = execute_flow_process(
                     cmd, dry_run=dry_run, env=flow_env, on_line=engine_stage_tracker(steps, check_stage_prettier)
                 )
@@ -1444,10 +1446,12 @@ def run_flow(
                 log_error(f"Holon flow '{slug}' interrupted by signal (exit {returncode}); checkpoint saved.")
                 return returncode
 
+            returncode = _wrapper_exit_code(returncode, output, target_worktree, slug, outcome, state_mark)
             if returncode == 0:
                 if not dry_run:
                     clear_run_record(target_worktree, slug, state_dir=_effective_state_dir())
-                log_success(f"Holon flow for '{slug}' completed successfully!")
+                waits = f" It {independent_check.WAITS}." if outcome.get("independent_check") else ""
+                log_success(f"Holon flow for '{slug}' completed successfully!{waits}")
                 verify_slug = slug
                 if issue_only and not dry_run:
                     verify_slug = discovered_slug(target_worktree, issue_text, launched_at) or ""
@@ -1461,6 +1465,8 @@ def run_flow(
                 with steps.step("verify"):
                     verification = verify_pr_and_calibration(target_worktree, verify_slug, dry_run=dry_run)
                 outcome["verification"] = verification
+                if verification.get("merge_state") == "MERGED":
+                    outcome.pop("independent_check", None)
                 if not verification["ok"]:
                     log_error(
                         "The flow exited 0 but its deliverables are incomplete: " + "; ".join(verification["problems"])
@@ -1670,6 +1676,19 @@ def run_flow(
             return returncode
 
 
+def _wrapper_exit_code(
+    returncode: int, output: str, worktree: Path, slug: str, outcome: dict, state_mark: int | None
+) -> int:
+    outcome.pop("independent_check", None)
+    if returncode != independent_check.ENGINE_EXIT_CODE:
+        return returncode
+    if independent_check.engine_waits(returncode, output, worktree, slug, state_mark):
+        outcome["independent_check"] = True
+        return 0
+    log_error(f"The engine exited {returncode} without saying that the flow {independent_check.WAITS}; it failed.")
+    return 1
+
+
 def _calibration_done(target_worktree: Path, slug: str) -> bool:
     try:
         checkpoint = json.loads((target_worktree / f".holon/flow/checkpoint-{slug}.json").read_text())
@@ -1678,11 +1697,11 @@ def _calibration_done(target_worktree: Path, slug: str) -> bool:
         return False
 
 
-def _notify_outcome(intent_path: Path, exit_code: int, target_worktree: Path) -> None:
-    _notify_calibrated(parse_intent_file(intent_path)["slug"], exit_code, target_worktree)
+def _notify_outcome(intent_path: Path, exit_code: int, target_worktree: Path, waits: bool = False) -> None:
+    _notify_calibrated(parse_intent_file(intent_path)["slug"], exit_code, target_worktree, waits)
 
 
-def _notify_calibrated(slug: str, exit_code: int, target_worktree: Path) -> None:
+def _notify_calibrated(slug: str, exit_code: int, target_worktree: Path, waits: bool = False) -> None:
     with contextlib.suppress(Exception):  # why: a notification must never break a flow
         from notify_ntfy import notify
 
@@ -1693,9 +1712,11 @@ def _notify_calibrated(slug: str, exit_code: int, target_worktree: Path) -> None
                 print(f"ntfy: PR lookup for {slug} failed: {error}", file=sys.stderr)
                 pr = None
             ref = f"PR #{pr['number']}" if pr else "the PR"
+            review = "Review and merge it when you are ready."
+            waiting = f"It {independent_check.WAITS}; do not merge yet."
             notify(
                 f"Holon flow calibrated: {ref} ({slug})" if pr else f"Holon flow calibrated: {slug}",
-                f"Calibration is done and in {ref}. Review and merge it when you are ready.",
+                f"Calibration is done and in {ref}. {waiting if waits else review}",
                 tags="white_check_mark",
             )
 
@@ -1763,9 +1784,11 @@ def outage_park_action(slug: str, outcome: dict, worktree: Path | None) -> str:
     return f"relaunch from checkpoint later after connectivity recovers: {resume}"
 
 
-def flow_status(exit_code: int, quota_park: dict | None, parked: bool, outage: bool = False) -> str:
+def flow_status(
+    exit_code: int, quota_park: dict | None, parked: bool, outage: bool = False, waits: bool = False
+) -> str:
     if exit_code == 0:
-        return "completed"
+        return independent_check.STATUS if waits else "completed"
     if outage:
         return "parked_outage"
     if quota_park:
@@ -1813,6 +1836,8 @@ def _flow_next_action(
         return park_action(slug, outcome, worktree, *blockers)
     if exit_code == 0 and verification.get("merge_state") == "MERGED":
         return "run post-pr-merge"
+    if exit_code == 0 and outcome.get("independent_check"):
+        return independent_check.NEXT_ACTION
     batch = outcome.get("batch_readiness") or {}
     if exit_code == 0 and batch.get("status") == "not_ready" and batch.get("verdict_line"):
         return str(batch["verdict_line"])
@@ -1849,7 +1874,8 @@ def build_flow_state(slug: str, exit_code: int, outcome: dict, worktree: Path | 
     quota_park = quota_park_of(checkpoint) if exit_code != 0 and not outage else None
     parked, blocking_prs, blocking_flows, blockers = _flow_blocker_info(output, exit_code, quota_park, outage)
     batch = outcome.get("batch_readiness") or {}
-    status = flow_status(exit_code, quota_park, parked, outage=outage)
+    waits = bool(outcome.get("independent_check"))
+    status = flow_status(exit_code, quota_park, parked, outage=outage, waits=waits)
     intent_val = outcome.get("intent")
     state = {
         "slug": slug,
@@ -2254,9 +2280,9 @@ def run_flow_and_record(args: argparse.Namespace, outcome: dict) -> int:
         except Exception as exc:  # noqa: BLE001  # why: the state file must not change the exit code
             log_warn(f"Could not write the flow state file or its run row: {exc}")
         if args.intent is None:
-            _notify_calibrated(slug, exit_code, flow_worktree)
+            _notify_calibrated(slug, exit_code, flow_worktree, bool(outcome.get("independent_check")))
         else:
-            _notify_outcome(args.intent, exit_code, flow_worktree)
+            _notify_outcome(args.intent, exit_code, flow_worktree, bool(outcome.get("independent_check")))
     return exit_code
 
 

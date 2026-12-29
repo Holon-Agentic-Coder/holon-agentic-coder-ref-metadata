@@ -396,8 +396,9 @@ def test_project_settings_register_the_hook() -> None:
     repl_commands = [
         hook["command"] for entry in entries if re.fullmatch(entry["matcher"], "REPL") for hook in entry["hooks"]
     ]
-    assert any("git_guard.py" in command and command.endswith("--hook") for command in bash_commands)
-    assert any("git_guard.py" in command and command.endswith("--hook") for command in repl_commands)
+    hook_line = re.compile(r"git_guard\.py\" --hook( \|\| exit 2)?$")
+    assert any(hook_line.search(command) for command in bash_commands)
+    assert any(hook_line.search(command) for command in repl_commands)
     session_commands = [hook["command"] for entry in settings["hooks"]["SessionStart"] for hook in entry["hooks"]]
     assert any("git_guard.py" in command and "--session-env" in command for command in session_commands)
 
