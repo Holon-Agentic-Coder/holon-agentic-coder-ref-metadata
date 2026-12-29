@@ -581,6 +581,22 @@ def test_a_killed_flow_is_a_stoppage_beside_an_undated_open_blocker(harness: Har
         ("Blocked by hac#7. Waits for the maintainer to decide on the budget; nobody else can.", "held"),
         ("Blocked by hac#7. Unblocks: the maintainer's yes or no.", "held"),
         ("Blocked by hac#7 until the maintainer merges it.", "cleared"),
+        (
+            "What unblocks it: the maintainer decides whether to (a) close or (b) split.",
+            "held",
+        ),
+        ("Waits for the maintainer to decide between the fix or the merge.", "held"),
+        ("Waits for: the maintainer's decision whether A or B", "held"),
+        (
+            "Blocked by the maintainer's decision on the budget since 2026-12-29T08:00:00Z: the limit is reached.",
+            "held",
+        ),
+        ("Blocked by maintainer decision since 2026-12-29T08:00:00Z: which budget. Unblocks: the answer.", "held"),
+        ("Unblocked by: the maintainer's yes", "held"),
+        ("Unblocks: the maintainer's yes after it lands, or the answer in chat.", "held"),
+        ("Blocked by hac#7.\n\nType: one-off repair, maintainer-approved, because commits need it.", "cleared"),
+        ("Blocked by hac#7 (PR hac#8) since 2026-12-29T08:00:00Z: both change flow.py, see hac#9.", "cleared"),
+        ("Blocked by the gate since 2026-12-29T08:00:00Z: hac#9 is not merged.", "open"),
         ("Blocked by hac#7.\n\n~~hac#6~~ Cleared 2026-12-26T13:58:20Z: the maintainer needs no wait.", "cleared"),
     ],
 )
@@ -591,7 +607,7 @@ def test_the_blocked_text_names_a_decision_or_blockers(text: str, kind: str) -> 
     assert stoppages_github.wait_of(CARD, card, facts, "", at(0)).state == kind
 
 
-@pytest.mark.parametrize("line", ["Ordered by:\nCause: out of memory", "Ordered by: nobody", "Ordered by: unknown"])
+@pytest.mark.parametrize("line", ["Ordered by:\nCause: out of memory", "Ordered by: nobody", "Ordered by: no order"])
 def test_an_order_without_a_name_is_no_order(harness: Harness, line: str) -> None:
     harness.card()
     harness.flow(row={"exit_code": 143, "halt_kind": "signal"})
@@ -608,6 +624,7 @@ def test_an_order_without_a_name_is_no_order(harness: Harness, line: str) -> Non
         (f"Ready to merge: head {HEAD} is not yet independently verified.", False),
         (f"Ready to merge: head {HEAD}. The independent check has not passed.", False),
         (f"Ready to merge: head {HEAD}: independent check passed, CI green, not behind main.", True),
+        (f"Ready to merge: head {HEAD}: gate passed, independent acceptance check 3 of 3 met.", True),
         (f"Ready to merge: head {HEAD}: independently verified, one is confirmed after the merge.", True),
         (f"Ready to merge: head {HEAD}: independent check passed, nothing pending, CI passed.", True),
         (f"Ready to merge: head {HEAD}. The independent check is open, CI passed.", False),

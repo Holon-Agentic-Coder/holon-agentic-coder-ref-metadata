@@ -44,15 +44,24 @@ LINK_TARGET = re.compile(r"\]\(([^()]*)\)")
 IN_BRACKETS = re.compile(r"\((?!\s*(?:and|also|plus)\b)[^()]*\)", re.IGNORECASE)
 SENTENCE_END = re.compile(r"(?<=\.)\s+|\n\s*\n")
 WAITING = re.compile(
-    r"\b(?:blockers?|blocked|unblocks|waits?|waiting|awaits|awaiting|needs?|held|on hold|pending)\b", re.IGNORECASE
+    r"\b(?:blockers?|blocked|unblocks|waits?|waiting|awaits|awaiting|needs?|held|on hold|pending)\b|\bunblocked by:",
+    re.IGNORECASE,
 )
 CLEARED = re.compile(r"\A\W*Cleared\b", re.IGNORECASE)
-OTHER_WAY = re.compile(r"[;,]\s*else\b|\bor\b(?! (?:no|not)\b)", re.IGNORECASE)
+BLOCKED_BY = re.compile(r"\bblocked by\b", re.IGNORECASE)
+CHOICE = re.compile(r"\b(?:whether|between)\b", re.IGNORECASE)
+ALTERNATIVES = re.compile(r"\belse\b|\bor\b", re.IGNORECASE)
+HAPPENS_ALONE = re.compile(
+    r"\b(?:merges|merging|merged|land(?:s|ing|ed)|clos(?:es|ing|ure|ed)|(?:its|the|a) (?:merge|fix)"
+    r"|(?:merge|close) of)\b",
+    re.IGNORECASE,
+)
 STAMPS = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 BLOCKER_PHRASE = re.compile(r"\b(?:blockers?|blocked (?:by|on)|waits? for)\b", re.IGNORECASE)
+REASON = re.compile(r"\bsince\s+\d{4}-\d\d-\d\dT[\d:]+Z:", re.IGNORECASE)
 END_OF_BLOCKERS = re.compile(r"\b(?:why|unblock(?:s|ed)?|original card)\b", re.IGNORECASE)
 MAINTAINER_DECIDES = re.compile(
-    r"(?<!by )(?<!by the )\bmaintainer\b(?!,? ?(?:decision,? ?)?\d{4}-)(?!\))", re.IGNORECASE
+    r"(?<!by )(?<!by the )\bmaintainer\b(?!-)(?!,? ?(?:decision,? ?)?\d{4}-)(?!\))", re.IGNORECASE
 )
 Reader = Callable[[dict[str, Any]], Iterable[str]]
 
@@ -189,14 +198,22 @@ def _named(text: str, repository: str) -> tuple[str, ...]:
     if phrase is None or board_dependencies.NOTHING.match(text[phrase.end() :].lstrip(" :*")):
         return ()
     named = END_OF_BLOCKERS.split(text[phrase.end() :])[0]
-    # why: a name in brackets only explains the one before it, like the check that refused or the blocker's pull request
-    outside = board_dependencies.references(IN_BRACKETS.sub(" ", LINK_TARGET.sub(r"] \1 ", named)), repository)
-    return outside or board_dependencies.references(named, repository)
+    entry = REASON.split(named)[0]
+    # why: a name in brackets or in the reason only explains the blocker, like the check that refused
+    readings = (IN_BRACKETS.sub(" ", LINK_TARGET.sub(r"] \1 ", entry)), entry, named)
+    return next((names for text in readings if (names := board_dependencies.references(text, repository))), ())
+
+
+def _has_another_way(sentence: str) -> bool:
+    ways = ALTERNATIVES.split(CHOICE.split(sentence)[0])
+    return any(HAPPENS_ALONE.search(way) and "maintainer" not in way.lower() for way in ways)
 
 
 def _is_decision(text: str, repository: str) -> bool:
     return any(
-        MAINTAINER_DECIDES.search(sentence) and WAITING.search(sentence) and not OTHER_WAY.search(sentence)
+        MAINTAINER_DECIDES.search(BLOCKED_BY.sub("blocked on", sentence))
+        and WAITING.search(sentence)
+        and not _has_another_way(sentence)
         for sentence in SENTENCE_END.split(text)
         if not CLEARED.match(sentence) and not _named(sentence, repository)
     )

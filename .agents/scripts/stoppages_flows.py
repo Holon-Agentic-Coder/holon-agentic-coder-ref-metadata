@@ -20,11 +20,14 @@ QUIET = timedelta(minutes=30)
 JUST_LAUNCHED = timedelta(minutes=1)
 SIGNALS = (130, flow_stops.ORDERED_STOP)
 ORDERED_BY = re.compile(
-    r"^\W*Ordered by:[^\w\n]*(?!(?:nobody|no one|none|nothing|not|unknown|unclear|n/a)\b)\w",
+    r"^\W*Ordered by:[^\w\n]*(?!(?:nobody|no|none|nothing|not|unknown|unclear|n/a)\b)\w",
     re.MULTILINE | re.IGNORECASE,
 )
 READY = re.compile(r"\A\W*Ready to merge\b", re.IGNORECASE)
-CHECKED = re.compile(r"\bindependently verified\b|\bindependent(?:ly)?\b.*?\bpass(?:ed)?\b", re.IGNORECASE | re.DOTALL)
+CHECKED = re.compile(
+    r"\bindependently verified\b|\bindependent(?:ly)?\b.*?\b(?:pass(?:ed)?|\d+ of \d+ (?:acceptance criteria )?met)\b",
+    re.IGNORECASE | re.DOTALL,
+)
 NOT_DONE = re.compile(r"\b(?:not|never|once|until|must|will|before|after|pending|open|needs?)\b", re.IGNORECASE)
 PULL_URL = re.compile(r"github\.com/[\w.-]+/([\w.-]+)/pull/(\d+)")
 LOGGED_WAIT = re.compile(
