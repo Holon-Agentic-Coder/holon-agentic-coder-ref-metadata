@@ -20,6 +20,7 @@ from launch_readiness_checks import (
 from launch_readiness_companions import companion_report
 from launch_readiness_compatibility import compatibility_refusal
 from launch_readiness_criteria import print_new_launch_criteria_warnings
+from launch_readiness_gates import stoppage_refusals
 from launch_readiness_holders import (
     GITHUB_ORIGIN,
     PLAN_BRANCH,
@@ -292,6 +293,7 @@ def _initial_refusals(args: argparse.Namespace) -> list[str]:
     refusals = (
         issue_refusals(args.intent, args.issue, HARNESS_ROOT, static_only=is_static_only(args)) if args.issue else []
     )
+    refusals += stoppage_refusals(args.issue, args.intent, HARNESS_ROOT)
     for refusal in refusals:
         print(refusal)
     return refusals + intent_schema_lines(args)

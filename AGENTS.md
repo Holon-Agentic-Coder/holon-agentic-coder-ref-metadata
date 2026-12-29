@@ -73,6 +73,11 @@ These apply to every task. Each links to the file that holds the full rule.
   values need the maintainer's approval per flow. If the engine refuses an amended resume, park the flow with its PR
   kept as an on-hold draft, report it and file an engine issue (`holon-agentic-coder#1514`); never re-cut. Reasons:
   [holon-flow.md](.agents/holon-flow.md#never-re-cut-amend-the-intent).
+- **A stoppage comes first** (maintainer, 2026-12-29: "any stoppages in the flow. These should be picked up as the first
+  priority"): stopped work without a handler is picked up before any other work, ahead of `unmet-acceptance`, unblocking
+  and new cards. `uv run python .agents/scripts/stoppages.py --once` lists it, `--take <card> --by <name>` records who
+  handles it, and `launch_readiness.py` refuses other cards until then. See
+  [coordination.md](.agents/coordination.md#a-stoppage-is-picked-up-before-any-other-work).
 - **Finish started work before starting more** (maintainer, 2026-12-24: "the delivery efficiency principals are we pick
   up unmet criteria first / we pick up work that unblocks blocked work / we limit the number of in progress to the
   number of slots"): (1) unmet acceptance criteria are picked first; (2) then work that unblocks blocked work; (3) the

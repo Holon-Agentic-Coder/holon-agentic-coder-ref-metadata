@@ -434,6 +434,33 @@ Check: `launch_readiness.py` and the wrapper warn on a new launch (`Warning (acc
 criterion that names no command, path, test or failure case. They do not refuse yet, and resumes and amendments are not
 checked. The warning is a floor: it does not show that (a) or (b) was done.
 
+## A stoppage is picked up before any other work
+
+Maintainer, 2026-12-29: "this shouldn't be limited to just quota stoppages but any stoppages in the flow. These should
+be picked up as the first priority".
+
+**What**: work that has stopped and that nobody handles comes before every other work: ahead of `unmet-acceptance`
+cards, unblocking cards and new cards. **Why**: `hac#2185` had no start for 51 h although its blockers were merged, and
+the main conversation stood still for 37 h after a usage limit.
+
+- **See them**: `uv run python .agents/scripts/stoppages.py --once` (`--json` for scripts) lists each card In progress
+  or Blocked with no live flow and no handler, a hung flow, a merge watcher that is down and a board that cannot be
+  read. Cards that wait for an open blocker, for the merge or for the maintainer are listed apart, and so is a faulty
+  start of a merged card.
+- **Take one**: `stoppages.py --take <card> --by <name>` before working on it. It holds for 30 minutes; the same name
+  renews it, a second name is refused, and a stop after the take needs a new one. Whoever works on a card without a flow
+  (a harness card, a draft, an independent check) takes it the same way and renews it.
+- **Not ours**: flows of another session (Hermes, a terminal) are recognised by their live claim and left out. A card
+  whose flow ended unseen is marked once with `stoppages.py --foreign <card>`.
+- **An ordered stop** (exit 143) is a stoppage until a comment on the card has a line `Ordered by: <name>`.
+- **Woken**: `.agents/scripts/wake_orchestrator.py` runs once per machine and types one fixed line into the main
+  conversation while a stoppage is untaken. The line is not from the maintainer and approves nothing. The main
+  orchestrator lists the stoppages and hands each to its slot orchestrator. Switch, log and limits are in the
+  [run-247 skill](skills/run_247/SKILL.md#waking-the-main-conversation-wake_orchestratorpy).
+
+Check: `launch_readiness.py --intent` refuses every other card while a stoppage is untaken and admits the resume of the
+stopped one. The launcher itself does not ask.
+
 ## Every flow stop is diagnosed
 
 Maintainer, 2026-12-26: "when the flows finish the orchestrator should diagnose why it stopped in the cards / we should

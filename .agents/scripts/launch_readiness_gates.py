@@ -1,11 +1,16 @@
 from __future__ import annotations
 
+import os
 import re
 import shlex
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
+import issue_ref
+import project_cards
+import stoppages
+import timestamps
 from harness_shell import run_captured
 from launch_readiness_symbols import RepoSnapshot, text_entries
 
@@ -92,3 +97,25 @@ def gate_failure_refusals(
             surfaced.append(f"Gate failure outside scope ({label}): {listed}")
             refusals.append(f"Refused (gate failure outside scope): {label} failed on {listed}")
     return surfaced, refusals
+
+
+def untaken_stoppages(root: Path) -> list[stoppages.Stoppage]:
+    table = stoppages.process_table()
+    if stoppages.is_foreign_process(table, str(os.getpid())):
+        return []
+    return stoppages.collect(root, project_cards.run_gh, table, timestamps.utc_now()).stoppages
+
+
+def stoppage_refusals(issue: str | None, intent_path: Path | None, root: Path) -> list[str]:
+    if intent_path is None:
+        return []
+    untaken = untaken_stoppages(root)
+    named = issue or issue_ref.issue_ref_from_intent_name(intent_path.name)
+    card = stoppages.full_ref(named) if named else ""
+    if not untaken or card in {stop.card for stop in untaken}:
+        return []
+    listed = ", ".join(f"{stop.card} ({stop.kind})" for stop in untaken)
+    return [
+        f"Refused (stoppage-first): nobody handles {listed}; resume them or take them first with "
+        "'uv run python .agents/scripts/stoppages.py --take <card> --by <name>'"
+    ]

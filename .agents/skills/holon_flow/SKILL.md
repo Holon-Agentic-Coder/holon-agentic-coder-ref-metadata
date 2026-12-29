@@ -543,10 +543,12 @@ the marker and exit 3 asking for the maintainer's runner decision.
 
 `scripts/run_holon_flow.py` sends **one** push notification, and only when calibration is done: the flow exited cleanly
 and its checkpoint records Stage 5 as completed (`white_check_mark`, through `scripts/notify_ntfy.py`). A flow that
-stops, fails or waits on a usage limit sends nothing, and neither does the limit watcher. The topic is read from
-`HOLON_NTFY_TOPIC` or `~/.holon/secrets/ntfy-topic` (mode 600, never committed or printed in reports; anyone who knows
-it can read the messages). With no topic configured it silently does nothing. Messages stay on the ntfy server for a
-while, so they carry only the intent slug and the PR number (no URL or repository name). Send a manual one with
+stops, fails or waits on a usage limit sends nothing, and neither does the limit watcher. The one other message is "Main
+conversation is gone" from `.agents/scripts/wake_orchestrator.py`: one fixed text per lost main conversation, with no
+card, repository or path (see the run-247 skill). The topic is read from `HOLON_NTFY_TOPIC` or
+`~/.holon/secrets/ntfy-topic` (mode 600, never committed or printed in reports; anyone who knows it can read the
+messages). With no topic configured it silently does nothing. Messages stay on the ntfy server for a while, so they
+carry only the intent slug and the PR number (no URL or repository name). Send a manual one with
 `uv run python .agents/skills/holon_flow/scripts/notify_ntfy.py "Title" "Message" --priority high`; use it after any
 hand-run `holon calibrate` that the maintainer is waiting on, and only once calibration has finished.
 

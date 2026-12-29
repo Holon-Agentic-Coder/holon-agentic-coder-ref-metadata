@@ -51,3 +51,24 @@ answers. Review loops are conversation-driven, so they are logged only, never re
 - Without a session (reboot, no terminal open): copy `scripts/com.holon.limit-watch.plist` to `~/Library/LaunchAgents/`
   and `launchctl load` it; the same lock keeps it single. The plist still passes `--relaunch`, so do not load it until
   that issue is fixed.
+
+## Waking the main conversation (`wake_orchestrator.py`)
+
+`.agents/scripts/wake_orchestrator.py` is one detached loop per machine. The `SessionStart` hook records the main
+conversation (an interactive `claude` in the root checkout; a headless one, one in a worktree and a second one beside a
+living one are ignored) and starts the loop. The `StopFailure` hook records a limit or API error of that conversation.
+Every 30 s the loop reads `stoppages.py` in process and decides:
+
+- **Types** the fixed line and Enter into the recorded tmux pane when a stoppage has been untaken for 3 minutes, and
+  again every 5 minutes until it is taken. Only while the same process is in front, idle, with an empty input box. An
+  open usage-limit menu gets Escape first. Any dialog, unsent text or working conversation gets no key.
+- **Waits** until one minute after a named limit reset.
+- **Alerts** once through `notify_ntfy.notify` when the recorded conversation's process has been gone for 5 minutes. A
+  failed alert is tried every 5 minutes. It starts no conversation again.
+
+- **Log**: `~/.holon/limit-watch/wake.log`, one line per decision.
+- **Switch off**: `touch ~/.holon/limit-watch/wake.off` (keys and alerts); delete the file to switch it on again.
+- **After a change of the script** the old loop runs on until it is stopped by its process id; the next session start
+  begins the new one.
+- **Not covered**: a reboot, logout or killed loop until the next session start; a sleeping machine; a conversation that
+  hangs, has a dialog open or holds unsent text; a limit lifted before its named reset (compacting clears it).

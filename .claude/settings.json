@@ -30,6 +30,22 @@
             "command": "mkdir -p \"$HOME/.holon/limit-watch\" && nohup uv run python \"$CLAUDE_PROJECT_DIR/.agents/skills/run_247/scripts/watch_limits.py\" >> \"$HOME/.holon/limit-watch/watch.log\" 2>&1 < /dev/null &",
             "async": true,
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run python \"$CLAUDE_PROJECT_DIR/.agents/scripts/wake_orchestrator.py\" --session-start",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run python \"$CLAUDE_PROJECT_DIR/.agents/scripts/wake_orchestrator.py\" --stop-failure",
+            "timeout": 20
           }
         ]
       }

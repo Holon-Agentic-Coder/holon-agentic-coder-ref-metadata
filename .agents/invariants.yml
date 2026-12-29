@@ -947,6 +947,23 @@ invariants:
       - "test:tests/test_git_guard.py::test_a_clone_that_links_the_objects_of_a_target_repository_is_refused"
       - "test:tests/test_git_guard.py::test_a_clone_that_links_no_object_of_a_target_repository_passes"
       - "test:tests/test_slot_guard.py::test_an_object_with_a_second_link_is_an_alarm_that_names_the_repository_and_the_number"
+  - id: "a-stoppage-comes-first"
+    agents_rules:
+      - "A stoppage comes first"
+    status: "partial"
+    issues:
+      - "holon-agentic-coder#2316"
+    runs_at:
+      - "ci"
+      - "agent-hook"
+      - "on-demand"
+    checks:
+      - "script:.agents/scripts/stoppages.py"
+      - "script:.agents/scripts/wake_orchestrator.py"
+      - "script:.agents/scripts/launch_readiness_gates.py"
+      - "test:tests/test_stoppages.py::test_a_launch_of_another_card_is_refused_while_a_stoppage_is_untaken"
+      - "test:tests/test_stoppages.py::test_the_command_lists_a_flow_that_ended_with_an_error_with_card_kind_and_time"
+      - "test:tests/test_wake_orchestrator.py::test_an_untaken_stoppage_is_typed_and_again_every_five_minutes_until_it_is_taken"
   - id: "every-flow-stop-is-diagnosed"
     agents_rules:
       - "Every flow stop is diagnosed"
