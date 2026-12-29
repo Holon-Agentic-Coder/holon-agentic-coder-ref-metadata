@@ -24,7 +24,8 @@ REPO = "Holon-Agentic-Coder/holon-coherence"
 COMMIT = "a" * 40
 SCRIPTS = Path(__file__).resolve().parent.parent / ".agents" / "scripts"
 FAKE_GH = """#!%s -I
-import json, os, pathlib, subprocess, sys, time
+import datetime, json, os, pathlib, subprocess, sys, time
+created = datetime.datetime.now(datetime.timezone.utc).strftime("%%Y-%%m-%%dT%%H:%%M:%%SZ")
 home = pathlib.Path(%r)
 args = sys.argv[1:]
 hooks = home / "hooks.json"
@@ -35,10 +36,10 @@ if args[:2] == ["webhook", "forward"]:
     number = int((home / "next").read_text())
     (home / "next").write_text(str(number + 1))
     (home / "args").write_text(json.dumps(args))
-    child = subprocess.Popen(["sleep", "600"])
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)", "gh-webhook", *args[1:]])
     (home / "extension").write_text(str(child.pid))
     active = not (home / "inactive").exists()
-    hooks.write_text(json.dumps([*known, {"id": number, "name": "cli", "active": active}]))
+    hooks.write_text(json.dumps([*known, {"id": number, "name": "cli", "active": active, "created_at": created}]))
     if (home / "early").exists():
         (home / "forwarder").write_text(str(os.getpid()))
         time.sleep(600)
@@ -239,6 +240,43 @@ def test_a_hook_that_stays_inactive_is_given_up_and_tried_again(machine: Machine
     machine.start()
     until(lambda: "did not become active; its forwarder is stopped" in machine.said())
     until(lambda: "it starts again in 5 s" in machine.said())
+    until(lambda: machine.hooks() == [5])
+    (machine.home / "inactive").unlink()
+    until(lambda: "webhook 12" in machine.said())
+
+
+def test_an_unreadable_record_of_hooks_is_named_and_stops_nothing(machine: Machine) -> None:
+    folder = machine.root / webhook_events.STATE
+    folder.mkdir(parents=True)
+    (folder / "hooks.json").write_text("")
+    machine.start()
+    until(lambda: "webhook 11" in machine.said())
+    assert "look at the repositories' webhooks by hand" in machine.said()
+
+
+def test_an_extension_that_outlived_gh_and_the_program_is_ended(machine: Machine) -> None:
+    machine.start()
+    until(lambda: "webhook 11" in machine.said())
+    assert machine.program is not None
+    machine.program.kill()
+    machine.program.wait()
+    os.kill(int((machine.home / "forwarder").read_text()), signal.SIGKILL)
+    assert not is_gone(machine, "extension")
+    machine.start("--remove")
+    assert machine.program.wait(120) == 0
+    until(lambda: is_gone(machine, "extension"))
+
+
+def test_a_hook_that_somebody_else_made_later_stays(machine: Machine) -> None:
+    folder = machine.root / webhook_events.STATE
+    folder.mkdir(parents=True)
+    kept = {"repo": REPO, "hook": None, "pid": None, "before": [], "started": "2026-12-29T10:00:00Z"}
+    (folder / "hooks.json").write_text(json.dumps([kept]))
+    made = [{"id": 99, "name": "cli", "active": True, "created_at": "2026-12-29T10:30:00Z"}]
+    (machine.home / "hooks.json").write_text(json.dumps(made))
+    machine.start("--remove")
+    assert machine.program is not None and machine.program.wait(120) == 0
+    assert machine.hooks() == [99]
 
 
 def test_a_forwarder_that_dies_after_connecting_waits_longer_each_time(machine: Machine) -> None:

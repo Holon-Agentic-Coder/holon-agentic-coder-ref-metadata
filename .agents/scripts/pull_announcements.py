@@ -42,10 +42,16 @@ class Announcements:
     def _new_pulls(self) -> list[str]:
         found = []
         for log in self._logs():
-            with log.open("rb") as handle:
-                handle.seek(min(self._read.get(log, 0), log.stat().st_size))
-                text = handle.read()
-                self._read[log] = handle.tell()
+            try:
+                with log.open("rb") as handle:
+                    start = self._read.get(log, 0)
+                    # why: a log shorter than before was written anew, so all of it is new
+                    handle.seek(start if start <= log.stat().st_size else 0)
+                    text = handle.read()
+                    self._read[log] = handle.tell()
+            except OSError as failure:
+                self._say(f"{log} could not be read: {failure}")
+                continue
             for url in PULL_URL.finditer(text):
                 if url[0] not in self._told:
                     self._told.add(url[0])

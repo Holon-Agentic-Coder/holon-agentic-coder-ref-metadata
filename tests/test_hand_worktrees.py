@@ -163,3 +163,57 @@ def test_a_flow_worktree_that_never_started_is_known_by_its_intent(
     worktree(held, "flow-hac-demo")
     (held.root / "todo" / "intent-9-hac-demo.json").write_text(json.dumps({"work_item": work_item}))
     assert held.stopped() == expected
+
+
+HEADER = "===== LAUNCH run_holon_flow.py pid=1 w"
+
+
+def old_flow(harness: Harness, kind: str) -> None:
+    log = harness.root / "todo" / "flow-demo.log"
+    intent = harness.root / "todo" / "intent-1-other-name.json"
+    if kind == "a later resume in an old log":
+        log.write_text(f"{HEADER} --issue '{HAC}#2'\nline\n{HEADER} --issue '{CARD}'\n")
+    elif kind == "an old log that names no card, with an intent":
+        log.write_text(f"{HEADER}\n")
+        intent.with_name("intent-1-demo.json").write_text(json.dumps({"work_item": 1}))
+    elif kind == "only the state file":
+        intent.write_text(json.dumps({"work_item": "#1"}))
+        (harness.state_dir / "flow_demo_state.json").write_text(json.dumps({"intent_path": str(intent)}))
+    elif kind == "only a run row":
+        intent.with_name("intent-1-demo.json").write_text(json.dumps({"work_item": 1}))
+        (harness.state_dir / "flow_runs.jsonl").write_text(json.dumps({"slug": "demo", "pid": 1}) + "\n")
+    else:
+        log.with_name("flow-demo.engine.log").write_text("a recent flow that names no card\n")
+        return
+    if log.exists():
+        os.utime(log, (1.0, 1.0))
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "a later resume in an old log",
+        "an old log that names no card, with an intent",
+        "only the state file",
+        "only a run row",
+        "a recent flow of an unknown card",
+    ],
+)
+def test_any_trace_of_a_flow_of_the_card_alarms(held: Harness, kind: str) -> None:
+    held.card()
+    worktree(held, "fix-1-small-cause")
+    old_flow(held, kind)
+    if kind == "a recent flow of an unknown card":
+        recent = held.now.timestamp()
+        os.utime(held.root / "todo" / "flow-demo.engine.log", (recent, recent))
+    assert held.stopped() == {CARD: "no-flow"}
+
+
+def test_a_file_from_the_future_or_of_a_test_run_holds_nothing(held: Harness) -> None:
+    held.card()
+    folder = worktree(held, "fix-1-small-cause", quiet=90)
+    ahead = (held.now + timedelta(hours=5)).timestamp()
+    os.utime(folder / "src" / "code.py", (ahead, ahead))
+    (folder / ".pytest_cache").mkdir()
+    (folder / ".pytest_cache" / "last").write_text("")
+    assert held.stopped() == {CARD: "no-flow"}

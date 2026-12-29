@@ -8,9 +8,12 @@ from types import FrameType
 
 import wait_for
 from pull_listeners import (
+    BROKEN,
     CHECKS_CHANGED,
     HEAD_CHANGED,
     STATE_CHANGED,
+    PullListeners,
+    PullSignal,
     listening,
     read_pull,
 )
@@ -24,6 +27,16 @@ Poll = Callable[[float], int]
 
 class Unread(Exception):
     pass
+
+
+def _news(listeners: PullListeners, seconds: float) -> list[PullSignal]:
+    # why: a connection that breaks is no news of the pull request; attaching again is
+    deadline = time.monotonic() + seconds
+    while True:
+        found = listeners.wait(max(deadline - time.monotonic(), 0))
+        news = [one for one in found if one.kind != BROKEN]
+        if news or time.monotonic() >= deadline:
+            return news
 
 
 def wait_with_push(repo: str, pr: int, events: list[str], timeout: float, look: Look, poll: Poll) -> int:
@@ -45,7 +58,7 @@ def wait_with_push(repo: str, pr: int, events: list[str], timeout: float, look: 
             if left <= 0:
                 wait_for.emit_redacted(f"timeout: {repo}#{pr} is undecided after {int(timeout)}s")
                 return wait_for.EXIT_TIMEOUT
-            found = listeners.wait(left if pause is None else min(left, pause))
+            found = _news(listeners, left if pause is None else min(left, pause))
             if failed := next((signal for signal in found if signal.is_failure), None):
                 wait_for.emit_redacted(f"{failed.failure_text()}; polling from here on")
                 return poll(max(deadline - time.monotonic(), 0))

@@ -39,7 +39,10 @@ if args[:2] == ["event", "listen"]:
     print("Listening for events.", file=sys.stderr, flush=True)
     if fault.exists() and fault.read_text() == "dies":
         sys.exit(1)
-    if fault.exists():
+    if fault.exists() and fault.read_text() == "expires":
+        print("Subscription expired, creating it again.", file=sys.stderr, flush=True)
+        print("Could not create the subscription, retrying: HTTP 502", file=sys.stderr, flush=True)
+    elif fault.exists():
         sys.stdout.buffer.write(b"\\xff\\xfe\\n")
         sys.stdout.flush()
     event = home / ("event-" + number)

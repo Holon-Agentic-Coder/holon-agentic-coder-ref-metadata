@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -13,12 +13,14 @@ import flow_stops
 import project_cards
 
 HELD_FOR = timedelta(minutes=60)
+UNKNOWN_FOR = timedelta(days=7)
+CLOCK_SLACK_SECONDS = 60.0
 FLOW_PREFIX = "flow-"
 MAIN = "main"
-UNKNOWN = "unknown"
 CARD_IN_NAME = re.compile(r"[a-z]+-(\d+)(?:-|$)")
 NUMBER = re.compile(r"(\d+)$")
-NOT_WORK = frozenset({".git", ".venv", "node_modules", "__pycache__"})
+NOT_WORK = frozenset({".git", ".venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache"})
+NOT_BY_HAND = (FLOW_PREFIX, "review-")
 
 
 def full_card(card: str) -> str:
@@ -28,7 +30,7 @@ def full_card(card: str) -> str:
 
 def is_by_hand(root: Path, worktree: Path) -> bool:
     inside = worktree.is_dir() and (worktree / ".git").is_file() and worktree.parent.parent == root / "apps"
-    return inside and worktree.name != MAIN and not worktree.name.startswith(FLOW_PREFIX)
+    return inside and worktree.name != MAIN and not worktree.name.startswith(NOT_BY_HAND)
 
 
 def _changed_at(path: str) -> float:
@@ -38,10 +40,10 @@ def _changed_at(path: str) -> float:
         return 0.0
 
 
-def _is_fresh(worktree: Path, oldest: float) -> bool:
+def _is_fresh(worktree: Path, oldest: float, newest: float) -> bool:
     for folder, folders, names in os.walk(worktree):
         folders[:] = [name for name in folders if name not in NOT_WORK]
-        if any(_changed_at(os.path.join(folder, name)) >= oldest for name in names if name not in NOT_WORK):
+        if any(oldest <= _changed_at(os.path.join(folder, name)) <= newest for name in names if name not in NOT_WORK):
             return True
     return False
 
@@ -56,64 +58,95 @@ def _worktrees(root: Path, card: str, noted: str) -> Iterable[Path]:
             yield worktree
 
 
-def _card_of_log(log: Path) -> str:
-    with log.open(encoding="utf-8", errors="replace") as lines:
-        found = next((issue for line in lines if (issue := flow_stops.ISSUE.search(line))), None)
-    return full_card(found[1]) if found else UNKNOWN
-
-
-def _work_item_of_checkpoint(saved: Any) -> object:
-    return saved["context"]["intent_data"]["work_item"]
-
-
-def _work_item_of_intent(intent: Any) -> object:
-    return intent["work_item"]
-
-
-def _card_of_intent(path: Path, repository: str, find: Callable[[Any], object]) -> str:
+def _read(path: Path) -> Any:
     try:
-        found = NUMBER.search(str(find(json.loads(path.read_text(encoding="utf-8")))))
-    except (OSError, ValueError, KeyError, TypeError):
-        return UNKNOWN
-    return f"{repository}#{found[1]}" if found else UNKNOWN
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
 
 
-def _cards_of_flow_worktree(root: Path, worktree: Path) -> set[str]:
-    log, repository = root / "todo" / f"{worktree.name}.log", worktree.parent.name
-    checkpoints = (worktree / ".holon" / "flow").glob("checkpoint-*.json")
-    intents = (root / "todo").glob(f"intent-*{worktree.name.removeprefix(FLOW_PREFIX)}.json")
-    cards = {_card_of_intent(path, repository, _work_item_of_checkpoint) for path in checkpoints}
-    cards |= {_card_of_intent(path, repository, _work_item_of_intent) for path in intents}
-    cards |= {_card_of_log(log)} if log.is_file() else set()
-    return cards - {UNKNOWN} or {UNKNOWN}
+def _cards_of_log(log: Path) -> set[str]:
+    try:
+        with log.open(encoding="utf-8", errors="replace") as lines:
+            named = {found for line in lines if "--issue" in line for found in flow_stops.ISSUE.findall(line)}
+    except OSError:
+        return set()
+    return {full_card(card) for card in named}
 
 
-def _claimed(root: Path) -> Iterable[str]:
-    for claim in (root / ".subagent" / "flows").glob("*.json"):
-        try:
-            issue = json.loads(claim.read_text(encoding="utf-8")).get("issue")
-        except FileNotFoundError:
-            continue
-        except ValueError:
-            yield UNKNOWN
-            continue
-        if issue:
-            yield full_card(issue)
+def _number(saved: Any, *keys: str) -> str:
+    for key in keys:
+        saved = saved.get(key) if isinstance(saved, dict) else None
+    found = NUMBER.search(str(saved or ""))
+    return found[1] if found else ""
 
 
-def has_flow(root: Path, card: str) -> bool:
-    if {card, UNKNOWN} & set(_claimed(root)):
-        return True
-    # why: a flow worktree that names no card could be this card's, and a stopped flow must never be hidden
-    for worktree in (root / "apps" / card.split("#")[0]).glob(f"{FLOW_PREFIX}*"):
-        if worktree.is_dir() and {card, UNKNOWN} & _cards_of_flow_worktree(root, worktree):
-            return True
-    return any(_card_of_log(log) == card for log in (root / "todo").glob(f"{FLOW_PREFIX}*.log"))
+class FlowTraces:
+    def __init__(self, root: Path) -> None:
+        self._root = root
+        self._claims = {path.stem: _read(path) for path in (root / ".subagent" / "flows").glob("*.json")}
+        self._states = {
+            path.name.removeprefix("flow_").removesuffix("_state.json"): path
+            for path in (root / ".subagent").glob("flow_*_state.json")
+        }
+        self._logs: dict[str, list[Path]] = {}
+        for path in (root / "todo").glob(f"{FLOW_PREFIX}*.log"):
+            # why: one flow writes several logs, such as flow-<slug>.log and flow-<slug>.engine.log
+            self._logs.setdefault(path.name.removeprefix(FLOW_PREFIX).split(".")[0], []).append(path)
+        self._worktrees = {
+            path.name.removeprefix(FLOW_PREFIX): path
+            for path in (root / "apps").glob(f"*/{FLOW_PREFIX}*")
+            if path.is_dir()
+        }
+
+    def _runs(self) -> set[str]:
+        ledger = self._root / flow_stops.RUNS
+        lines = ledger.read_text(encoding="utf-8").splitlines() if ledger.is_file() else []
+        return {str(json.loads(line).get("slug")) for line in lines if line.strip()}
+
+    def _numbers(self, slug: str) -> set[str]:
+        state = _read(self._states[slug]) if slug in self._states else None
+        intents = list((self._root / "todo").glob(f"intent-*{slug}.json"))
+        if isinstance(state, dict) and state.get("intent_path"):
+            intents.append(Path(state["intent_path"]))
+        found = {_number(_read(path), "work_item") for path in intents}
+        if slug in self._worktrees:
+            checkpoints = (self._worktrees[slug] / ".holon" / "flow").glob("checkpoint-*.json")
+            found |= {_number(_read(path), "context", "intent_data", "work_item") for path in checkpoints}
+        return found - {""}
+
+    def _cards(self, slug: str) -> set[str]:
+        cards = {card for log in self._logs.get(slug, []) for card in _cards_of_log(log)}
+        claim = self._claims.get(slug)
+        if isinstance(claim, dict) and project_cards.ISSUE_REF_RE.match(str(claim.get("issue"))):
+            cards.add(full_card(claim["issue"]))
+        numbers = self._numbers(slug) - {card.split("#")[1] for card in cards}
+        # why: an intent names no repository, so its number counts for a card of any of them
+        return cards | {f"#{number}" for number in numbers}
+
+    def slugs(self) -> set[str]:
+        return {*self._claims, *self._states, *self._logs, *self._worktrees, *self._runs()}
+
+    def _last_sign(self, slug: str) -> float:
+        places = [found[slug] for found in (self._states, self._worktrees) if slug in found] + self._logs.get(slug, [])
+        return max((_changed_at(str(path)) for path in places), default=0.0)
+
+    def concern(self, card: str, unknown_since: float) -> bool:
+        names = {card, f"#{card.split('#')[1]}"}
+        for slug in self.slugs():
+            cards = self._cards(slug)
+            # why: a recent flow that names no card could be this card's, and a stopped flow must never be hidden
+            is_unknown = not cards and (slug in self._claims or self._last_sign(slug) >= unknown_since)
+            if is_unknown or names & cards:
+                return True
+        return False
 
 
 def holder(root: Path, card: str, noted: str, now: datetime) -> str:
-    oldest = (now - HELD_FOR).astimezone(UTC).timestamp()
+    newest = now.astimezone(UTC).timestamp() + CLOCK_SLACK_SECONDS
+    oldest = newest - CLOCK_SLACK_SECONDS - HELD_FOR.total_seconds()
     for worktree in _worktrees(root, card, noted):
-        if is_by_hand(root, worktree) and _is_fresh(worktree, oldest):
-            return "" if has_flow(root, card) else str(worktree.relative_to(root))
+        if is_by_hand(root, worktree) and _is_fresh(worktree, oldest, newest):
+            unknown_since = (now - UNKNOWN_FOR).astimezone(UTC).timestamp()
+            return "" if FlowTraces(root).concern(card, unknown_since) else str(worktree.relative_to(root))
     return ""

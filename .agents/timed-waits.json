@@ -46,8 +46,8 @@
   },
   {
     "file": ".agents/scripts/merge_push.py",
-    "github": "no",
-    "why": "listeners attach within seconds of each other and one look answers all"
+    "github": "after-failure",
+    "why": "listeners attach within seconds of each other and one look answers all; a failed look or listener is tried again with growing pauses"
   },
   {
     "file": ".agents/scripts/merge_queue_watcher.py",
@@ -102,7 +102,7 @@
   {
     "file": ".agents/scripts/webhook_events.py",
     "github": "after-failure",
-    "why": "a new hook becomes active within a second or two"
+    "why": "a new hook becomes active within a second or two; a forwarder that ends is started again with growing pauses"
   },
   {
     "file": ".agents/skills/holon_flow/scripts/flow_base_ci.py",

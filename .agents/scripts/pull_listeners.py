@@ -31,7 +31,7 @@ ATTACH_SECONDS = 60.0
 RECONNECT_SECONDS = 600.0
 ORPHAN = re.compile(rf"^\s*(\d+)\s+1\s+\S.* event listen .*--timeout {LISTEN_SECONDS}s", re.MULTILINE)
 ATTACHED_LINE = "listening for events"
-BROKEN_LINE = "reconnecting"
+BROKEN_LINES = ("reconnecting", "retrying", "creating it again")
 NEVER = float("inf")
 ATTACHED, EVENT, BROKEN, ENDED = "attached", "event", "broken", "ended"
 
@@ -108,7 +108,7 @@ class PullListeners:
                 self._signals.put(PullSignal(ATTACHED, pull))
             else:
                 last_line = line.strip() or last_line
-                if BROKEN_LINE in line.lower():
+                if any(broken in line.lower() for broken in BROKEN_LINES):
                     self._signals.put(PullSignal(BROKEN, pull, last_line=last_line))
         code = process.wait()
         if self._running.get(pull) is process:
@@ -125,7 +125,7 @@ class PullListeners:
     def _follow_attaching(self, found: Iterable[PullSignal]) -> None:
         for one in found:
             if one.kind == BROKEN and one.pull in self._running:
-                self._attach_by[one.pull] = time.monotonic() + RECONNECT_SECONDS
+                self._attach_by.setdefault(one.pull, time.monotonic() + RECONNECT_SECONDS)
             elif one.kind == ENDED or one.kind == ATTACHED:
                 self._attach_by.pop(one.pull, None)
 
@@ -168,7 +168,7 @@ def end_orphans() -> None:
     # why: a parent that was killed outright cannot end its listeners, and they would live for a day
     try:
         shown = subprocess.run(
-            ["ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True, check=False
+            ["ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True, errors="replace", check=False
         ).stdout
     except OSError as failure:
         print(f"listeners of killed programs were not looked for: {failure}", file=sys.stderr, flush=True)

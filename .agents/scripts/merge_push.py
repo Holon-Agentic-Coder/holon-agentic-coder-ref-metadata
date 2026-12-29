@@ -120,7 +120,8 @@ class MergeWatch:
             for number in merge_watch_state.open_before(settings.state_path, repo)
         }
         self._looking = Retry()
-        self._listening = Retry()
+        self._pauses: dict[Pull, Retry] = {}
+        self._not_before: dict[Pull, float] = {}
 
     def _listen_to_open_pulls(self, listeners: PullListeners) -> bool:
         whole = True
@@ -134,7 +135,7 @@ class MergeWatch:
             ours = {pull for pull in listeners.pulls | self._attached | self._wanted if pull[0] == repo}
             # why: the search can show a merge late, so each pull request that left the open list is read itself
             self._changed |= ours - wanted
-            listeners.listen(wanted)
+            listeners.listen(pull for pull in wanted if self._not_before.get(pull, 0.0) <= time.monotonic())
             self._wanted |= wanted
         return whole
 
@@ -222,16 +223,21 @@ class MergeWatch:
         self._looking = Retry()
         return NEVER if looked else due
 
+    def _next_start(self, listeners: PullListeners) -> float:
+        return min((self._not_before.get(pull, NEVER) for pull in self._wanted - listeners.pulls), default=NEVER)
+
     def _wait(self, listeners: PullListeners, due: float) -> tuple[str, float]:
-        found = self._next_signals(listeners, None if due == NEVER else due - time.monotonic())
+        next_try = min(due, self._next_start(listeners))
+        found = self._next_signals(listeners, None if next_try == NEVER else next_try - time.monotonic())
         for one in found:
             self._note(one)
-        if failures := [one for one in found if one.is_failure]:
-            # why: only a listener that worked for a while may start again soon, else it would start in a tight loop
-            if not any(one.was_short for one in failures):
-                self._listening = Retry()
-            due = min(due, self._listening.next_due())
-        return _reason(found) or ("a new try is due" if time.monotonic() >= due else ""), due
+            if one.is_failure:
+                # why: only a listener that worked for a while may start again soon, else it would start in a tight loop
+                if not one.was_short:
+                    self._pauses.pop(one.pull, None)
+                self._not_before[one.pull] = self._pauses.setdefault(one.pull, Retry()).next_due()
+        is_due = time.monotonic() >= min(due, self._next_start(listeners))
+        return _reason(found) or ("a new try is due" if is_due else ""), due
 
 
 def _reason(found: Sequence[PullSignal]) -> str:
@@ -252,11 +258,14 @@ def _stop(number: int, _frame: FrameType | None) -> None:
 def watch(settings: Settings, gh_call: GhCall, look: Callable[[], Look], apply_fn: ApplyBatch | None) -> int:
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGHUP, _stop)
-    if other := merge_watch_state.record_watcher(settings.state_path, os.getpid()):
-        say(f"watcher {other} runs already and keeps the sign of life; each merge is still reported once")
+    with merge_watch_state.sign_of_life(settings.state_path, os.getpid(), say):
+        return _run_to_its_end(MergeWatch(settings, gh_call, look, apply_fn), settings.state_path)
+
+
+def _run_to_its_end(watcher: MergeWatch, state_path: Path) -> int:
     reason = "an unexpected error"
     try:
-        code = MergeWatch(settings, gh_call, look, apply_fn).run()
+        code = watcher.run()
         reason = "done"
         return code
     except (KeyboardInterrupt, SystemExit) as stop:
@@ -264,4 +273,4 @@ def watch(settings: Settings, gh_call: GhCall, look: Callable[[], Look], apply_f
         raise
     finally:
         say(f"MERGE WATCHER ENDED: {reason}")
-        merge_watch_state.record_end(settings.state_path, os.getpid())
+        merge_watch_state.record_end(state_path, os.getpid())

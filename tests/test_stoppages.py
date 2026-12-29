@@ -1,3 +1,4 @@
+import fcntl
 import json
 import os
 import re
@@ -764,16 +765,16 @@ def test_an_unreadable_board_hides_no_stop_of_a_card_it_never_showed(harness: Ha
 def test_a_push_watcher_is_a_stoppage_by_its_process_and_not_by_the_age_of_its_look(harness: Harness) -> None:
     path = harness.state_dir / "merge_queue_watcher_state.json"
     alive = {"last_polled_at": at(500), "repos": {}, "watcher_pid": os.getpid()}
+    with path.with_name(f".{path.name}.watcher.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        path.write_text(json.dumps(alive))
+        assert harness.stopped() == {}
+        path.write_text(json.dumps(alive | {"watcher_blind_since": at(4)}))
+        assert [(stop.card, stop.at) for stop in harness.listing().stoppages] == [(stoppages.MERGE_WATCHER, at(4))]
+        path.write_text(json.dumps(alive | {"watcher_ended_at": at(3)}))
+        assert harness.listing().stoppages[0].at == at(3)
     path.write_text(json.dumps(alive))
-    assert harness.stopped() == {}
-    path.write_text(json.dumps(alive | {"watcher_blind_since": at(4)}))
-    assert [(stop.card, stop.at) for stop in harness.listing().stoppages] == [(stoppages.MERGE_WATCHER, at(4))]
-    ended = subprocess.Popen(["true"])
-    ended.wait()
-    path.write_text(json.dumps(alive | {"watcher_pid": ended.pid}))
     assert harness.stopped() == {stoppages.MERGE_WATCHER: "merge-watcher"}
-    path.write_text(json.dumps(alive | {"watcher_ended_at": at(3)}))
-    assert harness.listing().stoppages[0].at == at(3)
 
 
 def test_numbers_that_never_existed_cost_one_more_call_and_not_one_each(harness: Harness) -> None:

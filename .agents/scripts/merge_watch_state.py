@@ -3,8 +3,8 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import json
-import os
-from collections.abc import Generator, Sequence
+import threading
+from collections.abc import Callable, Generator, Sequence
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -60,18 +60,46 @@ def _record(state_path: Path, **facts: object) -> None:
             save_state(state_path, {**state, **facts})
 
 
-def living_watcher(state: dict[str, Any]) -> int | None:
-    pid = state.get(WATCHER_PID)
-    return pid if isinstance(pid, int) and not state.get(ENDED_AT) and dead_watcher(state) is None else None
+def _life_lock(state_path: Path) -> Path:
+    return state_path.with_name(f".{state_path.name}.watcher.lock")
 
 
-def record_watcher(state_path: Path, pid: int | None) -> int | None:
-    # why: a single look or a second watcher must not take over the sign of life of the one that runs
-    other = living_watcher(load_state(state_path))
-    if other is None or other == pid:
-        _record(state_path, **{WATCHER_PID: pid, ENDED_AT: None, BLIND_SINCE: None})
-        return None
-    return other
+def is_watched(state_path: Path) -> bool:
+    # why: a process number can belong to another program by now, but the lock goes with the watcher that held it
+    try:
+        with _life_lock(state_path).open("r") as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except FileNotFoundError:
+        return False
+    except BlockingIOError:
+        return True
+    return False
+
+
+def record_watcher(state_path: Path, pid: int | None) -> None:
+    _record(state_path, **{WATCHER_PID: pid, ENDED_AT: None, BLIND_SINCE: None})
+
+
+def record_polling(state_path: Path) -> None:
+    if not is_watched(state_path):
+        record_watcher(state_path, None)
+
+
+@contextlib.contextmanager
+def sign_of_life(state_path: Path, pid: int, say: Callable[[str], None]) -> Generator[None]:
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    with _life_lock(state_path).open("a") as lock:
+
+        def take_over() -> None:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            record_watcher(state_path, pid)
+
+        if is_watched(state_path):
+            say("another watcher runs already and keeps the sign of life until it ends; each merge is reported once")
+            threading.Thread(target=take_over, daemon=True).start()
+        else:
+            take_over()
+        yield
 
 
 def record_end(state_path: Path, pid: int) -> None:
@@ -98,28 +126,15 @@ def record_blind(state_path: Path, blind: bool) -> None:
         _record(state_path, **{BLIND_SINCE: utc_stamp() if blind else None})
 
 
-def push_problem(state: dict[str, Any], now: datetime) -> tuple[str, str] | None:
+def push_problem(state_path: Path, state: dict[str, Any], now: datetime) -> tuple[str, str] | None:
     last_sign = str(state.get(ENDED_AT) or state.get("last_polled_at") or "")
     if state.get(ENDED_AT):
         return f"it ended at {last_sign}", last_sign
-    if dead := dead_watcher(state):
-        return f"its process {dead} is gone, last polled {last_sign}", last_sign
+    if not is_watched(state_path):
+        return f"its process {state.get(WATCHER_PID)} is gone, last polled {last_sign}", last_sign
     since = state.get(BLIND_SINCE)
     if since and now - datetime.fromisoformat(since) > BLIND_GRACE:
         return f"not every open pull request has had an attached listener since {since}", str(since)
-    return None
-
-
-def dead_watcher(state: dict[str, Any]) -> int | None:
-    pid = state.get(WATCHER_PID)
-    if not isinstance(pid, int):
-        return None
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return pid
-    except PermissionError:
-        return None
     return None
 
 

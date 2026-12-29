@@ -199,7 +199,7 @@ def test_a_new_pull_is_found_by_its_announcement_and_by_a_flow_log(event_gh: Fak
 
 
 def test_a_refused_listener_is_named_tried_again_and_shown_as_blind(
-    event_gh: FakeEventGh, watched: Watched, capsys: pytest.CaptureFixture[str]
+    event_gh: FakeEventGh, watched: Watched, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     event_gh.opens(7)
     event_gh.refuse(7)
@@ -207,8 +207,11 @@ def test_a_refused_listener_is_named_tried_again_and_shown_as_blind(
     assert f"listener for {REPO}#7 ended with exit code 1: subscription limit reached" in capsys.readouterr().out
     # why: the watcher ends right after the third look and can stop that listener before it has written its call
     assert len(event_gh.calls("event", "listen")) >= 2
+    monkeypatch.setattr(merge_watch_state, "is_watched", lambda _path: True)
     problem = merge_watch_state.push_problem(
-        merge_watch_state.load_state(watched.state_path), utc_now() + merge_watch_state.BLIND_GRACE * 2
+        watched.state_path,
+        merge_watch_state.load_state(watched.state_path),
+        utc_now() + merge_watch_state.BLIND_GRACE * 2,
     )
     assert problem is not None and "not every open pull request" in problem[0]
 
@@ -324,8 +327,10 @@ def test_a_listener_that_never_attaches_is_named_and_its_merge_is_found(
     event_gh.fault(8, "hang")
     watched.in_background()
     until(lambda: watched.looks == 2)
+    monkeypatch.setattr(merge_watch_state, "is_watched", lambda _path: True)
     state = merge_watch_state.load_state(watched.state_path)
-    assert merge_watch_state.push_problem(state, utc_now() + merge_watch_state.BLIND_GRACE * 2) is not None
+    problem = merge_watch_state.push_problem(watched.state_path, state, utc_now() + merge_watch_state.BLIND_GRACE * 2)
+    assert problem is not None and "not every open pull request" in problem[0]
     event_gh.is_pull(8, event_gh.pull(8, MERGED_AT))
     event_gh.opens(7)
     until(lambda: watched.applied == [8])
@@ -368,19 +373,75 @@ def test_a_deleted_announcement_folder_is_made_again(event_gh: FakeEventGh, watc
     until(lambda: len(event_gh.calls("event", "listen")) == 1)
 
 
-def test_a_second_watcher_and_a_single_look_leave_the_sign_of_life_alone(tmp_path: Path) -> None:
+def watcher_process(folder: Path, state: Path) -> subprocess.Popen[bytes]:
+    command = [sys.executable, str(SCRIPT), "--root", str(folder), "--state", str(state), "--repo", REPO]
+    return subprocess.Popen(command, stdout=subprocess.DEVNULL)
+
+
+def named_watcher(state: Path) -> int | None:
+    return merge_watch_state.load_state(state).get(merge_watch_state.WATCHER_PID)
+
+
+def test_the_sign_of_life_goes_from_a_killed_watcher_to_the_second_one(event_gh: FakeEventGh, tmp_path: Path) -> None:
     state = tmp_path / "state.json"
-    first = subprocess.Popen(["sleep", "600"])
+    first = watcher_process(tmp_path, state)
+    until(lambda: named_watcher(state) == first.pid)
+    second = watcher_process(tmp_path, state)
     try:
-        assert merge_watch_state.record_watcher(state, first.pid) is None
-        assert merge_watch_state.record_watcher(state, os.getpid()) == first.pid
-        merge_watch_state.record_end(state, os.getpid())
+        until(lambda: len(event_gh.calls("api", f"repos/{REPO}/pulls?state=open&per_page=100&page=1")) >= 2)
         merge_queue_watcher.main(["--once", "--state", str(state), "--repo", REPO], gh_call=lambda _args: "{}")
+        assert named_watcher(state) == first.pid
         assert merge_queue_watcher.main(["--status", "--state", str(state)]) == 0
-    finally:
         first.kill()
         first.wait()
+        until(lambda: named_watcher(state) == second.pid)
+        assert merge_queue_watcher.main(["--status", "--state", str(state)]) == 0
+    finally:
+        for one in (first, second):
+            one.kill()
+            one.wait()
     assert merge_queue_watcher.main(["--status", "--state", str(state)]) == 1
+
+
+def test_a_reused_process_number_is_no_sign_of_life(tmp_path: Path) -> None:
+    state = tmp_path / "state.json"
+    merge_watch_state.record_watcher(state, os.getpid())
+    assert merge_queue_watcher.main(["--status", "--state", str(state)]) == 1
+
+
+def test_a_process_whose_arguments_are_no_text_stops_no_watcher(event_gh: FakeEventGh) -> None:
+    odd = subprocess.Popen([b"sh", b"-c", b"sleep 60; : \xff\xfe"], start_new_session=True)
+    try:
+        pull_listeners.end_orphans()
+    finally:
+        os.killpg(odd.pid, signal.SIGKILL)
+        odd.wait()
+
+
+def test_a_refused_listener_keeps_its_pause_whatever_else_brings_a_look(
+    event_gh: FakeEventGh, watched: Watched, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(merge_push, "FIRST_RETRY_SECONDS", 600.0)
+    event_gh.opens(7, 8)
+    event_gh.fault(7, "dies")
+    watched.in_background()
+    until(lambda: watched.looks >= 2)
+    for number in range(3):
+        looks = watched.looks
+        (watched.root / pull_announcements.FOLDER / f"other-{number}").touch()
+        until(lambda before=looks: watched.looks > before)
+    starts = [args for args in event_gh.calls("event", "listen") if args[3].endswith("/pull/7")]
+    assert len(starts) == 1
+
+
+def test_a_subscription_that_cannot_be_renewed_counts_as_broken(event_gh: FakeEventGh, watched: Watched) -> None:
+    event_gh.opens(7)
+    event_gh.fault(7, "expires")
+    watched.in_background()
+    until(lambda: bool(merge_watch_state.load_state(watched.state_path).get(merge_watch_state.BLIND_SINCE)))
+    until(lambda: watched.looks >= 2)
+    time.sleep(1)
+    assert merge_watch_state.load_state(watched.state_path).get(merge_watch_state.BLIND_SINCE)
 
 
 def test_the_listener_of_a_killed_watcher_is_ended_by_the_next_one(event_gh: FakeEventGh, tmp_path: Path) -> None:

@@ -14,6 +14,7 @@ import threading
 import time
 from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from types import FrameType
 from typing import Any
@@ -31,12 +32,14 @@ REPOS = (
 PROGRAM = "pid"
 EVENTS = "pull_request,check_suite"
 CONNECTED = "Forwarding Webhook events"
+REFUSED = "already exists"
 PULL_CHANGES = ("opened", "reopened", "closed")
 STATE = Path(".subagent") / "webhooks"
 ANNOUNCEMENTS = Path(".subagent") / "pull-announcements"
 FIRST_RETRY_SECONDS = 5.0
 LAST_RETRY_SECONDS = 300.0
 LONG_LIFE_SECONDS = 30.0
+CONFIRM_SECONDS = 60.0
 FAILURES = (RuntimeError, ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError)
 
 GhCall = Callable[[Sequence[str]], str]
@@ -49,6 +52,7 @@ class Forwarder:
     hook: int | None = None
     connected_at: float | None = None
     before: list[int] = field(default_factory=list)
+    started: str = ""
     retry: float = FIRST_RETRY_SECONDS
     start_at: float = field(default=0.0)
 
@@ -85,9 +89,9 @@ class WebhookEvents:
                 spare.write_text("", encoding="utf-8")
                 spare.replace(self._announcements / "webhook")
 
-    def _hooks(self, repo: str) -> dict[int, bool]:
+    def _hooks(self, repo: str) -> dict[int, dict[str, Any]]:
         listed = json.loads(self._gh(["api", f"repos/{repo}/hooks?per_page=100"]))
-        return {hook["id"]: hook["active"] for hook in listed if hook["name"] == "cli"}
+        return {hook["id"]: hook for hook in listed if hook["name"] == "cli"}
 
     def _remember(self) -> None:
         kept = [
@@ -97,11 +101,23 @@ class WebhookEvents:
                 "pid": one.process.pid if one.process else None,
                 "connected": one.connected_at is not None,
                 "before": one.before,
+                "started": one.started,
             }
             for one in self._forwarders.values()
             if one.hook is not None or one.process is not None
         ]
-        (self._folder / "hooks.json").write_text(json.dumps(kept, indent=2) + "\n", encoding="utf-8")
+        spare = self._folder / "hooks.json.new"
+        spare.write_text(json.dumps(kept, indent=2) + "\n", encoding="utf-8")
+        spare.replace(self._folder / "hooks.json")
+
+    def _left_over(self) -> list[dict[str, Any]]:
+        path = self._folder / "hooks.json"
+        try:
+            kept = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
+            return [one for one in kept if {"repo", "hook", "pid"} <= one.keys()]
+        except (OSError, ValueError, TypeError, AttributeError) as failure:
+            self.say(f"ERROR: {path} could not be read, look at the repositories' webhooks by hand: {failure}")
+            return []
 
     def _remove_hook(self, repo: str, hook: int) -> bool:
         try:
@@ -114,29 +130,34 @@ class WebhookEvents:
         return True
 
     def remove_left_over(self) -> None:
-        path = self._folder / "hooks.json"
-        for kept in json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []:
+        for kept in self._left_over():
             if kept["pid"] and _is_forwarder(kept["pid"], kept["repo"]):
                 _end_group(kept["pid"])
             if kept["hook"] is not None:
                 self._remove_hook(kept["repo"], kept["hook"])
-            elif "before" in kept:
-                self._remove_unknown_hooks(kept["repo"], kept["before"])
+            elif {"before", "started"} <= kept.keys():
+                self._remove_unconfirmed_hook(kept["repo"], kept["before"], kept["started"])
 
-    def _remove_unknown_hooks(self, repo: str, before: Sequence[int]) -> None:
-        # why: a run killed before GitHub confirmed its hook knows only which hooks were there before it
+    def _remove_unconfirmed_hook(self, repo: str, before: Sequence[int], started: str) -> None:
+        # why: a hook that GitHub never confirmed is known only by its time; a later one belongs to somebody else
         try:
-            left_over = sorted(set(self._hooks(repo)) - set(before))
+            began = datetime.fromisoformat(started)
+            ages = {
+                hook: (datetime.fromisoformat(found["created_at"]) - began).total_seconds()
+                for hook, found in self._hooks(repo).items()
+                if hook not in before
+            }
         except FAILURES as failure:
             self.say(redact(f"ERROR: the webhooks of {repo} could not be read: {failure}"))
             return
-        for hook in left_over:
-            self._remove_hook(repo, hook)
+        for hook, age in ages.items():
+            if abs(age) <= CONFIRM_SECONDS:
+                self._remove_hook(repo, hook)
 
     def _start(self, one: Forwarder) -> None:
         one.connected_at = None
         try:
-            one.before = sorted(self._hooks(one.repo))
+            one.before, one.started = sorted(self._hooks(one.repo)), utc_stamp()
             command = ["gh", "webhook", "forward", f"--repo={one.repo}", f"--events={EVENTS}"]
             # why: the extension takes the secret only as an argument, so it is made anew at every start of this program
             command += [f"--url={self._receiver.url}", f"--secret={self._receiver.secret}"]
@@ -175,7 +196,7 @@ class WebhookEvents:
         if one.hook is not None:
             self._remove_hook(one.repo, one.hook)
         for _ in range(10):
-            new = {hook: active for hook, active in self._hooks(one.repo).items() if hook not in one.before}
+            new = {hook: found["active"] for hook, found in self._hooks(one.repo).items() if hook not in one.before}
             if any(new.values()):
                 one.hook = next(hook for hook, active in new.items() if active)
                 break
@@ -195,6 +216,8 @@ class WebhookEvents:
         self.say(f"{one.repo}: the forwarder ended ({why}); it starts again in {wait:.0f} s")
         if one.hook is not None and self._remove_hook(one.repo, one.hook):
             one.hook = None
+        elif one.hook is None and one.started and REFUSED not in why:
+            self._remove_unconfirmed_hook(one.repo, one.before, one.started)
         was_connected, one.connected_at = one.connected_at is not None, None
         one.process, one.start_at = None, time.monotonic() + wait
         self._remember()
@@ -259,9 +282,16 @@ def only_one(folder: Path) -> Generator[None]:
         yield
 
 
-def _is_forwarder(pid: int, repo: str) -> bool:
-    shown = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True, check=False)
-    return "webhook forward" in shown.stdout and repo in shown.stdout
+def _is_forwarder(group: int, repo: str) -> bool:
+    # why: the extension can outlive the gh that led the group
+    shown = subprocess.run(
+        ["ps", "-axo", "pgid=,command="], capture_output=True, text=True, errors="replace", check=False
+    ).stdout
+    return any(
+        line.split(None, 1)[0] == str(group) and "webhook" in line and f"--repo={repo} " in line
+        for line in shown.splitlines()
+        if line.strip()
+    )
 
 
 def _stop(number: int, _frame: FrameType | None) -> None:
