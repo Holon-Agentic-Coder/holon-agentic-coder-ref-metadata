@@ -64,7 +64,7 @@ def test_0654_resume_writes_running_state_with_live_pr_before_engine_exits(
     monkeypatch.setenv(rhf.LOG_DIR_ENV, str(tmp_path / "todo"))
     monkeypatch.setattr(rhf, "STATE_DIR", tmp_path / ".subagent")
     monkeypatch.setattr(rhf, "target_mismatch_refusal", lambda *a: None)
-    monkeypatch.setattr(rhf, "base_ci_refusal", lambda *a: None)
+    monkeypatch.setattr(rhf, "base_ci_refusal", lambda *a, **_k: None)
     monkeypatch.setattr(rhf, "run_prerequisites_check", lambda w: None)
     monkeypatch.setattr(rhf, "build_flow_env", lambda agent: {})
     monkeypatch.setattr(rhf, "_notify_outcome", lambda *a: None)
