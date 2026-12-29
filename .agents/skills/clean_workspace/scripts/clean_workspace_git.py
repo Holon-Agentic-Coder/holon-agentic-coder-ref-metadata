@@ -1,3 +1,4 @@
+import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -5,78 +6,112 @@ from pathlib import Path
 import clean_workspace
 from clean_workspace_common import FINISHED_PR_STATES, format_rel
 from clean_workspace_flows import _has_active_or_parked_checkpoint, _is_live_runner, _worktree_slugs
+from cleanup_backup import BackupFailed, backup_stamp, bundle_refs, save_records, save_worktree
+from cleanup_guard import BACKUP_DIRECTORY, CleanupGuard
+
+INTENT_BRANCH = re.compile(r"^I-\d+-[^/]+/")
+BACKUP_FAILED = "BACKUP FAILED: {name}: {error}; nothing of it is deleted"
 
 
-def get_merged_intent_trees(gh_repo: str, repo_worktree: Path) -> set[str]:
-    code, stdout, _ = clean_workspace.run_cmd(["git", "branch", "-r", "--list", "origin/I-*"], cwd=repo_worktree)
-    if code != 0 or not stdout:
-        return set()
+@dataclass(frozen=True)
+class _CardVerdict:
+    keep_reason: str | None
+    finished: bool
 
-    branches = [line.strip().replace("origin/", "") for line in stdout.splitlines() if line.strip()]
-    prefixes: set[str] = set()
-    for b in branches:
-        parts = b.split("/")
-        if parts:
-            prefixes.add(parts[0])
 
-    merged_prefixes: set[str] = set()
-    for prefix in prefixes:
-        cmd = [
-            "gh",
-            "pr",
-            "list",
-            "--repo",
-            gh_repo,
-            "--state",
-            "all",
-            "--search",
-            f"{prefix} in:head",
-            "--json",
-            "state",
-            "--jq",
-            ".[].state",
-        ]
-        p_code, p_out, _ = clean_workspace.run_cmd(cmd)
-        if p_code == 0 and p_out:
-            states = p_out.splitlines()
-            if any(s in ("MERGED", "CLOSED") for s in states):
-                merged_prefixes.add(prefix)
+def _card_verdict(root: Path, gh_repo: str, branch: str, slugs: set[str]) -> _CardVerdict:
+    pulls = clean_workspace.pulls_of_head(gh_repo, branch)
+    if pulls is None:
+        return _CardVerdict("its pull requests cannot be read", False)
+    if any(pull["state"] not in FINISHED_PR_STATES for pull in pulls):
+        return _CardVerdict("it has an open pull request", False)
+    cards = clean_workspace.cards_of_slugs(root, slugs, gh_repo)
+    for pull in pulls:
+        cards |= clean_workspace.cards_of_pull(pull["body"], gh_repo)
+    if not cards and not pulls:
+        return _CardVerdict("it names no card and has no pull request", False)
+    return _CardVerdict(clean_workspace.open_card(cards), True)
 
-    return merged_prefixes
+
+def get_merged_intent_trees(gh_repo: str, repo_worktree: Path, root: Path) -> set[str]:
+    prefixes = {branch.split("/", 1)[0] for branch in _remote_branches(repo_worktree, ["--list", "origin/I-*"])}
+    finished: set[str] = set()
+    for prefix in sorted(prefixes):
+        verdict = _card_verdict(root, gh_repo, prefix, _worktree_slugs(Path(prefix), f"{prefix}/_"))
+        if verdict.keep_reason is None:
+            finished.add(prefix)
+        else:
+            print(f"  • Kept origin/{prefix}: {verdict.keep_reason}")
+    return finished
 
 
 def _remote_branches(repo_worktree: Path, list_args: list[str]) -> list[str]:
     code, stdout, _ = clean_workspace.run_cmd(["git", "branch", "-r", *list_args], cwd=repo_worktree)
     if code != 0 or not stdout:
         return []
-    names = [line.strip().replace("origin/", "") for line in stdout.splitlines()]
+    names = [line.strip().removeprefix("origin/") for line in stdout.splitlines()]
     return [name for name in names if name and not name.startswith("HEAD") and name != "main"]
 
 
-def _delete_remote_branch(repo_worktree: Path, branch: str, dry_run: bool, deleted: list[str]) -> None:
+def _delete_remote_branches(
+    repo_worktree: Path, label: str, branches: list[str], dry_run: bool, guard: CleanupGuard
+) -> list[str]:
     if dry_run:
-        deleted.append(f"[dry-run] origin/{branch}")
-        return
-    d_code, _, _ = clean_workspace.run_cmd(
-        ["git", "push", "origin", "--delete", branch],
-        cwd=repo_worktree,
-    )
-    if d_code == 0:
-        deleted.append(f"origin/{branch}")
-
-
-def clean_remotes(repo_worktree: Path, gh_repo: str, dry_run: bool) -> list[str]:
+        return [f"[dry-run] origin/{branch}" for branch in branches]
+    target = guard.workspace / BACKUP_DIRECTORY / f"{label.replace('/', '-')}-origin-{backup_stamp()}.bundle"
+    try:
+        bundle_refs(repo_worktree, [f"refs/remotes/origin/{branch}" for branch in branches], target)
+    except BackupFailed as error:
+        print(BACKUP_FAILED.format(name=f"origin/{label}", error=error))
+        return []
     deleted: list[str] = []
-    merged_intents = get_merged_intent_trees(gh_repo, repo_worktree)
-    for intent in merged_intents:
-        for branch in _remote_branches(repo_worktree, ["--list", f"origin/{intent}*"]):
-            _delete_remote_branch(repo_worktree, branch, dry_run, deleted)
+    for branch in branches:
+        guard.require_no_live_flow()
+        code, _, _ = clean_workspace.run_cmd(["git", "push", "origin", "--delete", branch], cwd=repo_worktree)
+        if code == 0:
+            deleted.append(f"origin/{branch}")
+    return deleted
+
+
+def _slugs_held_by_worktrees(repo_worktree: Path) -> set[str] | None:
+    code, stdout, _ = clean_workspace.run_cmd(["git", "worktree", "list", "--porcelain"], cwd=repo_worktree)
+    if code != 0:
+        return None
+    held: set[str] = set()
+    for block in stdout.split("\n\n"):
+        wt_path, branch_ref = _parse_worktree_block(block)
+        if wt_path and branch_ref and wt_path != repo_worktree:
+            held |= _worktree_slugs(wt_path, branch_ref.removeprefix("refs/heads/"))
+            held.add(branch_ref.removeprefix("refs/heads/"))
+    return held
+
+
+def clean_remotes(repo_worktree: Path, gh_repo: str, dry_run: bool, root: Path) -> list[str]:
+    guard = CleanupGuard(root, repo_worktree)
+    deleted: list[str] = []
+    # why: a dry run leaves in place the worktrees a real run has removed by now, so it cannot tell which ones were kept
+    held = set() if dry_run else _slugs_held_by_worktrees(repo_worktree)
+    if held is None:
+        print("  • Kept every origin branch: the worktrees cannot be listed")
+        return deleted
+    for intent in sorted(get_merged_intent_trees(gh_repo, repo_worktree, root)):
+        if held & _worktree_slugs(Path(intent), f"{intent}/_"):
+            print(f"  • Kept origin/{intent}: its worktree was kept")
+            continue
+        branches = _remote_branches(repo_worktree, ["--list", f"origin/{intent}/*"])
+        deleted += _delete_remote_branches(repo_worktree, intent, branches, dry_run, guard)
 
     for branch in _remote_branches(repo_worktree, []):
-        if any(branch.startswith(mi) for mi in merged_intents):
+        if INTENT_BRANCH.match(branch) or clean_workspace.get_pr_status(gh_repo, branch) not in FINISHED_PR_STATES:
             continue
-        if clean_workspace.get_pr_status(gh_repo, branch) in FINISHED_PR_STATES:
-            _delete_remote_branch(repo_worktree, branch, dry_run, deleted)
+        if branch in held:
+            print(f"  • Kept origin/{branch}: its worktree was kept")
+            continue
+        verdict = _card_verdict(root, gh_repo, branch, _worktree_slugs(Path(branch), branch))
+        if verdict.keep_reason is not None:
+            print(f"  • Kept origin/{branch}: {verdict.keep_reason}")
+            continue
+        deleted += _delete_remote_branches(repo_worktree, branch, [branch], dry_run, guard)
 
     if not dry_run and deleted:
         clean_workspace.run_cmd(["git", "fetch", "origin", "--prune"], cwd=repo_worktree)
@@ -108,8 +143,9 @@ class _WorktreeSweep:
     main_worktree: Path
     gh_repo: str
     dry_run: bool
-    root: Path | None
+    root: Path
     process_commands: list[str]
+    guard: CleanupGuard
     removed_worktrees: list[str] = field(default_factory=list)
     deleted_branches: list[str] = field(default_factory=list)
 
@@ -125,7 +161,11 @@ class _WorktreeSweep:
             print(f"⚠️  Skipping dirty worktree with uncommitted changes: {rel_wt}")
             return
 
-        pr_state = clean_workspace.get_pr_status(self.gh_repo, branch_name)
+        verdict = _card_verdict(self.root, self.gh_repo, branch_name, slugs)
+        if verdict.keep_reason is not None:
+            print(f"⚠️  Keeping {rel_wt}: {verdict.keep_reason}")
+            return
+        pr_state = clean_workspace.get_pr_status(self.gh_repo, branch_name) or ("CLOSED" if verdict.finished else None)
         if _has_active_or_parked_checkpoint(wt_path, pr_state=pr_state):
             print(f"⚠️  Skipping worktree with active/parked checkpoint: {rel_wt}")
             return
@@ -139,7 +179,28 @@ class _WorktreeSweep:
             return
         self.remove(wt_path, rel_wt, branch_name)
 
+    def _related_branches(self, wt_path: Path, branch_name: str) -> list[str]:
+        patterns = [f"refs/heads/{branch_name}", f"refs/heads/{wt_path.name}"]
+        if INTENT_BRANCH.match(branch_name):
+            patterns.append(f"refs/heads/{branch_name.split('/', 1)[0]}/")
+        listing = ["git", "for-each-ref", "--format=%(refname:short)", *patterns]
+        _, stdout, _ = clean_workspace.run_cmd(listing, cwd=self.main_worktree)
+        return sorted({branch_name, *stdout.split()} - {"main"})
+
+    def _back_up(self, wt_path: Path, branches: list[str]) -> None:
+        backup_dir, stamp = self.guard.workspace / BACKUP_DIRECTORY, backup_stamp()
+        save_worktree(wt_path, backup_dir, self.guard.baseline_dir, stamp)
+        refs = [f"refs/heads/{branch}" for branch in branches]
+        bundle_refs(self.main_worktree, refs, backup_dir / f"{wt_path.name}-{stamp}.bundle")
+
     def remove(self, wt_path: Path, rel_wt: str, branch_name: str) -> None:
+        branches = self._related_branches(wt_path, branch_name)
+        try:
+            self._back_up(wt_path, branches)
+        except BackupFailed as error:
+            print(BACKUP_FAILED.format(name=rel_wt, error=error))
+            return
+        self.guard.require_no_live_flow()
         r_code, _, _ = clean_workspace.run_cmd(
             ["git", "worktree", "remove", "--force", str(wt_path)], cwd=self.main_worktree
         )
@@ -149,9 +210,11 @@ class _WorktreeSweep:
         if r_code == 0 or not wt_path.exists():
             self.removed_worktrees.append(rel_wt)
 
-        b_code, _, _ = clean_workspace.run_cmd(["git", "branch", "-D", branch_name], cwd=self.main_worktree)
-        if b_code == 0:
-            self.deleted_branches.append(branch_name)
+        for branch in branches:
+            self.guard.require_no_live_flow()
+            b_code, _, _ = clean_workspace.run_cmd(["git", "branch", "-D", branch], cwd=self.main_worktree)
+            if b_code == 0:
+                self.deleted_branches.append(branch)
 
 
 def clean_worktrees(
@@ -159,14 +222,20 @@ def clean_worktrees(
     main_worktree: Path,
     gh_repo: str,
     dry_run: bool,
-    root: Path | None = None,
+    root: Path,
 ) -> tuple[list[str], list[str]]:
     code, stdout, _ = clean_workspace.run_cmd(["git", "--git-dir", str(bare_dir), "worktree", "list", "--porcelain"])
     if code != 0 or not stdout:
         return [], []
 
     worktree_sweep = _WorktreeSweep(
-        bare_dir, main_worktree, gh_repo, dry_run, root, clean_workspace._list_process_commands()
+        bare_dir,
+        main_worktree,
+        gh_repo,
+        dry_run,
+        root,
+        clean_workspace._list_process_commands(),
+        CleanupGuard(root, bare_dir),
     )
     for block in stdout.strip().split("\n\n"):
         wt_path, branch_ref = _parse_worktree_block(block)
@@ -201,21 +270,36 @@ def _is_orphaned_dir(item: Path, bare_dir: Path, registered: set[Path], process_
     return "must be run in a work tree" in s_err or s_code != 0
 
 
-def clean_orphaned_dirs(bare_dir: Path, apps_dir: Path, dry_run: bool, root: Path | None = None) -> list[str]:
+def _orphan_card(root: Path, gh_repo: str, item: Path) -> str | None:
+    return clean_workspace.open_card(clean_workspace.cards_of_slugs(root, _worktree_slugs(item), gh_repo))
+
+
+def clean_orphaned_dirs(bare_dir: Path, apps_dir: Path, dry_run: bool, root: Path) -> list[str]:
     purged: list[str] = []
     if not apps_dir.exists():
         return purged
 
+    guard = CleanupGuard(root, bare_dir)
     registered = _registered_worktrees(bare_dir)
     process_commands = clean_workspace._list_process_commands()
     for item in apps_dir.iterdir():
         if not _is_orphaned_dir(item, bare_dir, registered, process_commands):
             continue
         rel_item = format_rel(item, root)
+        kept = _orphan_card(root, apps_dir.name, item)
+        if kept is not None:
+            print(f"  • Kept {rel_item}: {kept}")
+            continue
         if dry_run:
             purged.append(f"[dry-run] {rel_item}")
-        else:
-            shutil.rmtree(item, ignore_errors=True)
-            purged.append(rel_item)
+            continue
+        guard.require_no_live_flow()
+        try:
+            save_records(item, guard.workspace / BACKUP_DIRECTORY, guard.baseline_dir, backup_stamp())
+        except BackupFailed as error:
+            print(BACKUP_FAILED.format(name=rel_item, error=error))
+            continue
+        shutil.rmtree(item, ignore_errors=True)
+        purged.append(rel_item)
 
     return purged

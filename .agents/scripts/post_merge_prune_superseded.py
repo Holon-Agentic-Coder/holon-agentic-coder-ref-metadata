@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
+import clean_workspace
+from cleanup_guard import CleanupGuard
 from post_merge_prune_intents import (
     INTENT_SEGMENT,
     Intent,
@@ -212,6 +214,7 @@ class PruneContext:
     processes: list[str]
     repo_key: str
     prune_fn: PruneIntentFn
+    guard: CleanupGuard
     pull_cache: dict[int, dict[str, Any]] = field(default_factory=dict)
     handled_prefix_ok: dict[str, bool] = field(default_factory=dict)
 
@@ -227,6 +230,19 @@ class PruneContext:
         self.pull_cache[number] = fetched
         return fetched
 
+    def open_card(self, number: int, prefix: str | None = None) -> str | None:
+        gh_repo = str(self.args.gh_repo or getattr(self.github, "gh_repo", None) or self.repo_key)
+        pulls = [self.cached_pull(number)]
+        if prefix is not None:
+            known = [*self.pull_cache.values(), *self.open_pulls]
+            pulls += [pull for pull in known if str(pull.get("headRefName") or "").startswith(prefix)]
+        slug = _slug_of_prefix(prefix or intent_segment(str(pulls[0].get("headRefName") or "")))
+        slugs = clean_workspace._expand_slugs({slug}) if slug else set()
+        cards = clean_workspace.cards_of_slugs(self.args.harness_root, slugs, gh_repo)
+        for pull in pulls:
+            cards |= clean_workspace.cards_of_pull(str(pull.get("body") or ""), gh_repo)
+        return clean_workspace.open_card(cards)
+
 
 @dataclass
 class PruneOutcome:
@@ -236,6 +252,7 @@ class PruneOutcome:
     preserved_by_prefix: dict[str, set[str]] = field(default_factory=dict)
     pr_states: dict[tuple[str, str], str] = field(default_factory=dict)
     cleared_slugs: set[str] = field(default_factory=set)
+    kept_prefixes: set[str] = field(default_factory=set)
 
 
 def collect_primaries(context: PruneContext, outcome: PruneOutcome) -> list[PrimaryPull]:

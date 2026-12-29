@@ -5,11 +5,11 @@ import re
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
 import clean_workspace
+from cleanup_backup import backup_stamp, bundle_refs, save_worktree
 from harness_shell import git
 
 INTENT_SEGMENT = re.compile(r"^I-(\d+)-([^/]+)$")
@@ -250,21 +250,16 @@ def refusal(repo: Path | str, intent: Intent, open_heads: set[str], processes: l
     return None
 
 
-def backup(repo: Path | str, intent: Intent, backup_dir: Path) -> Path | None:
-    backup_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    bundle = backup_dir / f"{intent.slug}-{intent.timestamp}-{stamp}.bundle"
-    refs = [f"refs/heads/{b}" for b in intent.local] + [
-        f"refs/remotes/origin/{b}" for b in intent.remote if b not in intent.local
-    ]
-    if refs:
-        git(repo, "bundle", "create", str(bundle), *refs, check=True)
+def backup(repo: Path | str, intent: Intent, backup_dir: Path, baseline_dir: Path) -> Path | None:
+    stamp = backup_stamp()
+    flow_local = {intent.flow_branch} & set(local_branches(repo))
+    flow_remote = {intent.flow_branch} & set(origin_branches(repo))
+    refs = [f"refs/heads/{branch}" for branch in [*intent.local, *flow_local]]
+    refs += [f"refs/remotes/origin/{branch}" for branch in [*intent.remote, *flow_remote]]
+    bundle = bundle_refs(repo, refs, backup_dir / f"{intent.slug}-{intent.timestamp}-{stamp}.bundle")
     for place in intent.worktrees:
-        patch = git(place, "diff", "HEAD", check=False).stdout
-        untracked = git(place, "ls-files", "--others", "--exclude-standard", check=False).stdout
-        if patch or untracked:
-            (backup_dir / f"{intent.slug}-{place.name}-{stamp}.patch").write_text(patch + untracked)
-    return bundle if refs else None
+        save_worktree(place, backup_dir, baseline_dir, stamp)
+    return bundle
 
 
 def _resolve_ref(repo: Path | str, *candidates: str) -> str | None:

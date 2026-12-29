@@ -5,6 +5,9 @@ import clean_workspace
 import sync_main
 from clean_workspace_common import DEFAULT_ARCHIVE_RETENTION_DAYS, DEFAULT_TODO_RECENT_HOURS
 from clean_workspace_subagent import SubagentScope
+from cleanup_guard import CleanupDeferred, CleanupGuard
+
+GIT_CLEANUP_COMMAND = "uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --git-only"
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -91,11 +94,11 @@ def _print_joined(label: str, items: list[str]) -> None:
 def _audit_git_repo(bare: Path, main_wt: Path, apps_dir: Path, gh_repo: str, root: Path, dry_run: bool) -> None:
     clean_workspace.run_cmd(["git", "fetch", "origin", "--prune"], cwd=main_wt)
 
-    _print_joined("Deleted remote branches", clean_workspace.clean_remotes(main_wt, gh_repo, dry_run))
-
     rm_wt, del_br = clean_workspace.clean_worktrees(bare, main_wt, gh_repo, dry_run, root=root)
     _print_joined("Unmounted worktrees", rm_wt)
     _print_joined("Deleted local branches", del_br)
+
+    _print_joined("Deleted remote branches", clean_workspace.clean_remotes(main_wt, gh_repo, dry_run, root))
 
     _print_joined(
         "Purged orphaned directories", clean_workspace.clean_orphaned_dirs(bare, apps_dir, dry_run, root=root)
@@ -109,15 +112,24 @@ def _audit_git_repo(bare: Path, main_wt: Path, apps_dir: Path, gh_repo: str, roo
             print(f"  • main not fast-forwarded: {error}")
 
 
-def _clean_git_targets(root: Path, dry_run: bool) -> None:
+def _clean_git_targets(root: Path, dry_run: bool) -> bool:
     print("\n▶ Synchronising and cleaning Git targets...")
     clean_workspace.run_cmd(["git", "fetch", "origin", "--prune"], cwd=root)
 
+    deferred = False
     for name, bare, main_wt, apps_dir, gh_repo in _managed_repos(root):
         if not bare.exists() or not main_wt.exists():
             continue
         print(f"\n─── Auditing {name} ───")
-        _audit_git_repo(bare, main_wt, apps_dir, gh_repo, root, dry_run)
+        guard = CleanupGuard(root, bare)
+        try:
+            if not dry_run:
+                guard.require_no_live_flow()
+            _audit_git_repo(bare, main_wt, apps_dir, gh_repo, root, dry_run)
+        except CleanupDeferred as reason:
+            guard.defer(GIT_CLEANUP_COMMAND, reason)
+            deferred = True
+    return deferred
 
 
 def _clean_subagent_artifacts(root: Path, args: argparse.Namespace) -> None:

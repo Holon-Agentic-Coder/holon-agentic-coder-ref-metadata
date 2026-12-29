@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
+import json
+import re
 from pathlib import Path
 
 import clean_workspace_cli
+import cleanup_guard
 import harness_root_guard
+from clean_workspace_cards import cards_of_pull, cards_of_slugs, open_card
 from clean_workspace_common import (
     ATTEMPT_LOG,
     CLOSED_ISSUE_STATE,
@@ -68,6 +72,8 @@ __all__ = [
     "_has_held_run_lock",
     "_names_slug_in_flow_command",
     "_names_worktree_in_command",
+    "cards_of_pull",
+    "cards_of_slugs",
     "clean_flow_todo_files",
     "clean_orphaned_dirs",
     "clean_remotes",
@@ -78,6 +84,7 @@ __all__ = [
     "get_merged_intent_trees",
     "is_permanent_subagent_file",
     "issue_state_for_number",
+    "open_card",
     "prune_archived_subagent_bundles",
     "prune_stale_run_locks",
 ]
@@ -129,6 +136,20 @@ def get_pr_status_by_number(gh_repo: str, pr_num: str) -> str | None:
     return None
 
 
+def pulls_of_head(gh_repo: str, branch: str) -> list[dict[str, str]] | None:
+    prefix = branch.split("/", 1)[0]
+    query = ["--search", f"{prefix} in:head"] if re.match(r"^I-\d+-", prefix) else ["--head", branch]
+    fields = ["--json", "state,body,headRefName", "--limit", "100"]
+    code, stdout, _ = run_cmd(["gh", "pr", "list", "--repo", gh_repo, "--state", "all", *query, *fields])
+    try:
+        pulls = json.loads(stdout) if code == 0 else None
+    except ValueError:
+        return None
+    if not isinstance(pulls, list):
+        return None
+    return [pull for pull in pulls if str(pull.get("headRefName") or "").split("/", 1)[0] == prefix]
+
+
 def _list_process_commands() -> list[str]:
     code, stdout, _ = run_cmd(["ps", "-A", "-o", "args="])
     if code != 0 or not stdout:
@@ -149,8 +170,7 @@ def main() -> None:
     print(f"🧹  Holon Ecosystem Workspace Cleanup {'[DRY RUN]' if args.dry_run else ''}")
     print("═════════════════════════════════════════════════════════════════════")
 
-    if clean_all or args.git_only:
-        clean_workspace_cli._clean_git_targets(root, args.dry_run)
+    deferred = (clean_all or args.git_only) and clean_workspace_cli._clean_git_targets(root, args.dry_run)
 
     if clean_all or args.subagent_only:
         clean_workspace_cli._clean_subagent_artifacts(root, args)
@@ -164,6 +184,8 @@ def main() -> None:
     print("\n═════════════════════════════════════════════════════════════════════")
     print("✅  Workspace cleanup audit completed.")
     print("═════════════════════════════════════════════════════════════════════\n")
+    if deferred:
+        raise SystemExit(cleanup_guard.DEFERRED_EXIT)
 
 
 if __name__ == "__main__":

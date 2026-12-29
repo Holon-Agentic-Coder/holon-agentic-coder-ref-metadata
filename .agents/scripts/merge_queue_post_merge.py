@@ -11,6 +11,7 @@ import harness_shell
 import merge_queue_watcher_post as post_helper
 import post_merge_prune
 import project_cards
+from cleanup_guard import DEFERRED_EXIT
 from merge_queue_watcher_post import IssueUpdate, MergedPull, RepoApplyResult
 from project_cards import GhRunner
 
@@ -109,6 +110,10 @@ def _process_issue(
         return IssueUpdate(str(ref), "failed")
 
 
+def _prune_step_name(rc: int) -> str:
+    return "post_merge_prune:" + {0: "ok", DEFERRED_EXIT: "deferred"}.get(rc, f"exit-{rc}")
+
+
 def _prune_step(
     ctx: _BatchCtx,
     prs: Sequence[MergedPull],
@@ -119,7 +124,7 @@ def _prune_step(
         return False, 0
     if github is not None or processes is not None:
         rc = post_helper.prune_merged_prs(ctx.root, ctx.repo, prs, dry_run=False, github=github, processes=processes)
-        ctx.steps.append("post_merge_prune:ok" if rc == 0 else f"post_merge_prune:exit-{rc}")
+        ctx.steps.append(_prune_step_name(rc))
         return True, rc
     pr_args = [arg for pr in prs for arg in ("--pr", str(pr.number))]
     cmd = _uv_py(
@@ -136,8 +141,11 @@ def _prune_step(
         "--no-sweep",
     )
     rc, out, err = ctx.runner(cmd, ctx.root)
-    ctx.steps.append("post_merge_prune:ok" if rc == 0 else f"post_merge_prune:exit-{rc}")
-    if rc != 0:
+    ctx.steps.append(_prune_step_name(rc))
+    if rc == DEFERRED_EXIT:
+        deferral = next((line for line in _lines(out, err) if line.startswith("CLEANUP DEFERRED")), "CLEANUP DEFERRED")
+        ctx.alerts.append(f"{ctx.repo}: {deferral}")
+    elif rc != 0:
         ctx.alerts.append(f"post_merge_prune failed for {ctx.repo}: {_first_detail(out, err, f'exit {rc}')}")
     return True, rc
 

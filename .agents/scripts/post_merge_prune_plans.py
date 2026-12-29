@@ -4,6 +4,7 @@ import subprocess
 from collections.abc import Sequence
 from typing import Any
 
+from cleanup_backup import BackupFailed
 from post_merge_prune_intents import (
     INTENT_SEGMENT,
     Intent,
@@ -36,6 +37,24 @@ def print_dry_run(intent: Intent, preserved: set[str]) -> None:
     print(f"would remove worktrees {[str(place) for place in intent.worktrees]}")
 
 
+def _prune_unless_kept(
+    context: PruneContext, outcome: PruneOutcome, owner_number: int, intent: Intent, preserved: set[str]
+) -> bool:
+    if intent.prefix in outcome.kept_prefixes or not (intent.local or intent.remote or intent.worktrees):
+        return True
+    if context.args.dry_run:
+        print_dry_run(intent, preserved)
+        return True
+    try:
+        context.prune_fn(context.repo, intent, context.args.backup_dir, preserved)
+    except BackupFailed as error:
+        print(f"BACKUP FAILED: {intent.prefix} (PR #{owner_number}): {error}; nothing of it is deleted")
+        outcome.failed = True
+        outcome.sweep_blocked = True
+        return False
+    return True
+
+
 def _close_superseded_open_prs(
     context: PruneContext,
     outcome: PruneOutcome,
@@ -51,8 +70,7 @@ def _close_superseded_open_prs(
         for num in open_nums:
             print(f"would close superseded PR #{num}: {comment}")
             outcome.pr_states[(context.repo_key, str(num))] = "CLOSED"
-        print_dry_run(intent, preserved)
-        return True
+        return _prune_unless_kept(context, outcome, owner_number, intent, preserved)
     for num in open_nums:
         try:
             close_pull_request(context.github, num, comment)
@@ -65,9 +83,7 @@ def _close_superseded_open_prs(
         outcome.pr_states[(context.repo_key, str(num))] = "CLOSED"
     closed_set = set(open_nums)
     context.open_pulls = [pull for pull in context.open_pulls if pull.get("number") not in closed_set]
-    if intent.local or intent.remote or intent.worktrees:
-        context.prune_fn(context.repo, intent, context.args.backup_dir, preserved)
-    return True
+    return _prune_unless_kept(context, outcome, owner_number, intent, preserved)
 
 
 def _refuse_open_pr(
@@ -119,7 +135,12 @@ def _handle_intent(
     if intent.prefix in context.handled_prefix_ok:
         return context.handled_prefix_ok[intent.prefix]
     args, repo = context.args, context.repo
-    outcome.targets.append(intent)
+    open_card = context.open_card(owner_number, intent.prefix)
+    if open_card is None:
+        outcome.targets.append(intent)
+    else:
+        print(f"KEPT: {intent.prefix} (PR #{owner_number}): {open_card}; its worktrees and branches stay")
+        outcome.kept_prefixes.add(intent.prefix)
     preserved = set() if args.force_delete_calibrated else unmerged_calibrated_branches(repo, intent)
     if preserved:
         outcome.preserved_by_prefix[intent.prefix] = preserved
@@ -135,12 +156,9 @@ def _handle_intent(
         ok = _handle_open_matches(context, outcome, owner_number, intent, superseding, open_matches, preserved)
         context.handled_prefix_ok[intent.prefix] = ok
         return ok
-    if args.dry_run:
-        print_dry_run(intent, preserved)
-    elif intent.local or intent.remote or intent.worktrees:
-        context.prune_fn(repo, intent, args.backup_dir, preserved)
-    context.handled_prefix_ok[intent.prefix] = True
-    return True
+    ok = _prune_unless_kept(context, outcome, owner_number, intent, preserved)
+    context.handled_prefix_ok[intent.prefix] = ok
+    return ok
 
 
 def _expand_superseded(

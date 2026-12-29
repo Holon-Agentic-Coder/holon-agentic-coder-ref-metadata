@@ -59,14 +59,9 @@ scratchpad files across the Holon Agentic Coder ecosystem.
      audit branches stay, unmerged work is saved as patches first, `apps/*/main` is never touched). See
      [`.agents/watcher/README.md`](../../watcher/README.md).
 
-4. **Safe Worktree Teardown Sequence**: Git forbids deleting a local branch that is currently checked out in an active
-   worktree. The teardown sequence is:
-   1. Inspect worktree cleanliness: `git -C <worktree_dir> status -sb` (ensure no uncommitted or untracked changes).
-   2. Unmount worktree: `git -C <repo_main_worktree> worktree remove <worktree_dir>`.
-   3. Check physical directory on filesystem: if lingering untracked files (e.g. `.idea/`, `.vscode/`, `.venv/`,
-      `__pycache__/`) prevented directory deletion, inspect contents and remove via `rm -rf <worktree_dir>`.
-   4. Delete local branch: `git -C <repo_main_worktree> branch -D <branch_name>`.
-   5. Prune administrative metadata: `git -C <repo_main_worktree> worktree prune`.
+4. **Open Cards, Live Flows and Backups**: nothing of an open card is deleted, nothing in a target repository is deleted
+   while one of its flows lives, and nothing is deleted whose backup failed. Phases 1 to 5 are done by the script, which
+   keeps these rules itself.
 
 5. **Filesystem Is the Source of Truth for Directories**: `git worktree list` only reports registered worktrees. It
    cannot detect leftover directories whose registrations were already pruned, nor can it prevent directory litter.
@@ -126,248 +121,29 @@ scratchpad files across the Holon Agentic Coder ecosystem.
 
 Follow these sequential phases when executing workspace cleanup:
 
-### Phase 1: Discover Repositories & Synchronize Remote Tracking Refs
+### Phases 1 to 5: Fetch, Origin Branches, Worktrees, Stale Plans, Leftover Directories
 
-Synchronize tracking refs with `origin` across all repositories to ensure `origin/main` and remote tracking refs are
-fresh:
-
-```bash
-# 1. Metadata root
-git fetch origin --prune
-
-# 2. holon-agentic-coder
-if [ -d "apps/holon-agentic-coder/main" ]; then
-  git -C apps/holon-agentic-coder/main fetch origin --prune
-fi
-
-# 3. holon-coherence
-if [ -d "apps/holon-coherence/main" ]; then
-  git -C apps/holon-coherence/main fetch origin --prune
-fi
-```
-
----
-
-### Phase 2: Detect & Delete Merged Remote Branches on GitHub
-
-Inspect remote branches in `holon-agentic-coder` and `holon-coherence`:
-
-#### 1. Standard Feature & Task Branches
-
-Identify branches whose PR is in state `MERGED` or `CLOSED`:
+One command does the worktrees, local branches, origin branches and leftover directories of `holon-agentic-coder` and
+`holon-coherence`. **Never write a script of your own for it, and never type the git commands by hand**
+([why](../post_pr_merge/SKILL.md#step-4-clean-up-pr-worktree--branches)):
 
 ```bash
-repo="apps/holon-coherence/main"  # or apps/holon-agentic-coder/main
-gh_repo="Holon-Agentic-Coder/holon-coherence"
-
-# List remote branches excluding HEAD and main
-git -C "$repo" branch -r | sed 's/^[ *]*origin\///' | grep -vE '^(HEAD|main)$' | while read -r branch; do
-  # Check PR status
-  pr_state=$(gh pr list --repo "$gh_repo" --head "$branch" --state all --json state --jq '.[0].state' 2>/dev/null)
-  if [ "$pr_state" = "MERGED" ] || [ "$pr_state" = "CLOSED" ]; then
-    echo "Deleting merged/closed remote branch: $branch"
-    git -C "$repo" push origin --delete "$branch"
-  fi
-done
+uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --git-only --dry-run
+uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --git-only
 ```
 
-#### 2. Holon Flow Provenance Trees (`I-.../**`)
+- **Exit 3 and `CLEANUP DEFERRED`**: a flow of that repository is live or its registry entry cannot be read. Nothing
+  more is deleted there and the command is noted in `todo/flow-baseline/cleanup-pending.md`. Report it and stop; never
+  work around it.
+- **`BACKUP FAILED`**: what it names was kept, because its bundle or copy failed. Report the cause.
+- **Kept with a reason**: an open card or one whose state cannot be read, an open pull request, a live process or held
+  run lock, a parked checkpoint, uncommitted files, or neither a card nor a pull request. Report it; do not delete it.
 
-Group flow branches by intent prefix and delete obsolete hierarchies:
+Branches without a worktree are deleted on origin by the same command, and locally by naming their merged pull request:
+`uv run python .agents/scripts/post_merge_prune.py --repo apps/<repo> --pr <N> --no-sweep`.
 
-```bash
-repo="apps/holon-coherence/main"
-gh_repo="Holon-Agentic-Coder/holon-coherence"
-
-# Extract unique root intent identifiers
-intent_prefixes=$(git -C "$repo" branch -r --list 'origin/I-*' | sed 's/^[ *]*origin\///' | sed -E 's/^(I-[0-9]+-[^\/]+).*/\1/' | sort -u)
-
-for intent in $intent_prefixes; do
-  # Check if any PR under this intent was merged or closed
-  is_merged=$(gh pr list --repo "$gh_repo" --state all --search "$intent in:head" --json state --jq '.[] | select(.state == "MERGED" or .state == "CLOSED") | .state' 2>/dev/null | head -n 1)
-  if [ -n "$is_merged" ]; then
-    echo "Intent $intent is $is_merged. Pruning remote hierarchy..."
-    branches_to_delete=$(git -C "$repo" branch -r --list "origin/$intent*" | sed 's/^[ *]*origin\///')
-    if [ -n "$branches_to_delete" ]; then
-      echo "$branches_to_delete" | xargs git -C "$repo" push origin --delete
-    fi
-  fi
-done
-
-git -C "$repo" fetch origin --prune
-```
-
----
-
-### Phase 3: Audit & Safely Remove Merged Git Worktrees
-
-For each repository, inspect registered worktrees:
-
-```bash
-repo="apps/holon-coherence"  # bare repo directory
-main_worktree="apps/holon-coherence/main"
-
-git --git-dir="$repo/.git" worktree list
-```
-
-For every feature or task worktree (excluding `main`):
-
-0. **Live-Runner & Parked-Checkpoint Guard**:
-   - Verify no live runner holds `<repo>/.git/holon-flow-run-<slug>.lock` (`fcntl.flock(LOCK_SH | LOCK_NB)`) and no
-     `ps -A -o args=` process names the worktree path or slug (`flow-<slug>`, `run_holon_flow.py`, `holon flow`). Never
-     delete a live runner's worktree even if its PR is `MERGED`.
-   - Check `<worktree_path>/.holon/flow/checkpoint-*.json`. If a checkpoint exists and is not completed
-     (`current_stage != "completed"`, `"calibrate"` not in `completed_stages`, or `admission.status == "blocked"` /
-     `admission.state == "blocked"`), and its PR is not `MERGED`/`CLOSED`, **never delete** the worktree — even if
-     `git log origin/main..HEAD` is empty on `flow-<slug>`.
-   - Prefer `uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --git-only`, which enforces both
-     guards automatically.
-1. **Safety Check**: Verify clean status:
-   ```bash
-   git -C "$worktree_path" status -sb
-   ```
-   If uncommitted changes exist, stop and report to user.
-2. **Unmount Worktree**:
-   ```bash
-   git -C "$main_worktree" worktree remove "$worktree_path"
-   ```
-3. **Physical Directory Check**:
-   ```bash
-   if [ -d "$worktree_path" ]; then
-     echo "Removing lingering directory $worktree_path..."
-     rm -rf "$worktree_path"
-   fi
-   ```
-4. **Delete Local Branch**:
-   ```bash
-   git -C "$main_worktree" branch -D "$branch_name"
-   ```
-5. **Prune Administrative Files**:
-   ```bash
-   git -C "$main_worktree" worktree prune
-   ```
-
----
-
-### Phase 3b: Delete Stale Plans & Stale Worktrees (maintainer, 2026-11-23)
-
-Phase 3 removes only worktrees whose branch is merged. Unmerged leftovers are cleaned up as well, by the same rules the
-`post-pr-merge` skill applies after every merge
-([Step 4b and 4c](../post_pr_merge/SKILL.md#4b-delete-stale-plans-maintainer-2026-11-23)):
-
-- **Stale plan**: a flow worktree on an intent or plan branch (`I-.../_` or `I-.../P-.../_`, no execution branch cut),
-  with no open pull request, no live `holon-flow-run-<slug>.lock` `flock` or `ps` process, no parked
-  `.holon/flow/checkpoint-*.json` (`admission.status == "blocked"` / `admission.state == "blocked"`) waiting to resume,
-  and a base that `origin/main` has moved past.
-- **Stale worktree**: any other flow worktree (superseded earlier attempt, interrupted execution branch of a paused
-  issue, detached leftover) with no open pull request, no live `holon-flow-run-<slug>.lock` `flock` and no live process
-  (`holon flow`, `run_holon_flow.py`, role container or usage-limit waiter naming its slug), no parked
-  `admission.status == "blocked"` checkpoint waiting to resume, a base that `origin/main` has moved past, and nothing
-  touching it for at least two hours (newest of its last commit and its `.holon/flow/checkpoint-*.json` mtime), or whose
-  linked GitHub Issue is `CLOSED` with all PRs merged/closed.
-
-For each one:
-
-1. **Back up first.** If it has commits on no remote branch, or uncommitted changes, save them before deleting:
-   `git -C apps/<repo> bundle create <harness>/todo/stale-worktree-backups/<slug>-<date>.bundle <its I-*-<slug>/ branches>`,
-   and copy uncommitted files beside it. Delete nothing until the bundle verifies.
-2. Remove the worktree (`--force` after the backup), delete its `I-*-<slug>/` and `flow-<slug>` branches locally and on
-   origin.
-3. If the linked GitHub Issue is still `OPEN`, return its Project #2 card (`PVT_kwDOD5xIM84Bvutc`) to `Status = Ready`
-   (clearing `Host` and `Lease Until`) and post a one-line dated comment naming the backup so the issue restarts from
-   current `main` with a fresh `-vN` intent. Keep its `todo/intent-*.json` while the issue remains `OPEN`; prune it once
-   `CLOSED`.
-
-Never delete a worktree with an open PR or a live process, never a branch that is the head or base of an open PR (check
-`gh pr list --state open --json headRefName,baseRefName`), and never the `main` worktree. Report what was deleted, what
-was backed up and what was kept.
-
-### Phase 4: Registry-vs-Disk Diff & Orphan Directory Purge
-
-Derive the complete directory truth by diffing the filesystem against `git worktree list`:
-
-```bash
-for repo_dir in apps/holon-agentic-coder apps/holon-coherence; do
-  [ -d "$repo_dir/.git" ] || continue
-
-  find "$PWD/$repo_dir" -mindepth 1 -maxdepth 1 -type d -not -name '.git' | sort > /tmp/on_disk.txt
-  git --git-dir="$repo_dir/.git" worktree list --porcelain | sed -n 's/^worktree //p' | grep -Fxv "$PWD/$repo_dir" | sort > /tmp/registered.txt
-
-  # Find on disk, but NOT registered
-  orphans=$(comm -23 /tmp/on_disk.txt /tmp/registered.txt)
-  for d in $orphans; do
-    echo "Found orphan candidate: $d"
-    # Pre-check: must have no live holon-flow-run-*.lock / ps runner, no active/parked checkpoint, no .git, and be detached
-    if [ -n "$(find "$d/.holon/flow" -maxdepth 1 -name 'checkpoint-*.json' 2>/dev/null)" ]; then
-      echo "⚠️ WARNING: Directory $d contains flow checkpoints; verify completion before touching. Preserving."
-    elif [ ! -e "$d/.git" ] && git -C "$d" status 2>&1 | grep -q "must be run in a work tree"; then
-      echo "Verified detached orphan directory. Residual contents:"
-      ls -la "$d"
-      rm -rf "$d"
-      echo "Removed orphan directory: $d"
-    else
-      echo "⚠️ WARNING: Directory $d is not an orphan or contains a git repository. Preserving."
-    fi
-  done
-done
-```
-
----
-
-### Phase 5: Clean Local Stale & Tracking Branches
-
-In each repository's primary worktree:
-
-1. **Delete Gone Tracking Branches**:
-   ```bash
-   git -C <repo_main_worktree> branch -vv | grep ': gone]' | awk '{print $1}' | xargs -r git -C <repo_main_worktree> branch -D
-   ```
-2. **Delete Local Flow Hierarchy Branches (`I-.../**`)**: Never run a blanket
-   `branch --list 'I-*' | xargs -r ... branch -D` — that destroys parked and live flow branches. Group local `I-*`
-   branches by root intent prefix (`I-<timestamp>-<slug>`), spare any prefix whose slug has a live
-   `holon-flow-run-<slug>.lock` / `ps` runner or an active/parked `.holon/flow/checkpoint-*.json`, and delete only
-   prefixes whose PR is verified `MERGED` or `CLOSED`:
-   ```bash
-   for intent_prefix in $(git -C <repo_main_worktree> for-each-ref --format='%(refname:short)' 'refs/heads/I-*' \
-     | sed -E 's/^(I-[0-9]+-[^\/]+).*/\1/' | sort -u); do
-     slug="${intent_prefix#I-*-}"
-     if uv run python -c '
-   import fcntl, glob, json, os, sys
-   from pathlib import Path
-   bare, slug, prefix = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
-   for lp in bare.glob(f"holon-flow-run-*{slug}*.lock"):
-       fd = os.open(lp, os.O_RDONLY)
-       try:
-           fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
-           fcntl.flock(fd, fcntl.LOCK_UN)
-       except OSError:
-           sys.exit(0)
-       finally:
-           os.close(fd)
-   for cp in glob.glob(f"{bare.parent}/flow-*/.holon/flow/checkpoint-*.json"):
-       data = json.loads(Path(cp).read_text())
-       done = data.get("current_stage") == "completed" or "calibrate" in (data.get("completed_stages") or [])
-       adm = data.get("admission") or (data.get("context") or {}).get("admission") or {}
-       blocked = adm.get("status") == "blocked" or adm.get("state") == "blocked"
-       if (not done or blocked) and (slug in cp or prefix in Path(cp).read_text()):
-           sys.exit(0)
-   sys.exit(1)
-   ' "<repo_bare_dir>" "$slug" "$intent_prefix" \
-       || ps -A -o args= | grep -v grep | grep -E "run_holon_flow\.py|holon flow" | grep -q "$slug"; then
-       continue
-     fi
-     pr_state=$(gh pr list --repo <owner>/<repo> --state all --search "$intent_prefix in:head" \
-       --json state --jq '[.[] | select(.state == "MERGED" or .state == "CLOSED")][0].state // empty')
-     if [ "$pr_state" = "MERGED" ] || [ "$pr_state" = "CLOSED" ]; then
-       git -C <repo_main_worktree> for-each-ref --format='%(refname:short)' "refs/heads/$intent_prefix/*" "refs/heads/$intent_prefix" \
-         | xargs -r -n1 git -C <repo_main_worktree> branch -D
-     fi
-   done
-   ```
-3. **Delete Merged Feature Branches**:
-   ```bash
-   git -C <repo_main_worktree> branch --merged origin/main | grep -vE '^\*|main$' | xargs -r git -C <repo_main_worktree> branch -D
-   ```
+The harness repository has its own short procedure:
+[clean-branches, Step 2](../clean_branches/SKILL.md#step-2-the-harness-repository-only).
 
 ---
 
@@ -504,7 +280,7 @@ uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --dry-ru
 
 ### Active Cleanup Mode
 
-Executes the full 9-phase cleanup with safety confirmations:
+Executes the full cleanup; exits 3 when the git part of a repository was postponed because a flow is live:
 
 ```bash
 uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py
