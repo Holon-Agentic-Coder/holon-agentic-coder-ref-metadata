@@ -2,7 +2,17 @@
 from pathlib import Path
 
 import clean_workspace_cli
+import cleanup_guard
 import harness_root_guard
+from clean_workspace_cards import (
+    cards_of_flow,
+    cards_of_pull,
+    cards_of_slugs,
+    open_card,
+    pulls_of_flow,
+    pulls_of_head,
+    pulls_of_slugs,
+)
 from clean_workspace_common import (
     ATTEMPT_LOG,
     CLOSED_ISSUE_STATE,
@@ -68,6 +78,9 @@ __all__ = [
     "_has_held_run_lock",
     "_names_slug_in_flow_command",
     "_names_worktree_in_command",
+    "cards_of_flow",
+    "cards_of_pull",
+    "cards_of_slugs",
     "clean_flow_todo_files",
     "clean_orphaned_dirs",
     "clean_remotes",
@@ -78,8 +91,12 @@ __all__ = [
     "get_merged_intent_trees",
     "is_permanent_subagent_file",
     "issue_state_for_number",
+    "open_card",
     "prune_archived_subagent_bundles",
     "prune_stale_run_locks",
+    "pulls_of_flow",
+    "pulls_of_head",
+    "pulls_of_slugs",
 ]
 
 
@@ -149,8 +166,7 @@ def main() -> None:
     print(f"🧹  Holon Ecosystem Workspace Cleanup {'[DRY RUN]' if args.dry_run else ''}")
     print("═════════════════════════════════════════════════════════════════════")
 
-    if clean_all or args.git_only:
-        clean_workspace_cli._clean_git_targets(root, args.dry_run)
+    deferred = (clean_all or args.git_only) and clean_workspace_cli._clean_git_targets(root, args.dry_run)
 
     if clean_all or args.subagent_only:
         clean_workspace_cli._clean_subagent_artifacts(root, args)
@@ -164,6 +180,8 @@ def main() -> None:
     print("\n═════════════════════════════════════════════════════════════════════")
     print("✅  Workspace cleanup audit completed.")
     print("═════════════════════════════════════════════════════════════════════\n")
+    if deferred:
+        raise SystemExit(cleanup_guard.DEFERRED_EXIT)
 
 
 if __name__ == "__main__":

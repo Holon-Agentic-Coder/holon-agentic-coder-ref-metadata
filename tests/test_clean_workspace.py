@@ -8,6 +8,7 @@ from collections.abc import Callable, Generator
 from pathlib import Path
 
 import clean_workspace
+import clean_workspace_git
 import pytest
 from call_stub import stub_attribute
 
@@ -335,6 +336,13 @@ class TestTodoCleaning:
 
 
 class TestWorktreeAndDirCleaning:
+    @pytest.fixture(autouse=True)
+    def finished_pulls_without_a_card_and_working_backups(self, monkeypatch) -> None:
+        stub_attribute(monkeypatch, clean_workspace, "pulls_of_slugs", return_value=[])
+        stub_attribute(monkeypatch, clean_workspace, "pulls_of_flow", return_value=([{"state": "MERGED"}], []))
+        stub_attribute(monkeypatch, clean_workspace_git, "save_worktree")
+        stub_attribute(monkeypatch, clean_workspace_git, "bundle_refs")
+
     def test_clean_worktrees_with_force_and_relative_path(self, tmp_path, monkeypatch) -> None:
         mock_pr_status = stub_attribute(monkeypatch, clean_workspace, "get_pr_status")
         mock_clean = stub_attribute(monkeypatch, clean_workspace, "is_git_clean")
@@ -814,26 +822,18 @@ class TestLiveFlowTodoAndRunLocks:
 
 class TestCliMain:
     def test_cli_dry_run_flag(self, monkeypatch, tmp_path) -> None:
-        mock_run = stub_attribute(monkeypatch, clean_workspace, "run_cmd")
+        stub_attribute(monkeypatch, clean_workspace, "run_cmd", return_value=(0, "", ""))
         monkeypatch.chdir(tmp_path)
-        monkeypatch.setattr(
-            "sys.argv",
-            ["clean_workspace.py", "--dry-run", "--todo-only"],
-        )
-        mock_run.return_value = (0, "", "")
+        monkeypatch.setattr("sys.argv", ["clean_workspace.py", "--dry-run", "--todo-only"])
         mock_todo = stub_attribute(monkeypatch, clean_workspace, "clean_todo_files", return_value=([], []))
         clean_workspace.main()
         assert len(mock_todo.calls) == 1
         assert mock_todo.call_args[0][1] is True
 
 
-def _issue(number: int, state: str) -> None:
-    ISSUE_STATES[number] = state
-
-
 class TestFlowTodoCleaning:
     def test_a_merged_flow_of_a_closed_issue_loses_its_intent_coverage_logs_and_attempts(self, tmp_path) -> None:
-        _issue(800, "CLOSED")
+        ISSUE_STATES[800] = "CLOSED"
         files = _aged_todo_files(
             tmp_path,
             "intent-0800-hac-merged.json",
@@ -863,7 +863,7 @@ class TestFlowTodoCleaning:
         assert kept == []
 
     def test_an_issue_with_more_slices_keeps_its_intent_and_coverage_but_loses_the_flow_log(self, tmp_path) -> None:
-        _issue(801, "OPEN")
+        ISSUE_STATES[801] = "OPEN"
         files = _aged_todo_files(
             tmp_path, "intent-0801-coh-slice-a.json", "intent-coverage-0801.json", "flow-coh-slice-a.log"
         )
@@ -876,7 +876,7 @@ class TestFlowTodoCleaning:
         assert any("issue 801 is open" in line for line in kept)
 
     def test_recent_or_live_flow_files_stay(self, tmp_path) -> None:
-        _issue(802, "CLOSED")
+        ISSUE_STATES[802] = "CLOSED"
         files = _aged_todo_files(tmp_path, "intent-0802-hac-live.json", "flow-hac-live.log", "flow-hac-fresh.log")
         _age(files["flow-hac-fresh.log"], 60)
         command = "python .agents/skills/holon_flow/scripts/run_holon_flow.py todo/intent-0802-hac-live.json"
@@ -890,8 +890,8 @@ class TestFlowTodoCleaning:
         assert len(kept) == 3
 
     def test_the_guarded_sweep_keeps_intents_of_open_issues(self, tmp_path) -> None:
-        _issue(803, "OPEN")
-        _issue(804, "CLOSED")
+        ISSUE_STATES[803] = "OPEN"
+        ISSUE_STATES[804] = "CLOSED"
         files = _aged_todo_files(tmp_path, "intent-0803-hac-next.json", "intent-0804-hac-done.json")
 
         purged, _ = clean_workspace.clean_todo_files(tmp_path, dry_run=False, commands=[])

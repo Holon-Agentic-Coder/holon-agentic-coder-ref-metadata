@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import clean_workspace
+from cleanup_backup import BackupFailed, backup_stamp, bundle_refs, delete_on_origin, origin_tips, save_worktree
 from harness_shell import git
 from post_merge_prune_intents import (
     INTENT_SEGMENT,
@@ -21,6 +21,7 @@ from post_merge_prune_superseded import PruneContext, PruneOutcome, dedup_positi
 NEVER_DELETED = frozenset({"main", "master", "HEAD"})
 PROTO_STEM = re.compile(r"^proto(?:type)?-(.+)$")
 LEADING_NUMBER = re.compile(r"^(\d+)(?:-(.*))?$")
+PULL_WORKTREE = re.compile(r"^pr(\d+)-")
 PROJECT_PREFIX = re.compile(r"^(?:hac|coh)-")
 
 
@@ -49,8 +50,21 @@ def _keep_reason(place: str, branch: str, tip: str, oid: str, live: set[str]) ->
 
 
 def _remove_head(context: PruneContext, outcome: PruneOutcome, number: int, place: str, branch: str) -> None:
-    args = ("branch", "-D", branch) if place == "local" else ("push", "origin", "--delete", branch)
-    if git(context.repo, *args, check=False).returncode != 0:
+    ref = f"refs/heads/{branch}" if place == "local" else f"refs/remotes/origin/{branch}"
+    target = context.args.backup_dir / f"{branch.replace('/', '-')}-{place}-{backup_stamp()}.bundle"
+    tips = origin_tips(context.repo, [branch])
+    try:
+        bundle_refs(context.repo, [ref], target)
+    except BackupFailed as error:
+        print(f"BACKUP FAILED: {place} {branch} (PR #{number}): {error}; nothing of it is deleted")
+        outcome.failed = True
+        return
+    context.guard.require_no_live_flow()
+    if place == "local":
+        deleted = git(context.repo, "branch", "-D", branch, check=False).returncode == 0
+    else:
+        deleted = delete_on_origin(context.repo, tips)
+    if not deleted:
         print(f"HEAD FAILED: could not delete {place} {branch} (PR #{number})")
         outcome.failed = True
     else:
@@ -87,6 +101,13 @@ def prune_merged_heads(context: PruneContext, outcome: PruneOutcome) -> None:
         if not oid:
             print(f"HEAD KEPT: {branch} (PR #{number}): the pull request reports no headRefOid")
             continue
+        if context.handled_prefix_ok.get(intent_segment(branch) or "") is False:
+            print(f"HEAD KEPT: {branch} (PR #{number}): its intent was refused or could not be backed up")
+            continue
+        open_card = context.open_card(number)
+        if open_card is not None:
+            print(f"HEAD KEPT: {branch} (PR #{number}): {open_card}")
+            continue
         _delete_one(context, outcome, number, branch, oid)
 
 
@@ -106,7 +127,7 @@ def merged_flow_slugs(context: PruneContext) -> set[str]:
         pull = context.cached_pull(number)
         prefix = intent_segment(str(pull.get("headRefName") or ""))
         match = INTENT_SEGMENT.match(prefix.rstrip("/")) if prefix else None
-        if match and pull.get("state") == "MERGED":
+        if match and pull.get("state") == "MERGED" and context.open_card(number) is None:
             slugs.add(PROJECT_PREFIX.sub("", base_slug(match.group(2))))
     return slugs
 
@@ -116,44 +137,46 @@ def _issue_closed(github: Any, number: int) -> bool:
     return callable(state) and state(number) == "CLOSED"
 
 
-def _save_patch(place: Path, backup_dir: Path) -> Path | None:
-    patch = git(place, "diff", "HEAD", check=False).stdout
-    untracked = git(place, "ls-files", "--others", "--exclude-standard", check=False).stdout
-    if not (patch or untracked):
+def _merged_pull_reason(context: PruneContext, name: str) -> str | None:
+    match = PULL_WORKTREE.match(name)
+    number = int(match.group(1)) if match else 0
+    if number not in context.args.prs or context.cached_pull(number).get("state") != "MERGED":
         return None
-    backup_dir.mkdir(parents=True, exist_ok=True)
-    target = backup_dir / f"{place.name}-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}.patch"
-    target.write_text(patch + untracked)
-    return target
+    return f"PR #{number} merged" if context.open_card(number) is None else None
 
 
-def _proto_reason(context: PruneContext, name: str, merged_slugs: set[str]) -> str | None:
+def _leftover_reason(context: PruneContext, name: str, merged_slugs: set[str]) -> str | None:
     keys = proto_keys(name)
     if keys is None:
-        return None
+        return _merged_pull_reason(context, name)
     number, stem = keys
-    if number is not None and _issue_closed(context.github, number):
-        return f"issue {number} is closed"
+    if number is not None:
+        return f"issue {number} is closed" if _issue_closed(context.github, number) else None
     return f"flow {stem} merged" if stem and stem in merged_slugs else None
 
 
 def _remove_proto(context: PruneContext, outcome: PruneOutcome, place: Path, branch: str, reason: str) -> None:
-    saved = _save_patch(place, context.args.backup_dir)
-    if saved is not None:
-        print(f"PROTO SAVED: {saved}")
+    try:
+        save_worktree(place, context.args.backup_dir, context.guard.baseline_dir, backup_stamp())
+    except BackupFailed as error:
+        print(f"BACKUP FAILED: {place.name}: {error}; nothing of it is deleted")
+        outcome.failed = True
+        return
+    context.guard.require_no_live_flow()
     if git(context.repo, "worktree", "remove", "--force", str(place), check=False).returncode != 0:
         print(f"PROTO FAILED: could not remove {place.name}")
         outcome.failed = True
         return
     print(f"PROTO REMOVED: {place.name} ({reason})")
     if branch.startswith("proto"):
+        context.guard.require_no_live_flow()
         git(context.repo, "branch", "-d", branch, check=False)
 
 
-def prune_proto_worktrees(context: PruneContext, outcome: PruneOutcome, processes: Sequence[str]) -> None:
+def prune_leftover_worktrees(context: PruneContext, outcome: PruneOutcome, processes: Sequence[str]) -> None:
     repo, merged_slugs = Path(context.repo), merged_flow_slugs(context)
     for place, branch in worktrees(repo):
-        reason = None if place.resolve() == repo.resolve() else _proto_reason(context, place.name, merged_slugs)
+        reason = None if place.resolve() == repo.resolve() else _leftover_reason(context, place.name, merged_slugs)
         if reason is None:
             continue
         if any(clean_workspace._names_worktree_in_command(command, place) for command in processes):
@@ -164,4 +187,4 @@ def prune_proto_worktrees(context: PruneContext, outcome: PruneOutcome, processe
             _remove_proto(context, outcome, place, branch, reason)
 
 
-__all__ = ["prune_merged_heads", "prune_proto_worktrees", "proto_keys"]
+__all__ = ["prune_merged_heads", "prune_leftover_worktrees", "proto_keys"]

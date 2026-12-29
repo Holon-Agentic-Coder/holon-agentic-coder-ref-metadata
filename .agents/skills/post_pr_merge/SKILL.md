@@ -53,8 +53,8 @@ steps inline.
      criteria. If ANY acceptance criterion remains unticked, keep the issue open (or reopen it if auto-closed by
      `Closes #N`) and queue follow-up slices. Acceptance criteria in issue comments count too (see Step 3).
    - **Step 4: Clean Up PR Worktree, Flow Branches & Stale Plans (`clean-workspace`)**: Remove the merged PR's worktree,
-     its earlier attempts and its flow branches (local and remote), delete every stale plan left by other flows, and
-     prune stale tracking refs.
+     its earlier attempts and its flow branches (local and remote), delete what other flows of closed cards left behind,
+     and prune stale tracking refs.
    - **Step 5: Update GitHub Project #2**: Move the delivered card (`PVT_kwDOD5xIM84Bvutc`) to `Done` and clear `Host` /
      `Lease Until` ONLY once every acceptance criterion on the linked GitHub Issue is verified and closed (if any item
      remains, return the card to `Ready` with `Host`/`Lease Until` cleared and queue follow-up PRs), then pick up the
@@ -340,46 +340,34 @@ gh pr diff <pr_number> --repo <owner>/<repo>
      listed under an entry's `issues`.
    - A figure quoted in any resolution or comment (a count, a score, a duration) comes from the flow's own execution or
      calibration record, or from the audit snapshot; never a fresh run in a `main` worktree. When no record holds the
-     figure, measure it in a throwaway detached worktree
-     (`git -C apps/<repo>/main worktree add --detach ../measure-<name> origin/main`, removed afterwards). The command
-     guard (`.agents/scripts/git_guard.py`) refuses `python`, `uv run`, `pytest`, `make` or a repository script whose
-     working directory, `--project` or script path is inside `apps/<repo>/main`.
+     figure, measure it in a throwaway clone in the scratch directory
+     (`git clone --no-hardlinks apps/<repo>/main <scratch>/measure-<name>`), never in a worktree. The command guard
+     (`.agents/scripts/git_guard.py`) refuses `python`, `uv run`, `pytest`, `make` or a repository script whose working
+     directory, `--project` or script path is inside `apps/<repo>/main`.
 
 ---
 
 ### Step 4: Clean Up PR Worktree & Branches
 
-Before removing any worktree, run the live-runner and checkpoint guard: verify
-`apps/<repo>/.git/holon-flow-run-<slug>.lock` is not held (`fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)` succeeds),
-`ps -A -o args=` shows no process naming the worktree path or `<slug>`, and (for any worktree whose PR is not
-`MERGED`/`CLOSED`) `.holon/flow/checkpoint-*.json` is not an active/parked checkpoint. Never remove a worktree held by a
-live runner, even after its PR merges.
+Two scripts of this repository do the whole step. **Never write a script of your own for it, and never type the git
+commands by hand**: on 2026-12-29 a hand-written cleanup, most likely by rewriting the shared git configuration, stopped
+three running flows; it also deleted the branches of an open card and went on after its backups had failed
+(`holon-agentic-coder-ref-metadata#692`).
 
-Before any worktree is removed (here, by the prune script, or in 4b and 4c), copy its token and time record to the
-harness root, because removal deletes it ([why](../../coordination.md#slot-orchestrators-and-token-measurement)). If the
-file exists and the copy fails, keep the worktree and report it.
+Both scripts (`post_merge_prune.py` in 4a, `clean_workspace.py --git-only` in 4b) keep these rules themselves:
 
-Remove the temporary worktree created for the flow/PR:
+- **No cleanup while a flow lives.** With a live or unreadable entry for that repository in `.subagent/flows/` they
+  delete nothing there, print `CLEANUP DEFERRED`, exit 3 and add the command to `todo/flow-baseline/cleanup-pending.md`.
+- **No backup, no deletion.** Unmerged commits go into a verified bundle, uncommitted files and the checkpoint are
+  copied to `todo/stale-worktree-backups/` and the token and time record to `todo/flow-baseline/`
+  ([why](../../coordination.md#slot-orchestrators-and-token-measurement)). `BACKUP FAILED` names what was kept.
+- **An open card keeps everything**, whatever its checkpoint or pull request says. An issue state that cannot be read
+  counts as open.
 
-```bash
-# 0. Guard: confirm no live flock on apps/<repo>/.git/holon-flow-run-<slug>.lock and no live ps runner
-# 0a. Keep the measurement record: <harness> is the harness root checkout; a worktree without the file has nothing to keep
-mkdir -p <harness>/todo/flow-baseline
-record=apps/<repo>/flow-<slug>/.holon/observability/turns.jsonl
-[ ! -f "$record" ] || cp "$record" <harness>/todo/flow-baseline/<slug>.turns.jsonl || exit 1
-# 1. Remove the flow's worktree (`flow-<slug>`) or the PR worktree, and any leftover `build-images-<sha>` worktree
-git -C apps/<repo> worktree remove apps/<repo>/flow-<slug>
-git -C apps/<repo> worktree remove apps/<repo>/pr<N>-<slug>  # only if one was created
-git -C apps/<repo> branch -D flow-<slug>
+When no flow is live, first run the commands noted in `todo/flow-baseline/cleanup-pending.md` and remove the line of
+each one that no longer ends with exit 3.
 
-# 2. Prune any detached worktree refs
-git -C apps/<repo> worktree prune
-
-# 3. Prune deleted remote branches
-git -C apps/<repo> fetch origin --prune
-```
-
-_Note: Never touch or remove `apps/<repo>/main`._
+_Note: the scripts never touch `apps/<repo>/main`; neither do you._
 
 #### 4a. The merged flow's branches and earlier attempts (holon-agentic-coder-ref-metadata#252)
 
@@ -402,11 +390,11 @@ prefix, removes the intent's worktrees and `flow-<slug>`, then deletes its `_`, 
 branches locally and on origin. Earlier attempts — matched by `base_slug` (same slug with or without a `-vN` suffix and
 an older intent timestamp), `--supersedes <S>`, `Supersedes #S` / `--supersedes` in the PR body, checkpoint
 `superseded_pull_requests`, or `<!-- holon-pr-superseded-by:#<M> -->` on an open PR, including renamed `-v2` slugs — are
-bundled to `todo/stale-worktree-backups/` first and then deleted the same way. Deprecated and superseded PRs must be
-closed immediately when deprecated or replaced (maintainer, 2026-12-20); as a safety net during post-merge, because Step
-1 already verified the superseding PR is `MERGED`, `--close-superseded` closes any remaining confirmed superseded open
-PRs via `gh pr close <S> --comment "Superseded by merged PR #<M>"` (never `gh pr merge`) before bundling and pruning
-them. It refuses an intent held by a live `holon-flow-run-<slug>.lock` `flock`, a live flow process, a parked or active
+deleted the same way. Deprecated and superseded PRs must be closed immediately when deprecated or replaced (maintainer,
+2026-12-20); as a safety net during post-merge, because Step 1 already verified the superseding PR is `MERGED`,
+`--close-superseded` closes any remaining confirmed superseded open PRs via
+`gh pr close <S> --comment "Superseded by merged PR #<M>"` (never `gh pr merge`) before bundling and pruning them. It
+refuses an intent held by a live `holon-flow-run-<slug>.lock` `flock`, a live flow process, a parked or active
 checkpoint, or an unclosed open PR, and leaves it in place; an unclosed superseded-attempt open PR does not block
 pruning the merged PR's own branches or running `clean_transients`. It finishes with `fetch --prune` and re-lists local
 refs, origin heads and worktrees.
@@ -415,8 +403,8 @@ It also prunes plain head branches and drafter worktrees (holon-agentic-coder-re
 in the batch, including one whose head is not a flow branch such as `holon-ledger-promote/<stamp>`, it deletes the head
 branch locally and on origin, only when the branch tip equals the PR's `headRefOid`; it keeps `main`, `master`, any
 protected branch and any branch backing a live worktree, and reports each as `HEAD KEPT`. It removes leftover `proto-*`
-and `prototype-*` worktrees of the repo whose issue number is closed or whose slug is a merged flow's slug, saving
-uncommitted work as a patch in the backup directory first and keeping any worktree a live process names.
+and `prototype-*` worktrees of the repo whose issue number is closed or whose slug is a merged flow's slug, and
+`pr<N>-*` review worktrees of the merged PRs, after the same backup, and keeps any worktree a live process names.
 
 After the branches, the same run cleans the harness `todo/` and `.subagent/` for every PR whose intents were not refused
 (maintainer, 2026-12-05; holon-agentic-coder-ref-metadata#262), through the guarded cleanup in `clean_workspace.py`:
@@ -437,55 +425,34 @@ directories (`stale-worktree-backups/`, `post-merge-backups/`) or `local-llm-eva
 fails the run like a `REMAINING` ref.
 
 - `PRUNED CLEAN` (exit 0): carry on.
-- `REFUSED` / `REMAINING` (non-zero exit): a branch of a merged intent remains. The post-merge is **not complete**:
-  never report it complete. Report each `REFUSED` reason and `REMAINING` ref, resolve the cause (wait for the live run,
-  resume the parked flow, or have the maintainer close the open PR) and re-run the script until it exits 0.
+- `CLEANUP DEFERRED` (exit 3): a flow is live, so the cleanup waits. Copy the line into the report and carry on with
+  Step 5; the post-merge counts as complete, with the cleanup noted for later.
+- `KEPT` (does not change the exit code): the card is open, so its worktrees and branches stay. Report it.
+- `BACKUP FAILED` or `FETCH FAILED` (exit 1): nothing of that intent, or nothing at all, was deleted. Report the cause
+  and run it again.
+- `REFUSED` / `REMAINING` (exit 1; every non-zero code but 3): a branch of a merged intent remains. The post-merge is
+  **not complete**: never report it complete. Report each `REFUSED` reason and `REMAINING` ref, resolve the cause (wait
+  for the live run, resume the parked flow, or have the maintainer close the open PR) and re-run the script until it
+  exits 0.
 
-#### 4b. Delete stale plans (maintainer, 2026-11-23)
+#### 4b. Delete stale plans and stale worktrees (maintainer, 2026-11-23)
 
-After every merge, any stale plan is deleted as well, whichever issue it belongs to. A flow worktree holds a **stale
-plan** when all of these hold:
+After every merge, leftovers of other flows are deleted as well, by the script only:
 
-- its branch is an intent or plan branch (`I-.../_` or `I-.../P-.../_`): no execution branch was ever cut from it;
-- it has no open pull request, no held `apps/<repo>/.git/holon-flow-run-<slug>.lock` (`fcntl.flock(LOCK_SH | LOCK_NB)`),
-  and no live process (`ps` shows no `holon flow` / `run_holon_flow.py` / role container naming its worktree or slug);
-- its `.holon/flow/checkpoint-*.json` is not a parked flow waiting to resume (`admission.status != "blocked"` /
-  `admission.state != "blocked"`), and it is not a freshly initialized `flow-<slug>` worktree at `origin/main` with an
-  active checkpoint;
-- `origin/main` has moved since it was cut (`git merge-base --is-ancestor origin/main HEAD` fails), so the plan was made
-  against code that no longer exists.
+```bash
+uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --git-only
+```
 
-For each one: remove the worktree (`--force`: uncommitted ledger rows or a stub plan file are part of the stale plan),
-delete its `I-*-<slug>/` branches locally and on origin, delete its `flow-<slug>` branch, and move its card back to
-`Ready` with a one-line comment ("stale plan deleted after PR #<N> merged; restart from current main"). Keep the issue's
-`todo/intent-*.json`; it is reused for the restart.
+It removes a worktree with its local branches, and the branches on origin, when all of these hold: the card is closed
+(or a finished pull request names no card), no pull request of it is open, no live process, held run lock or parked
+checkpoint uses it, and it has no uncommitted files. It prints the reason for what it keeps. A plain leftover directory
+is deleted only when it holds nothing but caches and records. A stale plan or worktree of an **open** card is not
+deleted any more: the card resumes on it ([never re-cut](../../holon-flow.md#never-re-cut-amend-the-intent)).
 
-#### 4c. Delete stale worktrees (maintainer, 2026-11-23)
+#### 4c. Report
 
-Stale worktrees are cleaned up as well, not only stale plans. A flow worktree is **stale** when all of these hold:
-
-- it has no open pull request;
-- no live `apps/<repo>/.git/holon-flow-run-<slug>.lock` `flock` is held and no live process uses it (`ps` shows no
-  `holon flow`, `run_holon_flow.py`, role container or usage-limit waiter naming its worktree or slug);
-- its `.holon/flow/checkpoint-*.json` is not an active/parked `admission.status == "blocked"` checkpoint queued to
-  resume;
-- `origin/main` has moved since it was cut;
-- nothing has touched it for at least two hours (newest of its last commit and its `.holon/flow/checkpoint-*.json`
-  mtime), so a flow that is merely between stages is never caught.
-
-This covers superseded earlier attempts, interrupted execution branches of paused issues and detached leftovers. For
-each one:
-
-1. **Back up first.** If the worktree has commits that exist on no remote branch, or uncommitted changes, save them
-   before deleting:
-   `git -C apps/<repo> bundle create <harness>/todo/stale-worktree-backups/<slug>-<date>.bundle <its I-*-<slug>/ branches>`,
-   and copy uncommitted files next to it. Name the bundle in the report.
-2. Remove the worktree (`--force`), delete its `I-*-<slug>/` and `flow-<slug>` branches locally and on origin.
-3. Move its card back to `Ready` (unless the issue is closed) with a one-line issue comment naming the backup; the issue
-   restarts from current `main` with a fresh `-vN` intent.
-
-Never delete a worktree with an open PR or a live process, and never the `main` worktree. List what was deleted, what
-was backed up and what was kept in the post-merge report.
+List in the post-merge report what was deleted, where the backups are, what was kept and why, and every
+`CLEANUP DEFERRED` line.
 
 ---
 

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import functools
+import shlex
 import subprocess
 import sys
 from collections.abc import Callable, Iterable, Sequence
@@ -11,8 +13,10 @@ import harness_bootstrap
 import batch_readiness_commit
 import clean_workspace
 import harness_root_guard
+from cleanup_backup import delete_on_origin, origin_tips
+from cleanup_guard import CleanupDeferred, CleanupGuard
 from harness_shell import git
-from post_merge_prune_heads import prune_merged_heads, prune_proto_worktrees
+from post_merge_prune_heads import prune_leftover_worktrees, prune_merged_heads
 from post_merge_prune_intents import (
     ATTEMPT_SUFFIX,
     FINISHED_PR_STATES,
@@ -71,6 +75,7 @@ __all__ = [
 DEFAULT_BACKUP_DIR = ROOT / "todo" / "stale-worktree-backups"
 APPS = ROOT / "apps"
 KNOWN_REPOS = ("holon-agentic-coder", "holon-coherence")
+SCRIPT_COMMAND = ("uv", "run", "python", ".agents/scripts/post_merge_prune.py")
 
 
 def delete_local_branches(repo: Path | str, branches: list[str]) -> None:
@@ -78,17 +83,15 @@ def delete_local_branches(repo: Path | str, branches: list[str]) -> None:
         git(repo, "branch", "-D", *branches, check=False)
 
 
-def delete_origin_branches(repo: Path | str, branches: list[str]) -> None:
-    if branches:
-        git(repo, "push", "origin", "--delete", *branches, check=False)
-
-
-def prune_intent(repo: Path | str, intent: Intent, backup_dir: Path, preserved: Iterable[str] = ()) -> None:
-    if intent.superseded_attempt and (intent.local or intent.remote or intent.worktrees):
-        bundle = backup(repo, intent, backup_dir)
-        if bundle is not None:
-            print(f"backed up {intent.prefix} to {bundle}")
+def prune_intent(
+    guard: CleanupGuard, repo: Path | str, intent: Intent, backup_dir: Path, preserved: Iterable[str] = ()
+) -> None:
+    tips = origin_tips(repo, [*intent.remote, intent.flow_branch])
+    bundle = backup(repo, intent, backup_dir, guard.baseline_dir)
+    if bundle is not None:
+        print(f"backed up {intent.prefix} to {bundle}")
     for place in intent.worktrees:
+        guard.require_no_live_flow()
         git(repo, "worktree", "remove", "--force", str(place), check=False)
     preserved_set = set(preserved)
     for branch in sorted(preserved_set):
@@ -97,9 +100,11 @@ def prune_intent(repo: Path | str, intent: Intent, backup_dir: Path, preserved: 
             "(calibration report not on origin/main; run 'holon calibrate-follow-up' to land it)"
         )
     flow_local = [intent.flow_branch] if intent.flow_branch in local_branches(repo) else []
+    guard.require_no_live_flow()
     delete_local_branches(repo, [b for b in intent.local + flow_local if b not in preserved_set])
-    flow_remote = [intent.flow_branch] if intent.flow_branch in origin_branches(repo) else []
-    delete_origin_branches(repo, [b for b in intent.remote + flow_remote if b not in preserved_set])
+    on_origin = set(origin_branches(repo)) - preserved_set
+    guard.require_no_live_flow()
+    delete_on_origin(repo, {branch: tip for branch, tip in tips.items() if branch in on_origin})
 
 
 def remaining(
@@ -250,22 +255,44 @@ def main(
         return 2
     if _workspace_refused(args):
         return 2
-    github = github or GhCli(args.gh_repo or gh_repo_of(repo))
-    processes = clean_workspace._list_process_commands() if processes is None else processes
-    git(repo, "fetch", "origin", "--prune", check=False)
-    open_pulls = fetch_open_pulls(github)
-    repo_key = (args.gh_repo or getattr(github, "gh_repo", None) or Path(repo).resolve().name).rsplit("/", 1)[-1]
-    context = PruneContext(args, repo, github, open_pulls, processes, repo_key, prune_intent)
-    outcome = PruneOutcome()
-    handle_all(context, outcome)
-    prune_merged_heads(context, outcome)
-    prune_proto_worktrees(context, outcome, processes)
-    skip_reason = sweep_skip_reason(args, outcome.sweep_blocked)
-    transients_clean = clean_transients(args, outcome.pr_states, outcome.cleared_slugs, processes, skip_reason)
-    code = _finish(context, outcome, transients_clean)
+    guard = CleanupGuard(args.harness_root, repo)
+    try:
+        code = _prune(args, repo, guard, github, processes)
+    except CleanupDeferred as reason:
+        code = guard.defer(shlex.join([*SCRIPT_COMMAND, *(sys.argv[1:] if argv is None else argv)]), reason)
     if batch_settle is not None and not args.dry_run:
         report_batch_rows(args.harness_root, batch_settle)
     return code
+
+
+def _prune(
+    args: argparse.Namespace,
+    repo: Path,
+    guard: CleanupGuard,
+    github: PullSource | None,
+    processes: list[str] | None,
+) -> int:
+    if not args.dry_run:
+        guard.require_no_live_flow()
+    github = github or GhCli(args.gh_repo or gh_repo_of(repo))
+    processes = clean_workspace._list_process_commands() if processes is None else processes
+    fetched = git(repo, "fetch", "origin", "--prune", check=False)
+    if fetched.returncode != 0:
+        # why: a bundle made from outdated tracking refs lacks the commits that only origin has
+        print(f"FETCH FAILED: {fetched.stderr.strip()}; nothing is deleted, run it again")
+        return 1
+    open_pulls = fetch_open_pulls(github)
+    repo_key = (args.gh_repo or getattr(github, "gh_repo", None) or Path(repo).resolve().name).rsplit("/", 1)[-1]
+    prune_fn = functools.partial(prune_intent, guard)
+    context = PruneContext(args, repo, github, open_pulls, processes, repo_key, prune_fn, guard)
+    outcome = PruneOutcome()
+    handle_all(context, outcome)
+    prune_leftover_worktrees(context, outcome, processes)
+    prune_merged_heads(context, outcome)
+    outcome.failed |= context.pulls_unreadable
+    skip_reason = sweep_skip_reason(args, outcome.sweep_blocked)
+    transients_clean = clean_transients(args, outcome.pr_states, outcome.cleared_slugs, processes, skip_reason)
+    return _finish(context, outcome, transients_clean)
 
 
 if __name__ == "__main__":
