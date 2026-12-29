@@ -101,6 +101,9 @@ class GhCli:
         )
         return json.loads(out.stdout)
 
+    def pulls_of_head(self, branch: str) -> list[dict[str, Any]] | None:
+        return clean_workspace.pulls_of_head(self.gh_repo, branch)
+
     def open_head_refs(self) -> set[str]:
         return {str(pull["headRefName"]) for pull in self.open_pulls() if pull.get("headRefName")}
 

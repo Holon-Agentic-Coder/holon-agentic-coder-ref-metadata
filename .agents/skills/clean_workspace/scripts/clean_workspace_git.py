@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 from dataclasses import dataclass, field
@@ -6,10 +7,16 @@ from pathlib import Path
 import clean_workspace
 from clean_workspace_common import FINISHED_PR_STATES, format_rel
 from clean_workspace_flows import _has_active_or_parked_checkpoint, _is_live_runner, _worktree_slugs
-from cleanup_backup import BackupFailed, backup_stamp, bundle_refs, save_records, save_worktree
+from cleanup_backup import BackupFailed, backup_stamp, bundle_refs, delete_on_origin, save_records, save_worktree
 from cleanup_guard import BACKUP_DIRECTORY, CleanupGuard
+from project_cards import DEFAULT_OWNER
 
 INTENT_BRANCH = re.compile(r"^I-\d+-[^/]+/")
+REGENERATED_DIRECTORIES = frozenset(
+    {".holon", ".idea", ".venv", "__pycache__", "node_modules", ".pytest_cache", ".ruff_cache", ".mypy_cache"}
+)
+REGENERATED_FILES = frozenset({".DS_Store", ".coverage"})
+REGENERATED_SUFFIXES = (".iml", ".pyc", ".pyo")
 BACKUP_FAILED = "BACKUP FAILED: {name}: {error}; nothing of it is deleted"
 
 
@@ -20,14 +27,15 @@ class _CardVerdict:
 
 
 def _card_verdict(root: Path, gh_repo: str, branch: str, slugs: set[str]) -> _CardVerdict:
-    pulls = clean_workspace.pulls_of_head(gh_repo, branch)
-    if pulls is None:
+    found = clean_workspace.pulls_of_flow(gh_repo, branch, slugs)
+    if found is None:
         return _CardVerdict("its pull requests cannot be read", False)
-    if any(pull["state"] not in FINISHED_PR_STATES for pull in pulls):
+    pulls, same_slug = found
+    if any(pull["state"] not in FINISHED_PR_STATES for pull in [*pulls, *same_slug]):
         return _CardVerdict("it has an open pull request", False)
     cards = clean_workspace.cards_of_slugs(root, slugs, gh_repo)
     for pull in pulls:
-        cards |= clean_workspace.cards_of_pull(pull["body"], gh_repo)
+        cards |= clean_workspace.cards_of_pull(str(pull.get("body") or ""), gh_repo)
     if not cards and not pulls:
         return _CardVerdict("it names no card and has no pull request", False)
     return _CardVerdict(clean_workspace.open_card(cards), True)
@@ -67,8 +75,7 @@ def _delete_remote_branches(
     deleted: list[str] = []
     for branch in branches:
         guard.require_no_live_flow()
-        code, _, _ = clean_workspace.run_cmd(["git", "push", "origin", "--delete", branch], cwd=repo_worktree)
-        if code == 0:
+        if delete_on_origin(repo_worktree, [branch]):
             deleted.append(f"origin/{branch}")
     return deleted
 
@@ -80,9 +87,9 @@ def _slugs_held_by_worktrees(repo_worktree: Path) -> set[str] | None:
     held: set[str] = set()
     for block in stdout.split("\n\n"):
         wt_path, branch_ref = _parse_worktree_block(block)
-        if wt_path and branch_ref and wt_path != repo_worktree:
-            held |= _worktree_slugs(wt_path, branch_ref.removeprefix("refs/heads/"))
-            held.add(branch_ref.removeprefix("refs/heads/"))
+        if wt_path and wt_path != repo_worktree:
+            branch = (branch_ref or "").removeprefix("refs/heads/")
+            held |= {branch, *_worktree_slugs(wt_path, branch)}
     return held
 
 
@@ -180,12 +187,15 @@ class _WorktreeSweep:
         self.remove(wt_path, rel_wt, branch_name)
 
     def _related_branches(self, wt_path: Path, branch_name: str) -> list[str]:
-        patterns = [f"refs/heads/{branch_name}", f"refs/heads/{wt_path.name}"]
-        if INTENT_BRANCH.match(branch_name):
-            patterns.append(f"refs/heads/{branch_name.split('/', 1)[0]}/")
-        listing = ["git", "for-each-ref", "--format=%(refname:short)", *patterns]
+        listing = ["git", "for-each-ref", "--format=%(refname:short)", "refs/heads/"]
         _, stdout, _ = clean_workspace.run_cmd(listing, cwd=self.main_worktree)
-        return sorted({branch_name, *stdout.split()} - {"main"})
+        related = {branch_name}
+        if wt_path.name.startswith("flow-"):
+            related |= {wt_path.name} & set(stdout.split())
+        if INTENT_BRANCH.match(branch_name):
+            intent = f"{branch_name.split('/', 1)[0]}/"
+            related |= {branch for branch in stdout.split() if branch.startswith(intent)}
+        return sorted(related - {"main"})
 
     def _back_up(self, wt_path: Path, branches: list[str]) -> None:
         backup_dir, stamp = self.guard.workspace / BACKUP_DIRECTORY, backup_stamp()
@@ -241,6 +251,9 @@ def clean_worktrees(
         wt_path, branch_ref = _parse_worktree_block(block)
         if not wt_path or not branch_ref or wt_path in (main_worktree, bare_dir):
             continue
+        if re.search(r"^locked", block, re.MULTILINE):
+            print(f"⚠️  Skipping locked worktree: {format_rel(wt_path, root)}")
+            continue
         worktree_sweep.sweep(wt_path, branch_ref.replace("refs/heads/", ""))
 
     if not dry_run:
@@ -270,8 +283,28 @@ def _is_orphaned_dir(item: Path, bare_dir: Path, registered: set[Path], process_
     return "must be run in a work tree" in s_err or s_code != 0
 
 
-def _orphan_card(root: Path, gh_repo: str, item: Path) -> str | None:
-    return clean_workspace.open_card(clean_workspace.cards_of_slugs(root, _worktree_slugs(item), gh_repo))
+def _authored_file(item: Path) -> Path | None:
+    for directory, names, files in os.walk(item):
+        names[:] = [name for name in names if name not in REGENERATED_DIRECTORIES]
+        links = [name for name in names if (Path(directory) / name).is_symlink()]
+        for name in [*files, *links]:
+            if name not in REGENERATED_FILES and not name.endswith(REGENERATED_SUFFIXES):
+                return (Path(directory) / name).relative_to(item)
+    return None
+
+
+def _orphan_keep_reason(root: Path, gh_repo: str, item: Path) -> str | None:
+    slugs = _worktree_slugs(item)
+    pulls = clean_workspace.pulls_of_slugs(gh_repo, slugs)
+    if pulls is None:
+        return "its pull requests cannot be read"
+    if any(pull["state"] not in FINISHED_PR_STATES for pull in pulls):
+        return "it has an open pull request"
+    cards = clean_workspace.cards_of_slugs(root, slugs, gh_repo)
+    for pull in pulls:
+        cards |= clean_workspace.cards_of_pull(str(pull.get("body") or ""), gh_repo)
+    authored = _authored_file(item)
+    return clean_workspace.open_card(cards) or (f"it holds {authored}" if authored else None)
 
 
 def clean_orphaned_dirs(bare_dir: Path, apps_dir: Path, dry_run: bool, root: Path) -> list[str]:
@@ -286,19 +319,19 @@ def clean_orphaned_dirs(bare_dir: Path, apps_dir: Path, dry_run: bool, root: Pat
         if not _is_orphaned_dir(item, bare_dir, registered, process_commands):
             continue
         rel_item = format_rel(item, root)
-        kept = _orphan_card(root, apps_dir.name, item)
+        kept = _orphan_keep_reason(root, f"{DEFAULT_OWNER}/{apps_dir.name}", item)
         if kept is not None:
             print(f"  • Kept {rel_item}: {kept}")
             continue
         if dry_run:
             purged.append(f"[dry-run] {rel_item}")
             continue
-        guard.require_no_live_flow()
         try:
             save_records(item, guard.workspace / BACKUP_DIRECTORY, guard.baseline_dir, backup_stamp())
         except BackupFailed as error:
             print(BACKUP_FAILED.format(name=rel_item, error=error))
             continue
+        guard.require_no_live_flow()
         shutil.rmtree(item, ignore_errors=True)
         purged.append(rel_item)
 

@@ -338,8 +338,8 @@ class TestTodoCleaning:
 class TestWorktreeAndDirCleaning:
     @pytest.fixture(autouse=True)
     def finished_pulls_without_a_card_and_working_backups(self, monkeypatch) -> None:
-        # why: the directories here are no git repositories; test_cleanup_guard.py runs cards and backups on real ones
-        stub_attribute(monkeypatch, clean_workspace, "pulls_of_head", return_value=[{"state": "MERGED", "body": ""}])
+        stub_attribute(monkeypatch, clean_workspace, "pulls_of_slugs", return_value=[])
+        stub_attribute(monkeypatch, clean_workspace, "pulls_of_flow", return_value=([{"state": "MERGED"}], []))
         stub_attribute(monkeypatch, clean_workspace_git, "save_worktree")
         stub_attribute(monkeypatch, clean_workspace_git, "bundle_refs")
 

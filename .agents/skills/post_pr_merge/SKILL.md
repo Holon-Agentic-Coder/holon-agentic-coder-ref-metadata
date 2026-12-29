@@ -340,10 +340,10 @@ gh pr diff <pr_number> --repo <owner>/<repo>
      listed under an entry's `issues`.
    - A figure quoted in any resolution or comment (a count, a score, a duration) comes from the flow's own execution or
      calibration record, or from the audit snapshot; never a fresh run in a `main` worktree. When no record holds the
-     figure, measure it in a throwaway detached worktree
-     (`git -C apps/<repo>/main worktree add --detach ../measure-<name> origin/main`, removed afterwards). The command
-     guard (`.agents/scripts/git_guard.py`) refuses `python`, `uv run`, `pytest`, `make` or a repository script whose
-     working directory, `--project` or script path is inside `apps/<repo>/main`.
+     figure, measure it in a throwaway clone in the scratch directory
+     (`git clone --no-hardlinks apps/<repo>/main <scratch>/measure-<name>`), never in a worktree. The command guard
+     (`.agents/scripts/git_guard.py`) refuses `python`, `uv run`, `pytest`, `make` or a repository script whose working
+     directory, `--project` or script path is inside `apps/<repo>/main`.
 
 ---
 
@@ -428,7 +428,8 @@ fails the run like a `REMAINING` ref.
 - `CLEANUP DEFERRED` (exit 3): a flow is live, so the cleanup waits. Copy the line into the report and carry on with
   Step 5; the post-merge counts as complete, with the cleanup noted for later.
 - `KEPT` (does not change the exit code): the card is open, so its worktrees and branches stay. Report it.
-- `BACKUP FAILED` (exit 1): nothing of that intent was deleted. Report the cause.
+- `BACKUP FAILED` or `FETCH FAILED` (exit 1): nothing of that intent, or nothing at all, was deleted. Report the cause
+  and run it again.
 - `REFUSED` / `REMAINING` (exit 1; every non-zero code but 3): a branch of a merged intent remains. The post-merge is
   **not complete**: never report it complete. Report each `REFUSED` reason and `REMAINING` ref, resolve the cause (wait
   for the live run, resume the parked flow, or have the maintainer close the open PR) and re-run the script until it
@@ -444,9 +445,9 @@ uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --git-on
 
 It removes a worktree with its local branches, and the branches on origin, when all of these hold: the card is closed
 (or a finished pull request names no card), no pull request of it is open, no live process, held run lock or parked
-checkpoint uses it, and it has no uncommitted files. It prints the reason for what it keeps. A stale plan or worktree of
-an **open** card is not deleted any more: the card resumes on it
-([never re-cut](../../holon-flow.md#never-re-cut-amend-the-intent)).
+checkpoint uses it, and it has no uncommitted files. It prints the reason for what it keeps. A plain leftover directory
+is deleted only when it holds nothing but caches and records. A stale plan or worktree of an **open** card is not
+deleted any more: the card resumes on it ([never re-cut](../../holon-flow.md#never-re-cut-amend-the-intent)).
 
 #### 4c. Report
 

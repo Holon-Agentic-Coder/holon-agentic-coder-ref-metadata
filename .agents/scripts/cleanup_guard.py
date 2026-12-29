@@ -99,8 +99,12 @@ class CleanupGuard:
 
     def defer(self, command: str, reason: CleanupDeferred) -> int:
         note = self.workspace / PENDING_NOTE
-        note.parent.mkdir(parents=True, exist_ok=True)
-        with note.open("a", encoding="utf-8") as handle:
-            handle.write(f"\n- {utc_stamp()}: `{command}` postponed, live flows: {reason}\n")
-        print(f"CLEANUP DEFERRED: live flows: {reason}; run `{command}` when none is live (noted in {note})")
+        noted = f"noted in {note}"
+        try:
+            note.parent.mkdir(parents=True, exist_ok=True)
+            with note.open("a", encoding="utf-8") as handle:
+                handle.write(f"\n- {utc_stamp()}: `{command}` postponed, live flows: {reason}\n")
+        except OSError as error:
+            noted = f"not noted: {error}"
+        print(f"CLEANUP DEFERRED: live flows: {reason}; run `{command}` when none is live ({noted})")
         return DEFERRED_EXIT

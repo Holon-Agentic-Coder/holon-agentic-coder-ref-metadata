@@ -92,7 +92,11 @@ def _print_joined(label: str, items: list[str]) -> None:
 
 
 def _audit_git_repo(bare: Path, main_wt: Path, apps_dir: Path, gh_repo: str, root: Path, dry_run: bool) -> None:
-    clean_workspace.run_cmd(["git", "fetch", "origin", "--prune"], cwd=main_wt)
+    code, _, error = clean_workspace.run_cmd(["git", "fetch", "origin", "--prune"], cwd=main_wt)
+    if code != 0:
+        # why: a bundle made from outdated tracking refs lacks the commits that only origin has
+        print(f"FETCH FAILED: {gh_repo}: {error.strip()}; nothing is deleted, run it again")
+        return
 
     rm_wt, del_br = clean_workspace.clean_worktrees(bare, main_wt, gh_repo, dry_run, root=root)
     _print_joined("Unmounted worktrees", rm_wt)
@@ -114,8 +118,6 @@ def _audit_git_repo(bare: Path, main_wt: Path, apps_dir: Path, gh_repo: str, roo
 
 def _clean_git_targets(root: Path, dry_run: bool) -> bool:
     print("\n▶ Synchronising and cleaning Git targets...")
-    clean_workspace.run_cmd(["git", "fetch", "origin", "--prune"], cwd=root)
-
     deferred = False
     for name, bare, main_wt, apps_dir, gh_repo in _managed_repos(root):
         if not bare.exists() or not main_wt.exists():
@@ -129,6 +131,8 @@ def _clean_git_targets(root: Path, dry_run: bool) -> bool:
         except CleanupDeferred as reason:
             guard.defer(GIT_CLEANUP_COMMAND, reason)
             deferred = True
+    if not deferred:
+        clean_workspace.run_cmd(["git", "fetch", "origin", "--prune"], cwd=root)
     return deferred
 
 

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import clean_workspace
-from cleanup_backup import BackupFailed, backup_stamp, bundle_refs, save_worktree
+from cleanup_backup import BackupFailed, backup_stamp, bundle_refs, delete_on_origin, save_worktree
 from harness_shell import git
 from post_merge_prune_intents import (
     INTENT_SEGMENT,
@@ -59,8 +59,11 @@ def _remove_head(context: PruneContext, outcome: PruneOutcome, number: int, plac
         outcome.failed = True
         return
     context.guard.require_no_live_flow()
-    args = ("branch", "-D", branch) if place == "local" else ("push", "origin", "--delete", branch)
-    if git(context.repo, *args, check=False).returncode != 0:
+    if place == "local":
+        deleted = git(context.repo, "branch", "-D", branch, check=False).returncode == 0
+    else:
+        deleted = delete_on_origin(context.repo, [branch])
+    if not deleted:
         print(f"HEAD FAILED: could not delete {place} {branch} (PR #{number})")
         outcome.failed = True
     else:

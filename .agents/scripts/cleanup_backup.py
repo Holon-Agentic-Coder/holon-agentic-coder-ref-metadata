@@ -45,6 +45,17 @@ def bundle_refs(repo: Path | str, refs: Sequence[str], target: Path) -> Path | N
     return bundle
 
 
+def delete_on_origin(repo: Path | str, branches: Sequence[str]) -> bool:
+    leases: list[str] = []
+    for branch in branches:
+        tip = git(repo, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}").stdout.strip()
+        if not tip:
+            return False
+        # why: only the commit that was backed up may go; a push since the fetch makes origin refuse the deletion
+        leases.append(f"--force-with-lease=refs/heads/{branch}:{tip}")
+    return git(repo, "push", *leases, "origin", *[f":refs/heads/{branch}" for branch in branches]).returncode == 0
+
+
 def _copy(source: Path, target: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     if source.is_dir() and not source.is_symlink():
@@ -85,6 +96,9 @@ def _save_uncommitted(place: Path, backup_dir: Path, stamp: str) -> None:
     patch = _free_path(backup_dir / f"{place.name}-{stamp}.patch").resolve()
     # why: git writes the patch itself, because decoding it here would change CRLF lines and fail on other encodings
     git_checked(place, "diff", "--binary", f"--output={patch}", "HEAD", error=BackupFailed)
+    if git(place, "diff", "--cached", "--quiet").returncode != 0:
+        staged = _free_path(backup_dir / f"{place.name}-{stamp}.staged.patch").resolve()
+        git_checked(place, "diff", "--cached", "--binary", f"--output={staged}", "HEAD", error=BackupFailed)
     listing = git_checked(place, "ls-files", "-z", "--others", "--exclude-standard", error=BackupFailed).stdout
     for name in filter(None, listing.split("\0")):
         _copy(place / name, backup_dir / f"{place.name}-{stamp}.untracked" / name)

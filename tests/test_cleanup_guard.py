@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import clean_workspace
+import clean_workspace_cards
 import clean_workspace_todo
 import cleanup_backup
 import merge_queue_post_merge
@@ -114,6 +115,9 @@ class GitHub:
     def open_pulls(self) -> list[dict[str, Any]]:
         return [pull for pull in self.world.pulls.values() if pull["state"] == "OPEN"]
 
+    def pulls_of_head(self, branch: str) -> list[dict[str, Any]] | None:
+        return clean_workspace.pulls_of_head(self.gh_repo, branch)
+
     def open_head_refs(self) -> set[str]:
         return {pull["headRefName"] for pull in self.open_pulls()}
 
@@ -126,13 +130,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     built.states[2207] = "CLOSED"
     monkeypatch.setattr(clean_workspace_todo, "issue_state_via_gh", lambda ref: built.states.get(ref.number))
     monkeypatch.setattr(clean_workspace, "_list_process_commands", lambda: [])
-    monkeypatch.setattr(
-        clean_workspace,
-        "pulls_of_head",
-        lambda _repo, branch: [
-            pull for pull in built.pulls.values() if pull["headRefName"].split("/")[0] == branch.split("/")[0]
-        ],
-    )
+    monkeypatch.setattr(clean_workspace_cards, "pulls_of_repository", lambda _repo: tuple(built.pulls.values()))
 
     def newest_state(_repo: str, branch: str) -> str | None:
         return next((pull["state"] for pull in built.pulls.values() if pull["headRefName"] == branch), None)
@@ -330,11 +328,7 @@ def test_uncommitted_and_untracked_files_are_saved_with_their_content(world: Wor
 
 
 def test_commits_only_on_origin_are_in_the_bundle(world: World) -> None:
-    other = world.harness.parent / "other"
-    git("clone", "-q", "-b", HEAD, str(world.origin), str(other), cwd=world.harness)
-    git("-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "--allow-empty", "-m", "pushed", cwd=other)
-    git("push", "-q", "origin", HEAD, cwd=other)
-    tip = git("rev-parse", "HEAD", cwd=other)
+    tip = push_from_elsewhere(world)
     assert prune(world) == 0
     heads = [git("bundle", "list-heads", str(bundle), cwd=world.repo / ".git") for bundle in world.bundles()]
     assert any(tip in listing for listing in heads)
@@ -379,9 +373,168 @@ def test_a_worktree_without_a_card_and_without_a_pull_request_is_kept(
     assert world.untouched()
 
 
-def test_an_unreadable_pull_request_list_keeps_the_worktree(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(clean_workspace, "pulls_of_head", lambda _repo, _branch: None)
+def test_an_unreadable_pull_request_list_keeps_everything(
+    world: World, cleanup: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(clean_workspace_cards, "pulls_of_repository", lambda _repo: None)
+    cleanup()
+    assert world.untouched()
+
+
+def listed_pulls(monkeypatch: pytest.MonkeyPatch, code: int, text: str) -> tuple[Any, list[str]]:
+    command: list[str] = []
+
+    def fake(cmd: list[str], **_options: Any) -> tuple[int, str, str]:
+        command.extend(cmd)
+        return code, text, ""
+
+    monkeypatch.setattr(clean_workspace_cards, "run_cmd", fake)
+    return clean_workspace_cards.pulls_of_repository.__wrapped__(GH_REPO), command
+
+
+def test_the_complete_pull_request_list_is_read_and_a_cut_or_broken_one_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pulls, command = listed_pulls(monkeypatch, 0, '[{"number": 7}]')
+    assert pulls == ({"number": 7},) and "--search" not in command and command[command.index("--state") + 1] == "all"
+    assert listed_pulls(monkeypatch, 1, "")[0] is None
+    assert listed_pulls(monkeypatch, 0, "no json")[0] is None
+    monkeypatch.setattr(clean_workspace_cards, "PULL_LIMIT", 1)
+    assert listed_pulls(monkeypatch, 0, '[{"number": 7}]')[0] is None
+
+
+@pytest.mark.parametrize("extra", [[], ["--pr", "8"]])
+@pytest.mark.parametrize("state", ["CLOSED", "MERGED"])
+def test_another_pull_request_of_the_flow_with_an_open_card_keeps_it(
+    world: World, extra: list[str], state: str
+) -> None:
+    world.states[900] = "OPEN"
+    calibrated = f"{PREFIX}/P-101-M/E-102-M/calibrated"
+    git("branch", calibrated, HEAD, cwd=world.repo / "main")
+    world.pulls[8] = world.pull(8, calibrated, "Closes #900", state=state)
+    prune(world, extra)
+    assert world.untouched()
+
+
+def test_the_open_card_of_an_earlier_attempt_keeps_that_attempt(world: World) -> None:
+    world.states[900] = "OPEN"
+    earlier = f"I-50-{SLUG}-v1/_"
+    git("branch", earlier, HEAD, cwd=world.repo / "main")
+    git("push", "-q", "origin", earlier, cwd=world.repo / "main")
+    world.pulls[5] = world.pull(5, earlier, "Closes #900", state="CLOSED")
+    assert prune(world) == 0
+    assert world.gone() and earlier in world.local() and earlier in world.remote()
+
+
+def test_an_open_pull_request_keeps_a_flow_whose_worktree_is_on_another_branch(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world.pulls[7] = world.pull(7, HEAD, "Closes #2207", state="OPEN")
+    git("checkout", "-q", f"{PREFIX}/_", cwd=world.worktree)
     assert sweep(world, monkeypatch) == 0
+    assert world.untouched()
+
+
+def test_the_work_item_of_an_intent_file_names_the_card(world: World, cleanup: Any) -> None:
+    world.states[900] = "OPEN"
+    world.pulls[7] = world.pull(7, HEAD, "no card named")
+    intent = {"slug": SLUG, "work_item": 900}
+    (world.harness / "todo" / f"intent-modified-{SLUG}.json").write_text(json.dumps(intent))
+    cleanup()
+    assert world.untouched()
+
+
+@pytest.mark.parametrize("body", ["Closes [#900](https://x/900)", "Closes **#900**", "Refs:\n- #1\n- hac#900"])
+def test_a_card_is_read_from_marked_up_text(body: str) -> None:
+    assert 900 in {card.number for card in clean_workspace.cards_of_pull(body, GH_REPO)}
+
+
+def leave_directory_without_registration(world: World) -> None:
+    (world.worktree / ".git").unlink()
+    (world.worktree / "code.py").unlink()
+    git("worktree", "prune", cwd=world.repo / "main")
+
+
+def test_a_leftover_directory_goes_only_without_authored_files(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    leave_directory_without_registration(world)
+    (world.worktree / "draft.md").write_text("only copy")
+    sweep(world, monkeypatch)
+    assert (world.worktree / "draft.md").exists()
+    (world.worktree / "draft.md").unlink()
+    sweep(world, monkeypatch)
+    assert not world.worktree.exists()
+
+
+def test_a_leftover_directory_of_an_open_card_stays(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    leave_directory_without_registration(world)
+    world.states[2207] = "OPEN"
+    sweep(world, monkeypatch)
+    assert world.worktree.exists()
+
+
+def test_a_flow_that_starts_while_a_leftover_directory_is_saved_stops_its_deletion(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    leave_directory_without_registration(world)
+    monkeypatch.setattr("clean_workspace_git.save_records", lambda *_args: world.claim())
+    assert sweep(world, monkeypatch) == DEFERRED_EXIT
+    assert world.worktree.exists()
+
+
+def push_from_elsewhere(world: World) -> str:
+    other = world.harness.parent / "other"
+    git("clone", "-q", "-b", HEAD, str(world.origin), str(other), cwd=world.harness)
+    git("-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "--allow-empty", "-m", "pushed", cwd=other)
+    git("push", "-q", "origin", HEAD, cwd=other)
+    return git("rev-parse", "HEAD", cwd=other)
+
+
+def test_a_failed_fetch_deletes_nothing(world: World, cleanup: Any, capsys: pytest.CaptureFixture[str]) -> None:
+    push_from_elsewhere(world)
+    lock = world.repo / ".git" / "refs" / "remotes" / "origin" / f"{HEAD}.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.touch()
+    cleanup()
+    assert world.untouched()
+    assert "FETCH FAILED" in capsys.readouterr().out
+
+
+def test_a_commit_pushed_after_the_backup_keeps_the_origin_branch(world: World) -> None:
+    tip = push_from_elsewhere(world)
+    assert not cleanup_backup.delete_on_origin(world.repo / "main", [HEAD])
+    assert git("rev-parse", HEAD, cwd=world.origin) == tip
+
+
+def test_branches_that_only_share_a_folder_name_with_the_worktree_stay(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    main = world.repo / "main"
+    git("worktree", "add", "-q", "-b", "fix/one", str(world.repo / "fix"), "main", cwd=main)
+    git("branch", "fix/two", cwd=main)
+    world.pulls[9] = world.pull(9, "fix/one", "Closes #2207")
+    assert sweep(world, monkeypatch) == 0
+    assert "fix/one" not in world.local() and "fix/two" in world.local()
+
+
+def test_a_locked_worktree_stays(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    git("worktree", "lock", str(world.worktree), cwd=world.repo / "main")
+    assert sweep(world, monkeypatch) == 0
+    assert world.untouched()
+
+
+def test_content_that_only_the_index_holds_is_saved(world: World) -> None:
+    (world.worktree / "code.py").write_text("staged only\n")
+    git("add", "code.py", cwd=world.worktree)
+    (world.worktree / "code.py").write_text("base\n")
+    assert prune(world) == 0
+    patches = (world.harness / "todo" / "stale-worktree-backups").glob("*.staged.patch")
+    assert any("staged only" in patch.read_text() for patch in patches)
+
+
+def test_a_note_that_cannot_be_written_still_postpones(world: World, cleanup: Any) -> None:
+    world.claim()
+    (world.harness / "todo" / "flow-baseline").write_text("a file, not a directory")
+    assert cleanup() == DEFERRED_EXIT
     assert world.untouched()
 
 
@@ -394,7 +547,9 @@ def test_a_review_worktree_of_the_merged_pull_request_is_removed(world: World) -
     assert not review.exists() and other.exists()
 
 
-DELETION = re.compile(r"worktree (?:remove|prune)|branch -[dD]\b|push origin --delete|rm -rf|bundle create")
+DELETION = re.compile(
+    r"worktree (?:remove|prune)|branch (?:-[dD]\b|--delete)|push [^\n]*(?:--delete|-d\b| :)|rm -rf|bundle create"
+)
 
 
 def test_step_4_of_the_post_merge_skill_is_done_by_the_scripts_of_the_repository() -> None:

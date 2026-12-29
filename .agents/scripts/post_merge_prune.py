@@ -13,6 +13,7 @@ import harness_bootstrap
 import batch_readiness_commit
 import clean_workspace
 import harness_root_guard
+from cleanup_backup import delete_on_origin
 from cleanup_guard import CleanupDeferred, CleanupGuard
 from harness_shell import git
 from post_merge_prune_heads import prune_leftover_worktrees, prune_merged_heads
@@ -84,7 +85,7 @@ def delete_local_branches(repo: Path | str, branches: list[str]) -> None:
 
 def delete_origin_branches(repo: Path | str, branches: list[str]) -> None:
     if branches:
-        git(repo, "push", "origin", "--delete", *branches, check=False)
+        delete_on_origin(repo, branches)
 
 
 def prune_intent(
@@ -279,7 +280,11 @@ def _prune(
         guard.require_no_live_flow()
     github = github or GhCli(args.gh_repo or gh_repo_of(repo))
     processes = clean_workspace._list_process_commands() if processes is None else processes
-    git(repo, "fetch", "origin", "--prune", check=False)
+    fetched = git(repo, "fetch", "origin", "--prune", check=False)
+    if fetched.returncode != 0:
+        # why: a bundle made from outdated tracking refs lacks the commits that only origin has
+        print(f"FETCH FAILED: {fetched.stderr.strip()}; nothing is deleted, run it again")
+        return 1
     open_pulls = fetch_open_pulls(github)
     repo_key = (args.gh_repo or getattr(github, "gh_repo", None) or Path(repo).resolve().name).rsplit("/", 1)[-1]
     prune_fn = functools.partial(prune_intent, guard)

@@ -135,7 +135,8 @@ uv run python .agents/skills/clean_workspace/scripts/clean_workspace.py --git-on
 - **Exit 3 and `CLEANUP DEFERRED`**: a flow of that repository is live or its registry entry cannot be read. Nothing
   more is deleted there and the command is noted in `todo/flow-baseline/cleanup-pending.md`. Report it and stop; never
   work around it.
-- **`BACKUP FAILED`**: what it names was kept, because its bundle or copy failed. Report the cause.
+- **`BACKUP FAILED` or `FETCH FAILED`**: what it names was kept, because its bundle, a copy or the fetch before it
+  failed. The exit code stays 0, so read the output, report the cause and run it again.
 - **Kept with a reason**: an open card or one whose state cannot be read, an open pull request, a live process or held
   run lock, a parked checkpoint, uncommitted files, or neither a card nor a pull request. Report it; do not delete it.
 

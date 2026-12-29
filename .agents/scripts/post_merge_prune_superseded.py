@@ -43,6 +43,11 @@ class _ClosePullSource(Protocol):
     def close_pull(self, number: int, comment: str) -> None: ...
 
 
+@runtime_checkable
+class _HeadPullsSource(Protocol):
+    def pulls_of_head(self, branch: str) -> list[dict[str, Any]] | None: ...
+
+
 def fetch_open_pulls(github: PullSource) -> list[dict[str, Any]]:
     if isinstance(github, _OpenPullsSource):
         return list(github.open_pulls())
@@ -233,10 +238,17 @@ class PruneContext:
     def open_card(self, number: int, prefix: str | None = None) -> str | None:
         gh_repo = str(self.args.gh_repo or getattr(self.github, "gh_repo", None) or self.repo_key)
         pulls = [self.cached_pull(number)]
-        if prefix is not None:
+        head = prefix or str(pulls[0].get("headRefName") or "")
+        slug = _slug_of_prefix(intent_segment(head))
+        if slug is not None:
+            segment = str(intent_segment(head))
             known = [*self.pull_cache.values(), *self.open_pulls]
-            pulls += [pull for pull in known if str(pull.get("headRefName") or "").startswith(prefix)]
-        slug = _slug_of_prefix(prefix or intent_segment(str(pulls[0].get("headRefName") or "")))
+            pulls += [pull for pull in known if str(pull.get("headRefName") or "").startswith(segment)]
+        if isinstance(self.github, _HeadPullsSource):
+            listed = self.github.pulls_of_head(head)
+            if listed is None:
+                return "the pull requests of the repository cannot be read"
+            pulls += listed
         slugs = clean_workspace._expand_slugs({slug}) if slug else set()
         cards = clean_workspace.cards_of_slugs(self.args.harness_root, slugs, gh_repo)
         for pull in pulls:

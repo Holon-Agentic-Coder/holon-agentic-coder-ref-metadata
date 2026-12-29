@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-import json
-import re
 from pathlib import Path
 
 import clean_workspace_cli
 import cleanup_guard
 import harness_root_guard
-from clean_workspace_cards import cards_of_pull, cards_of_slugs, open_card
+from clean_workspace_cards import cards_of_pull, cards_of_slugs, open_card, pulls_of_flow, pulls_of_head, pulls_of_slugs
 from clean_workspace_common import (
     ATTEMPT_LOG,
     CLOSED_ISSUE_STATE,
@@ -87,6 +85,9 @@ __all__ = [
     "open_card",
     "prune_archived_subagent_bundles",
     "prune_stale_run_locks",
+    "pulls_of_flow",
+    "pulls_of_head",
+    "pulls_of_slugs",
 ]
 
 
@@ -134,20 +135,6 @@ def get_pr_status_by_number(gh_repo: str, pr_num: str) -> str | None:
     if code == 0 and stdout:
         return stdout.strip()
     return None
-
-
-def pulls_of_head(gh_repo: str, branch: str) -> list[dict[str, str]] | None:
-    prefix = branch.split("/", 1)[0]
-    query = ["--search", f"{prefix} in:head"] if re.match(r"^I-\d+-", prefix) else ["--head", branch]
-    fields = ["--json", "state,body,headRefName", "--limit", "100"]
-    code, stdout, _ = run_cmd(["gh", "pr", "list", "--repo", gh_repo, "--state", "all", *query, *fields])
-    try:
-        pulls = json.loads(stdout) if code == 0 else None
-    except ValueError:
-        return None
-    if not isinstance(pulls, list):
-        return None
-    return [pull for pull in pulls if str(pull.get("headRefName") or "").split("/", 1)[0] == prefix]
 
 
 def _list_process_commands() -> list[str]:
