@@ -12,6 +12,7 @@ import host_sleep
 import pytest
 import run_holon_flow as rhf
 
+SHORTEST_FLOW_WAIT_SECONDS = 1
 CONFIG_LOAD_REFUSAL = (
     "[2026-12-08T10:59:56Z] Stage 3 refused: the whole-tree ratchets config could not be loaded: "
     "holon-config/hygiene/whole_tree_ratchets.json field 'ratchet_paths' must be a list of non-empty strings; "
@@ -221,7 +222,15 @@ def _refused_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, refusal: str) 
     monkeypatch.setattr(rhf, "run_prerequisites_check", lambda w: None)
     monkeypatch.setattr(rhf, "build_flow_env", lambda agent: {})
     monkeypatch.setattr(rhf, "execute_flow_process", fake_engine)
-    monkeypatch.setattr(rhf.time, "sleep", lambda seconds: pytest.fail("a non-overlap refusal must not be waited out"))
+    real_sleep = rhf.time.sleep
+
+    def refuse_flow_wait(seconds: float) -> None:
+        # why: subprocess polls its child with millisecond sleeps through the same time.sleep
+        if seconds >= SHORTEST_FLOW_WAIT_SECONDS:
+            pytest.fail("a non-overlap refusal must not be waited out")
+        real_sleep(seconds)
+
+    monkeypatch.setattr(rhf.time, "sleep", refuse_flow_wait)
     code = rhf.run_flow(intent, worktree, "claude-agent", "claude-sonnet-5-5")
     return code, launched
 
