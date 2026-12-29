@@ -9,6 +9,33 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
 
 ## Entries
 
+### 2026-12-29T15:36:15Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
+
+- **Trigger:** fifth merge (`0-LLM`; only `ecosystem_audit.py` and `ecosystem_audit_render.py`), 72 minutes after the
+  2026-12-29T14:19:48Z report.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-29T15-31-34Z.md](../docs/ecosystem-audit-report-2026-12-29T15-31-34Z.md) (HAC
+  9.36 (+0.18); COH 9.33 (+0.16); Harness 8.40 (+0.17)).
+- **Fell:** no aspect. **Rose:** Aspect 12 HAC 6.9 (+1.8), Coherence 6.7 (+1.9), harness 8.5 (+2.0), from the short
+  window only (idle share 28.0% over 1.22 h, was 79.6% over 64.9 h); HAC Aspect 11 7.9 (+0.3) (slow-improvement flags 19
+  to 16).
+- **Merges:** last merged holon-agentic-coder#2337, holon-coherence#383, harness#696.
+- **Measured commits:** hac 8077be08c, coherence d8de2e0e1, harness c6712d2a3 (all `origin/main`), from fresh clones:
+  the script adds and prunes worktrees, so the shared repositories were not used. The configuration files of the two
+  shared target repositories were byte-identical before and after the run. Flow logs and state were read from the root
+  harness checkout.
+- **Suggestions of the previous audit:** meta#694, meta#554, meta#393, meta#350, meta#669 and coh#364 are all open with
+  no open pull request: untouched.
+- **Threshold findings:** 3, covered by meta#393, coh#364 and meta#350. None new.
+- **Coordinator failures:** CF-0357 to CF-0363 are new to the audit. `resume-checkpoint` repeats (26 to 32 rows):
+  flagged on meta#681. CF-0357 is on meta#680, CF-0360 on hac#2319.
+- **Not measured:** context compaction loss, diff package dispersion, intent concerns and merge-queue and ready-to-queue
+  wait (all columns); harness budgets, knowledge, ratchet, held-out, gh timeline, EV and slice economics, tokens, tool
+  failures, stage-4 CI wait and orchestrator tokens; coherence wrapper ratchet, stage-4 CI wait, window review
+  iterations and orchestrator tokens; the per-step flow timing table and why slots stood idle. HAC orchestrator tokens
+  read 0 (meta#370).
+- **Issues filed:** meta#699. **Commented on:** meta#681, meta#674, meta#394, meta#554.
+
 ### 2026-12-29T14:24:04Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
 
 - **Trigger:** fifth merge, overdue (`0-LLM`; only `ecosystem_audit.py` and `ecosystem_audit_render.py`), since the
