@@ -11,10 +11,22 @@ entirety before performing any operations or modifying any code.
 
 ---
 
+## 🧭 Which orchestrator are you?
+
+- **Main orchestrator** (you talk with the maintainer): you own card order, conflicts between slots, launches and
+  relaunches and the maintainer's decisions. You never investigate or do flow or pull request work inline.
+- **Slot orchestrator** (your brief names one card): you own that card's flow, pull request and card from launch to
+  merge. You never work on another card, and you report only ready, stuck or needs a decision.
+- **Any other subagent** is neither: do what your brief says.
+
+The one definition: [two orchestrators](.agents/coordination.md#two-orchestrators).
+
+---
+
 ## 🎯 Quick Navigation
 
 - [README.md](README.md) - Architecture and overview.
-- [docs/delivery-recovery-plan.md](docs/delivery-recovery-plan.md) - The plan the orchestrator works to now.
+- [docs/delivery-recovery-plan.md](docs/delivery-recovery-plan.md) - The plan the main orchestrator works to now.
 - [.agents/instructions.md](.agents/instructions.md) - Operating principles.
 - [.agents/rules.md](.agents/rules.md) - Coding standards, file handling, sandbox.
 - [.agents/workflows.md](.agents/workflows.md) - Task cycle, issues, git, PRs.
@@ -97,7 +109,7 @@ These apply to every task. Each links to the file that holds the full rule.
 - **No flow and no slot slips through** (maintainer, 2026-12-26): keep `slot_guard.py` running, answer its alarm in the
   same turn and count a start only at the first stage line, because a refused start once passed as running until it was
   found by chance. See [coordination.md](.agents/coordination.md#no-flow-and-no-slot-slips-through).
-- **Work to the delivery recovery plan** (maintainer, 2026-12-26): the orchestrator works to
+- **Work to the delivery recovery plan** (maintainer, 2026-12-26): the main orchestrator works to
   [docs/delivery-recovery-plan.md](docs/delivery-recovery-plan.md) and updates its measures once a day.
 - **Sole change path**: every change to `holon-agentic-coder` or `holon-coherence` is produced by the 5-stage Holon
   flow, driven with `holon flow <intent.json>`; never hand-patch a target repository outside it. The harness files in
@@ -163,9 +175,9 @@ These apply to every task. Each links to the file that holds the full rule.
   Project #2 card to `Done` or close the linked GitHub Issue while any acceptance criterion is unticked; reopen it,
   return the card to `Ready` and queue follow-up slices. (Terminology: always say **acceptance criteria**, never
   "boxes".) Acceptance criteria are ticked before merge (builds on hac#1406): until hac#1502 lands, when a flow reports
-  its PR ready the coordinator verifies and ticks them as above before moving the card to `In review`. The issue body
-  then starts with a `## Pull request` section (full PR URL + head SHA, kept current; closing keywords alone are not
-  enough); if every acceptance criterion is met the PR body says `Closes #N`; if not, the section says
+  its PR ready the slot orchestrator verifies and ticks them as above before moving the card to `In review`. The issue
+  body then starts with a `## Pull request` section (full PR URL + head SHA, kept current; closing keywords alone are
+  not enough); if every acceptance criterion is met the PR body says `Closes #N`; if not, the section says
   `Partial: N of M acceptance criteria met` (legacy `boxes met` still accepted) with each unmet criterion's reason and
   delivery point, the PR body says `Refs #N` and repeats the reason, and the same text is posted as an issue comment. A
   deliberate slice is not a partial on one card: it runs on a child card (see "Parent and child cards for slices").
@@ -273,9 +285,10 @@ These apply to every task. Each links to the file that holds the full rule.
 - **Merge-queue watcher** (the queue itself is disabled since 2026-12-14; the maintainer merges directly once checks are
   green and the PR is MERGEABLE/CLEAN): a low-tier watcher subagent always runs, polling both targets about every 4 min
   for merged PRs and queue length and running `post-pr-merge` per batch at once, without waiting for the maintainer or
-  the coordinator; the coordinator starts it at session start and restarts it if it stops; it never merges, enqueues or
-  comments, never closes an issue with undelivered acceptance items and prunes only the merged flows' worktrees
-  (maintainer, 2026-12-10). See [pr-merging.md](.agents/pr-merging.md#merge-queue-watcher-maintainer-2026-12-10).
+  the main orchestrator; the main orchestrator starts it at session start and restarts it if it stops; it never merges,
+  enqueues or comments, never closes an issue with undelivered acceptance items and prunes only the merged flows'
+  worktrees (maintainer, 2026-12-10). See
+  [pr-merging.md](.agents/pr-merging.md#merge-queue-watcher-maintainer-2026-12-10).
 - **Every flow stop is diagnosed** (maintainer, 2026-12-26): at once, as a `Flow stop` comment on the original card that
   links one bug card with a guard. See [coordination.md](.agents/coordination.md#every-flow-stop-is-diagnosed).
 - **Coordinator failure ledger**: every coordinator failure (halt, park, wasted run, false readiness, wrong brief) is
@@ -318,6 +331,9 @@ These apply to every task. Each links to the file that holds the full rule.
 ---
 
 ## 🚀 Incoming Agent Checklist
+
+The main orchestrator does every step. A slot orchestrator does steps 3, 6 and 7, checks only its own flow worktree in
+step 1 and skips steps 2, 4 and 5: its card is named in its brief.
 
 1. **Verify your environment**: check the working directory and locate `.agents`. If `apps/holon-agentic-coder/` or
    `apps/holon-coherence/` is missing, follow the checkout steps in [README.md](README.md). Install the git hooks with

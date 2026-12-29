@@ -18,6 +18,9 @@ description: >-
 
 ## Report only
 
+The main orchestrator does not collect this inline: it hands the skill to a background agent. A slot orchestrator does
+not run it, because it owns one card ([two orchestrators](../../coordination.md#two-orchestrators)).
+
 Never change a card, an issue, a pull request, a flow, a branch or a file. Do not resume, launch, stop, comment, label,
 tick or merge anything. When a step is needed, name it in the answer and stop there.
 

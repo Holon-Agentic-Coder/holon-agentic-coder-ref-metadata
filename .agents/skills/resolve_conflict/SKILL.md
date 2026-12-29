@@ -20,6 +20,9 @@ hands back anything that needs a decision.
 
 ---
 
+Who starts it ([two orchestrators](../../coordination.md#two-orchestrators)): the card's slot orchestrator for its own
+pull request; a conflict between slots is the main orchestrator's to order. Neither resolves it inline.
+
 ## 🤖 Execution Model: Dedicated Subagent on the Lowest Model
 
 1. **Always a dedicated subagent.** Conflict resolution runs in its own subagent so the merge output and file diffs
@@ -124,8 +127,8 @@ uv run python .agents/skills/holon_flow/scripts/notify_ntfy.py \
 - The helper reads `HOLON_NTFY_TOPIC` or `~/.holon/secrets/ntfy-topic` and silently no-ops if unconfigured; **never**
   print, log, or commit the topic or secret.
 - Do **not** send an `ntfy` notification if a conflict was escalated or the merge was aborted.
-- Avoid duplicates: if the parent coordinator waits for CI and sends the final ready-to-merge `ntfy` itself, it
-  instructs the subagent to skip Step 5b; otherwise the subagent sends it here.
+- Avoid duplicates: if the parent (the card's slot orchestrator, or the main orchestrator) waits for CI and sends the
+  final ready-to-merge `ntfy` itself, it instructs the subagent to skip Step 5b; otherwise the subagent sends it here.
 
 ---
 

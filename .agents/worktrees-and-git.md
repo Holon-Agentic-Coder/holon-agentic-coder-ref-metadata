@@ -151,6 +151,6 @@ The git-safety and worktree rules are enforced by tooling; the brief text is onl
   that their git-ignored tool state (`.venv`, `.mypy_cache`, `.pytest_cache`, `.ruff_cache`, `build`, `*.egg-info`, ...)
   has not been created or changed since the baseline the check keeps in each worktree's git dir (`__pycache__` from the
   editable CLI is not tool state). After investigating a reported change, `--accept-tool-state` records a new baseline.
-  The `post_pr_merge` skill runs it before and after the fast-forward; the coordinator runs it after every subagent and
-  records a violation in the failure ledger.
+  The `post_pr_merge` skill runs it before and after the fast-forward; the main orchestrator runs it after every
+  subagent and records a violation in the failure ledger.
 - **Server side** (maintainer): branch protection forbidding force-push on flow branches and the harness branch.

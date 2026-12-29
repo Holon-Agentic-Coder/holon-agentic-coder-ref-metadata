@@ -1,5 +1,9 @@
 # Holon Flow Rules
 
+Who acts ([two orchestrators](coordination.md#two-orchestrators)): the main orchestrator decides launches and
+relaunches; the slot orchestrator of a card runs, watches and finishes that flow. Neither runs `holon flow` in the main
+conversation.
+
 Details of the sole change path (Holon flow), its model and runner fallback ladders, and the rule to always drive it
 with `holon flow`. Moved verbatim from `AGENTS.md`.
 
@@ -163,8 +167,8 @@ the sole change path, and only when all of these hold:
 - extra lines are added only in tests; a generated file may be regenerated;
 - it goes in as one ordinary commit, with no trailer and no force push.
 
-Report each use to the coordinator, who tells the maintainer: old head, new head, what went in. It never allows stopping
-a running flow.
+Report each use to the main orchestrator, which tells the maintainer: old head, new head, what went in. It never allows
+stopping a running flow.
 
 **Why**: on 2026-12-26 three stops within 15 minutes threw away finished fixes, and each was written again.
 
@@ -292,8 +296,8 @@ Maintainer rules that every session follows when writing or running a flow:
   PR (`holon-agentic-coder#1337`), the wrapper forwards `--supersedes`, and post-merge closes any leftover superseded
   PRs. Not automated: closing the deprecated PR immediately on creation of the replacement, the
   `"Superseded by <repo>#<new>"` wording with URL, and the `"Supersedes"` line in the new PR body
-  (`holon-agentic-coder#1477`); until it lands the coordinator closes the deprecated PR, posts the comment, and edits
-  the new PR body (`gh pr edit`) as soon as the replacement opens.
+  (`holon-agentic-coder#1477`); until it lands the slot orchestrator closes the deprecated PR, posts the comment, and
+  edits the new PR body (`gh pr edit`) as soon as the replacement opens.
 - **Auto-continue on resourcing failures & clear stale holds on resume** (maintainer, 2026-12-08): when tests or CI fail
   during a flow, inspect the root cause instead of halting — resource/capacity/queue limits (`PENDING_CI`, pre-step
   capacity cancels, runner OOM/timeout) auto-continue/retry, code/test defects stay in the resolver loop to fix, and
