@@ -37,9 +37,9 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
   the installed engine is 17 commits behind `origin/main`: added to hac#888.
 - **Coordinator failures:** no new row since CF-0363.
 - **Not measured:** context compaction loss, diff package dispersion, intent concerns (all columns); merge-queue and
-  ready-to-queue wait in the window (all columns); harness budgets, knowledge, ratchet, held-out, EV and slice
-  economics, tokens, tool failures, stage-4 CI wait and orchestrator tokens; coherence wrapper ratchet, stage-4 CI wait,
-  window review iterations and orchestrator tokens; the per-step flow timing table and why slots stood idle. HAC
+  ready-to-queue wait in the window (all columns); harness budgets, knowledge, ratchet, held-out, gh timeline, EV and
+  slice economics, tokens, tool failures, stage-4 CI wait and orchestrator tokens; coherence wrapper ratchet, stage-4 CI
+  wait, window review iterations and orchestrator tokens; the per-step flow timing table and why slots stood idle. HAC
   orchestrator tokens read 0 (meta#370).
 - **Issues filed:** none. **Commented on:** hac#888, hac#899, meta#394.
 
