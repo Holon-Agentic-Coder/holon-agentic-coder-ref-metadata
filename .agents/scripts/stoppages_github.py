@@ -5,7 +5,7 @@ import fcntl
 import json
 import re
 import subprocess
-from collections.abc import Callable, Generator, Iterable
+from collections.abc import Callable, Generator, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -14,13 +14,14 @@ from typing import Any
 import board_dependencies
 import project_cards
 import slot_guard
-from harness_shell import STAMP_FORMAT
+from harness_shell import STAMP_FORMAT, failure_text, run_captured
 
 COLUMNS = (slot_guard.IN_PROGRESS, "Blocked")
 READ_EVERY = timedelta(minutes=5)
 CACHE = "stoppages_board.json"
 FAILURES = (RuntimeError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError)
 FACTS_PER_CALL = 25
+GH_SECONDS = 60
 COMMENT_CHARS = 2500
 MISSING = "MISSING"
 NO_SUCH_ITEM = "Could not resolve to"
@@ -39,6 +40,11 @@ FACT_FIELDS = (
     "... on PullRequest { state closedAt headRefOid " + COMMENTS + " } }"
 )
 STRUCK = re.compile(r"~~.*?~~", re.DOTALL)
+CLEARED_ENTRY = re.compile(r"\A[\s*-]*Cleared\b", re.IGNORECASE)
+IN_BRACKETS = re.compile(r"\([^()]*\)")
+SENTENCE_END = re.compile(r"(?<=\.)\s+")
+OR_ELSE = re.compile(r"\belse\b", re.IGNORECASE)
+STAMPS = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 BLOCKER_PHRASE = re.compile(r"\b(?:blockers?|blocked (?:by|on)|waits? for)\b", re.IGNORECASE)
 END_OF_BLOCKERS = re.compile(r"\b(?:why|unblock(?:s|ed)?|original card)\b", re.IGNORECASE)
 MAINTAINER_DECIDES = re.compile(
@@ -52,6 +58,15 @@ class Wait:
     state: str
     detail: str = ""
     cleared_at: str = ""
+    noted_at: str = ""
+
+
+def read_github(args: Sequence[str]) -> str:
+    # why: a gh call that never returns would hold the board lock and stop the loop, and with it the alert
+    done = run_captured(["gh", *args], timeout=GH_SECONDS)
+    if done.returncode != 0:
+        raise RuntimeError(failure_text(done))
+    return done.stdout
 
 
 @contextlib.contextmanager
@@ -137,7 +152,8 @@ def read_board(state_dir: Path, gh: project_cards.GhRunner, now: datetime, wante
         if cached and abs(now - datetime.fromisoformat(cached["read_at"])) < READ_EVERY:
             return cached
         stamp = now.strftime(STAMP_FORMAT)
-        board = {"read_at": stamp, "error": "", "failed_since": "", "cards": {}, "facts": {}}
+        last_good = {"cards": cached.get("cards", {}), "facts": cached.get("facts", {})}
+        board = {"read_at": stamp, "error": "", "failed_since": "", **last_good}
         try:
             cards = _read_cards(gh)
             refs = sorted(set(wanted(cards)))
@@ -158,7 +174,7 @@ def _blocking_texts(body: str) -> list[str]:
         block
         for section in board_dependencies.BLOCKED_SECTION.finditer(live)
         for block in board_dependencies.BLOCK_BOUNDARY.split(section[1])
-        if block.strip()
+        if block.strip() and not CLEARED_ENTRY.match(block)
     ]
     waits_for = slot_guard.waits_for(body)
     return texts + ([f"Waits for {waits_for}"] if waits_for else [])
@@ -168,7 +184,20 @@ def _named(text: str, repository: str) -> tuple[str, ...]:
     phrase = BLOCKER_PHRASE.search(text)
     if phrase is None or board_dependencies.NOTHING.match(text[phrase.end() :].lstrip(" :*")):
         return ()
-    return board_dependencies.references(END_OF_BLOCKERS.split(text[phrase.end() :])[0], repository)
+    named = END_OF_BLOCKERS.split(text[phrase.end() :])[0]
+    # why: a name in brackets only explains the one before it, like the check that refused or the blocker's pull request
+    outside = board_dependencies.references(IN_BRACKETS.sub(" ", named), repository)
+    return outside or board_dependencies.references(named, repository)
+
+
+def _is_decision(text: str, repository: str) -> bool:
+    if not _named(text, repository):
+        return MAINTAINER_DECIDES.search(text) is not None
+    return any(
+        BLOCKER_PHRASE.search(sentence) and MAINTAINER_DECIDES.search(sentence) and not OR_ELSE.search(sentence)
+        for sentence in SENTENCE_END.split(text)
+        if not board_dependencies.references(sentence, repository)
+    )
 
 
 def named_blockers(ref: str, body: str) -> set[str]:
@@ -182,16 +211,16 @@ def wait_of(ref: str, card: dict[str, Any], facts: dict[str, Any], own_pull: str
     in_text = named_blockers(ref, card["body"]) - {own_pull}
     named = {name: facts.get(name, unread) for name in in_text} | card["blocked_by"]
     named = {name: fact for name, fact in named.items() if fact["state"] != MISSING}
+    texts, repository = _blocking_texts(card["body"]), ref.split("#")[0]
+    noted_at = max(STAMPS.findall(" ".join(texts)), default="")
     if still_open := sorted(name for name, fact in named.items() if fact["state"] == "OPEN"):
-        return Wait("open", f"blocked by {', '.join(still_open)}")
-    repository = ref.split("#")[0]
-    free_texts = [text for text in _blocking_texts(card["body"]) if not _named(text, repository)]
-    if any(MAINTAINER_DECIDES.search(text) for text in free_texts):
-        return Wait("held", "held by the maintainer's decision")
+        return Wait("open", f"blocked by {', '.join(still_open)}", noted_at=noted_at)
+    if any(_is_decision(text, repository) for text in texts):
+        return Wait("held", "held by the maintainer's decision", noted_at=noted_at)
     if named:
         closed_at = max(fact["closed_at"] for fact in named.values())
         return Wait("cleared", f"every blocker is closed: {', '.join(sorted(named))}", closed_at)
     waits_for = slot_guard.waits_for(card["body"])
     if waits_for and not board_dependencies.NOTHING.match(waits_for):
-        return Wait("open", f"waits for {waits_for[:120]}")
+        return Wait("open", f"waits for {waits_for[:120]}", noted_at=noted_at)
     return Wait("none")

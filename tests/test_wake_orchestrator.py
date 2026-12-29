@@ -7,6 +7,7 @@ import sys
 import time
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from http.client import BadStatusLine, InvalidURL
 from pathlib import Path
 from typing import Any
 
@@ -380,7 +381,10 @@ def test_a_conversation_outside_tmux_is_missed_too(machine: Machine) -> None:
     assert len(machine.sent) == 1
 
 
-@pytest.mark.parametrize("failure", [False, ValueError("https://ntfy.sh/secret-topic")])
+@pytest.mark.parametrize(
+    "failure",
+    [False, ValueError("https://ntfy.sh/secret-topic"), BadStatusLine("secret-topic"), InvalidURL("secret-topic")],
+)
 def test_a_failed_alert_is_logged_without_the_topic_and_tried_every_five_minutes(
     machine: Machine, failure: bool | Exception
 ) -> None:
@@ -531,3 +535,18 @@ def test_compacting_ends_the_silence_of_a_limit_and_a_resume_does_not(machine: M
     assert "the limit lasts until" in machine.cycle()
     machine.start("compact")
     assert "typed the line" in machine.cycle()
+
+
+def test_a_later_error_without_a_reset_does_not_lift_the_limit(machine: Machine) -> None:
+    machine.start()
+    machine.fail("You've hit your limit · resets 11pm (UTC)")
+    machine.now += timedelta(minutes=3)
+    machine.fail("API Error: Connection lost mid-response.")
+    assert "the limit lasts until 2026-12-29T23:01:00Z" in machine.cycle()
+    assert machine.keys == []
+
+
+def test_a_task_list_between_the_working_line_and_the_box_does_not_hide_the_work() -> None:
+    tasks = [f"  ☐ task {number}" for number in range(12)]
+    screen = ["✳ Zesting… (9s · ↓ 253 tokens)", *tasks, "", RULE, "❯\xa0", RULE, FOOTER]
+    assert wake_screen.read_screen(screen).problem == wake_screen.BUSY

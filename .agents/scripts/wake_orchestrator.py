@@ -12,6 +12,7 @@ import time
 from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from http.client import HTTPException
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +43,8 @@ HEADLESS_FLAGS = frozenset({"-p", "--print"})
 CONVERSATION_PROGRAMS = frozenset({"claude", "claude.exe"})
 PANE_FORMAT = "#{pane_tty} #{pane_dead} #{pane_in_mode} #{pane_synchronized}"
 UNTOUCHED_PANE = ["0", "0", "0"]
-CYCLE_FAILURES = github.FAILURES
+# why: one unexpected answer of a tool must not end the loop, because nothing else would send the alert
+CYCLE_FAILURES = (*github.FAILURES, HTTPException, LookupError, AttributeError)
 
 Run = Callable[[list[str]], subprocess.CompletedProcess[str]]
 
@@ -56,7 +58,7 @@ def run_command(command: list[str]) -> subprocess.CompletedProcess[str]:
 @dataclass(frozen=True)
 class Tools:
     run: Run = run_command
-    gh: project_cards.GhRunner = project_cards.run_gh
+    gh: project_cards.GhRunner = github.read_github
     notify: Callable[..., bool] = notify_ntfy.notify
     now: Callable[[], datetime] = timestamps.utc_now
     sleep: Callable[[float], None] = time.sleep
@@ -165,7 +167,9 @@ def record_failure(folder: Path, tools: Tools, payload: Mapping[str, Any], pid: 
         known = state.get("conversation")
         if not known or found is None or found[0] != known["pid"] or payload.get("agent_id"):
             return
-        until = silent_until(message, tools.now())
+        known_until = (state.get("error") or {}).get("until", "")
+        # why: a later error without a reset time does not lift the limit before it
+        until = silent_until(message, tools.now()) or (known_until if known_until > stamp(tools.now()) else "")
         state["error"] = {"at": stamp(tools.now()), "until": until}
     write_log(folder, tools, f"the conversation stopped with an error; silent until {until or 'no named reset'}")
 

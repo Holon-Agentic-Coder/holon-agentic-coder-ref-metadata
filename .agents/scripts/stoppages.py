@@ -102,6 +102,13 @@ def foreign_cards(state_dir: Path, table: str) -> set[str]:
     return found
 
 
+def _stopped_after_the_note(end: Stoppage, wait: github.Wait) -> bool:
+    if end.kind == "no-flow" or wait.state not in ("open", "held"):
+        return False
+    # why: a blocker noted before the last run did not hold that run back, so it does not explain why it stopped
+    return end.at > wait.noted_at if wait.noted_at else end.kind == "killed" and wait.state == "open"
+
+
 def _place_card(listing: Listing, flows: Flows, board: Mapping[str, Any], ref: str) -> None:
     card, run = board["cards"][ref], flows.runs.get(ref)
     if run is not None and is_running(flows, run):
@@ -116,7 +123,11 @@ def _place_card(listing: Listing, flows: Flows, board: Mapping[str, Any], ref: s
         return
     row = flows.ends.get(ref)
     wait = github.wait_of(ref, card, board["facts"], pull_of(row) if row else "")
-    if end.kind == "independent-check" or (wait.state == "none" and card["column"] == slot_guard.IN_PROGRESS):
+    if _stopped_after_the_note(end, wait):
+        listing.stoppages.append(
+            Stoppage(ref, end.kind, end.at, f"{end.detail}; stopped after its note: {wait.detail}")
+        )
+    elif end.kind == "independent-check" or (wait.state == "none" and card["column"] == slot_guard.IN_PROGRESS):
         listing.stoppages.append(end)
     elif wait.state == "none":
         listing.stoppages.append(Stoppage(ref, "blocked", max(card["since"], end.at), "Blocked, but names no blocker"))
@@ -173,7 +184,7 @@ def collect(root: Path, gh: project_cards.GhRunner, table: str, now: datetime) -
     )
     listing = Listing(stoppages=_merge_watcher(state_dir, now))
     if board["error"]:
-        text = f"the board could not be read, so no card is checked: {board['error']}"
+        text = f"the board could not be read, so the cards are those of the last good read: {board['error']}"
         listing.stoppages.append(Stoppage(BOARD, BOARD, board["failed_since"], text))
     for ref in sorted(set(board["cards"]) - foreign):
         _place_card(listing, flows, board, ref)
@@ -209,7 +220,7 @@ def render(listing: Listing) -> str:
     return "\n".join(lines) or "nothing is stopped"
 
 
-def main(argv: Sequence[str] | None = None, gh: project_cards.GhRunner = project_cards.run_gh) -> int:
+def main(argv: Sequence[str] | None = None, gh: project_cards.GhRunner = github.read_github) -> int:
     parser = argparse.ArgumentParser(description="List stopped work that nobody handles, and record who handles it.")
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--once", action="store_true", help="List what is stopped now (the default).")

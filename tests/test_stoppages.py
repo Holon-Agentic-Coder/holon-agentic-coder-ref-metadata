@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import subprocess
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -10,6 +11,7 @@ import launch_readiness
 import launch_readiness_gates
 import pytest
 import stoppages
+import stoppages_flows
 import stoppages_github
 import timestamps
 
@@ -161,9 +163,20 @@ def test_an_ended_flow_older_than_the_log_reader_keeps_its_kind(harness: Harness
 
 HAC_2185_BODY = """## Blocked
 
+Update 2026-12-27T08:50:29Z: PR hac#2223 merged (e6ecf9a8f), so its 6 files no longer block; a test merge of PR hac#2194
+with that main is clean. Still held: ~~7 files by hac#2088 (PR hac#2112)~~ Cleared 2026-12-29T06:02:57Z: PR #2112
+merged as 232b9e1c, and hac#2167. Merge order left: PR hac#2213, the small test change, then PR hac#2194.
+
 Blocked since 2026-12-27T03:48:05Z. Blocker: the launch overlap check (hac#870): PR hac#2223 (6 files), ~~hac#2088
-(3 files)~~ Cleared 2026-12-29T06:02:57Z: PR #2112 merged as 232b9e1c. Unblocks: the maintainer's yes to one start with
---allow-overlap; else the merges.
+(3 files)~~ Cleared 2026-12-29T06:02:57Z: PR #2112 merged as 232b9e1c, hac#2167 (2 files); no test merge shows a
+conflict. Unblocks: the maintainer's yes to one start with --allow-overlap; else the merges. Waits for: the maintainer's
+answer on the overlap; else the merge of PR #2223 and ~~hac#2088~~ Cleared 2026-12-29T06:02:57Z: PR #2112 merged.
+
+~~Blocked since 2026-12-26T13:47:04Z. Blocker: hac#2128 (PR hac#2177). Unblocks: merge or close of PR hac#2177, or a
+maintainer yes to one start with --allow-overlap.~~ Cleared 2026-12-26T13:58:20Z: the maintainer allowed one start with
+--allow-overlap for that file only; hac#2185 is running again.
+
+Nothing open since 2026-12-26T08:24:24Z.
 
 ## Acceptance
 """
@@ -173,7 +186,8 @@ Blocked since 2026-12-27T03:48:05Z. Blocker: the launch overlap check (hac#870):
 def test_a_card_whose_blockers_are_all_merged_is_a_stoppage(harness: Harness, column: str) -> None:
     harness.card(f"{HAC}#2185", column, HAC_2185_BODY)
     harness.flow(card=f"{HAC}#2185", row={"exit_code": 2, "status": "parked_quota", "reached_stage": False}, quiet=600)
-    harness.fact(f"{HAC}#870", "CLOSED", closed=9000)
+    harness.fact(f"{HAC}#870")
+    harness.fact(f"{HAC}#2167", "CLOSED", closed=800)
     harness.fact(f"{HAC}#2112", "MERGED", closed=700)
     harness.fact(f"{HAC}#2223")
     assert harness.stopped() == {}
@@ -474,7 +488,7 @@ def test_a_launch_of_another_card_is_refused_while_a_stoppage_is_untaken(
 ) -> None:
     harness.card()
     harness.flow(row={})
-    monkeypatch.setattr(launch_readiness_gates, "untaken_stoppages", lambda root: harness.listing().stoppages)
+    monkeypatch.setattr(launch_readiness_gates, "stoppage_listing", lambda root: harness.listing())
     (refusal,) = launch(tmp_path, f"{HAC}#2")
     assert refusal.startswith(f"Refused (stoppage-first): nobody handles {CARD} (error)")
     assert launch(tmp_path, None, "no-card.json")
@@ -500,7 +514,7 @@ def test_a_refused_start_of_a_merged_card_blocks_no_launch(
 ) -> None:
     harness.flow(row={"exit_code": 2, "reached_stage": False})
     harness.fact(CARD, "CLOSED", closed=4000, closedByPullRequestsReferences={"nodes": [{"merged": True}]})
-    monkeypatch.setattr(launch_readiness_gates, "untaken_stoppages", lambda root: harness.listing().stoppages)
+    monkeypatch.setattr(launch_readiness_gates, "stoppage_listing", lambda root: harness.listing())
     assert len(harness.listing().faulty_starts) == 1
     assert launch(tmp_path, f"{HAC}#2") == []
 
@@ -515,3 +529,123 @@ def test_a_struck_out_blocker_no_longer_blocks(harness: Harness) -> None:
     harness.fact(f"{HAC}#7", "CLOSED", closed=40)
     harness.fact(f"{HAC}#8")
     assert harness.stopped() == {CARD: "unblocked"}
+
+
+REFUSED = {"exit_code": 2, "reached_stage": False}
+
+
+def test_a_run_that_stopped_after_the_blocker_was_noted_is_not_explained_by_it(harness: Harness) -> None:
+    harness.card(body=f"## Blocked\n\nBlocked by hac#7 since {at(30)}.\n")
+    harness.fact(f"{HAC}#7")
+    harness.flow(row={}, quiet=40)
+    assert harness.stopped() == {}
+    harness.flow(row={}, quiet=20)
+    assert harness.stopped() == {CARD: "error"}
+    harness.card(body=f"## Blocked\n\nBlocked by hac#7 since {at(30)}. Update {at(10)}: stopped again.\n")
+    harness.now += timedelta(minutes=5)
+    harness.merge_watcher_polled(0)
+    assert harness.stopped() == {}
+
+
+def test_a_killed_flow_is_a_stoppage_beside_an_undated_open_blocker(harness: Harness) -> None:
+    harness.card(n7="OPEN")
+    harness.flow(row=REFUSED)
+    assert harness.stopped() == {}
+    harness.flow(row={"exit_code": 143, "halt_kind": "signal"})
+    assert harness.stopped() == {CARD: "killed"}
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [
+        ("Blocked by hac#7. Waits for the maintainer's decision on the budget.", "held"),
+        ("Blocked by hac#7. Unblocks: the maintainer's yes, or its merge.", "cleared"),
+        ("Blocked by hac#7. Waits for: the maintainer's answer; else the merge.", "cleared"),
+        ("~~Blocked by hac#7.~~ Cleared 2026-12-26T13:58:20Z: the maintainer allowed one start.", "none"),
+        ("Blocker: the gate (hac#9): hac#7 (PR hac#8).", "cleared"),
+        ("Blocked by the gate (hac#9).", "open"),
+    ],
+)
+def test_the_blocked_text_names_a_decision_or_blockers(text: str, kind: str) -> None:
+    closed, still_open = {"state": "CLOSED", "closed_at": at(9)}, {"state": "OPEN", "closed_at": ""}
+    facts = {f"{HAC}#7": closed, f"{HAC}#8": still_open, f"{HAC}#9": still_open}
+    card = {"body": f"## Blocked\n\n{text}\n", "blocked_by": {}}
+    assert stoppages_github.wait_of(CARD, card, facts, "").state == kind
+
+
+@pytest.mark.parametrize("line", ["Ordered by:\nCause: out of memory", "Ordered by: nobody", "Ordered by: unknown"])
+def test_an_order_without_a_name_is_no_order(harness: Harness, line: str) -> None:
+    harness.card()
+    harness.flow(row={"exit_code": 143, "halt_kind": "signal"})
+    harness.fact(CARD, comments=[f"Flow stop\n\n{line}"])
+    assert harness.stopped() == {CARD: "killed"}
+
+
+@pytest.mark.parametrize(
+    ("text", "checked"),
+    [
+        (f"**Ready to merge**: head {HEAD}.\n\nIndependent check: an agent re-proved both and returned PASS.", True),
+        (f"Ready to merge as a partial: head {HEAD} independently verified, 6 of 10 met", True),
+        (f"Ready to merge: approved on head {HEAD}. The independent acceptance check is still open.", False),
+        (f"Ready to merge: head {HEAD} is not yet independently verified.", False),
+        (f"Ready to merge: head {HEAD}. The independent check has not passed.", False),
+        (f"Not valid. Ready to merge: head {HEAD} independently verified", False),
+    ],
+)
+def test_only_a_comment_that_says_the_head_is_checked_ends_the_wait(harness: Harness, text: str, checked: bool) -> None:
+    harness.card()
+    harness.flow(row={"exit_code": 0, "status": "awaiting_independent_check", **PULL})
+    harness.fact(f"{HAC}#8", comments=[text], headRefOid=HEAD)
+    assert harness.stopped() == ({} if checked else {CARD: "independent-check"})
+
+
+def test_a_file_that_vanishes_while_the_worktree_is_read_does_not_stop_the_listing(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    harness.card()
+    harness.flow(live=True, quiet=120)
+    worktree = harness.root / "apps" / HAC / "flow-demo" / "apps"
+    worktree.mkdir(parents=True)
+    monkeypatch.setattr(stoppages_flows.os, "walk", lambda top: [(str(top), [], ["gone.py"])])
+    assert harness.stopped() == {CARD: "hung"}
+
+
+def test_background_tasks_of_the_agent_are_no_logged_wait(harness: Harness) -> None:
+    harness.card()
+    harness.flow(log=(STAGE, "root agent idle; waiting for 2 background task(s) to finish"), live=True, quiet=40)
+    assert harness.stopped() == {CARD: "hung"}
+
+
+def test_a_failed_read_keeps_the_cards_of_the_last_good_one(harness: Harness) -> None:
+    harness.card()
+    harness.flow(row={})
+    harness.listing()
+    harness.board_fails = True
+    harness.now += timedelta(minutes=6)
+    harness.merge_watcher_polled(-6)
+    assert harness.stopped() == {CARD: "error", stoppages.BOARD: "board"}
+
+
+def test_a_gh_call_that_never_returns_is_cut_off(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    gh = tmp_path / "gh"
+    gh.write_text("#!/bin/sh\nexec sleep 30\n")
+    gh.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    monkeypatch.setattr(stoppages_github, "GH_SECONDS", 0.2)
+    with pytest.raises(subprocess.TimeoutExpired):
+        stoppages_github.read_github(["api"])
+    gh.write_text("#!/bin/sh\necho 'rate limit' >&2\nexit 1\n")
+    with pytest.raises(RuntimeError, match="rate limit"):
+        stoppages_github.read_github(["api"])
+
+
+def test_the_handler_of_one_stopped_card_may_resume_it_while_another_one_is_untaken(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for number in (1, 2):
+        harness.card(f"{HAC}#{number}")
+        harness.flow(f"s{number}", f"{HAC}#{number}", pid=number + 100, row={})
+    monkeypatch.setattr(launch_readiness_gates, "stoppage_listing", lambda root: harness.listing())
+    stoppages.take(harness.root, CARD, "driver", harness.now)
+    assert launch(tmp_path, CARD) == []
+    assert "nobody handles holon-agentic-coder#2 (error)" in launch(tmp_path, f"{HAC}#3")[0]

@@ -18,14 +18,21 @@ from harness_shell import STAMP_FORMAT
 QUIET = timedelta(minutes=30)
 JUST_LAUNCHED = timedelta(minutes=1)
 SIGNALS = (130, flow_stops.ORDERED_STOP)
-ORDERED_BY = re.compile(r"^\W*Ordered by:\W*\w", re.MULTILINE)
-CHECKED_HEAD = re.compile(r"\A\W*Ready to merge\b.*\bindependent", re.DOTALL | re.IGNORECASE)
-PULL_URL = re.compile(r"github\.com/[\w.-]+/([\w.-]+)/pull/(\d+)")
-LOGGED_WAIT = re.compile(
-    r"(?<!without )\bwaiting (?:up to |for |\d|\()|polling every|Overlapping pull request #\d+ is still open",
+ORDERED_BY = re.compile(
+    r"^\W*Ordered by:[^\w\n]*(?!(?:nobody|no one|none|nothing|not|unknown|unclear|n/a)\b)\w",
+    re.MULTILINE | re.IGNORECASE,
+)
+READY = re.compile(r"\A\W*Ready to merge\b", re.IGNORECASE)
+CHECKED = re.compile(
+    r"(?<!not )(?<!yet )\bindependently verified\b|\bindependent(?:ly)?\b[^.]*(?<!not )(?<!yet )\bpass(?:ed)?\b",
     re.IGNORECASE,
 )
-NOT_A_WAIT = "Docker run client"
+PULL_URL = re.compile(r"github\.com/[\w.-]+/([\w.-]+)/pull/(\d+)")
+LOGGED_WAIT = re.compile(
+    r"(?<!without )\bwaiting (?:up to |for |\d)|polling every|Overlapping pull request #\d+ is still open",
+    re.IGNORECASE,
+)
+NOT_A_WAIT = re.compile(r"Docker run client|background task")
 WAIT_SECONDS = re.compile(r"waiting (?:up to )?(\d+) ?s\b|at most (\d+) s more", re.IGNORECASE)
 WAIT_UNTIL = re.compile(r"until (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)")
 LOG_TAIL_CHARS = 20000
@@ -107,7 +114,7 @@ def pull_of(row: Mapping[str, Any]) -> str:
 def _logged_wait(root: Path, run: slot_guard.Run, now: datetime) -> bool:
     text = (root / "todo" / f"flow-{run.slug}.log").read_text(encoding="utf-8", errors="replace")[-LOG_TAIL_CHARS:]
     stamped = [line for line in text.splitlines() if slot_guard.STAMP.match(line)]
-    if not stamped or not LOGGED_WAIT.search(stamped[-1]) or NOT_A_WAIT in stamped[-1]:
+    if not stamped or not LOGGED_WAIT.search(stamped[-1]) or NOT_A_WAIT.search(stamped[-1]):
         return False
     written = datetime.fromisoformat(stamped[-1][1:21])
     if until := WAIT_UNTIL.search(stamped[-1]):
@@ -117,12 +124,19 @@ def _logged_wait(root: Path, run: slot_guard.Run, now: datetime) -> bool:
     return True
 
 
+def _changed_since(path: str, oldest: float) -> bool:
+    try:
+        return os.lstat(path).st_mtime >= oldest
+    except FileNotFoundError:
+        return False
+
+
 def _wrote_since(root: Path, slug: str, oldest: float) -> bool:
     for worktree in (root / "apps").glob(f"*/flow-{slug}"):
         for top in WORK_FOLDERS:
             for folder, folders, names in os.walk(worktree / top):
                 folders[:] = [name for name in folders if name not in SKIPPED_FOLDERS]
-                if any(os.lstat(os.path.join(folder, name)).st_mtime >= oldest for name in names):
+                if any(_changed_since(os.path.join(folder, name), oldest) for name in names):
                     return True
     return False
 
@@ -147,7 +161,9 @@ def _checked(facts: Mapping[str, Any], pull: str) -> bool:
     if fact is None:
         return False
     comments = (comment["body"] for comment in fact["comments"])
-    return fact["state"] == "MERGED" or any(CHECKED_HEAD.search(text) and fact["head"][:8] in text for text in comments)
+    return fact["state"] == "MERGED" or any(
+        READY.match(text) and CHECKED.search(text) and fact["head"][:8] in text for text in comments
+    )
 
 
 def _is_ordered(facts: Mapping[str, Any], card: str, ended: str) -> bool:

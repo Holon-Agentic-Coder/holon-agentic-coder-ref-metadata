@@ -27,8 +27,9 @@ def no_real_runner_image_check(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
 def no_real_stoppage_listing(monkeypatch: pytest.MonkeyPatch) -> None:
     # why: the launch gate reads the real board, processes and flow logs; its own test puts the listing in place
     import launch_readiness_gates
+    import stoppages
 
-    monkeypatch.setattr(launch_readiness_gates, "untaken_stoppages", lambda root: [])
+    monkeypatch.setattr(launch_readiness_gates, "stoppage_listing", lambda root: stoppages.Listing())
 
 
 @pytest.fixture(autouse=True)

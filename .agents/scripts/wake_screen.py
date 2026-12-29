@@ -17,7 +17,7 @@ WORKING = re.compile(r"^[✢✳✶✻✽·∗*] .+… \(")
 OPTION = re.compile(r"^\s*(❯)?\s*\d+\.\s+(.*)")
 WAIT_FOR_RESET = "Stop and wait for limit to reset"
 MAIN_NOT_SHOWN = re.compile(r"^\s*◯ main\b")
-LINES_ABOVE = 6
+LINES_ABOVE = 20
 
 
 @dataclass(frozen=True)

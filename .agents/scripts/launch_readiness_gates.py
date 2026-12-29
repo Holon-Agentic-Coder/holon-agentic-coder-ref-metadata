@@ -8,11 +8,11 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
 import issue_ref
-import project_cards
 import stoppages
 import timestamps
 from harness_shell import run_captured
 from launch_readiness_symbols import RepoSnapshot, text_entries
+from stoppages_github import read_github
 
 JSONL_FILE_RE = re.compile(r"\b([\w./-]+\.jsonl)\b")
 GateRunner = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]
@@ -99,20 +99,21 @@ def gate_failure_refusals(
     return surfaced, refusals
 
 
-def untaken_stoppages(root: Path) -> list[stoppages.Stoppage]:
+def stoppage_listing(root: Path) -> stoppages.Listing:
     table = stoppages.process_table()
     if stoppages.is_foreign_process(table, str(os.getpid())):
-        return []
-    return stoppages.collect(root, project_cards.run_gh, table, timestamps.utc_now()).stoppages
+        return stoppages.Listing()
+    return stoppages.collect(root, read_github, table, timestamps.utc_now())
 
 
 def stoppage_refusals(issue: str | None, intent_path: Path | None, root: Path) -> list[str]:
     if intent_path is None:
         return []
-    untaken = untaken_stoppages(root)
+    listing = stoppage_listing(root)
+    untaken = listing.stoppages
     named = issue or issue_ref.issue_ref_from_intent_name(intent_path.name)
     card = stoppages.full_ref(named) if named else ""
-    if not untaken or card in {stop.card for stop in untaken}:
+    if not untaken or card in {stop.card for stop in untaken + listing.taken}:
         return []
     listed = ", ".join(f"{stop.card} ({stop.kind})" for stop in untaken)
     return [
