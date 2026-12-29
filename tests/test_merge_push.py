@@ -373,8 +373,8 @@ def test_a_deleted_announcement_folder_is_made_again(event_gh: FakeEventGh, watc
     until(lambda: len(event_gh.calls("event", "listen")) == 1)
 
 
-def watcher_process(folder: Path, state: Path, *more: str) -> subprocess.Popen[bytes]:
-    command = [sys.executable, str(SCRIPT), "--root", str(folder), "--state", str(state), "--repo", REPO, *more]
+def watcher_process(folder: Path, state: Path, *more: str, repo: str = REPO) -> subprocess.Popen[bytes]:
+    command = [sys.executable, str(SCRIPT), "--root", str(folder), "--state", str(state), "--repo", repo, *more]
     return subprocess.Popen(command, stdout=subprocess.DEVNULL)
 
 
@@ -407,16 +407,14 @@ def test_the_sign_of_life_goes_from_a_killed_watcher_to_the_second_one(event_gh:
 def test_a_waiting_second_watcher_ends_at_once(event_gh: FakeEventGh, tmp_path: Path, way: str) -> None:
     state = tmp_path / "state.json"
     event_gh.opens(7)
-    first = watcher_process(tmp_path, state)
+    first = watcher_process(tmp_path, state, repo="Holon-Agentic-Coder/another")
     until(lambda: named_watcher(state) == first.pid)
-    looks = len(event_gh.calls("event", "listen"))
     second = watcher_process(tmp_path, state, *(["--until-merge"] if way == "merged" else []))
     try:
-        until(lambda: len(event_gh.calls("event", "listen")) > max(looks, 1))
+        until(lambda: any(f"/{REPO}/" in args[3] for args in event_gh.calls("event", "listen")))
         if way == "stopped":
             second.terminate()
         else:
-            os.kill(first.pid, signal.SIGSTOP)
             event_gh.is_pull(7, event_gh.pull(7, "2026-12-29T14:00:00Z"))
             event_gh.opens()
             (tmp_path / pull_announcements.FOLDER / "look").touch()
