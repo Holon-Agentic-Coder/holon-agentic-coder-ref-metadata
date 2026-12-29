@@ -104,7 +104,7 @@ class WebhookEvents:
                 "started": one.started,
             }
             for one in self._forwarders.values()
-            if one.hook is not None or one.process is not None
+            if one.hook is not None or one.process is not None or one.started
         ]
         spare = self._folder / "hooks.json.new"
         spare.write_text(json.dumps(kept, indent=2) + "\n", encoding="utf-8")
@@ -133,12 +133,21 @@ class WebhookEvents:
         for kept in self._left_over():
             if kept["pid"] and _is_forwarder(kept["pid"], kept["repo"]):
                 _end_group(kept["pid"])
-            if kept["hook"] is not None:
-                self._remove_hook(kept["repo"], kept["hook"])
-            elif {"before", "started"} <= kept.keys():
-                self._remove_unconfirmed_hook(kept["repo"], kept["before"], kept["started"])
+            one = self._forwarders.setdefault(kept["repo"], Forwarder(kept["repo"]))
+            one.hook, one.before, one.started = kept["hook"], kept.get("before") or [], kept.get("started") or ""
+            self._remove_ours(one)
 
-    def _remove_unconfirmed_hook(self, repo: str, before: Sequence[int], started: str) -> None:
+    def _remove_ours(self, one: Forwarder) -> bool:
+        # why: a hook that could not be removed stays remembered as ours, else the next start would take it for foreign
+        if one.hook is not None:
+            is_removed = self._remove_hook(one.repo, one.hook)
+        else:
+            is_removed = not one.started or self._remove_unconfirmed_hook(one.repo, one.before, one.started)
+        if is_removed:
+            one.hook, one.started = None, ""
+        return is_removed
+
+    def _remove_unconfirmed_hook(self, repo: str, before: Sequence[int], started: str) -> bool:
         # why: a hook that GitHub never confirmed is known only by its time; a later one belongs to somebody else
         try:
             began = datetime.fromisoformat(started)
@@ -149,14 +158,14 @@ class WebhookEvents:
             }
         except FAILURES as failure:
             self.say(redact(f"ERROR: the webhooks of {repo} could not be read: {failure}"))
-            return
-        for hook, age in ages.items():
-            if abs(age) <= CONFIRM_SECONDS:
-                self._remove_hook(repo, hook)
+            return False
+        return all([self._remove_hook(repo, hook) for hook, age in ages.items() if abs(age) <= CONFIRM_SECONDS])
 
     def _start(self, one: Forwarder) -> None:
         one.connected_at = None
         try:
+            if not self._remove_ours(one):
+                raise RuntimeError("its earlier webhook is still there")
             one.before, one.started = sorted(self._hooks(one.repo)), utc_stamp()
             command = ["gh", "webhook", "forward", f"--repo={one.repo}", f"--events={EVENTS}"]
             # why: the extension takes the secret only as an argument, so it is made anew at every start of this program
@@ -214,10 +223,9 @@ class WebhookEvents:
         wait = 0.0 if lasted else one.retry
         one.retry = FIRST_RETRY_SECONDS if lasted else min(one.retry * 2, LAST_RETRY_SECONDS)
         self.say(f"{one.repo}: the forwarder ended ({why}); it starts again in {wait:.0f} s")
-        if one.hook is not None and self._remove_hook(one.repo, one.hook):
-            one.hook = None
-        elif one.hook is None and one.started and REFUSED not in why:
-            self._remove_unconfirmed_hook(one.repo, one.before, one.started)
+        if one.hook is None and REFUSED in why:
+            one.started = ""
+        self._remove_ours(one)
         was_connected, one.connected_at = one.connected_at is not None, None
         one.process, one.start_at = None, time.monotonic() + wait
         self._remember()
@@ -259,8 +267,7 @@ class WebhookEvents:
                 _end_group(one.process.pid)
                 one.process.wait()
                 one.process = None
-            if one.hook is not None and self._remove_hook(one.repo, one.hook):
-                one.hook = None
+            self._remove_ours(one)
         self._remember()
         (self._folder / "secret").unlink(missing_ok=True)
         self._receiver.server_close()

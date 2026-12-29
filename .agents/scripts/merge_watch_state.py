@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import json
+import os
 import threading
 from collections.abc import Callable, Generator, Sequence
 from datetime import datetime, timedelta
@@ -85,21 +86,36 @@ def record_polling(state_path: Path) -> None:
         record_watcher(state_path, None)
 
 
+def _take_over(lock: int, state_path: Path, pid: int) -> None:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    os.truncate(lock, 0)
+    os.write(lock, str(pid).encode())
+    record_watcher(state_path, pid)
+
+
+def record_present(state_path: Path) -> None:
+    # why: a state file that was deleted or written anew no longer names the watcher that holds the lock
+    if load_state(state_path).get(WATCHER_PID) is None and is_watched(state_path):
+        record_watcher(state_path, int(_life_lock(state_path).read_text(encoding="utf-8") or 0) or None)
+
+
 @contextlib.contextmanager
 def sign_of_life(state_path: Path, pid: int, say: Callable[[str], None]) -> Generator[None]:
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    with _life_lock(state_path).open("a") as lock:
-
-        def take_over() -> None:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            record_watcher(state_path, pid)
-
-        if is_watched(state_path):
-            say("another watcher runs already and keeps the sign of life until it ends; each merge is reported once")
-            threading.Thread(target=take_over, daemon=True).start()
-        else:
-            take_over()
+    lock = os.open(_life_lock(state_path), os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o644)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        say("another watcher runs already and keeps the sign of life until it ends; each merge is reported once")
+        threading.Thread(target=_take_over, args=(lock, state_path, pid), daemon=True).start()
+        # why: closing a lock that a thread waits for would block until it is free, so only the process end closes it
         yield
+        return
+    try:
+        _take_over(lock, state_path, pid)
+        yield
+    finally:
+        os.close(lock)
 
 
 def record_end(state_path: Path, pid: int) -> None:

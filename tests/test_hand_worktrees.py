@@ -168,44 +168,45 @@ def test_a_flow_worktree_that_never_started_is_known_by_its_intent(
 HEADER = "===== LAUNCH run_holon_flow.py pid=1 w"
 
 
-def old_flow(harness: Harness, kind: str) -> None:
-    log = harness.root / "todo" / "flow-demo.log"
-    intent = harness.root / "todo" / "intent-1-other-name.json"
-    if kind == "a later resume in an old log":
-        log.write_text(f"{HEADER} --issue '{HAC}#2'\nline\n{HEADER} --issue '{CARD}'\n")
-    elif kind == "an old log that names no card, with an intent":
-        log.write_text(f"{HEADER}\n")
-        intent.with_name("intent-1-demo.json").write_text(json.dumps({"work_item": 1}))
-    elif kind == "only the state file":
-        intent.write_text(json.dumps({"work_item": "#1"}))
-        (harness.state_dir / "flow_demo_state.json").write_text(json.dumps({"intent_path": str(intent)}))
-    elif kind == "only a run row":
-        intent.with_name("intent-1-demo.json").write_text(json.dumps({"work_item": 1}))
-        (harness.state_dir / "flow_runs.jsonl").write_text(json.dumps({"slug": "demo", "pid": 1}) + "\n")
-    else:
-        log.with_name("flow-demo.engine.log").write_text("a recent flow that names no card\n")
-        return
-    if log.exists():
-        os.utime(log, (1.0, 1.0))
+NAMES_NO_CARD = "it names no card\n"
+TWO_STARTS = f"{HEADER} --issue '{HAC}#2'\nline\n{HEADER} --issue '{CARD}'\n"
+OLD, NOW = -10_000_000.0, 0.0
 
 
 @pytest.mark.parametrize(
-    "kind",
+    ("log", "age", "intent", "row"),
     [
-        "a later resume in an old log",
-        "an old log that names no card, with an intent",
-        "only the state file",
-        "only a run row",
-        "a recent flow of an unknown card",
+        pytest.param(TWO_STARTS, OLD, "", False, id="a later resume in an old log"),
+        pytest.param(f"{HEADER}\n", OLD, "intent-1-demo", False, id="an old log that names no card, with an intent"),
+        pytest.param("", OLD, "intent-1-demo", True, id="only a run row"),
+        pytest.param("", NOW, "", True, id="a recent run row of an unknown card"),
+        pytest.param(NAMES_NO_CARD, NOW, "", False, id="a recent flow of an unknown card"),
+        pytest.param(NAMES_NO_CARD, NOW, "intent-9-other-demo", False, id="the intent of a longer name"),
+        pytest.param(f"{HEADER}\nsays --issue {HAC}#77\n", NOW, "", False, id="its text names another card"),
     ],
 )
-def test_any_trace_of_a_flow_of_the_card_alarms(held: Harness, kind: str) -> None:
+def test_any_trace_of_a_flow_of_the_card_alarms(held: Harness, log: str, age: float, intent: str, row: bool) -> None:
     held.card()
     worktree(held, "fix-1-small-cause")
-    old_flow(held, kind)
-    if kind == "a recent flow of an unknown card":
-        recent = held.now.timestamp()
-        os.utime(held.root / "todo" / "flow-demo.engine.log", (recent, recent))
+    sign = held.now + timedelta(seconds=age)
+    if log:
+        path = held.root / "todo" / "flow-demo.engine.log"
+        path.write_text(log)
+        os.utime(path, (sign.timestamp(), sign.timestamp()))
+    if intent:
+        (held.root / "todo" / f"{intent}.json").write_text(json.dumps({"work_item": int(intent.split("-")[1])}))
+    if row:
+        run = {"slug": "demo", "pid": 1, "end": sign.isoformat()}
+        (held.state_dir / "flow_runs.jsonl").write_text(json.dumps(run) + "\n")
+    assert held.stopped() == {CARD: "no-flow"}
+
+
+def test_a_state_file_alone_is_a_trace_of_a_flow(held: Harness) -> None:
+    held.card()
+    worktree(held, "fix-1-small-cause")
+    intent = held.root / "todo" / "intent-1-other-name.json"
+    intent.write_text(json.dumps({"work_item": "#1"}))
+    (held.state_dir / "flow_demo_state.json").write_text(json.dumps({"intent_path": str(intent)}))
     assert held.stopped() == {CARD: "no-flow"}
 
 

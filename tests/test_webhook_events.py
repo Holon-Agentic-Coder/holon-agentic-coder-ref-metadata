@@ -49,7 +49,11 @@ if args[:2] == ["webhook", "forward"]:
         child.kill()
         sys.exit(1)
     time.sleep(60)
+elif (home / "down").exists():
+    sys.exit("HTTP 502")
 elif "DELETE" in args:
+    if (home / "keeps").exists():
+        sys.exit("HTTP 502")
     number = int(args[-1].rsplit("/", 1)[1])
     hooks.write_text(json.dumps([hook for hook in known if hook["id"] != number]))
 else:
@@ -243,6 +247,36 @@ def test_a_hook_that_stays_inactive_is_given_up_and_tried_again(machine: Machine
     until(lambda: machine.hooks() == [5])
     (machine.home / "inactive").unlink()
     until(lambda: "webhook 12" in machine.said())
+
+
+def test_a_stop_before_the_hook_is_confirmed_leaves_no_hook(machine: Machine) -> None:
+    (machine.home / "inactive").touch()
+    machine.start()
+    until(lambda: 11 in machine.hooks())
+    assert machine.program is not None
+    machine.program.terminate()
+    machine.program.wait(120)
+    assert machine.hooks() == [5]
+
+
+@pytest.mark.parametrize("kind", ["inactive", "active"])
+def test_a_hook_that_could_not_be_removed_stays_ours_and_goes_later(machine: Machine, kind: str) -> None:
+    if kind == "inactive":
+        (machine.home / "inactive").touch()
+    (machine.home / "keeps").touch()
+    machine.start()
+    until(lambda: 11 in machine.hooks())
+    assert machine.program is not None
+    if kind == "active":
+        until(lambda: "webhook 11" in machine.said())
+    machine.program.terminate()
+    machine.program.wait(120)
+    assert machine.hooks() == [5, 11]
+    for name in ("inactive", "keeps"):
+        (machine.home / name).unlink(missing_ok=True)
+    machine.start()
+    until(lambda: "webhook 12" in machine.said())
+    assert machine.hooks() == [5, 12]
 
 
 def test_an_unreadable_record_of_hooks_is_named_and_stops_nothing(machine: Machine) -> None:

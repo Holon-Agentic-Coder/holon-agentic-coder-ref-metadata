@@ -125,6 +125,8 @@ class MergeWatch:
 
     def _listen_to_open_pulls(self, listeners: PullListeners) -> bool:
         whole = True
+        # why: a pause that is over leads to one look only; after a failed look its own growing pause counts
+        self._not_before = {pull: at for pull, at in self._not_before.items() if at > time.monotonic()}
         for repo in self._settings.repos:
             try:
                 wanted = open_pulls(self._gh_call, repo)
@@ -135,7 +137,7 @@ class MergeWatch:
             ours = {pull for pull in listeners.pulls | self._attached | self._wanted if pull[0] == repo}
             # why: the search can show a merge late, so each pull request that left the open list is read itself
             self._changed |= ours - wanted
-            listeners.listen(pull for pull in wanted if self._not_before.get(pull, 0.0) <= time.monotonic())
+            listeners.listen(wanted - self._not_before.keys())
             self._wanted |= wanted
         return whole
 
@@ -182,9 +184,10 @@ class MergeWatch:
         # why: the listeners start first, so one of the two sees a merge between them
         whole = self._listen_to_open_pulls(listeners)
         merged, settled = self._read_changed(listeners)
+        is_covered = self._wanted <= listeners.pulls | self._not_before.keys()
         seen = self._look()
         say(f"looked because {reason}; {len(self._attached)} of {len(listeners.pulls)} listeners attached")
-        return Look(merged or seen.merged, seen.failed or not (whole and settled))
+        return Look(merged or seen.merged, seen.failed or not (whole and settled and is_covered))
 
     def _one_round(self, listeners: PullListeners, reason: str) -> tuple[bool, bool]:
         if reason:
@@ -195,6 +198,7 @@ class MergeWatch:
         for repo in self._settings.repos:
             numbers = sorted(number for name, number in self._wanted | self._changed if name == repo)
             merge_watch_state.record_open(self._settings.state_path, repo, numbers)
+        merge_watch_state.record_present(self._settings.state_path)
         merge_watch_state.record_blind(self._settings.state_path, not whole or bool(self._wanted - self._attached))
         return merged, whole
 

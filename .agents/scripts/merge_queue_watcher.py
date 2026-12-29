@@ -334,11 +334,11 @@ def main(
     if not (args.once or args.interval):
         settings = merge_push.Settings(repos, state_path, args.until_merge, args.max_cycles, root)
         return merge_push.watch(settings, gh_call, look, apply_fn)
-    if not args.once:
-        record_polling(state_path)
     with contextlib.suppress(KeyboardInterrupt):
         while True:
             merged = look().merged
+            if not args.once:
+                record_polling(state_path)
             cycles += 1
             if (max_cycles and cycles >= max_cycles) or (merged and args.until_merge):
                 break

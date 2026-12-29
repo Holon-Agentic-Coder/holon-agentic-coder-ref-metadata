@@ -12,6 +12,7 @@ import board_dependencies
 import flow_stops
 import project_cards
 
+INTENT_START = re.compile(r"intent-(?:(?:[a-z]+-)*[a-z]*\d+-)?")
 HELD_FOR = timedelta(minutes=60)
 UNKNOWN_FOR = timedelta(days=7)
 CLOCK_SLACK_SECONDS = 60.0
@@ -68,10 +69,10 @@ def _read(path: Path) -> Any:
 def _cards_of_log(log: Path) -> set[str]:
     try:
         with log.open(encoding="utf-8", errors="replace") as lines:
-            named = {found for line in lines if "--issue" in line for found in flow_stops.ISSUE.findall(line)}
+            headers = [line for line in lines if flow_stops.HEADER.search(line)]
     except OSError:
         return set()
-    return {full_card(card) for card in named}
+    return {full_card(card) for header in headers for card in flow_stops.ISSUE.findall(header)}
 
 
 def _number(saved: Any, *keys: str) -> str:
@@ -98,15 +99,24 @@ class FlowTraces:
             for path in (root / "apps").glob(f"*/{FLOW_PREFIX}*")
             if path.is_dir()
         }
+        self._runs = self._read_runs()
 
-    def _runs(self) -> set[str]:
+    def _read_runs(self) -> dict[str, float]:
         ledger = self._root / flow_stops.RUNS
         lines = ledger.read_text(encoding="utf-8").splitlines() if ledger.is_file() else []
-        return {str(json.loads(line).get("slug")) for line in lines if line.strip()}
+        last: dict[str, float] = {}
+        for run in (json.loads(line) for line in lines if line.strip()):
+            slug, at = str(run.get("slug")), run.get("end") or run.get("start")
+            last[slug] = max(last.get(slug, 0.0), datetime.fromisoformat(at).timestamp() if at else 0.0)
+        return last
 
     def _numbers(self, slug: str) -> set[str]:
         state = _read(self._states[slug]) if slug in self._states else None
-        intents = list((self._root / "todo").glob(f"intent-*{slug}.json"))
+        intents = [
+            path
+            for path in (self._root / "todo").glob(f"intent-*{slug}.json")
+            if INTENT_START.fullmatch(path.stem.removesuffix(slug))
+        ]
         if isinstance(state, dict) and state.get("intent_path"):
             intents.append(Path(state["intent_path"]))
         found = {_number(_read(path), "work_item") for path in intents}
@@ -125,11 +135,11 @@ class FlowTraces:
         return cards | {f"#{number}" for number in numbers}
 
     def slugs(self) -> set[str]:
-        return {*self._claims, *self._states, *self._logs, *self._worktrees, *self._runs()}
+        return {*self._claims, *self._states, *self._logs, *self._worktrees, *self._runs}
 
     def _last_sign(self, slug: str) -> float:
         places = [found[slug] for found in (self._states, self._worktrees) if slug in found] + self._logs.get(slug, [])
-        return max((_changed_at(str(path)) for path in places), default=0.0)
+        return max(self._runs.get(slug, 0.0), *(_changed_at(str(path)) for path in places), 0.0)
 
     def concern(self, card: str, unknown_since: float) -> bool:
         names = {card, f"#{card.split('#')[1]}"}

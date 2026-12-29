@@ -1,4 +1,5 @@
 import contextlib
+import fcntl
 import json
 import os
 import signal
@@ -62,6 +63,14 @@ class Watched:
     def _until_ended(self) -> None:
         with contextlib.suppress(SystemExit):
             self.watch(until=False)
+
+    def problem_later(self) -> str:
+        blind = merge_watch_state.load_state(self.state_path)
+        with (self.state_path.with_name(f".{self.state_path.name}.watcher.lock")).open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            later = utc_now() + merge_watch_state.BLIND_GRACE * 2
+            problem = merge_watch_state.push_problem(self.state_path, blind, later)
+        return problem[0] if problem else ""
 
     def end(self) -> None:
         if self.thread is not None:
@@ -207,13 +216,7 @@ def test_a_refused_listener_is_named_tried_again_and_shown_as_blind(
     assert f"listener for {REPO}#7 ended with exit code 1: subscription limit reached" in capsys.readouterr().out
     # why: the watcher ends right after the third look and can stop that listener before it has written its call
     assert len(event_gh.calls("event", "listen")) >= 2
-    monkeypatch.setattr(merge_watch_state, "is_watched", lambda _path: True)
-    problem = merge_watch_state.push_problem(
-        watched.state_path,
-        merge_watch_state.load_state(watched.state_path),
-        utc_now() + merge_watch_state.BLIND_GRACE * 2,
-    )
-    assert problem is not None and "not every open pull request" in problem[0]
+    assert "not every open pull request" in watched.problem_later()
 
 
 def test_tries_come_with_growing_pauses(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -327,10 +330,7 @@ def test_a_listener_that_never_attaches_is_named_and_its_merge_is_found(
     event_gh.fault(8, "hang")
     watched.in_background()
     until(lambda: watched.looks == 2)
-    monkeypatch.setattr(merge_watch_state, "is_watched", lambda _path: True)
-    state = merge_watch_state.load_state(watched.state_path)
-    problem = merge_watch_state.push_problem(watched.state_path, state, utc_now() + merge_watch_state.BLIND_GRACE * 2)
-    assert problem is not None and "not every open pull request" in problem[0]
+    assert "not every open pull request" in watched.problem_later()
     event_gh.is_pull(8, event_gh.pull(8, MERGED_AT))
     event_gh.opens(7)
     until(lambda: watched.applied == [8])
@@ -373,8 +373,8 @@ def test_a_deleted_announcement_folder_is_made_again(event_gh: FakeEventGh, watc
     until(lambda: len(event_gh.calls("event", "listen")) == 1)
 
 
-def watcher_process(folder: Path, state: Path) -> subprocess.Popen[bytes]:
-    command = [sys.executable, str(SCRIPT), "--root", str(folder), "--state", str(state), "--repo", REPO]
+def watcher_process(folder: Path, state: Path, *more: str) -> subprocess.Popen[bytes]:
+    command = [sys.executable, str(SCRIPT), "--root", str(folder), "--state", str(state), "--repo", REPO, *more]
     return subprocess.Popen(command, stdout=subprocess.DEVNULL)
 
 
@@ -401,6 +401,73 @@ def test_the_sign_of_life_goes_from_a_killed_watcher_to_the_second_one(event_gh:
             one.kill()
             one.wait()
     assert merge_queue_watcher.main(["--status", "--state", str(state)]) == 1
+
+
+@pytest.mark.parametrize("way", ["stopped", "merged"])
+def test_a_waiting_second_watcher_ends_at_once(event_gh: FakeEventGh, tmp_path: Path, way: str) -> None:
+    state = tmp_path / "state.json"
+    event_gh.opens(7)
+    first = watcher_process(tmp_path, state)
+    until(lambda: named_watcher(state) == first.pid)
+    looks = len(event_gh.calls("event", "listen"))
+    second = watcher_process(tmp_path, state, *(["--until-merge"] if way == "merged" else []))
+    try:
+        until(lambda: len(event_gh.calls("event", "listen")) > max(looks, 1))
+        if way == "stopped":
+            second.terminate()
+        else:
+            os.kill(first.pid, signal.SIGSTOP)
+            event_gh.is_pull(7, event_gh.pull(7, "2026-12-29T14:00:00Z"))
+            event_gh.opens()
+            (tmp_path / pull_announcements.FOLDER / "look").touch()
+        assert second.wait(60) == (143 if way == "stopped" else 0)
+        assert first.poll() is None
+    finally:
+        for one in (first, second):
+            one.kill()
+            one.wait()
+
+
+def test_a_deleted_state_file_names_the_watcher_again(event_gh: FakeEventGh, tmp_path: Path) -> None:
+    state = tmp_path / "state.json"
+    watcher = watcher_process(tmp_path, state)
+    try:
+        until(lambda: named_watcher(state) == watcher.pid)
+        until(lambda: (tmp_path / pull_announcements.FOLDER).is_dir())
+        state.unlink()
+        (tmp_path / pull_announcements.FOLDER / "look").touch()
+        until(lambda: named_watcher(state) == watcher.pid)
+        assert merge_queue_watcher.main(["--status", "--state", str(state)]) == 0
+    finally:
+        watcher.kill()
+        watcher.wait()
+
+
+def test_the_interval_way_is_the_sign_of_life_once_the_push_watcher_has_ended(tmp_path: Path) -> None:
+    state = tmp_path / "state.json"
+    merge_watch_state.record_watcher(state, 1)
+    merge_watch_state.record_end(state, 1)
+    merge_queue_watcher.main(
+        ["--interval", "1", "--max-cycles", "1", "--state", str(state), "--repo", REPO],
+        gh_call=lambda _args: json.dumps(
+            {"data": {"repository": {}, "search": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []}}}
+        ),
+    )
+    assert merge_queue_watcher.main(["--status", "--state", str(state)]) == 0
+
+
+def test_a_failing_github_with_a_listener_down_is_asked_with_growing_pauses(
+    event_gh: FakeEventGh, watched: Watched, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    event_gh.opens(7)
+    watched.in_background()
+    until(lambda: watched.looks >= 2)
+    event_gh.answers("open.json", *[reply("", 1, "HTTP 502")] * 50)
+    monkeypatch.setattr(merge_push, "FIRST_RETRY_SECONDS", 1.0)
+    looks = watched.looks
+    os.kill(int((event_gh.home / "pid-7").read_text()), signal.SIGKILL)
+    time.sleep(10)
+    assert 1 <= watched.looks - looks <= 6
 
 
 def test_a_reused_process_number_is_no_sign_of_life(tmp_path: Path) -> None:
