@@ -22,6 +22,7 @@ from resume_plan import (
     recorded_plan_files,
     resolve_plan_ref,
 )
+from resume_planned import plan_refs, plan_text_commits
 from resume_recorded_branches import missing_branch_refusals
 
 HARNESS_ROOT = harness_bootstrap.ROOT
@@ -72,6 +73,16 @@ def _is_ancestor(
     return done.returncode == 0
 
 
+def _plan_text_holds_main(
+    worktree: Path, plan_branch: str, run: Callable[..., subprocess.CompletedProcess[str]]
+) -> bool:
+    if not plan_refs(worktree, plan_branch):
+        return True
+    written = plan_text_commits(worktree, plan_branch)
+    # why: main merged into the plan branch after the plan was written makes the tip look new while the text is old
+    return bool(written) and all(_is_ancestor(worktree, "refs/remotes/origin/main", commit, run) for commit in written)
+
+
 def plan_tip_ancestry_failure(
     worktree: Path,
     checkpoint_data: Mapping[str, Any],
@@ -97,14 +108,14 @@ def plan_tip_ancestry_failure(
     base = recorded_base(checkpoint_data)
     tip_ok = _is_ancestor(worktree, "refs/remotes/origin/main", plan_ref, run)
     base_ok = not base or _is_ancestor(worktree, "refs/remotes/origin/main", base, run)
-    if tip_ok and base_ok:
+    if tip_ok and base_ok and (base or _plan_text_holds_main(worktree, plan_branch, run)):
         return None
     label = plan_branch or "HEAD"
     return {
         "kind": "plan-tip-ancestry",
         "ref": label,
         "message": (
-            f"Refused (plan-tip-ancestry): plan tip '{label}' predates origin/main and the resume enters Stage 3; "
+            f"Refused (plan-tip-ancestry): the plan of '{label}' predates origin/main and the resume enters Stage 3; "
             "amend the intent and resume from Stage 1 on the same branch and PR with --amend-intent (never re-cut), "
             "or with the maintainer's approval pass --accept-resume-failure plan-tip-ancestry."
         ),

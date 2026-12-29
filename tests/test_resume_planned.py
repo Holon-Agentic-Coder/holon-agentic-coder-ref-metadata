@@ -84,6 +84,41 @@ def test_the_plain_forms_are_understood() -> None:
     assert touch_set_paths(text) == {"src/app.py", "src/b.py", "src/c.py"}
 
 
+@pytest.mark.parametrize(
+    "vague",
+    [
+        "- Everything",
+        "- TBD",
+        "- `TBD`",
+        "- Tests",
+        "- `src/app.py` and tests",
+        "- `src/app.py`, tests",
+        "- `src/app.py` files",
+        "- tests and `src/app.py`",
+        "- `src/app.py` (and helpers)",
+        "- `src/app.py` (and tests)",
+        "- tests, `src/app.py`",
+        "- N/A",
+        "- `TBD/unknown`",
+    ],
+)
+def test_a_vague_line_refuses_the_resume_and_is_named(tmp_path: Path, vague: str) -> None:
+    wt = _planned_flow(tmp_path / "flow-demo", touch_set=f"{APP}{vague}\n")
+    _commit(wt, "src/other.py", "z = 1\n")
+    _publish_main(wt)
+    refusal, lines = _resume(wt)
+    assert refusal is not None
+    assert f"P-200-OLD.md: {vague}" in refusal
+    assert lines == []
+
+
+def test_a_root_file_without_a_dot_is_understood_when_it_exists() -> None:
+    markdown = "## Touch Set\n- Makefile\n- `src/a.py` and `src/b.py` (tests)\n- Tests: `tests/a.py`\n"
+    assert touch_set_paths(markdown, {"Makefile"}) == {"Makefile", "src/a.py", "src/b.py", "tests/a.py"}
+    with pytest.raises(NotUnderstood):
+        touch_set_paths(markdown, {"Dockerfile"})
+
+
 def test_a_similar_name_is_not_held() -> None:
     assert not holds("src/app.py", "src/app.pyi")
     assert not holds("src/sub", "src/subway/x.py")
@@ -205,3 +240,26 @@ def test_commits_git_cannot_list_are_no_approval(tmp_path: Path, monkeypatch: py
     assert refusal is not None
     assert "git could not list the commits since" in refusal
     assert lines == []
+
+
+@pytest.mark.parametrize("changed", ["src/other.py", "src/planned.py"])
+def test_a_main_merged_completely_after_the_plan_is_still_checked(tmp_path: Path, changed: str) -> None:
+    wt = _planned_flow(tmp_path / "flow-demo")
+    _commit(wt, changed, "x = 9\n")
+    _publish_main(wt)
+    _git(wt, "checkout", "-q", PLAN_BRANCH)
+    _git(wt, "merge", "-q", "--no-edit", "main")
+    _git(wt, "push", "-q", "origin", PLAN_BRANCH)
+    refusal, lines = _resume(wt)
+    if changed == "src/planned.py":
+        assert refusal is not None
+        assert "src/planned.py in" in refusal
+        assert lines == []
+    else:
+        assert refusal is None
+        assert len(lines) == 1
+        assert "add src/other.py" in lines[0]
+
+
+def test_a_plan_written_on_the_newest_main_needs_no_check(tmp_path: Path) -> None:
+    assert _resume(_planned_flow(tmp_path / "flow-demo")) == (None, [])

@@ -499,14 +499,15 @@ home for later: `holon-agentic-coder#2209` and `holon-agentic-coder#2029`.
    because `main` was red, was reported as running, and was found only at 13:22Z, by chance.
 2. **The guard compares board, processes and slots every minute**: `uv run python .agents/scripts/slot_guard.py`
    (read-only) reports a card In progress without a live flow, a preflight step open over 10 minutes or a wrapper with
-   no stage after them (a `preflight:base-ci` wait is listed as waiting, not running, and alarms only past
-   `HOLON_BASE_CI_PENDING_SECONDS`, read from the guard's own environment), a live flow whose card is not In progress,
-   fewer live flows than slots and a board it cannot read. It exits only for a new or repeated alarm (every 20 minutes),
-   never for a line with a known reason. _Why_: the [slow-flow watch](#slow-flows) sees live flows and recently stopped
-   logs, not the board, so a dead flow could vanish and nothing compared board and processes.
-3. **A driver reports every exit at once**, with the exact reason and who acts next; **the coordinator answers an alarm
-   in the same turn**: resume, start the next card, or write on the card why it waits. _Why_: the guard only raises an
-   alarm, it restarts nothing.
+   no stage after them (a `preflight:base-ci` wait is listed as waiting, not running, and alarms only past the larger of
+   `HOLON_BASE_CI_PENDING_SECONDS` and `HOLON_BASE_CI_RED_WAIT_SECONDS` plus 450 s, both read from the guard's own
+   environment), a live flow whose card is not In progress, fewer live flows than slots and a board it cannot read. It
+   exits only for a new or repeated alarm (every 20 minutes), never for a line with a known reason. _Why_: the
+   [slow-flow watch](#slow-flows) sees live flows and recently stopped logs, not the board, so a dead flow could vanish
+   and nothing compared board and processes.
+3. **A slot orchestrator reports every exit at once**, with the exact reason and who acts next; **the main orchestrator
+   answers an alarm in the same turn**: resume, start the next card, or write on the card why it waits. _Why_: the guard
+   only raises an alarm, it restarts nothing.
 4. **An empty slot always has a written reason** (for example: `main` red with the run id, or the
    [In progress limit](#finish-started-work-before-starting-more)) **and the next cards in order**, in the status
    report; a waiting card carries a body line `Waits for: <reason>`, which the guard lists apart, struck when the wait

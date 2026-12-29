@@ -142,3 +142,30 @@ def test_a_resume_from_review_on_a_red_base_starts_by_itself_when_it_is_green(
     assert code == 0
     assert launched == ["worktree", "run"]
     assert len(naps) == 2
+
+
+def test_a_read_that_needs_many_slow_calls_ends_with_the_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = 0.0
+    failing = [
+        {
+            **RED_RUN[0],
+            "name": f"job {number}",
+            "html_url": f"https://github.com/{REPO}/actions/runs/{number}/job/{number}",
+        }
+        for number in range(1, 60)
+    ]
+
+    def api(path: str) -> ApiReply:
+        nonlocal now
+        now += flow_base_ci.API_CALL_SECONDS
+        if path == f"repos/{REPO}/commits/main":
+            return {"sha": HEAD}
+        if path.endswith("check-runs?per_page=100"):
+            return {"check_runs": failing}
+        return {"event": "push", "runner_name": "ubuntu", "steps": [{"name": "pytest"}]}
+
+    monkeypatch.setattr(flow_base_ci.time, "monotonic", lambda: now)
+    limits = flow_base_ci.WaitLimits(300, 300)
+    message = flow_base_ci.base_red_refusal(REPO, None, api=api, limits=limits, clock=lambda: now, log=[].append)
+    assert message is not None
+    assert now <= 300 + 2 * flow_base_ci.API_CALL_SECONDS

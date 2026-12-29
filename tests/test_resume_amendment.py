@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 import run_holon_flow as rhf
-from resume_amendment import narrowing_amendment_refusal
+from resume_amendment import dropped_fields_refusal, narrowing_amendment_refusal
 
 RECORDED: dict[str, Any] = {
     "slug": "demo",
@@ -111,3 +111,40 @@ def test_the_launcher_refuses_before_it_waits_for_the_base(
     assert result == code
     assert steps == waited
     assert ("scope removes src/b.py" in capsys.readouterr().err) is (waited == [])
+
+
+def test_a_recorded_field_the_intent_leaves_out_is_named_before_the_wait(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    waited: list[str] = []
+    recorded = checkpoint()
+    recorded["context"]["intent_data"] = {**recorded["context"]["intent_data"], "assumptions": ["a"], "constraints": []}
+    saved = tmp_path / "checkpoint-demo.json"
+    saved.write_text(json.dumps({**recorded, "current_stage": "review"}))
+    intent = tmp_path / "intent.json"
+    intent.write_text(json.dumps(amended()))
+    monkeypatch.setattr(rhf, "resume_preflight_refusal", lambda *a, **k: None)
+    monkeypatch.setattr(rhf, "target_mismatch_refusal", lambda *a: None)
+    monkeypatch.setattr(rhf, "base_ci_refusal", lambda *a, **k: waited.append("ci"))
+    result = rhf.run_flow(intent, tmp_path, "claude-agent", "claude-opus-5-5", checkpoint=saved, amend_intent=True)
+    assert (result, waited) == (2, [])
+    assert "leaves out assumptions, constraints" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("extra", "refused"),
+    [
+        ({"status": "open", "root_scope": ["x"], "repairs_base": True}, False),
+        ({"scope_expansion": [{"path": "src/c.py", "stage": "review"}]}, False),
+        ({"scope_expansion": [{"path": "src/c.py", "reason": "r"}]}, True),
+    ],
+)
+def test_only_fields_the_engine_keeps_by_itself_may_be_left_out(extra: dict[str, Any], refused: bool) -> None:
+    saved = checkpoint()
+    saved["context"]["intent_data"] = {**saved["context"]["intent_data"], **extra}
+    given = {key: value for key, value in amended().items() if key != "scope_expansion"}
+    assert (dropped_fields_refusal(saved, given) is not None) is refused
+
+
+def test_a_checkpoint_without_an_intent_has_no_field_to_leave_out() -> None:
+    assert dropped_fields_refusal({}, amended()) is None

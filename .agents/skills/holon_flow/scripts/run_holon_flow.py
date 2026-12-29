@@ -121,7 +121,7 @@ from launch_readiness_resume import (
     plan_branch_pick_refusal,
     prettier_check_refusal,
 )
-from resume_amendment import narrowing_amendment_refusal
+from resume_amendment import dropped_fields_refusal, narrowing_amendment_refusal
 from resume_catch_up import catch_up_refusal
 from resume_plan import read_flow_checkpoint
 from resume_preflight import resume_preflight_refusal
@@ -1102,7 +1102,10 @@ def run_flow(
                 log=log_info,
             )
             if amend_intent and not resume_err:
-                resume_err = narrowing_amendment_refusal(read_flow_checkpoint(checkpoint), intent_data)
+                recorded = read_flow_checkpoint(checkpoint)
+                resume_err = dropped_fields_refusal(recorded, intent_data) or narrowing_amendment_refusal(
+                    recorded, intent_data
+                )
         if resume_err:
             log_error(resume_err)
             return 2

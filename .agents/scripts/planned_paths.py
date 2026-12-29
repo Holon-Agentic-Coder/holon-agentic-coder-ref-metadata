@@ -2,8 +2,16 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Container
 
-VAGUE = re.compile(r"\.\.\.|\u2026|\betc\b", re.IGNORECASE)
+VAGUE = re.compile(
+    r"\.\.\.|\u2026|\betc\b|(?<![\w/.-])(?:n/a|(?:none|tbd|todo|unknown)/[\w/]*)(?![\w/.-])", re.IGNORECASE
+)
+# why: "tests" joined to a path by a comma or "and" stands for further files that nobody named
+FURTHER_FILES = re.compile(
+    r"(?<![\w/.-])(?:files?|tests?)\s*(?:[,;&+]|\band\b)|\band\s+(?:new\s+)?(?:files?|tests?)\s*(?:[),;]|$)",
+    re.IGNORECASE,
+)
 SEPARATORS = re.compile(r"[\s;|()<>\"'\u2013\u2014\u2192]+|,(?![^{]*\})|=>")
 ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?P<body>.*)$")
 HEADING = re.compile(r"^\s{0,3}(?P<level>#+)\s*(?P<text>.*?)\s*#*\s*$")
@@ -14,6 +22,7 @@ LOOKS_LIKE_PATH = re.compile(r"/|\w\.\w|^\.\w")
 PATH_CHARACTERS = re.compile(r"[\w./@~\-*?\[\]{},!]+")
 GLOB_CHARACTERS = frozenset("*?[{")
 GLOB_PIECE = re.compile(r"\*\*/|\*+|\?|\[[^\]]*\]|\{[^}]*\}|[^*?\[{]+|.")
+NOTE = re.compile(r"\(([^()]*)\)")
 KNOWN_WORDS = re.compile(
     r"add(ed|s)?|and|creat(e|ed)|delet(e|ed)|edit(ed)?|extend(ed)?|files?|modif(y|ied)|new|remov(e|ed)|tests?|updat(e|ed)",
     re.IGNORECASE,
@@ -56,22 +65,40 @@ def loosely_named(text: str) -> set[str]:
     return found
 
 
-def named_paths(text: str) -> set[str]:
-    described = SYMBOLS.sub("", text.replace("\\_", "_")).strip()
-    if VAGUE.search(described) or described.count("`") % 2:
+def _without_known_notes(text: str) -> str:
+    return NOTE.sub(lambda note: " " if all(map(KNOWN_WORDS.fullmatch, note[1].split())) else note[0], text)
+
+
+def _is_label(words: list[str], position: int) -> bool:
+    before, after = words[:position], words[position + 1 :]
+    if words[position].lower() == "and":
+        return bool(before and after) and bool(LOOKS_LIKE_PATH.search(before[-1]) and LOOKS_LIKE_PATH.search(after[0]))
+    # why: a word such as "tests" after a path names further files, before a path it only describes that path
+    return KNOWN_WORDS.fullmatch(words[position]) is not None and not any(map(LOOKS_LIKE_PATH.search, before))
+
+
+def _unnamed_words(pieces: list[str]) -> list[str]:
+    words = [word for piece in pieces if (word := piece.strip("*:-"))]
+    return [
+        word
+        for position, word in enumerate(words)
+        if not LOOKS_LIKE_PATH.search(word) and not _is_label(words, position)
+    ]
+
+
+def named_paths(text: str, root_names: Container[str] | None = None) -> set[str]:
+    written = SYMBOLS.sub("", text.replace("\\_", "_")).strip()
+    if VAGUE.search(written) or FURTHER_FILES.search(written) or written.count("`") % 2:
+        raise NotUnderstood(text)
+    described = _without_known_notes(written)
+    pieces = _pieces(described.replace("`", " "))
+    paths = set().union(*map(_paths_of_piece, pieces))
+    unnamed = _unnamed_words(pieces)
+    if not paths and len(unnamed) == 1 and (root_names is None or normalised(unnamed[0]) in root_names):
+        return {normalised(unnamed[0])}
+    if unnamed or not paths:
         raise NotUnderstood(text)
     spans = re.findall(r"`([^`]+)`", described)
-    paths: set[str] = set()
-    other: list[str] = []
-    for piece in _pieces(described.replace("`", " ")):
-        named = _paths_of_piece(piece)
-        paths |= named
-        if not named and (word := piece.strip("*:-")) and not KNOWN_WORDS.fullmatch(word):
-            other.append(piece)
-    if not paths and len(other) == 1:
-        return {normalised(other[0])}
-    if other or not paths:
-        raise NotUnderstood(text)
     return paths | {normalised(span) for span in spans if LOOKS_LIKE_PATH.search(span)}
 
 
@@ -91,7 +118,7 @@ def touch_set_lines(markdown: str) -> list[str] | None:
     return lines if found else None
 
 
-def touch_set_paths(markdown: str) -> set[str]:
+def touch_set_paths(markdown: str, root_names: Container[str] = frozenset()) -> set[str]:
     lines = touch_set_lines(markdown)
     if not lines:
         raise NotUnderstood("no Touch Set section with entries")
@@ -104,7 +131,7 @@ def touch_set_paths(markdown: str) -> set[str]:
         if item is None:
             raise NotUnderstood(line.strip())
         try:
-            paths |= named_paths(item.group("body"))
+            paths |= named_paths(item.group("body"), root_names)
         except NotUnderstood as error:
             raise NotUnderstood(line.strip()) from error
     if not paths:
