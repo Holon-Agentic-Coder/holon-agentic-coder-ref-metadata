@@ -1,0 +1,125 @@
+[
+  {
+    "file": ".agents/scripts/archive_old_project_done.py",
+    "github": "no",
+    "why": "pause between two writes, so that GitHub does not throttle them"
+  },
+  {
+    "file": ".agents/scripts/combined_check_ci.py",
+    "github": "timer",
+    "why": "checks of a throwaway branch without a pull request; the webhook program can replace it (meta#91)"
+  },
+  {
+    "file": ".agents/scripts/event_watcher.py",
+    "github": "timer",
+    "why": "old container watcher, kept beside the new ones and not started any more"
+  },
+  {
+    "file": ".agents/scripts/flow_changes.py",
+    "github": "no",
+    "why": "a flow that ends writes two files within moments and one look covers both"
+  },
+  { "file": ".agents/scripts/harness_commit.py", "github": "no", "why": "waits under a second for a local lock" },
+  { "file": ".agents/scripts/harness_lock.py", "github": "no", "why": "waits under a second for a local lock" },
+  {
+    "file": ".agents/scripts/local_changes.py",
+    "github": "no",
+    "why": "Linux has no kqueue; compares local file times and process ids"
+  },
+  {
+    "file": ".agents/scripts/main_ci_check_runs.py",
+    "github": "timer",
+    "why": "used by the launcher before a start; main_ci_wait.py is the push version (meta#91)"
+  },
+  {
+    "file": ".agents/scripts/main_ci_wait.py",
+    "github": "after-failure",
+    "why": "only while the webhook program does not run"
+  },
+  {
+    "file": ".agents/scripts/merge_push.py",
+    "github": "no",
+    "why": "listeners attach within seconds of each other and one look answers all"
+  },
+  {
+    "file": ".agents/scripts/merge_queue_watcher.py",
+    "github": "timer",
+    "why": "only with --interval, the old way beside the new one"
+  },
+  {
+    "file": ".agents/scripts/pull_announcements.py",
+    "github": "no",
+    "why": "a flow writes its log many times a second and one reading covers them all"
+  },
+  {
+    "file": ".agents/scripts/slot_guard.py",
+    "github": "timer",
+    "why": "only with --interval, the old way beside the new one"
+  },
+  {
+    "file": ".agents/scripts/slot_keeper_queue.py",
+    "github": "no",
+    "why": "compares local file times; the slot keeper does not run at present"
+  },
+  {
+    "file": ".agents/scripts/slow_watch.py",
+    "github": "no",
+    "why": "only with --interval, the old way beside the new one"
+  },
+  { "file": ".agents/scripts/suite_lock.py", "github": "no", "why": "waits for a local lock" },
+  {
+    "file": ".agents/scripts/sync_main.py",
+    "github": "after-failure",
+    "why": "growing pause between tries of a failed git fetch"
+  },
+  {
+    "file": ".agents/scripts/wait_for.py",
+    "github": "after-failure",
+    "why": "only with --poll or after GitHub has refused the listener"
+  },
+  {
+    "file": ".agents/scripts/wake_orchestrator.py",
+    "github": "timer",
+    "why": "local signs of many kinds; its board read at most once in 5 minutes has no event without admin:org_hook"
+  },
+  {
+    "file": ".agents/scripts/webhook_events.py",
+    "github": "after-failure",
+    "why": "a new hook becomes active within a second or two"
+  },
+  {
+    "file": ".agents/skills/holon_flow/scripts/flow_base_ci.py",
+    "github": "timer",
+    "why": "launcher; its waits move to the engine (hac#1454)"
+  },
+  {
+    "file": ".agents/skills/holon_flow/scripts/flow_control.py",
+    "github": "timer",
+    "why": "launcher; its waits move to the engine (hac#1454)"
+  },
+  {
+    "file": ".agents/skills/holon_flow/scripts/flow_docker.py",
+    "github": "no",
+    "why": "waits for the local Docker daemon, which announces no start"
+  },
+  {
+    "file": ".agents/skills/holon_flow/scripts/flow_process.py",
+    "github": "no",
+    "why": "follows the output of its own child process"
+  },
+  {
+    "file": ".agents/skills/holon_flow/scripts/flow_transient_recovery.py",
+    "github": "timer",
+    "why": "launcher; its waits move to the engine (hac#1454)"
+  },
+  {
+    "file": ".agents/skills/holon_flow/scripts/run_holon_flow.py",
+    "github": "timer",
+    "why": "launcher; its waits move to the engine (hac#1454)"
+  },
+  {
+    "file": ".agents/skills/run_247/scripts/watch_limits.py",
+    "github": "no",
+    "why": "a usage limit that ends sends no event; reads local logs"
+  }
+]

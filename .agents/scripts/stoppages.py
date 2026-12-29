@@ -21,6 +21,7 @@ from stoppages_flows import (
     SIGNALS,
     Flows,
     Stoppage,
+    ended_since,
     faulty_starts,
     hung,
     is_running,
@@ -151,13 +152,23 @@ def _wanted_facts(flows: Flows, refused: Iterable[str], cards: Mapping[str, Any]
             yield pull
 
 
+def _with_unread_cards(board: dict[str, Any], flows: Flows) -> dict[str, Any]:
+    # why: a card started after the last good read is not in it, and its stop must still be seen
+    since = board["good_at"] or board["failed_since"]
+    unread = {
+        ref: {"column": slot_guard.IN_PROGRESS, "since": "", "title": "card not read yet", "body": "", "blocked_by": {}}
+        for ref in ended_since(flows, since, board["cards"])
+    }
+    return {**board, "cards": {**board["cards"], **unread}}
+
+
 def _merge_watcher(state_dir: Path, now: datetime) -> list[Stoppage]:
     path = state_dir / "merge_queue_watcher_state.json"
     code, message = merge_queue_watcher.check_status(path, now_fn=lambda: now)
     if code == 0:
         return []
-    polled = re.search(r"last polled (\S+)", message)
-    return [Stoppage(MERGE_WATCHER, MERGE_WATCHER, polled[1] if polled else "", message)]
+    since = re.search(r"(?:last polled|ended at|attached since) (\S+)", message)
+    return [Stoppage(MERGE_WATCHER, MERGE_WATCHER, since[1] if since else "", message)]
 
 
 def _sort_out_taken(listing: Listing, state_dir: Path, now: datetime) -> None:
@@ -171,7 +182,7 @@ def _sort_out_taken(listing: Listing, state_dir: Path, now: datetime) -> None:
             listing.taken.append(Stoppage(stop.card, stop.kind, stop.at, stop.detail, record["by"]))
         else:
             detail = f"handler {record['by']} expired; {stop.detail}"
-            listing.stoppages.append(Stoppage(stop.card, stop.kind, stop.at, detail))
+            listing.stoppages.append(Stoppage(stop.card, stop.kind, stop.at, detail, wakes_at=stop.wakes_at))
 
 
 def collect(root: Path, gh: project_cards.GhRunner, table: str, now: datetime) -> Listing:
@@ -185,7 +196,9 @@ def collect(root: Path, gh: project_cards.GhRunner, table: str, now: datetime) -
     listing = Listing(stoppages=_merge_watcher(state_dir, now))
     if board["error"]:
         text = f"the board could not be read, so the cards are those of the last good read: {board['error']}"
-        listing.stoppages.append(Stoppage(BOARD, BOARD, board["failed_since"], text))
+        text = f"{text}; this alone wakes nobody before {board['wakes_at']}"
+        listing.stoppages.append(Stoppage(BOARD, BOARD, board["failed_since"], text, wakes_at=board["wakes_at"]))
+        board = _with_unread_cards(board, flows)
     for ref in sorted(set(board["cards"]) - foreign):
         _place_card(listing, flows, board, ref)
     refused = {card: row for card, row in refused_starts(flows, board["cards"]).items() if card not in foreign}

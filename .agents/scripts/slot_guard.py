@@ -12,16 +12,19 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import flow_base_ci
+import flow_changes
 import flow_stops
 import hand_fix_cards
 import independent_check
 import linked_objects
 import project_cards
 import running_suites
+import shared_board
 import slot_keeper_queue
 import slow_watch
 import test_guard
 import timestamps
+from shared_board import Card, waits_for
 
 IN_PROGRESS = "In progress"
 REPEAT_SECONDS = 1200
@@ -40,20 +43,12 @@ FAILURE_MARK = "❌"
 BASE_CI_STEP = "preflight:base-ci"
 PREFLIGHT_STEP = re.compile(r"^\[([^\]]+)\][^\n]*? step (start|end): (preflight:[\w-]+)", re.MULTILINE)
 STAMP = re.compile(r"^\[(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)\]")
-WAITS_FOR = re.compile(r"^\s*(?:[-*]\s+)?\**Waits for:\**[ \t]*([^\n~]+?)\s*$", re.MULTILINE | re.IGNORECASE)
 BOARD_QUERY = (
     "query($id: ID!, $after: String) { node(id: $id) { ... on ProjectV2 { items(first: 100, after: $after) { "
     "pageInfo { hasNextPage endCursor } nodes { "
     'status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } '
     "content { ... on Issue { number title body repository { name } } } } } } } }"
 )
-
-
-@dataclass(frozen=True)
-class Card:
-    title: str
-    waits_for: str
-    hand_fix: bool = False
 
 
 @dataclass(frozen=True)
@@ -80,11 +75,6 @@ class Finding:
     text: str
     known_reason: bool = False
     stable: str = ""
-
-
-def waits_for(body: str) -> str:
-    found = WAITS_FOR.search(body)
-    return found[1] if found else ""
 
 
 def cards_in_progress(gh: project_cards.GhRunner) -> dict[str, Card]:
@@ -273,11 +263,14 @@ def render(found: Sequence[Finding]) -> str:
 
 def look(root: Path, gh: project_cards.GhRunner, cap: int) -> list[Finding]:
     processes = subprocess.run(["ps", "-axo", "pid,command"], capture_output=True, text=True, check=True).stdout
+    runs = read_runs(root, slow_watch.live_wrapper_pids(processes))
+    board = shared_board.recent(root, timestamps.utc_now())
     try:
-        cards: Mapping[str, Card] | str = cards_in_progress(gh)
+        cards: Mapping[str, Card] | str = shared_board.cards_of(board, IN_PROGRESS) if board else cards_in_progress(gh)
     except BOARD_FAILURES as failure:
         cards = f"{type(failure).__name__}: {failure}"
-    found = findings(cards, read_runs(root, slow_watch.live_wrapper_pids(processes)), cap)
+    unread = [Finding("board", *shared_board.unread(board, timestamps.utc_now()))] if board and board["error"] else []
+    found = [*findings(cards, runs, cap), *unread]
     return [*found, *stop_findings(root, gh), *linked_object_findings(root), *suite_findings()]
 
 
@@ -310,17 +303,25 @@ def main(argv: Sequence[str] | None = None, gh: project_cards.GhRunner = project
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--cap", type=int, help="Slot number; defaults to HOLON_FLOW_CAP, else the slot keeper's.")
     parser.add_argument("--once", action="store_true", help="Print what is found now and stop.")
-    parser.add_argument("--interval", type=float, default=60)
+    parser.add_argument("--interval", type=float, help="Look at this interval instead of waiting for changes.")
     args = parser.parse_args(argv)
     cap = slot_keeper_queue.configured_cap(args.cap)
-    while True:
+
+    def is_done() -> bool:
         found = look(args.repo_root, gh, cap)
         report = args.once or fresh_findings(args.repo_root / STATE, found, time.time())
         if report and found:
             print(render(found), flush=True)
-        if report or args.once:
-            return 0
+        return bool(report or args.once)
+
+    if args.interval is None:
+        flow_changes.look_at_each_change(
+            args.repo_root, is_done, lambda: flow_changes.seconds_to_repeat(args.repo_root / STATE, REPEAT_SECONDS)
+        )
+        return 0
+    while not is_done():
         time.sleep(args.interval)
+    return 0
 
 
 if __name__ == "__main__":

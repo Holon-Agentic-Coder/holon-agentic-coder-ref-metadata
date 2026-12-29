@@ -217,8 +217,9 @@ gh event listen --resource <pr-url> \
   (exit code 8 = timed out). `--count N` / `--follow` control how many events before exit.
 - Subscriptions expire after 24 hours; events during a disconnect are lost (the command reconnects). GitHub.com only,
   not GHES.
-- Fallback when no event is expected soon: do other work and check `gh pr checks` once at a natural boundary;
-  `gh pr checks <pr> --watch` is acceptable when blocking is genuinely required.
+- To block until a verdict, use `wait_for.py ci` or `wait_for.py merged` ([watcher README](watcher/README.md)); they
+  listen in this way and poll only when GitHub refuses the listener. Never `gh pr checks --watch` by hand: it asks on a
+  timer.
 - **Merge queue (disabled since 2026-12-14, see
   [pr-merging.md](pr-merging.md#merge-queue-disabled-maintainer-2026-12-14); only relevant if re-enabled)**:
   `gh pr view --json` and REST do **not** expose queue state — a queued PR still reports `state: OPEN`,

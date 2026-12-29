@@ -130,7 +130,7 @@ def test_cli_parses_subcommands(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, tuple[object, ...]] = {}
     monkeypatch.setattr(wait_for, "wait_ci", lambda *a: seen.setdefault("ci", a) and 0)
     monkeypatch.setattr(wait_for, "wait_merged", lambda *a: seen.setdefault("merged", a) and 2)
-    assert wait_for.main(["ci", REPO, "5", "--sha", "abc", "--timeout", "10"]) == 0
+    assert wait_for.main(["ci", REPO, "5", "--sha", "abc", "--timeout", "10", "--poll"]) == 0
     assert seen["ci"] == (REPO, 5, "abc", 10.0, 30)
-    assert wait_for.main(["merged", REPO, "5"]) == 2
+    assert wait_for.main(["merged", REPO, "5", "--poll"]) == 2
     assert seen["merged"] == (REPO, 5, 86400.0, 60)

@@ -445,8 +445,10 @@ the main conversation stood still for 37 h after a usage limit.
 
 - **See them**: `uv run python .agents/scripts/stoppages.py --once` (`--json` for scripts) lists each card In progress
   or Blocked with no live flow and no handler, a hung flow, a merge watcher that is down and a board that cannot be
-  read. Cards that wait for an open blocker, for the merge or for the maintainer are listed apart, and so is a faulty
-  start of a merged card.
+  read. An unreadable board alone wakes nobody before its deadline: one minute after the named reset of the GraphQL
+  quota, else 15 minutes after the first failed read. All other signs go on, also for a card the board never showed.
+  Cards that wait for an open blocker, for the merge or for the maintainer are listed apart, and so is a faulty start of
+  a merged card.
 - **Take one**: `stoppages.py --take <card> --by <name>` before working on it. It holds for 30 minutes; the same name
   renews it, a second name is refused, and a stop after the take needs a new one. Whoever works on a card without a flow
   (a harness card, a draft, an independent check) takes it the same way and renews it.
@@ -520,6 +522,36 @@ Check (read-only towards flows): `flow_progress.py` and `unblock_cards_and_pr.py
 flows first and shows how each flow's time was spent. Flows on another host are not seen. The engine home for later is
 delivery efficiency, `holon-agentic-coder#2029`.
 
+## Push first
+
+Maintainer, 2026-12-29: "look for `every` and change all mechanism to a push where you can"; a timed safety look at
+GitHub was rejected too ("are you using polling again?"). _Why_: `hac#2308` was reported 2 min 25 s after its merge by a
+4-minute timer, and timers use up the GraphQL quota that the flows need.
+
+| Waiting for                                    | Event                                   | Command                                              |
+| ---------------------------------------------- | --------------------------------------- | ---------------------------------------------------- |
+| A merge                                        | `gh event listen` per open PR           | `merge_queue_watcher.py` (all), `wait_for.py merged` |
+| CI, a new head or the end of one PR            | `gh event listen`                       | `wait_for.py ci <owner/repo> <pr> --sha <head>`      |
+| CI on `main`, a new PR                         | repository webhook                      | `main_ci_wait.py <sha> --repo-root <root checkout>`  |
+| A flow that starts or ends, a slot, slow signs | process end, change of the flow's files | `slot_guard.py`, `slow_watch.py --watch`             |
+
+- **Events are lost while a connection is down**, so each command looks once when it attaches, attaches again or loses
+  its listener. That look replaces the timed one.
+- **A failure is named and never ends silently**: a refused or ended listener is logged, tried again with growing pauses
+  (5 s to 15 min) and shown as an alarm when none is left. No event says that GitHub answers again, so only a failed
+  read has a timer.
+- **"Nothing happened for N minutes" has no event**: one deadline that each event moves on, read from local files.
+- **Announce a PR you open**: `touch <root checkout>/.subagent/pull-announcements/<any new name>`. A flow's log and the
+  webhook announce it too.
+- **Webhooks**: `uv run python .agents/scripts/webhook_events.py --repo-root <root checkout>` forwards `pull_request`
+  and `check_suite` of the three repositories to `.subagent/webhooks/events.jsonl` through `gh webhook forward`
+  (`gh extension install cli/gh-webhook --pin v0.2.0`; local receiver, signature checked, no text of a payload is kept).
+  Its hooks end with it; `--remove` clears what a killed run left. GitHub supports the forwarder for testing only, so
+  `gh event listen` stays the way for merges and nothing depends on webhooks alone.
+- **No event exists** for the project board (organisation webhooks need `admin:org_hook`), for the end of a usage limit
+  and for signs that are the absence of something. [timed-waits.json](timed-waits.json) lists each script that still
+  sleeps, with the reason; `tests/test_timed_waits.py` fails for one that is not listed.
+
 ## No flow and no slot slips through
 
 Maintainer, 2026-12-26: "document what you are doing and why you are doing this". Each point states what and why. Engine
@@ -528,14 +560,14 @@ home for later: `holon-agentic-coder#2209` and `holon-agentic-coder#2029`.
 1. **A start counts only at the first stage line**: the log shows `Entering stage:` after the last preflight step. A
    process id is not a start. _Why_: on 2026-12-26 the resume of `hac#2179` began at 13:12Z, was refused at 13:15Z
    because `main` was red, was reported as running, and was found only at 13:22Z, by chance.
-2. **The guard compares board, processes and slots every minute**: `uv run python .agents/scripts/slot_guard.py`
-   (read-only) reports a card In progress without a live flow, a preflight step open over 10 minutes or a wrapper with
-   no stage after them (a `preflight:base-ci` wait is listed as waiting, not running, and alarms only past the larger of
-   `HOLON_BASE_CI_PENDING_SECONDS` and `HOLON_BASE_CI_RED_WAIT_SECONDS` plus 450 s, both read from the guard's own
-   environment), a live flow whose card is not In progress, fewer live flows than slots and a board it cannot read. It
-   exits only for a new or repeated alarm (every 20 minutes), never for a line with a known reason. _Why_: the
-   [slow-flow watch](#slow-flows) sees live flows and recently stopped logs, not the board, so a dead flow could vanish
-   and nothing compared board and processes.
+2. **The guard compares board, processes and slots at each change** (a flow registers or ends) and when a deadline
+   passes: `uv run python .agents/scripts/slot_guard.py` (read-only) reports a card In progress without a live flow, a
+   preflight step open over 10 minutes or a wrapper with no stage after them (a `preflight:base-ci` wait is listed as
+   waiting, not running, and alarms only past the larger of `HOLON_BASE_CI_PENDING_SECONDS` and
+   `HOLON_BASE_CI_RED_WAIT_SECONDS` plus 450 s, both read from the guard's own environment), a live flow whose card is
+   not In progress, fewer live flows than slots and a board it cannot read. It exits only for a new or repeated alarm
+   (every 20 minutes), never for a line with a known reason. _Why_: the [slow-flow watch](#slow-flows) sees live flows
+   and recently stopped logs, not the board, so a dead flow could vanish and nothing compared board and processes.
 3. **A slot orchestrator reports every exit at once**, with the exact reason and who acts next; **the main orchestrator
    answers an alarm in the same turn**: resume, start the next card, or write on the card why it waits. _Why_: the guard
    only raises an alarm, it restarts nothing.

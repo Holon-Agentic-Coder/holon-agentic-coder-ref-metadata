@@ -6,7 +6,8 @@ Waiting must cost zero model tokens. Two tools replace every hand-written pollin
   exit status is the answer.
 - [`.agents/scripts/event_watcher.py`](../scripts/event_watcher.py) is the **persistent watcher**: a container that
   outlives sessions, polls GitHub with conditional requests, and appends events to an append-only log. It only detects
-  and records. It never acts.
+  and records. It never acts. It is kept beside the push commands and is not started any more: see
+  [push first](../coordination.md#push-first).
 
 ## 1. Shared Wait Primitive
 
@@ -15,11 +16,13 @@ Waiting must cost zero model tokens. Two tools replace every hand-written pollin
 | `uv run python .agents/scripts/wait_for.py ci <owner/repo> <pr> [--sha <head>]` | 0 green, 1 failed, 2 timeout, 3 head superseded         |
 | `uv run python .agents/scripts/wait_for.py merged <owner/repo> <pr>`            | 0 merged (prints the merge commit), 1 closed, 2 timeout |
 
-Exit 4 means `gh` itself failed (authentication, unknown PR); it is never a CI verdict. `ci` wraps
-`gh pr checks <pr> --watch --fail-fast`, retries while a fresh push has not registered its checks yet, and with `--sha`
-refuses to report a result for any head other than the one named (the review loop's "votes count only at the current
-head" rule). `merged` is a bounded poll (`--timeout`, default 24 hours; `--interval`, default 60 seconds). Both redact
-`gh[opsur]_…`, `github_pat_…` and `sk-ant-…` tokens from everything they print.
+Exit 4 means `gh` itself failed (authentication, unknown PR); it is never a CI verdict. Both listen with
+`gh event listen` and read the state at the start, after each (re)attaching and after each event. If GitHub refuses the
+listener they say so and poll; `--poll` polls from the start (`ci` with `gh pr checks <pr> --watch --fail-fast`). `ci`
+waits on while a fresh push has not registered its checks yet, and with `--sha` refuses to report a result for any head
+other than the one named (the review loop's "votes count only at the current head" rule). `merged` is bounded by
+`--timeout` (default 24 hours); `--interval` (default 60 seconds) counts only when polling. Both redact `gh[opsur]_…`,
+`github_pat_…` and `sk-ant-…` tokens from everything they print.
 
 Run it in the background with the session's background or monitor tooling and react when it exits. Never re-type a
 `while`/`sleep` loop in a shell: one broke on zsh word splitting on 2026-10-29, and its result was printed text instead

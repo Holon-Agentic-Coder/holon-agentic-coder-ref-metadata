@@ -18,6 +18,9 @@ from harness_shell import STAMP_FORMAT, failure_text, run_captured
 
 COLUMNS = (slot_guard.IN_PROGRESS, "Blocked")
 READ_EVERY = timedelta(minutes=5)
+UNREAD_FOR = timedelta(minutes=15)
+AFTER_RESET = timedelta(minutes=1)
+QUOTA_QUERY = "{ rateLimit { remaining resetAt } }"
 CACHE = "stoppages_board.json"
 FAILURES = (RuntimeError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError)
 FACTS_PER_CALL = 25
@@ -25,6 +28,7 @@ GH_SECONDS = 60
 COMMENT_CHARS = 2500
 MISSING = "MISSING"
 NO_SUCH_ITEM = "Could not resolve to"
+MISSING_NUMBER = re.compile(r"with the number of (\d+)")
 BOARD_QUERY = (
     "query($id: ID!, $after: String) { node(id: $id) { ... on ProjectV2 { items(first: 100, after: $after) { "
     "pageInfo { hasNextPage endCursor } nodes { "
@@ -158,29 +162,64 @@ def _read_facts(gh: project_cards.GhRunner, refs: list[str]) -> dict[str, Any]:
             raise
         if len(refs) == 1:
             return {refs[0]: {"state": MISSING, "closed_at": "", "head": "", "merged": False, "comments": []}}
-        return {ref: fact for one in refs for ref, fact in _read_facts(gh, [one]).items()}
+        # why: asked one by one, a single number that never existed cost a call for each of the others at every read
+        numbers = set(MISSING_NUMBER.findall(str(failure)))
+        suspects = [ref for ref in refs if ref.split("#")[1] in numbers] or refs
+        others = [ref for ref in refs if ref not in suspects]
+        facts = _read_facts(gh, others) if others else {}
+        for one in suspects:
+            facts |= _read_facts(gh, [one])
+        return facts
     return {ref: _fact(found[f"r{index}"]["issueOrPullRequest"]) for index, ref in enumerate(refs)}
+
+
+def _quota_reset(gh: project_cards.GhRunner) -> str:
+    # why: gh api rate_limit reports free calls while GraphQL refuses them; only a GraphQL answer shows the real quota
+    try:
+        quota = project_cards.graphql(gh, QUOTA_QUERY)["rateLimit"]
+        return str(quota["resetAt"]) if quota["remaining"] == 0 else ""
+    except FAILURES:
+        return ""
+
+
+def _is_current(cached: dict[str, Any], now: datetime) -> bool:
+    if not cached or abs(now - datetime.fromisoformat(cached["read_at"])) >= READ_EVERY:
+        return False
+    reset = cached.get("quota_reset") or ""
+    return not (cached.get("error") and cached["read_at"] < reset <= now.strftime(STAMP_FORMAT))
+
+
+def _failed_board(cached: dict[str, Any], failure: Exception, gh: project_cards.GhRunner, stamp: str) -> dict[str, str]:
+    since = cached.get("failed_since") or stamp
+    reset = cached.get("quota_reset") or _quota_reset(gh)
+    wakes_at = datetime.fromisoformat(reset) + AFTER_RESET if reset else datetime.fromisoformat(since) + UNREAD_FOR
+    return {
+        "error": f"{type(failure).__name__}: {str(failure)[:200]}",
+        "failed_since": since,
+        "quota_reset": reset,
+        "wakes_at": wakes_at.strftime(STAMP_FORMAT),
+    }
 
 
 def read_board(state_dir: Path, gh: project_cards.GhRunner, now: datetime, wanted: Reader) -> dict[str, Any]:
     path = state_dir / CACHE
     with locked(path):
         cached = read_json(path, {})
-        if cached and abs(now - datetime.fromisoformat(cached["read_at"])) < READ_EVERY:
+        if _is_current(cached, now):
             return cached
         stamp = now.strftime(STAMP_FORMAT)
         last_good = {"cards": cached.get("cards", {}), "facts": cached.get("facts", {})}
-        board = {"read_at": stamp, "error": "", "failed_since": "", **last_good}
+        good_at = cached.get("good_at") or ("" if cached.get("error") else cached.get("read_at", ""))
+        board = {"read_at": stamp, "good_at": good_at, "error": "", "failed_since": "", "wakes_at": "", **last_good}
         try:
             cards = _read_cards(gh)
             refs = sorted(set(wanted(cards)))
             facts: dict[str, Any] = {}
             for start in range(0, len(refs), FACTS_PER_CALL):
                 facts |= _read_facts(gh, refs[start : start + FACTS_PER_CALL])
-            board |= {"cards": cards, "facts": facts}
+            board |= {"cards": cards, "facts": facts, "good_at": stamp}
         except FAILURES as failure:
-            since = cached.get("failed_since") or stamp
-            board |= {"error": f"{type(failure).__name__}: {str(failure)[:200]}", "failed_since": since}
+            board |= _failed_board(cached, failure, gh, stamp)
         write_json(path, board)
         return board
 
