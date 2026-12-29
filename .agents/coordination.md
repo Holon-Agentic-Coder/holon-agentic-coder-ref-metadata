@@ -452,6 +452,11 @@ the main conversation stood still for 37 h after a usage limit.
 - **Take one**: `stoppages.py --take <card> --by <name>` before working on it. It holds for 30 minutes; the same name
   renews it, a second name is refused, and a stop after the take needs a new one. Whoever works on a card without a flow
   (a harness card, a draft, an independent check) takes it the same way and renews it.
+- **A change by hand holds its card**: a card In progress that never had a flow counts as taken while a file in its
+  worktree changed within the last 60 minutes. The worktree is named `<type>-<N>-<slug>`, or named once with
+  `--take <card> --by <name> --worktree <path>`. Any trace of a flow of that card (log, registry entry, checkpoint, flow
+  worktree) switches this off, so a flow that ended without a word is still listed. _Why_: `meta#692` and `hac#2336`
+  were listed as stopped while an agent worked on them.
 - **Not ours**: flows of another session (Hermes, a terminal) are recognised by their live claim and left out. A card
   whose flow ended unseen is marked once with `stoppages.py --foreign <card>`.
 - **Date the note**: write the time into the `## Blocked` entry. A run that stopped after that time is listed again

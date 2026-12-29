@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import board_dependencies
+import hand_worktrees
 import merge_queue_watcher
 import project_cards
 import slot_guard
@@ -62,8 +62,7 @@ def root_checkout(root: Path) -> Path:
 def full_ref(card: str) -> str:
     if card in (BOARD, MERGE_WATCHER):
         return card
-    ref = project_cards.parse_issue_ref(card)
-    return f"{board_dependencies.ALIASES.get(ref.repo, ref.repo)}#{ref.number}"
+    return hand_worktrees.full_card(card)
 
 
 def process_table() -> str:
@@ -108,6 +107,15 @@ def _stopped_after_the_note(end: Stoppage, wait: github.Wait) -> bool:
         return False
     # why: a blocker noted before the last run did not hold that run back, so it does not explain why it stopped
     return end.at > wait.noted_at if wait.noted_at else end.kind == "killed" and wait.state == "open"
+
+
+def _held_by_hand(flows: Flows, card: Mapping[str, Any], ref: str) -> Stoppage | None:
+    if ref in flows.runs or ref in flows.ends or card["column"] != slot_guard.IN_PROGRESS:
+        return None
+    noted = github.read_json(flows.root / ".subagent" / TAKEN, {}).get(ref, {}).get("worktree", "")
+    worktree = hand_worktrees.holder(flows.root, ref, noted, flows.now)
+    detail = f"no flow, but its worktree changed within 60 min: {card['title']}"
+    return Stoppage(ref, "by-hand", card["since"], detail, worktree) if worktree else None
 
 
 def _place_card(listing: Listing, flows: Flows, board: Mapping[str, Any], ref: str) -> None:
@@ -199,22 +207,33 @@ def collect(root: Path, gh: project_cards.GhRunner, table: str, now: datetime) -
         text = f"{text}; this alone wakes nobody before {board['wakes_at']}"
         listing.stoppages.append(Stoppage(BOARD, BOARD, board["failed_since"], text, wakes_at=board["wakes_at"]))
         board = _with_unread_cards(board, flows)
-    for ref in sorted(set(board["cards"]) - foreign):
-        _place_card(listing, flows, board, ref)
+    ours = sorted(set(board["cards"]) - foreign)
+    by_hand = {ref: stop for ref in ours if (stop := _held_by_hand(flows, board["cards"][ref], ref))}
+    for ref in ours:
+        if ref not in by_hand:
+            _place_card(listing, flows, board, ref)
     refused = {card: row for card, row in refused_starts(flows, board["cards"]).items() if card not in foreign}
     listing.faulty_starts = faulty_starts(refused, board["facts"])
     _sort_out_taken(listing, state_dir, now)
+    listing.taken += by_hand.values()
     return listing
 
 
-def take(root: Path, card: str, by: str, now: datetime) -> str:
-    path = root_checkout(root) / ".subagent" / TAKEN
+def take(root: Path, card: str, by: str, now: datetime, worktree: Path | None = None) -> str:
+    root = root_checkout(root).resolve()
+    path = root / ".subagent" / TAKEN
+    if worktree and not hand_worktrees.is_by_hand(root, worktree.resolve()):
+        return f"Refused: {worktree} is no worktree for a change by hand (apps/<repository>/<name>, not main or flow-*)"
     with github.locked(path):
         taken = github.read_json(path, {})
         record = taken.get(card)
         if record and record["by"] != by and now < datetime.fromisoformat(record["at"]) + HANDLED_FOR:
             return f"Refused: {card} is taken by {record['by']} since {record['at']}"
-        github.write_json(path, taken | {card: {"by": by, "at": stamp(now)}})
+        noted = str(worktree.resolve().relative_to(root)) if worktree else ""
+        if not noted and record and record["by"] == by:
+            noted = record.get("worktree", "")
+        entry = {"by": by, "at": stamp(now)} | ({"worktree": noted} if noted else {})
+        github.write_json(path, taken | {card: entry})
     return ""
 
 
@@ -240,6 +259,9 @@ def main(argv: Sequence[str] | None = None, gh: project_cards.GhRunner = github.
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--take", type=full_ref, metavar="CARD", help="Handle CARD for 30 minutes; repeat to renew.")
     parser.add_argument("--by", help="Name of the handler for --take.")
+    parser.add_argument(
+        "--worktree", type=Path, help="With --take: the change by hand is made here; it holds while files change."
+    )
     parser.add_argument("--foreign", type=full_ref, metavar="CARD", help="CARD belongs to another session.")
     args = parser.parse_args(argv)
     if args.foreign:
@@ -248,7 +270,7 @@ def main(argv: Sequence[str] | None = None, gh: project_cards.GhRunner = github.
     if args.take:
         if not args.by:
             parser.error("--take needs --by")
-        refusal = take(args.repo_root, args.take, args.by, timestamps.utc_now())
+        refusal = take(args.repo_root, args.take, args.by, timestamps.utc_now(), args.worktree)
         print(refusal or f"{args.take} is taken by {args.by} for 30 minutes")
         return 1 if refusal else 0
     listing = collect(args.repo_root, gh, process_table(), timestamps.utc_now())
