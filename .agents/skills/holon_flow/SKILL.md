@@ -490,16 +490,17 @@ Base CI: a new launch, and a resume that enters at Stage 1, 2 or 3, neither wait
 base. The launcher logs one line and the engine requires a green base before Stage 3 (`holon-agentic-coder#1939`); a
 `base_ci` verdict from `holon launch-check` is ignored for the same reason. Pre-flight (step `preflight:base-ci`) still
 refuses (exit 2, before any worktree is made) where the engine does not gate or the repair exemption needs authorising:
-a resume that enters at review or calibrate, a launch or resume with `--repairs-base`, and an intent that declares
-`repairs_base: true` while its checkpoint does not. A resume waits for a red base: the launcher logs the failing check
-and its run every few minutes and starts by itself when the base, or a newer head of it, is green. A base still red
-after 3600 s (override: `HOLON_BASE_CI_RED_WAIT_SECONDS`, the engine's variable; 0 refuses at once) is refused naming
-the check and its run, a base still pending after 1200 s (override: `HOLON_BASE_CI_PENDING_SECONDS`) is refused too, and
-CI it cannot read at the start fails closed. A base that changes between pending and red is waited for up to the larger
-limit, never both added. Retries after a network failure share that wait and every GitHub call ends after 30 s, so the
-step takes at most the larger limit plus 450 s (4050 s by default). A repair flow never waits for a red base: a
-`--repairs-base` start is judged at once, a resume whose checkpoint carries the repair mark starts without this check,
-and a mark that is only in the intent file is refused at once until `--repairs-base` is passed. The base is the intent's
+a resume that enters at review or calibrate, and a launch or resume with `--repairs-base`. A resume waits for a red
+base: the launcher logs the failing check and its run every few minutes and starts by itself when the base, or a newer
+head of it, is green. A base still red after 3600 s (override: `HOLON_BASE_CI_RED_WAIT_SECONDS`, the engine's variable;
+0 refuses at once) is refused naming the check and its run, a base still pending after 1200 s (override:
+`HOLON_BASE_CI_PENDING_SECONDS`) is refused too, and CI it cannot read at the start fails closed. A base that changes
+between pending and red is waited for up to the larger limit, never both added. Retries after a network failure share
+that wait and every GitHub call ends after 30 s, so the step takes at most the larger limit plus 450 s (4050 s by
+default). A repair flow never waits for a red base: a `--repairs-base` start is judged at once and needs an open
+critical issue on a green base too, and a resume whose checkpoint carries the repair mark starts without this check. An
+intent that declares `repairs_base: true` without `--repairs-base` and without a marked checkpoint is refused at once,
+whatever the base CI says, because the engine would copy the mark into the checkpoint. The base is the intent's
 `target_branch` (a decomposed child's parent plan branch), else `main`; a `--target-worktree` alone does not change it.
 Only the repair flow starts Stage 3 on a red base: pass `--repairs-base <issue>` naming the open `critical` issue for
 the red base (`--main-red-fix` is a hidden deprecated alias kept for resumes of flows launched before the rename). A
@@ -507,8 +508,11 @@ flow the engine refuses at Stage 3 resumes from its checkpoint once the base is 
 
 Flow branch (step `preflight:flow-branch`, before the resume checks and again after a base wait): the launcher fetches
 the flow branch. A branch that is only behind origin is fast-forwarded; one that moved on both sides is refused naming
-both heads; one that is behind while the worktree has uncommitted changes is refused and left as it is. Untracked files
-stay and refuse the resume only when the fast-forward would overwrite them.
+both heads; one that is behind while the worktree has uncommitted changes is refused and left as it is. Untracked and
+git-ignored files stay; the resume is refused, naming the file, only when the fast-forward would overwrite one. A
+worktree with a detached head (unless it is at the tip of the flow branch, where the engine re-attaches it) or on a
+branch of another flow is refused with the reason; at review and calibrate the plan branch is refused too, while a child
+branch of a split flow is accepted.
 
 Resume checks (step `preflight:resume`): a plan or execution branch named in the checkpoint but missing on origin is
 refused first, with its backup ref and the command that restores it. Before Stage 3 the launcher fetches main; a failed

@@ -20,7 +20,6 @@ from typing import IO, Any
 
 from flow_base_ci import (
     base_ci_refusal,
-    declares_repairs_base,
     flow_base_branch,
     starting_base_sha_for_worktree,
     within_one_limit,
@@ -84,6 +83,7 @@ from flow_registry import (
     release_flow_claim,
     update_flow_claim_phase,
 )
+from flow_repair_mark import checkpoint_allows_repair, unproven_repair_refusal
 from flow_resume_hint import stop_hint_lines
 from flow_runs import record_flow_run
 from flow_state import find_live_branch_pr, write_running_state
@@ -1068,6 +1068,11 @@ def run_flow(
         log_error(budget_refusal)
         return 2
 
+    repair_refusal = unproven_repair_refusal(intent_data, checkpoint, repairs_base)
+    if repair_refusal:
+        log_error(repair_refusal)
+        return 2
+
     resuming = checkpoint is not None or from_stage is not None
     constraint_refusal = full_suite_constraint_refusal(intent_data)
     if constraint_refusal and resuming:
@@ -1219,13 +1224,9 @@ def run_flow(
             log_error(overlap)
             return 2
 
-    # why: a checkpoint gets the repair mark only from a launch that was allowed to repair; an intent file can be edited
-    repair_was_allowed = declares_repairs_base({}, checkpoint)
-    unproven_repair = intent_data.get("repairs_base") is True and not repair_was_allowed
-    launcher_checks_base_ci = (
-        repairs_base is not None
-        or unproven_repair
-        or (_is_post_execution_resume(from_stage, None if from_stage else checkpoint) and not repair_was_allowed)
+    launcher_checks_base_ci = repairs_base is not None or (
+        _is_post_execution_resume(from_stage, None if from_stage else checkpoint)
+        and not checkpoint_allows_repair(checkpoint)
     )
     if not (dry_run or launcher_checks_base_ci):
         log_info("Base CI: launch preflight does not wait; the engine requires a green base before Stage 3.")
@@ -1240,8 +1241,7 @@ def run_flow(
                         )
                         if starting_base
                         else base_ci_refusal(target_worktree, base_branch, repairs_base, **limit)
-                    ),
-                    red_waits=not unproven_repair,
+                    )
                 ),
                 label="preflight:base-ci",
                 warn=log_warn,
