@@ -19,12 +19,11 @@ import independent_check
 import linked_objects
 import project_cards
 import running_suites
-import shared_board
 import slot_keeper_queue
 import slow_watch
 import test_guard
 import timestamps
-from shared_board import Card, waits_for
+from shared_board import Card, cards_of, recent, unread, waits_for
 
 IN_PROGRESS = "In progress"
 REPEAT_SECONDS = 1200
@@ -264,13 +263,13 @@ def render(found: Sequence[Finding]) -> str:
 def look(root: Path, gh: project_cards.GhRunner, cap: int) -> list[Finding]:
     processes = subprocess.run(["ps", "-axo", "pid,command"], capture_output=True, text=True, check=True).stdout
     runs = read_runs(root, slow_watch.live_wrapper_pids(processes))
-    board = shared_board.recent(root, timestamps.utc_now())
+    board = recent(root, timestamps.utc_now())
     try:
-        cards: Mapping[str, Card] | str = shared_board.cards_of(board, IN_PROGRESS) if board else cards_in_progress(gh)
+        cards: Mapping[str, Card] | str = cards_of(board, IN_PROGRESS) if board else cards_in_progress(gh)
     except BOARD_FAILURES as failure:
         cards = f"{type(failure).__name__}: {failure}"
-    unread = [Finding("board", *shared_board.unread(board, timestamps.utc_now()))] if board and board["error"] else []
-    found = [*findings(cards, runs, cap), *unread]
+    unreadable = [Finding("board", *unread(board, timestamps.utc_now()))] if board and board["error"] else []
+    found = [*findings(cards, runs, cap), *unreadable]
     return [*found, *stop_findings(root, gh), *linked_object_findings(root), *suite_findings()]
 
 

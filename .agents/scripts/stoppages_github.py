@@ -29,6 +29,7 @@ COMMENT_CHARS = 2500
 MISSING = "MISSING"
 NO_SUCH_ITEM = "Could not resolve to"
 MISSING_NUMBER = re.compile(r"with the number of (\d+)")
+NO_FACT: dict[str, Any] = {"state": "MISSING", "closed_at": "", "head": "", "merged": False, "comments": []}
 BOARD_QUERY = (
     "query($id: ID!, $after: String) { node(id: $id) { ... on ProjectV2 { items(first: 100, after: $after) { "
     "pageInfo { hasNextPage endCursor } nodes { "
@@ -149,6 +150,13 @@ def _fact(item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _surely_missing(refs: list[str], failure: str) -> list[str]:
+    # why: the answer names only the number, so the same number in two repositories is still asked for each of them
+    missing = set(MISSING_NUMBER.findall(failure))
+    numbers = [ref.split("#")[1] for ref in refs]
+    return [ref for ref, number in zip(refs, numbers, strict=True) if number in missing and numbers.count(number) == 1]
+
+
 def _read_facts(gh: project_cards.GhRunner, refs: list[str]) -> dict[str, Any]:
     fields = []
     for index, ref in enumerate(refs):
@@ -161,14 +169,11 @@ def _read_facts(gh: project_cards.GhRunner, refs: list[str]) -> dict[str, Any]:
         if NO_SUCH_ITEM not in str(failure):
             raise
         if len(refs) == 1:
-            return {refs[0]: {"state": MISSING, "closed_at": "", "head": "", "merged": False, "comments": []}}
-        # why: asked one by one, a single number that never existed cost a call for each of the others at every read
-        numbers = set(MISSING_NUMBER.findall(str(failure)))
-        suspects = [ref for ref in refs if ref.split("#")[1] in numbers] or refs
-        others = [ref for ref in refs if ref not in suspects]
-        facts = _read_facts(gh, others) if others else {}
-        for one in suspects:
-            facts |= _read_facts(gh, [one])
+            return {refs[0]: dict(NO_FACT)}
+        facts = {ref: dict(NO_FACT) for ref in _surely_missing(refs, str(failure))}
+        others = [ref for ref in refs if ref not in facts]
+        for part in [others] if facts else [[ref] for ref in others]:
+            facts |= _read_facts(gh, part) if part else {}
         return facts
     return {ref: _fact(found[f"r{index}"]["issueOrPullRequest"]) for index, ref in enumerate(refs)}
 

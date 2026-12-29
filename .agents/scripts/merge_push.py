@@ -11,6 +11,7 @@ from typing import Any
 
 import merge_watch_state
 import pull_announcements
+from cleanup_guard import DEFERRED_EXIT
 from harness_shell import utc_stamp
 from merge_queue_watcher_post import MergedPull, RepoApplyResult
 from pull_listeners import (
@@ -96,7 +97,7 @@ def report_merge(settings: Settings, repo: str, pr: MergedPull, apply_fn: ApplyB
                 say(f"issue {update.issue}: {update.action}")
             for alert in applied.alerts:
                 say(f"ALERT: {alert}")
-            if applied.prune_exit_code != 0:
+            if applied.prune_exit_code not in (0, DEFERRED_EXIT):
                 raise RuntimeError(f"post-merge prune exited {applied.prune_exit_code}")
         merge_watch_state.remember_reported(repo_state, pr)
         merge_watch_state.save_state(settings.state_path, state)

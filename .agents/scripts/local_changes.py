@@ -14,9 +14,11 @@ STEP_SECONDS = 5.0
 
 
 class Watch(Protocol):
-    def wait(self, seconds: float | None) -> list[str]: ...
+    def wait(self, seconds: float | None) -> list[str]:
+        raise NotImplementedError
 
-    def close(self) -> None: ...
+    def close(self) -> None:
+        raise NotImplementedError
 
 
 def is_alive(pid: int) -> bool:

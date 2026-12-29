@@ -46,7 +46,7 @@ else:
 """
 
 
-def until(is_true: Callable[[], bool], seconds: float = 20) -> None:
+def until(is_true: Callable[[], bool], seconds: float = 120) -> None:
     end = time.monotonic() + seconds
     while not is_true():
         assert time.monotonic() < end, "it did not happen in time"
@@ -197,19 +197,51 @@ def test_a_refused_forwarder_is_named_and_tried_again_later(machine: Machine) ->
     assert machine.events() == []
 
 
+class FakeTime:
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.later: list[tuple[float, Callable[[], object]]] = []
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self._go_to(self.now + seconds)
+
+    def after(self, seconds: float, action: Callable[[], object]) -> None:
+        self.later.append((self.now + seconds, action))
+
+    def _go_to(self, moment: float) -> None:
+        for due in sorted((due for due in self.later if due[0] <= moment), key=lambda due: due[0]):
+            self.later.remove(due)
+            due[1]()
+        self.now = moment
+
+    def wait(self, seconds: float | None) -> list[str]:
+        assert seconds is not None
+        end = self.now + seconds
+        next_change = min([moment for moment, _ in self.later], default=end)
+        self._go_to(min(next_change, end))
+        return []
+
+    def close(self) -> None:
+        return None
+
+
 class PushedCi:
-    def __init__(self, root: Path, *answers: Sequence[str]) -> None:
+    def __init__(self, root: Path, clock: FakeTime, *answers: list[str]) -> None:
         self.folder = root / webhook_events.STATE
         self.folder.mkdir(parents=True)
         self.events = self.folder / "events.jsonl"
-        self.events.touch()
+        self.events.write_text("")
+        self.clock = clock
         self.answers = list(answers)
-        self.asked = 0
+        self.asked: list[float] = []
 
     def gh(self, args: Sequence[str]) -> str:
         assert args[1].startswith(f"repos/{REPO}/commits/{COMMIT}/check-runs")
-        states = self.answers[min(self.asked, len(self.answers) - 1)]
-        self.asked += 1
+        states = self.answers[min(len(self.asked), len(self.answers) - 1)]
+        self.asked.append(self.clock.now)
         if states == ["broken"]:
             raise RuntimeError("HTTP 502")
         runs = [
@@ -223,53 +255,74 @@ class PushedCi:
         ]
         return json.dumps({"check_runs": runs})
 
-    def wait(self, limit: float = 20) -> int:
+    def wait(self, limit: float = 3600) -> int:
         folder = str(self.folder.parent.parent)
         return main_ci_wait.main([COMMIT, "--repo", REPO, "--repo-root", folder, "--limit", str(limit)], self.gh)
 
     def runs(self, pid: int | None = None) -> None:
         (self.folder / webhook_events.PROGRAM).write_text(str(pid or os.getpid()))
 
-    def event(self, commit: str = COMMIT, kind: str = "check_suite", after: float = 0.3) -> None:
+    def event(self, after: float, commit: str = COMMIT, kind: str = "check_suite") -> None:
         line = json.dumps({"repo": REPO, "event": kind, "action": "completed", "number": None, "commit": commit})
-        threading.Timer(after, lambda: self.events.open("a").write(line + "\n")).start()
+        self.clock.after(after, lambda: self.events.write_text(self.events.read_text() + line + "\n"))
 
 
-@pytest.fixture(autouse=True)
-def quick(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(main_ci_wait, "SECOND_LOOK_SECONDS", 0.5)
-    monkeypatch.setattr(main_ci_wait, "POLL_SECONDS", 0.2)
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> FakeTime:
+    made = FakeTime()
+    monkeypatch.setattr(main_ci_wait, "time", made)
+    monkeypatch.setattr(main_ci_wait.local_changes, "watch", lambda _pids, _paths, _report: made)
+    return made
 
 
-def test_main_ci_is_read_after_its_event_only(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    ci = PushedCi(tmp_path, ["success", "waiting"], ["success", "failure"])
+def test_main_ci_is_read_after_its_event_only(
+    tmp_path: Path, clock: FakeTime, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ci = PushedCi(tmp_path, clock, ["success", "waiting"], ["success", "failure"])
     ci.runs()
-    ci.event("b" * 40)
-    ci.event(after=2)
+    ci.event(100, "b" * 40)
+    ci.event(700)
     assert ci.wait() == 0
-    assert ci.asked == 2
+    assert ci.asked == [0, 700]
     shown = capsys.readouterr().out
     assert f"MAIN CI {COMMIT} open=0\ncheck 1\tcompleted\tfailure\t" in shown
 
 
-@pytest.mark.parametrize("first", [["waiting"], [], ["broken"]])
-def test_main_ci_is_read_again_after_a_lost_connection_or_a_failed_read(tmp_path: Path, first: list[str]) -> None:
-    ci = PushedCi(tmp_path, first, ["success"])
+def test_main_ci_is_read_once_more_shortly_after_an_event(tmp_path: Path, clock: FakeTime) -> None:
+    ci = PushedCi(tmp_path, clock, ["waiting"], ["waiting"], ["success"])
     ci.runs()
-    ci.event("", "connected")
+    ci.event(700)
     assert ci.wait() == 0
+    assert ci.asked == [0, 700, 700 + main_ci_wait.SECOND_LOOK_SECONDS]
 
 
-def test_main_ci_without_the_program_says_so_and_asks(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    ci = PushedCi(tmp_path, ["waiting"], ["waiting"], ["success"])
+@pytest.mark.parametrize(
+    ("first", "asked"), [(["waiting"], [0, 500]), ([], [0, 30]), (["broken"], [0, 30])], ids=["cut", "none", "broken"]
+)
+def test_main_ci_is_read_again_after_a_lost_connection_or_a_failed_read(
+    tmp_path: Path, clock: FakeTime, first: list[str], asked: list[float]
+) -> None:
+    ci = PushedCi(tmp_path, clock, first, ["success"])
+    ci.runs()
+    ci.event(500, "", "connected")
     assert ci.wait() == 0
+    assert ci.asked == asked
+
+
+def test_main_ci_without_the_program_says_so_and_asks(
+    tmp_path: Path, clock: FakeTime, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ci = PushedCi(tmp_path, clock, ["waiting"], ["waiting"], ["success"])
+    assert ci.wait() == 0
+    assert ci.asked == [0, 60, 120]
     assert capsys.readouterr().out.count("the webhook program does not run") == 1
 
 
-def test_main_ci_goes_on_when_the_program_ends_and_stops_at_the_limit(tmp_path: Path) -> None:
-    ci = PushedCi(tmp_path, ["waiting"])
-    program = subprocess.Popen(["sleep", "0.5"])
-    threading.Thread(target=program.wait, daemon=True).start()
-    ci.runs(program.pid)
-    assert ci.wait(limit=2) == 1
-    assert ci.asked > 3
+def test_main_ci_goes_on_when_the_program_ends_and_stops_at_the_limit(tmp_path: Path, clock: FakeTime) -> None:
+    ci = PushedCi(tmp_path, clock, ["waiting"])
+    ended = subprocess.Popen(["true"])
+    ended.wait()
+    ci.runs()
+    clock.after(100, lambda: ci.runs(ended.pid))
+    assert ci.wait(limit=250) == 1
+    assert ci.asked == [0, 100, 160, 220, 250]

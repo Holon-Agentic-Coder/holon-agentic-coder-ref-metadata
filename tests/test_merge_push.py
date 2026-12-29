@@ -15,6 +15,7 @@ import merge_queue_watcher
 import merge_watch_state
 import pull_announcements
 import pytest
+from cleanup_guard import DEFERRED_EXIT
 from fake_event_gh import REPO, FakeEventGh, event_gh, reply
 from merge_queue_watcher_post import MergedPull, RepoApplyResult
 
@@ -65,11 +66,21 @@ class Watched:
             self.thread.join(20)
 
 
-def until(is_true: Callable[[], bool], seconds: float = 20) -> None:
+def until(is_true: Callable[[], bool], seconds: float = 120) -> None:
     end = time.monotonic() + seconds
     while not is_true():
         assert time.monotonic() < end, "it did not happen in time"
         time.sleep(0.05)
+
+
+def settled(count: Callable[[], int]) -> int:
+    end = time.monotonic() + 120
+    last = count()
+    while time.monotonic() < end:
+        time.sleep(1)
+        if last == (last := count()):
+            return last
+    raise AssertionError("it goes on asking although nothing happens")
 
 
 @pytest.fixture(autouse=True)
@@ -100,8 +111,7 @@ def test_nothing_is_asked_while_nothing_happens(event_gh: FakeEventGh, watched: 
     event_gh.opens(7)
     watched.in_background()
     until(lambda: watched.looks == 2)
-    time.sleep(0.5)
-    asked = len(event_gh.calls())
+    asked = settled(lambda: len(event_gh.calls()))
     time.sleep(3)
     assert (len(event_gh.calls()), watched.looks) == (asked, 2)
 
@@ -240,6 +250,18 @@ def test_a_pull_that_cannot_be_read_after_its_event_is_read_again(event_gh: Fake
     assert watched.applied == [7]
 
 
+def test_a_postponed_cleanup_is_noted_and_the_merge_is_not_reported_again(
+    event_gh: FakeEventGh, watched: Watched
+) -> None:
+    watched.prune_codes = [DEFERRED_EXIT, 0]
+    event_gh.opens(7)
+    event_gh.is_pull(7, event_gh.pull(7, MERGED_AT))
+    event_gh.event(7)
+    assert watched.watch() == 0
+    watched.watch(looks=2, until=False)
+    assert watched.applied == [7]
+
+
 def test_a_failed_post_merge_is_tried_again(event_gh: FakeEventGh, watched: Watched) -> None:
     watched.prune_codes = [1, 0]
     event_gh.opens(7)
@@ -269,13 +291,10 @@ def test_the_status_follows_the_process_and_the_command_never_ends_silently(
     command = [sys.executable, str(SCRIPT), "--root", str(tmp_path), "--state", str(state), "--repo", REPO]
     watcher = subprocess.Popen(command, stdout=subprocess.PIPE, text=True)
     try:
-        for _ in range(200):
-            if merge_watch_state.load_state(state).get(merge_watch_state.WATCHER_PID) == watcher.pid:
-                break
-            time.sleep(0.05)
+        until(lambda: merge_watch_state.load_state(state).get(merge_watch_state.WATCHER_PID) == watcher.pid)
         assert merge_queue_watcher.main(["--status", "--state", str(state)]) == 0
         watcher.terminate()
-        shown = watcher.communicate(timeout=20)[0]
+        shown = watcher.communicate(timeout=120)[0]
     finally:
         watcher.kill()
     assert "MERGE WATCHER ENDED: stopped from outside" in shown

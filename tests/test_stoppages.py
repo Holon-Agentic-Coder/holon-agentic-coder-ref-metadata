@@ -90,9 +90,9 @@ class Harness:
         if "items(first" in query:
             return self._board()
         found = re.findall(r'(r\d+): repository\([^)]*name: "([^"]+)"\) { issueOrPullRequest\(number: (\d+)', query)
-        for _, name, number in found:
-            if f"{name}#{number}" not in self.facts:
-                raise RuntimeError(f"Could not resolve to an issue or pull request with the number of {number}.")
+        missing = [number for _, name, number in found if f"{name}#{number}" not in self.facts]
+        if missing:
+            raise RuntimeError("\n".join(f"Could not resolve to an issue with the number of {one}." for one in missing))
         return json.dumps(
             {"data": {alias: {"issueOrPullRequest": self.facts[f"{name}#{number}"]} for alias, name, number in found}}
         )
@@ -774,3 +774,27 @@ def test_a_push_watcher_is_a_stoppage_by_its_process_and_not_by_the_age_of_its_l
     assert harness.stopped() == {stoppages.MERGE_WATCHER: "merge-watcher"}
     path.write_text(json.dumps(alive | {"watcher_ended_at": at(3)}))
     assert harness.listing().stoppages[0].at == at(3)
+
+
+def test_numbers_that_never_existed_cost_one_more_call_and_not_one_each(harness: Harness) -> None:
+    asked: list[Sequence[str]] = []
+
+    def gh(args: Sequence[str]) -> str:
+        asked.append(args)
+        return harness.gh(args)
+
+    known = [f"{HAC}#{number}" for number in range(100, 120)]
+    for ref in known:
+        harness.fact(ref)
+    missing = [f"{HAC}-ref-metadata#{number}" for number in range(200, 210)]
+    facts = stoppages_github._read_facts(gh, [*missing, *known])
+    assert [facts[ref]["state"] for ref in missing] == ["MISSING"] * 10
+    assert {facts[ref]["state"] for ref in known} == {"OPEN"}
+    assert len(asked) == 2
+
+
+def test_the_same_number_missing_in_one_of_two_repositories_is_told_apart(harness: Harness) -> None:
+    harness.fact(f"{HAC}#300")
+    facts = stoppages_github._read_facts(harness.gh, [f"{HAC}-ref-metadata#300", f"{HAC}#300", CARD])
+    assert facts[f"{HAC}#300"]["state"] == "OPEN"
+    assert facts[f"{HAC}-ref-metadata#300"]["state"] == "MISSING"

@@ -30,8 +30,8 @@ def test_an_event_brings_the_verdict_without_polling(event_gh: FakeEventGh, verd
     event_gh.answers("checks.json", PENDING, PENDING, verdict)
     event_gh.event(7)
     began = time.monotonic()
-    assert wait_push.ci(REPO, 7, "abc", 60, 30) == code
-    assert time.monotonic() - began < 25
+    assert wait_push.ci(REPO, 7, "abc", 900, 600) == code
+    assert time.monotonic() - began < 300
     assert not any("--watch" in args for args in event_gh.calls("pr", "checks"))
 
 

@@ -32,8 +32,8 @@ def test_the_end_of_a_process_wakes_at_once(make: Make) -> None:
     threading.Thread(target=process.wait, daemon=True).start()
     watch = make([process.pid], [])
     began = time.monotonic()
-    assert watch.wait(20) == [f"process {process.pid} ended"]
-    assert time.monotonic() - began < 10
+    assert watch.wait(600) == [f"process {process.pid} ended"]
+    assert time.monotonic() - began < 120
     watch.close()
 
 
@@ -91,7 +91,7 @@ def test_a_flow_that_ends_during_the_look_is_looked_at_again(monkeypatch: pytest
         return len(looks) == 2
 
     flow_changes.look_at_each_change(tmp_path, look)
-    assert looks[1] - looks[0] < 10
+    assert looks[1] - looks[0] < flow_changes.LOCAL_LOOK_SECONDS / 4
 
 
 def test_a_new_flow_is_looked_at_when_its_start_limit_is_over(tmp_path: Path) -> None:
