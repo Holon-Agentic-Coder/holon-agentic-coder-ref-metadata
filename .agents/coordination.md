@@ -504,9 +504,9 @@ home for later: `holon-agentic-coder#2209` and `holon-agentic-coder#2029`.
    fewer live flows than slots and a board it cannot read. It exits only for a new or repeated alarm (every 20 minutes),
    never for a line with a known reason. _Why_: the [slow-flow watch](#slow-flows) sees live flows and recently stopped
    logs, not the board, so a dead flow could vanish and nothing compared board and processes.
-3. **A slot orchestrator reports every exit at once**, with the exact reason and who acts next; **the main orchestrator
-   answers an alarm in the same turn**: resume, start the next card, or write on the card why it waits. _Why_: the guard
-   only raises an alarm, it restarts nothing.
+3. **A driver reports every exit at once**, with the exact reason and who acts next; **the coordinator answers an alarm
+   in the same turn**: resume, start the next card, or write on the card why it waits. _Why_: the guard only raises an
+   alarm, it restarts nothing.
 4. **An empty slot always has a written reason** (for example: `main` red with the run id, or the
    [In progress limit](#finish-started-work-before-starting-more)) **and the next cards in order**, in the status
    report; a waiting card carries a body line `Waits for: <reason>`, which the guard lists apart, struck when the wait
