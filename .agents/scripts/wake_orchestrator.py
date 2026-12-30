@@ -277,7 +277,8 @@ def wake(root: Path, folder: Path, tools: Tools, state: Mapping[str, Any]) -> st
     if typed:
         with state_of(folder) as fresh:
             fresh["typed"] = stamp(now)
-    return f"{len(untaken)} untaken: {decision}"
+    named = ", ".join(f"{stop.card} [{stop.kind}]" for stop in untaken[:10])
+    return f"{len(untaken)} untaken: {named}: {decision}"
 
 
 def cycle(root: Path, folder: Path, tools: Tools) -> str:

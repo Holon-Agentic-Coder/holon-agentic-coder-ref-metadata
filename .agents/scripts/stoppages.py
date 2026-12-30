@@ -18,6 +18,7 @@ import project_cards
 import slot_guard
 import stoppages_github as github
 import timestamps
+from harness_root_guard import root_checkout
 from stoppages_flows import (
     SIGNALS,
     Flows,
@@ -52,13 +53,6 @@ class Listing:
     held: list[Stoppage] = field(default_factory=list)
     waiting: list[Stoppage] = field(default_factory=list)
     faulty_starts: list[Stoppage] = field(default_factory=list)
-
-
-def root_checkout(root: Path) -> Path:
-    marker = root / ".git"
-    if not marker.is_file():
-        return root
-    return Path(marker.read_text(encoding="utf-8").removeprefix("gitdir:").strip()).parents[2]
 
 
 def full_ref(card: str) -> str:
@@ -184,17 +178,9 @@ def _merge_watcher(state_dir: Path, now: datetime) -> list[Stoppage]:
 def _untaken_merges(state_dir: Path, now: datetime) -> list[Stoppage]:
     try:
         late = merge_handover.overdue(merge_handover.queue_path(state_dir), now)
-    except (RuntimeError, KeyError, ValueError) as failure:
+    except RuntimeError as failure:
         return [Stoppage(MERGE_UNTAKEN, MERGE_UNTAKEN, "", f"the queue of merges could not be read: {failure}")]
-    return [
-        Stoppage(
-            ref.split("/")[-1],
-            MERGE_UNTAKEN,
-            entry["at"],
-            f"merged at {entry['merged_at']}, and nobody took it: merge_handover.py --take {ref} --by NAME",
-        )
-        for ref, entry in late.items()
-    ]
+    return [Stoppage(one.ref.split("/")[-1], MERGE_UNTAKEN, one.at, one.detail) for one in late]
 
 
 def _sort_out_taken(listing: Listing, state_dir: Path, now: datetime) -> None:

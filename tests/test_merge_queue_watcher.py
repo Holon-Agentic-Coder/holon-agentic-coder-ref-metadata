@@ -152,6 +152,7 @@ def test_five_merges_in_one_poll_are_all_detected_and_state_recorded(
         {
             "Holon-Agentic-Coder/holon-agentic-coder": [_page(hac_nodes, queue_count=3)],
             "Holon-Agentic-Coder/holon-coherence": [_page(coh_nodes, queue_count=1)],
+            merge_queue_watcher.HARNESS_REPO: [_page([])],
         }
     )
 
@@ -258,16 +259,18 @@ def test_same_second_merges_are_not_dropped_or_duplicated(tmp_path: Path) -> Non
     assert [pr.number for pr in report2.batches[0].merges] == [51]
 
 
-def test_a_given_interval_still_polls_both_targets(tmp_path: Path) -> None:
+def test_a_given_interval_still_polls_all_repositories(tmp_path: Path) -> None:
     assert merge_queue_watcher.DEFAULT_REPOS == (
         "Holon-Agentic-Coder/holon-agentic-coder",
         "Holon-Agentic-Coder/holon-coherence",
+        "Holon-Agentic-Coder/holon-agentic-coder-ref-metadata",
     )
     sleeps: list[float] = []
     fake_gh = FakeGraphQL(
         {
             "Holon-Agentic-Coder/holon-agentic-coder": [_page([])],
             "Holon-Agentic-Coder/holon-coherence": [_page([])],
+            "Holon-Agentic-Coder/holon-agentic-coder-ref-metadata": [_page([])],
         }
     )
     rc = merge_queue_watcher.main(
@@ -278,7 +281,7 @@ def test_a_given_interval_still_polls_both_targets(tmp_path: Path) -> None:
     )
     assert rc == 0
     assert sleeps == [240]
-    assert len(fake_gh.calls) == 4
+    assert len(fake_gh.calls) == 6
 
 
 def test_rising_merge_queue_across_three_polls_is_reported(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -320,6 +323,7 @@ def test_gh_calls_are_strictly_read_only(tmp_path: Path) -> None:
                 _page([_pr_node(771, "2026-12-10T11:30:00Z", "sha771", "I-100-feat-a/_")], queue_count=1)
             ],
             "Holon-Agentic-Coder/holon-coherence": [_page([], queue_count=0)],
+            merge_queue_watcher.HARNESS_REPO: [_page([])],
         }
     )
     merge_queue_watcher.main(

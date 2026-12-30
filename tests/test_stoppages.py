@@ -350,12 +350,25 @@ def test_a_merge_nobody_took_for_two_minutes_is_a_stoppage_without_asking_github
     entry = {"merged_at": at(3), "commit": "sha"}
     late, fresh = {**entry, "at": at(2)}, {**entry, "at": at(1.5)}
     path = harness.state_dir / "merges_to_handle.json"
-    path.write_text(json.dumps({"waiting": {f"o/{HAC}#7": late, f"o/{HAC}#8": fresh}, "taken": {f"o/{HAC}#6": late}}))
+    queue = {"waiting": {f"o/{HAC}#7": late, f"o/{HAC}#8": fresh}, "taken": {}, "done": {f"o/{HAC}#6": late}}
+    path.write_text(json.dumps(queue))
     reads = harness.board_reads
     assert harness.stopped() == {f"{HAC}#7": stoppages.MERGE_UNTAKEN}
     assert harness.board_reads == reads
     path.write_text("{")
     assert harness.stopped() == {stoppages.MERGE_UNTAKEN: stoppages.MERGE_UNTAKEN}
+
+
+@pytest.mark.parametrize("entry", [{}, {"at": None}, {"at": "2026-12-29T10:00:00"}, {"at": "soon"}, "text", None, 5])
+@pytest.mark.parametrize("place", ["waiting", "taken"])
+def test_a_damaged_merge_entry_is_shown_as_damaged_beside_the_others(harness: Harness, place: str, entry: Any) -> None:
+    damaged = {"taken_at": entry["at"]} if place == "taken" and isinstance(entry, dict) and entry else entry
+    queue: dict[str, dict[str, Any]] = {"waiting": {f"o/{HAC}#7": {"at": at(5)}}, "taken": {}, "done": {}}
+    queue[place][f"o/{HAC}#8"] = damaged
+    (harness.state_dir / "merges_to_handle.json").write_text(json.dumps(queue))
+    found = {stop.card: stop for stop in harness.listing().stoppages}
+    assert set(found) == {f"{HAC}#7", f"{HAC}#8"}
+    assert "damaged entry" in found[f"{HAC}#8"].detail
 
 
 def test_a_finished_flow_waits_for_its_checker_and_then_for_its_merge(harness: Harness) -> None:

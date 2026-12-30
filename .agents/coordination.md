@@ -445,11 +445,11 @@ the main conversation stood still for 37 h after a usage limit.
 
 - **See them**: `uv run python .agents/scripts/stoppages.py --once` (`--json` for scripts) lists each card In progress
   or Blocked with no live flow and no handler, a hung flow, a merge watcher that is down, a merge that nobody took from
-  the queue for 2 minutes ([pr-merging.md](pr-merging.md#merge-queue-watcher-maintainer-2026-12-10)) and a board that
-  cannot be read. An unreadable board alone wakes nobody before its deadline: one minute after the named reset of the
-  GraphQL quota, else 15 minutes after the first failed read. All other signs go on, also for a card the board never
-  showed. Cards that wait for an open blocker, for the merge or for the maintainer are listed apart, and so is a faulty
-  start of a merged card.
+  the queue for 2 minutes or finished within 30
+  ([pr-merging.md](pr-merging.md#merge-queue-watcher-maintainer-2026-12-10)) and a board that cannot be read. An
+  unreadable board alone wakes nobody before its deadline: one minute after the named reset of the GraphQL quota, else
+  15 minutes after the first failed read. All other signs go on, also for a card the board never showed. Cards that wait
+  for an open blocker, for the merge or for the maintainer are listed apart, and so is a faulty start of a merged card.
 - **Take one**: `stoppages.py --take <card> --by <name>` before working on it. It holds for 30 minutes; the same name
   renews it, a second name is refused, and a stop after the take needs a new one. Whoever works on a card without a flow
   (a harness card, a draft, an independent check) takes it the same way and renews it.

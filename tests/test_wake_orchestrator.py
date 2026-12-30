@@ -156,7 +156,7 @@ def test_a_new_stop_is_typed_within_five_minutes_after_its_own_driver_had_time_t
 def test_two_stops_give_one_typed_line(machine: Machine) -> None:
     machine.start()
     machine.untaken = [stoppages.Stoppage(f"holon-agentic-coder#{n}", "error", machine.ago(9), "") for n in (1, 2)]
-    assert "2 untaken: typed the line" in machine.cycle()
+    assert "2 untaken: holon-agentic-coder#1 [error], holon-agentic-coder#2 [error]: typed the line" in machine.cycle()
     assert machine.keys == [wake.LINE, "Enter"]
 
 

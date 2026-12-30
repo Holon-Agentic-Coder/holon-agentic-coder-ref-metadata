@@ -39,9 +39,11 @@ from merge_watch_state import (
 )
 
 ROOT = harness_bootstrap.ROOT
+HARNESS_REPO = "Holon-Agentic-Coder/holon-agentic-coder-ref-metadata"
 DEFAULT_REPOS: tuple[str, ...] = (
     "Holon-Agentic-Coder/holon-agentic-coder",
     "Holon-Agentic-Coder/holon-coherence",
+    HARNESS_REPO,
 )
 STATUS_MAX_AGE_SECONDS = 600
 DEFAULT_STATE_REL = Path(".subagent") / "merge_queue_watcher_state.json"
@@ -261,16 +263,15 @@ def _make_apply_fn(
 ) -> ApplyBatch | None:
     if not args.apply:
         return None
-    return lambda repo, prs: merge_queue_post_merge.apply_post_merge_batch(
-        root,
-        repo,
-        prs,
-        dry_run=args.dry_run,
-        github=github,
-        processes=processes,
-        issue_gh=issue_gh,
-        cmd_runner=cmd_runner,
-    )
+
+    def apply(repo: str, prs: Sequence[MergedPull]) -> RepoApplyResult:
+        # why: the steps need apps/<repo>/main, which the harness has not, and moving its root can disturb running flows
+        if repo == HARNESS_REPO:
+            return RepoApplyResult(repo, [], False, 0, alerts=["only queued: its handler does the post-merge steps"])
+        shared: Any = {"github": github, "processes": processes, "issue_gh": issue_gh, "cmd_runner": cmd_runner}
+        return merge_queue_post_merge.apply_post_merge_batch(root, repo, prs, dry_run=args.dry_run, **shared)
+
+    return apply
 
 
 def _maybe_archive_done(args: argparse.Namespace, root: Path, now_fn: Callable[[], datetime]) -> None:
