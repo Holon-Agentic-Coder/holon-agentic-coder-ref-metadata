@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+import engine_in_use
 import harness_lock
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[4]
@@ -131,6 +132,20 @@ def stale_image_refusal(state: RunnerImageState, reason: str) -> str:
     )
 
 
+def other_flows() -> list[str]:
+    return engine_in_use.reasons(WORKSPACE_ROOT, is_launch=True)
+
+
+def in_use_refusal(state: RunnerImageState, users: list[str]) -> str:
+    return (
+        f"Refusing launch: runner image {state.image} is stale (built from {state.image_commit or 'unlabeled'}, "
+        f"expected host engine commit {state.host_commit}), and holon is in use: {', '.join(users)}. Nothing was "
+        f"rebuilt or installed, because that would change the engine under a live flow. No branch, checkpoint or "
+        f"ledger was written. Way out: launch again when none of them lives; "
+        f"the launch then rebuilds the image by itself."
+    )
+
+
 @contextmanager
 def timed(log: Callable[[str], None], name: str, clock: Callable[[], float]) -> Generator[None]:
     started = clock()
@@ -148,12 +163,15 @@ def _refresh(
     probe: Callable[[], bool],
     rebuild: Callable[[], int],
     clock: Callable[[], float],
+    in_use: Callable[[], list[str]],
 ) -> str | None:
     with timed(log, "re-check under the rebuild lock", clock):
         fresh = check(state.image)
     if fresh is None or not fresh.stale:
         log("runner-image: already refreshed" + (" by the concurrent rebuild" if waited else ""))
         return None
+    if users := in_use():
+        return in_use_refusal(fresh, users)
     if waited:
         return stale_image_refusal(
             fresh, "the concurrent rebuild did not refresh it, so no second rebuild was attempted"
@@ -185,6 +203,7 @@ def stale_runner_image_refusal(
     lock_path: Path = harness_lock.RUNNER_IMAGE_LOCK,
     wait_seconds: float = REBUILD_WAIT_SECONDS,
     clock: Callable[[], float] = time.monotonic,
+    in_use: Callable[[], list[str]] = other_flows,
 ) -> str | None:
     image = runner_image(agent)
     with timed(log, f"label check of {image}", clock):
@@ -207,6 +226,6 @@ def stale_runner_image_refusal(
     try:
         with harness_lock.exclusive_file_lock(lock_path, wait_seconds, on_wait=note_wait):
             log(f"runner-image: rebuild lock taken after {clock() - started:.1f} s")
-            return _refresh(state, bool(waited), log, check, probe, rebuild, clock)
+            return _refresh(state, bool(waited), log, check, probe, rebuild, clock, in_use)
     except harness_lock.HarnessLockTimeout:
         return stale_image_refusal(state, f"another rebuild held {lock_path} for over {wait_seconds:.0f} s")

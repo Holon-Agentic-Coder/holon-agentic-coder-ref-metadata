@@ -71,7 +71,7 @@ def test_a_flow_or_its_wrapper_is_seen(answers: dict[str, object], tmp_path: Pat
 
 
 def test_a_container_and_a_registered_flow_are_seen(answers: dict[str, object], tmp_path: Path) -> None:
-    answers["docker"] = (0, "holon-stage-3\n")
+    answers["docker"] = (0, "holon-stage-3 run-1\n")
     registry = tmp_path / ".subagent" / "flows"
     registry.mkdir(parents=True)
     (registry / "slug-a.json").write_text(json.dumps({"slug": "slug-a", "pid": os.getpid()}))
@@ -118,6 +118,37 @@ def test_a_registry_entry_with_an_impossible_pid_counts_as_in_use(answers: dict[
     registry.mkdir(parents=True)
     (registry / "a.json").write_text(json.dumps({"slug": "a", "pid": 10**20}))
     assert len(engine_in_use.reasons(tmp_path)) == 1
+
+
+def test_a_launch_counts_flows_but_no_wrapper_that_is_still_launching(
+    answers: dict[str, object], tmp_path: Path
+) -> None:
+    answers["ps"] = (
+        0,
+        "4711 uv run python run_holon_flow.py a.json\n4712 /x/python -m sandbox_executor.cli flow b.json\n",
+    )
+    assert engine_in_use.reasons(tmp_path) == ["flow process 4711", "flow process 4712"]
+    assert engine_in_use.reasons(tmp_path, is_launch=True) == ["flow process 4712"]
+
+
+def test_a_launch_counts_a_wrapper_with_a_claim(answers: dict[str, object], tmp_path: Path) -> None:
+    assert answers
+    registry = tmp_path / ".subagent" / "flows"
+    registry.mkdir(parents=True)
+    (registry / "slug-a.json").write_text(json.dumps({"slug": "slug-a", "pid": os.getpid()}))
+    assert engine_in_use.reasons(tmp_path, is_launch=True) == [f"flow slug-a (pid {os.getpid()})"]
+
+
+def test_a_launch_skips_only_containers_whose_driver_has_died(answers: dict[str, object], tmp_path: Path) -> None:
+    answers["docker"] = (0, "dead run-dead\nlive run-live\nunknown run-unknown\nbroken run-broken\nunlabelled\n")
+    runs = tmp_path / ".subagent" / "runs"
+    runs.mkdir(parents=True)
+    for name, pid in (("dead", 2**22 + 1), ("live", os.getpid()), ("broken", 10**20)):
+        (runs / f"run-{name}.json").write_text(json.dumps({"pid": pid, "run_id": f"run-{name}"}))
+    (runs / "run-odd.json").write_text("{")
+    rest = ["container live", "container unknown", "container broken", "container unlabelled"]
+    assert engine_in_use.reasons(tmp_path, is_launch=True) == rest
+    assert engine_in_use.reasons(tmp_path) == ["container dead", *rest]
 
 
 def test_a_host_without_docker_has_no_containers(answers: dict[str, object], tmp_path: Path) -> None:

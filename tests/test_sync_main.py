@@ -206,7 +206,7 @@ def test_a_postponed_worktree_hides_neither_a_failure_nor_the_next_worktree(
 ) -> None:
     _, clone = repos
     roots: list[Path] = []
-    monkeypatch.setattr(sync_main.engine_in_use, "reasons", lambda root: roots.append(root) or ["flow x"])
+    monkeypatch.setattr(sync_main.engine_in_use, "reasons", lambda root, **_options: roots.append(root) or ["flow x"])
     target = tmp_path / "root" / "apps" / "holon-agentic-coder" / "main"
     assert sync_main.main([str(target), str(clone)]) == sync_main.IN_USE_EXIT
     assert str(clone) in capsys.readouterr().out

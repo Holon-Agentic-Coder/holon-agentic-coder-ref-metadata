@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -33,15 +34,16 @@ def _output(command: list[str]) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
-def _is_flow(command: str) -> bool:
+def _is_flow(command: str, is_launch: bool) -> bool:
     # why: a shell can only mention a flow in its text, and the flow it starts has a row of its own
     if Path(command.split(None, 1)[0]).name.lstrip("-") in SHELLS:
         return False
     found = HOLON.search(command)
-    return bool(WRAPPER.search(command)) or (found is not None and found[1] not in WATCHERS)
+    is_wrapper = not is_launch and bool(WRAPPER.search(command))
+    return is_wrapper or (found is not None and found[1] not in WATCHERS)
 
 
-def _processes() -> list[str]:
+def _processes(is_launch: bool) -> list[str]:
     try:
         table = _output(["ps", "-axo", "pid=,command="])
     except (OSError, subprocess.SubprocessError):
@@ -49,18 +51,32 @@ def _processes() -> list[str]:
     if table is None:
         return ["the processes cannot be read"]
     rows = [line.split(None, 1) for line in table.splitlines()]
-    return [f"flow process {row[0]}" for row in rows if len(row) == 2 and _is_flow(row[1])]
+    return [f"flow process {row[0]}" for row in rows if len(row) == 2 and _is_flow(row[1], is_launch)]
 
 
-def _containers() -> list[str]:
+def _ended_runs(state_dir: Path) -> set[str]:
+    ended = set()
+    for path in (state_dir / "runs").glob("run-*.json"):
+        with contextlib.suppress(OSError, ValueError, OverflowError, KeyError, TypeError):
+            record: Any = json.loads(path.read_text(encoding="utf-8"))
+            if not local_changes.is_alive(int(record["pid"])):
+                ended.add(str(record["run_id"]))
+    return ended
+
+
+def _containers(ended_runs: set[str]) -> list[str]:
     try:
         label = f"label={flow_recovery.FLOW_RUN_LABEL}"
-        names = _output(["docker", "ps", "--filter", label, "--format", "{{.Names}}"])
+        shown = f'{{{{.Names}}}} {{{{.Label "{flow_recovery.FLOW_RUN_LABEL}"}}}}'
+        table = _output(["docker", "ps", "--filter", label, "--format", shown])
     except FileNotFoundError:
         return []
     except (OSError, subprocess.SubprocessError):
-        names = None
-    return ["the containers cannot be read"] if names is None else [f"container {name}" for name in names.split()]
+        table = None
+    if table is None:
+        return ["the containers cannot be read"]
+    rows = [line.split() for line in table.splitlines() if line.strip()]
+    return [f"container {row[0]}" for row in rows if row[-1] not in ended_runs]
 
 
 def _leases() -> list[str]:
@@ -84,10 +100,14 @@ def _leases() -> list[str]:
     return found
 
 
-def reasons(root: Path) -> list[str]:
+def reasons(root: Path, *, is_launch: bool = False) -> list[str]:
     # why: the installed holon runs out of the main worktree of the target, so every live flow of any target uses it
+    # why: a launch skips wrappers without a claim, itself among them, because they start their engine only later
     try:
         claims = [f"flow {claim}" for claim in CleanupGuard(root, root).live_flows()]
     except (OSError, ValueError, OverflowError) as failure:
         claims = [f"the flow registry cannot be read: {failure!r}"]
-    return [*claims, *_leases(), *_processes(), *_containers()]
+    state_dir = Path(os.environ.get(flow_recovery.STATE_DIR_ENV) or root / ".subagent")
+    # why: only a new launch ends the containers that a dead driver has left behind
+    ended_runs = _ended_runs(state_dir) if is_launch else set()
+    return [*claims, *_leases(), *_processes(is_launch), *_containers(ended_runs)]

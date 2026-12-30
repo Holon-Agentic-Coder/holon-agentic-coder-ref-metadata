@@ -84,10 +84,10 @@ def sync_git_worktree(repo_path: Path, dry_run: bool = False) -> None:
         log_error(f"{repo_path} has uncommitted tracked changes; the main worktree must match origin/main.")
         sys.exit(1)
     try:
-        sync_main.sync_main_worktree(repo_path)
+        sync_main.sync_unused_main_worktree(repo_path)
     except sync_main.SyncError as error:
         log_error(str(error))
-        sys.exit(1)
+        sys.exit(error.exit_code)
     log_success(f"Synchronised {repo_path.parent.name}/main at origin/main.")
 
 
