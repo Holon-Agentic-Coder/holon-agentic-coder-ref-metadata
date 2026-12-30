@@ -59,16 +59,18 @@ conversation (an interactive `claude` in the root checkout; a headless one, one 
 living one are ignored) and starts the loop. The `StopFailure` hook records a limit or API error of that conversation.
 Every 30 s the loop reads `stoppages.py` in process and decides:
 
-- **Types** the fixed line and Enter into the recorded tmux pane when a stoppage has been untaken for 3 minutes, and
-  again every 5 minutes until it is taken. Only while the same process is in front, idle, with an empty input box. An
-  open usage-limit menu gets Escape first. Any dialog, unsent text or working conversation gets no key.
+- **Types** its line, which names up to five cards with their kind and nothing else from GitHub, and Enter into the
+  recorded tmux pane when a stoppage has been untaken for 3 minutes, and again every 5 minutes until it is taken. Only
+  while the same process is in front, idle, with an empty input box. An open usage-limit menu gets Escape first. Any
+  dialog, unsent text or working conversation gets no key.
 - **Waits** until one minute after a named limit reset.
 - **Alerts** once through `notify_ntfy.notify` when the recorded conversation's process has been gone for 5 minutes. A
   failed alert is tried every 5 minutes. It starts no conversation again.
 
 - **Log**: `~/.holon/limit-watch/wake.log`, one line per decision.
 - **Switch off**: `touch ~/.holon/limit-watch/wake.off` (keys and alerts); delete the file to switch it on again.
-- **After a change of the script** the old loop runs on until it is stopped by its process id; the next session start
-  begins the new one.
+- **After a change of a file it has loaded** the loop starts again by itself with the new code, between two rounds and
+  in the same process. It first loads the new version in a trial process: when that fails, the old code goes on and
+  every round says so in the log. A change that loads but fails later ends the loop with a last line in the log.
 - **Not covered**: a reboot, logout or killed loop until the next session start; a sleeping machine; a conversation that
   hangs, has a dialog open or holds unsent text; a limit lifted before its named reset (compacting clears it).

@@ -1001,6 +1001,7 @@ invariants:
       - "test:tests/test_stoppages.py::test_a_launch_of_another_card_is_refused_while_a_stoppage_is_untaken"
       - "test:tests/test_stoppages.py::test_the_command_lists_a_flow_that_ended_with_an_error_with_card_kind_and_time"
       - "test:tests/test_wake_orchestrator.py::test_an_untaken_stoppage_is_typed_and_again_every_five_minutes_until_it_is_taken"
+      - "test:tests/test_loaded_code.py::test_a_version_that_cannot_be_loaded_leaves_the_old_code_running_until_it_is_repaired"
   - id: "every-flow-stop-is-diagnosed"
     agents_rules:
       - "Every flow stop is diagnosed"

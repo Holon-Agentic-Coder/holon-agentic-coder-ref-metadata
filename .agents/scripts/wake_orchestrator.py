@@ -21,9 +21,12 @@ import project_cards
 import stoppages
 import stoppages_github as github
 import timestamps
+import wake_line
 import wake_screen
 from limit_reset import describe
+from loaded_code import LoadedCode, loaded_files
 from stoppages_flows import stamp
+from wake_process import Process, Run, run_command
 
 FOLDER = Path.home() / ".holon" / "limit-watch"
 STATE, LOG, LOCK, OFF = "wake.json", "wake.log", "wake-loop.lock", "wake.off"
@@ -32,11 +35,6 @@ REPEAT = timedelta(minutes=5)
 LET_ITS_HANDLER_ACT = timedelta(minutes=3)
 GONE_FOR = timedelta(minutes=5)
 SETTLE_SECONDS = 1.0
-LINE = (
-    "[Automatic line from wake_orchestrator.py, not from the maintainer; it approves nothing.] Stopped work has no "
-    "handler, and stoppages come before all other work. List them: "
-    "uv run python .agents/scripts/stoppages.py --once ; then take each one with --take CARD --by NAME."
-)
 ALERT_TITLE = "Main conversation is gone"
 ALERT_TEXT = "The main Claude Code conversation has ended, so nobody picks up stopped work. Please start it again."
 HEADLESS_FLAGS = frozenset({"-p", "--print"})
@@ -46,14 +44,6 @@ UNTOUCHED_PANE = ["0", "0", "0"]
 # why: one unexpected answer of a tool must not end the loop, because nothing else would send the alert
 CYCLE_FAILURES = (*github.FAILURES, HTTPException, LookupError, AttributeError)
 
-Run = Callable[[list[str]], subprocess.CompletedProcess[str]]
-
-
-def run_command(command: list[str]) -> subprocess.CompletedProcess[str]:
-    # why: ps prints the start time in local time, which changes when the clock moves to another zone
-    environment = {**os.environ, "TZ": "UTC", "LC_ALL": "C.UTF-8"} if command[0] == "ps" else None
-    return subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=20, env=environment)
-
 
 @dataclass(frozen=True)
 class Tools:
@@ -62,13 +52,6 @@ class Tools:
     notify: Callable[..., bool] = notify_ntfy.notify
     now: Callable[[], datetime] = timestamps.utc_now
     sleep: Callable[[float], None] = time.sleep
-
-
-@dataclass(frozen=True)
-class Process:
-    started: str
-    tty: str
-    foreground: bool
 
 
 def write_log(folder: Path, tools: Tools, text: str) -> None:
@@ -204,7 +187,7 @@ def _send(tools: Tools, conversation: Mapping[str, Any], *keys: str) -> bool:
     return _tmux(tools, conversation, "send-keys", "-t", conversation["pane"], *keys) is not None
 
 
-def type_line(tools: Tools, conversation: Mapping[str, Any]) -> tuple[bool, str]:
+def type_line(tools: Tools, conversation: Mapping[str, Any], line: str) -> tuple[bool, str]:
     screen = _look(tools, conversation)
     if screen.problem == wake_screen.LIMIT_MENU:
         _send(tools, conversation, "Escape")
@@ -212,13 +195,15 @@ def type_line(tools: Tools, conversation: Mapping[str, Any]) -> tuple[bool, str]
         screen = _look(tools, conversation)
     if screen.problem:
         return False, f"nothing typed: {screen.problem}"
-    if screen.text and not wake_screen.is_same_text(screen.text, LINE):
+    if screen.text and not wake_line.is_own_line(screen.text):
         return False, "nothing typed: unsent text is in the input box"
+    # why: an earlier line of ours can still be there without its Enter, and it may name other cards
+    line = screen.text or line
     if not screen.text:
-        _send(tools, conversation, "-l", "--", LINE)
+        _send(tools, conversation, "-l", "--", line)
         tools.sleep(SETTLE_SECONDS)
         screen = _look(tools, conversation)
-    if screen.problem or not wake_screen.is_same_text(screen.text, LINE):
+    if screen.problem or not wake_screen.is_same_text(screen.text, line):
         return False, f"no Enter: {screen.problem or 'the input box does not hold exactly the line'}"
     if not _send(tools, conversation, "Enter"):
         return False, "no Enter: the pane is gone"
@@ -266,18 +251,18 @@ def wake(root: Path, folder: Path, tools: Tools, state: Mapping[str, Any]) -> st
     now = tools.now()
     table = tools.run(["ps", "-axo", "pid=,ppid=,command="]).stdout
     untaken = stoppages.collect(root, tools.gh, table, now).stoppages
+    named = wake_line.names_of(untaken)
     if not any(_is_ripe(stop, now) for stop in untaken):
-        return f"nothing to type: {len(untaken)} new stoppage(s)"
+        return f"nothing to type: {len(untaken)} new stoppage(s)" + (f": {named}" if named else "")
     until = (state.get("error") or {}).get("until")
     if until and now < datetime.fromisoformat(until):
         return f"nothing typed: the limit lasts until {until}"
     if not _due(state, "typed", now):
-        return "nothing typed: the line was typed less than 5 minutes ago"
-    typed, decision = type_line(tools, state["conversation"])
+        return f"nothing typed: the line was typed less than 5 minutes ago; untaken: {named}"
+    typed, decision = type_line(tools, state["conversation"], wake_line.line_for(untaken))
     if typed:
         with state_of(folder) as fresh:
             fresh["typed"] = stamp(now)
-    named = ", ".join(f"{stop.card} [{stop.kind}]" for stop in untaken[:10])
     return f"{len(untaken)} untaken: {named}: {decision}"
 
 
@@ -296,22 +281,37 @@ def cycle(root: Path, folder: Path, tools: Tools) -> str:
     return wake(root, folder, tools, state)
 
 
-def loop(root: Path, folder: Path, tools: Tools, rounds: int | None = None) -> int:
+def _run_rounds(root: Path, folder: Path, tools: Tools, rounds: int | None, code: LoadedCode | None) -> None:
+    while rounds is None or rounds > 0:
+        try:
+            decision = cycle(root, folder, tools)
+        except CYCLE_FAILURES as failure:
+            decision = f"this round failed: {type(failure).__name__}: {str(failure)[:200]}"
+        write_log(folder, tools, decision)
+        rounds = None if rounds is None else rounds - 1
+        tools.sleep(INTERVAL_SECONDS)
+        if code:
+            code.renew(lambda text: write_log(folder, tools, text))
+
+
+def loop(root: Path, folder: Path, tools: Tools, rounds: int | None = None, code: LoadedCode | None = None) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / LOCK).open("w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return 0
-        while rounds is None or rounds > 0:
-            try:
-                decision = cycle(root, folder, tools)
-            except CYCLE_FAILURES as failure:
-                decision = f"this round failed: {type(failure).__name__}: {str(failure)[:200]}"
-            write_log(folder, tools, decision)
-            rounds = None if rounds is None else rounds - 1
-            tools.sleep(INTERVAL_SECONDS)
+        try:
+            _run_rounds(root, folder, tools, rounds, code)
+        except Exception as failure:
+            # why: the loop has no terminal, so without this line it would end unseen
+            write_log(folder, tools, f"the loop ends: {type(failure).__name__}: {str(failure)[:200]}")
+            raise
     return 0
+
+
+def loop_command() -> list[str]:
+    return [sys.executable, str(Path(__file__).resolve()), "--loop"]
 
 
 def detach(command: Sequence[str], root: Path) -> int:
@@ -329,12 +329,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
     tools = Tools()
     if args.loop:
-        return loop(root, FOLDER, tools)
+        code = LoadedCode(loaded_files(Path(__file__).resolve().parents[1]), loop_command())
+        return loop(root, FOLDER, tools, code=code)
     payload = json.loads(sys.stdin.read() or "{}")
     if args.stop_failure:
         record_failure(FOLDER, tools, payload, os.getppid())
     elif record_start(FOLDER, tools, os.environ, payload, os.getppid()):
-        detach([sys.executable, str(Path(__file__).resolve()), "--loop"], root)
+        detach(loop_command(), root)
     return 0
 
 
