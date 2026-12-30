@@ -133,20 +133,18 @@ configuration and no script covers it. For each worktree and branch other than `
 
 ---
 
-### Step 3: Sync & Fast-Forward Base Branches
+### Step 3: Fast-Forward the Harness Checkout
 
-Ensure the baseline `main` worktree in each repository is fast-forwarded to `origin/main`:
+Fast-forward the harness checkout only:
 
 ```bash
-# Metadata repo root (only when it is on main; sync_main.py refuses any other branch)
+# only when it is on main; sync_main.py refuses any other branch
 uv run python .agents/scripts/sync_main.py .
-
-# apps/holon-agentic-coder
-uv run python .agents/scripts/sync_main.py apps/holon-agentic-coder/main
-
-# apps/holon-coherence
-uv run python .agents/scripts/sync_main.py apps/holon-coherence/main
 ```
+
+The `main` worktrees of `holon-agentic-coder` and `holon-coherence` stay as they are: the installed tools run out of
+them, so only [post-pr-merge, Step 2](../post_pr_merge/SKILL.md) moves them, together with the installation and only
+while no flow lives.
 
 Never `git pull` here: concurrent fetches in the same worktree rewrite its `FETCH_HEAD` between the pull's fetch and its
 merge ("Cannot fast-forward to multiple branches"). `sync_main.py` fetches `main` into `origin/main` without writing

@@ -208,7 +208,8 @@ means something ran in a `main` worktree (including a created or changed git-ign
 it and record it in the failure ledger instead of continuing. Do not pass `--accept-tool-state` here; the main
 orchestrator re-baselines with it only after the violation is in the ledger.
 
-Run the one line that fits the batch, **once per batch** and not once per PR.
+Run the one line that fits the batch, **once per batch** and not once per PR. A batch with only harness PRs has no line:
+skip this step.
 
 Only `holon-agentic-coder` merged:
 
@@ -228,12 +229,17 @@ Both merged:
 uv run python .agents/scripts/sync_main.py apps/holon-agentic-coder/main apps/holon-coherence/main && uv run python .agents/skills/install_holon/scripts/install_holon.py --all --no-sync
 ```
 
-- **Exit 4, `POSTPONED`**: something named in the line still uses `holon`. Nothing was moved or installed. Do not stop
-  the flow, do not fast-forward by hand and do not install. Carry on with the other steps, copy the `POSTPONED` line
-  into the report and do not report the queue entry with `--done`: the alarm `merge-untaken` then keeps it in sight. Run
-  the same line again when nothing named lives any more, then Step 2b, then report the entry done.
-- **Any other non-zero exit**: report it. When the installer failed after the fast-forward, `main` is ahead of the
-  installed engine, so say so and run the same line again once the cause is gone.
+- **Exit 4, `POSTPONED`**: something named in the line still uses `holon`. Nothing was installed. Do not stop the flow,
+  do not fast-forward by hand and do not install. Carry on with the other steps and copy the `POSTPONED` line into the
+  report, so that the main orchestrator can decide whether new launches wait for the installation. Do not report the
+  queue entry with `--done`, also when Step 4 calls a deferred cleanup complete.
+  - **Who runs the line again**: whoever took the entry from the queue (the merge watcher, or the card's slot
+    orchestrator), when nothing named lives any more; then Step 2b, then `--done`.
+  - After 30 minutes the open entry is a stoppage (`merge-untaken`), and other cards are not launched until somebody
+    handles it. That person takes it with `uv run python .agents/scripts/stoppages.py --take <repo>#<N> --by <name>` and
+    renews it every 30 minutes until the line has run.
+- **Any other non-zero exit**: report it. `main` can then be ahead of the installed engine (the installer failed, or the
+  second of two worktrees did), so say so and run the same line again once the cause is gone.
 
 The installers rebuild the images of the merged range (all 8 role images `holon/base`, `holon/orchestrator` and
 `holon/agent-*`, or `holon-coherence:latest`) and reinstall the tool editable from the `main` worktree. They serialize
@@ -245,8 +251,8 @@ Never `git pull` here: concurrent fetches in the same worktree rewrite its `FETC
 merge ("Cannot fast-forward to multiple branches"). `sync_main.py` fetches `main` into `origin/main` without writing
 `FETCH_HEAD` (retrying on ref-lock contention), then runs `git merge --ff-only origin/main`.
 
-Afterwards verify that `git -C apps/<repo>/main rev-parse HEAD` matches `mergeCommit.oid` of the last merged PR, and
-verify the installed tools:
+Afterwards verify that `git -C apps/<repo>/main rev-parse HEAD` is `mergeCommit.oid` of the last merged PR or a later
+commit, and verify the installed tools:
 
 ```bash
 holon --version
@@ -432,7 +438,7 @@ fails the run like a `REMAINING` ref.
 
 - `PRUNED CLEAN` (exit 0): carry on.
 - `CLEANUP DEFERRED` (exit 3): a flow is live, so the cleanup waits. Copy the line into the report and carry on with
-  Step 5; the post-merge counts as complete, with the cleanup noted for later.
+  Step 5; the post-merge counts as complete, with the cleanup noted for later, unless Step 2 is postponed.
 - `KEPT` (does not change the exit code): the card is open, so its worktrees and branches stay. Report it.
 - `BACKUP FAILED` or `FETCH FAILED` (exit 1): nothing of that intent, or nothing at all, was deleted. Report the cause
   and run it again.
