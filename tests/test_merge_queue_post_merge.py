@@ -330,7 +330,12 @@ def test_steps_postponed_by_a_live_flow_are_named_and_done_by_the_next_poll(tmp_
     target = "Holon-Agentic-Coder/holon-agentic-coder"
     gh = FakeProjectGh()
     refusal = "POSTPONED apps/holon-agentic-coder/main: not fast-forwarded, holon is in use: flow process 4711"
-    runner = RecordingRunner({"sync_main.py": (4, "", refusal), "main_ci_check.py": (1, "MAIN RED: x", "")})
+    runner = RecordingRunner(
+        {
+            "sync_main.py": (4, "", f"warning: VIRTUAL_ENV is ignored\n{refusal}"),
+            "main_ci_check.py": (1, "MAIN RED: x", ""),
+        }
+    )
     node = {
         "number": 816,
         "mergedAt": "2026-12-13T21:45:00Z",

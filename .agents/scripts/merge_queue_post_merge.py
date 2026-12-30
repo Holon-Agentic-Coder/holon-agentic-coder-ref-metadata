@@ -86,7 +86,8 @@ def _sync_step(ctx: _BatchCtx) -> RepoApplyResult | None:
         return None
     is_postponed = rc == POSTPONED_EXIT
     ctx.steps.append("sync_main:postponed" if is_postponed else f"sync_main:exit-{rc}")
-    detail = _first_detail(out, err, f"exit {rc}")
+    named = [line for line in _lines(out, err) if line.startswith("POSTPONED")]
+    detail = _first_detail("\n".join(named) or out, err, f"exit {rc}")
     ctx.alerts.append(detail if is_postponed else f"sync_main failed for {ctx.repo}: {detail}")
     return RepoApplyResult(
         ctx.repo, [], False, POSTPONED_EXIT if is_postponed else 1, alerts=ctx.alerts, steps=ctx.steps

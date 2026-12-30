@@ -12,7 +12,7 @@ import flow_recovery
 import local_changes
 from cleanup_guard import CleanupGuard
 
-PYTHON = r"(?:^|[/\s])python[\d.]*\s+(?:-\w+\s+)*"
+PYTHON = r"(?:^|[/\s])python[\d.]*\s+(?:-[XW]\s+\S+\s+|-\w+\s+)*"
 PROGRAM = rf"(?:^|{PYTHON}|(?:^|/)uv\s+run\s+)(?:\S*/)?"
 WRAPPER = re.compile(rf"{PROGRAM}run_holon_flow\.py(?:\s|$)", re.IGNORECASE)
 HOLON = re.compile(
@@ -86,5 +86,8 @@ def _leases() -> list[str]:
 
 def reasons(root: Path) -> list[str]:
     # why: the installed holon runs out of the main worktree of the target, so every live flow of any target uses it
-    claims = [f"flow {claim}" for claim in CleanupGuard(root, root).live_flows()]
+    try:
+        claims = [f"flow {claim}" for claim in CleanupGuard(root, root).live_flows()]
+    except (OSError, ValueError, OverflowError) as failure:
+        claims = [f"the flow registry cannot be read: {failure!r}"]
     return [*claims, *_leases(), *_processes(), *_containers()]

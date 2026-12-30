@@ -201,6 +201,26 @@ def test_a_live_flow_keeps_the_main_worktree_until_it_has_ended(
     assert git(worktree, "rev-parse", "HEAD") == git(origin, "rev-parse", "main") != before
 
 
+def test_a_postponed_worktree_hides_neither_a_failure_nor_the_next_worktree(
+    repos: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, clone = repos
+    roots: list[Path] = []
+    monkeypatch.setattr(sync_main.engine_in_use, "reasons", lambda root: roots.append(root) or ["flow x"])
+    target = tmp_path / "root" / "apps" / "holon-agentic-coder" / "main"
+    assert sync_main.main([str(target), str(clone)]) == sync_main.IN_USE_EXIT
+    assert str(clone) in capsys.readouterr().out
+    assert roots == [(tmp_path / "root").resolve()]
+    git(clone, "checkout", "-q", "-b", "elsewhere")
+    assert sync_main.main([str(target), str(clone)]) == 1
+
+
+def test_the_program_starts_with_any_python_from_any_folder(tmp_path: Path) -> None:
+    command = [sys.executable, "-S", str(_scripts / "sync_main.py"), "--help"]
+    done = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
+
+
 def worktree_paths(repo: Path) -> set[Path]:
     listing = git(repo, "worktree", "list", "--porcelain")
     return {Path(line.split(" ", 1)[1]).resolve() for line in listing.splitlines() if line.startswith("worktree ")}

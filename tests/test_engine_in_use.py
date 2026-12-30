@@ -52,6 +52,7 @@ def test_nothing_lives(answers: dict[str, object], tmp_path: Path) -> None:
         ("holon --flow-log-dir=/logs execute --plan x", True),
         ("/x/python /home/me/.local/bin/holon review-loop", True),
         ("/x/python /home/me/.local/bin/holon calibrate", True),
+        ("/x/python -X utf8 /home/me/.local/bin/holon flow a.json", True),
         ("holon watch-slots", False),
         ("holon --flow-log-dir /logs watch-merges", False),
         ("/x/python -m sandbox_executor.cli event-hub", False),
@@ -59,6 +60,7 @@ def test_nothing_lives(answers: dict[str, object], tmp_path: Path) -> None:
         ("vim /r/scripts/run_holon_flow.py", False),
         ("tail -f /r/scripts/run_holon_flow.py", False),
         ("grep -rn holon flow", False),
+        ("-zsh -c uv run python run_holon_flow.py a.json", False),
         ("/bin/zsh -c uv run python run_holon_flow.py a.json", False),
         ("/x/python .agents/scripts/merge_queue_watcher.py --apply", False),
     ],
@@ -82,7 +84,7 @@ def test_a_container_and_a_registered_flow_are_seen(answers: dict[str, object], 
     "owner",
     [
         OWNER.format(pid=os.getpid(), host=socket.gethostname()),
-        OWNER.format(pid=1, host="elsewhere"),
+        OWNER.format(pid=2**22 + 1, host="elsewhere"),
         OWNER.format(pid=10**20, host=socket.gethostname()),
         "odd",
     ],
@@ -108,6 +110,14 @@ def test_an_unreadable_lease_folder_counts_as_in_use(answers: dict[str, object],
 def test_what_cannot_be_read_counts_as_in_use(answers: dict[str, object], tmp_path: Path) -> None:
     answers.update(ps=(1, ""), docker=(1, "no daemon"))
     assert engine_in_use.reasons(tmp_path) == ["the processes cannot be read", "the containers cannot be read"]
+
+
+def test_a_registry_entry_with_an_impossible_pid_counts_as_in_use(answers: dict[str, object], tmp_path: Path) -> None:
+    assert answers
+    registry = tmp_path / ".subagent" / "flows"
+    registry.mkdir(parents=True)
+    (registry / "a.json").write_text(json.dumps({"slug": "a", "pid": 10**20}))
+    assert len(engine_in_use.reasons(tmp_path)) == 1
 
 
 def test_a_host_without_docker_has_no_containers(answers: dict[str, object], tmp_path: Path) -> None:

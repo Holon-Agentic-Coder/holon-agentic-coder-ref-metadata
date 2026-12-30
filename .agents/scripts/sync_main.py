@@ -7,6 +7,7 @@ import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+import harness_bootstrap  # noqa: F401
 import engine_in_use
 from harness_shell import git
 
