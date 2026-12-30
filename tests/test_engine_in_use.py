@@ -47,8 +47,19 @@ def test_nothing_lives(answers: dict[str, object], tmp_path: Path) -> None:
         ("/U/me/Library/Application Support/uv/tools/holon/bin/python /U/me/.local/bin/holon flow a.json", True),
         ("uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py a.json", True),
         ("/x/python3 /r/.agents/skills/holon_flow/scripts/run_holon_flow.py --checkpoint c", True),
+        ("/x/bin/python -m sandbox_executor.cli flow a.json --resume", True),
+        ("/X/Python.app/Contents/MacOS/Python -u /home/me/.local/bin/holon --flow-log-dir /logs flow a.json", True),
+        ("holon --flow-log-dir=/logs execute --plan x", True),
+        ("/x/python /home/me/.local/bin/holon review-loop", True),
+        ("/x/python /home/me/.local/bin/holon calibrate", True),
         ("holon watch-slots", False),
+        ("holon --flow-log-dir /logs watch-merges", False),
+        ("/x/python -m sandbox_executor.cli event-hub", False),
         ("vim notes-on-holon flow.md", False),
+        ("vim /r/scripts/run_holon_flow.py", False),
+        ("tail -f /r/scripts/run_holon_flow.py", False),
+        ("grep -rn holon flow", False),
+        ("/bin/zsh -c uv run python run_holon_flow.py a.json", False),
         ("/x/python .agents/scripts/merge_queue_watcher.py --apply", False),
     ],
 )
@@ -68,12 +79,30 @@ def test_a_container_and_a_registered_flow_are_seen(answers: dict[str, object], 
 
 
 @pytest.mark.parametrize(
-    "owner", [OWNER.format(pid=os.getpid(), host=socket.gethostname()), OWNER.format(pid=1, host="elsewhere"), "odd"]
+    "owner",
+    [
+        OWNER.format(pid=os.getpid(), host=socket.gethostname()),
+        OWNER.format(pid=1, host="elsewhere"),
+        OWNER.format(pid=10**20, host=socket.gethostname()),
+        "odd",
+    ],
 )
 def test_a_live_foreign_or_unreadable_lease_is_seen(answers: dict[str, object], tmp_path: Path, owner: str) -> None:
     assert answers
     lease(tmp_path, owner)
     assert engine_in_use.reasons(tmp_path) == ["lease flow-x.lease.json"]
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads every folder")
+def test_an_unreadable_lease_folder_counts_as_in_use(answers: dict[str, object], tmp_path: Path) -> None:
+    assert answers
+    lease(tmp_path, OWNER.format(pid=os.getpid(), host=socket.gethostname()))
+    folder = tmp_path / ".holon" / "flow-leases"
+    folder.chmod(0)
+    try:
+        assert engine_in_use.reasons(tmp_path) == ["the leases cannot be read"]
+    finally:
+        folder.chmod(0o700)
 
 
 def test_what_cannot_be_read_counts_as_in_use(answers: dict[str, object], tmp_path: Path) -> None:

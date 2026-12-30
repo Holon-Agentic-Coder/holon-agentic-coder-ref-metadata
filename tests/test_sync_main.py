@@ -1,5 +1,7 @@
 import importlib.util
+import os
 import subprocess
+import sys
 import threading
 from pathlib import Path
 from types import ModuleType
@@ -164,6 +166,39 @@ def test_main_reports_each_worktree(repos: tuple[Path, Path], capsys: pytest.Cap
     _, clone = repos
     assert sync_main.main([str(clone)]) == 0
     assert str(clone) in capsys.readouterr().out
+
+
+FLOW = "4711 /opt/tools/holon/bin/python -m sandbox_executor.cli flow intent.json"
+
+
+@pytest.mark.parametrize("name", ["holon-agentic-coder", "holon-coherence"])
+def test_a_live_flow_keeps_the_main_worktree_until_it_has_ended(
+    repos: tuple[Path, Path], tmp_path: Path, name: str
+) -> None:
+    origin, clone = repos
+    worktree = tmp_path / "root" / "apps" / name / "main"
+    worktree.parent.mkdir(parents=True)
+    clone.rename(worktree)
+    before = git(worktree, "rev-parse", "HEAD")
+    programs, flows = tmp_path / "bin", tmp_path / "flows"
+    programs.mkdir()
+    for program, text in (("ps", f"cat '{flows}'"), ("docker", "true")):
+        (programs / program).write_text(f"#!/bin/sh\n{text}\n")
+        (programs / program).chmod(0o755)
+    environment = {**os.environ, "HOME": str(tmp_path), "PATH": f"{programs}{os.pathsep}{os.environ['PATH']}"}
+
+    def sync() -> subprocess.CompletedProcess[str]:
+        command = [sys.executable, str(_scripts / "sync_main.py"), str(worktree)]
+        return subprocess.run(command, capture_output=True, text=True, env=environment, check=False)
+
+    flows.write_text(f"{FLOW}\n")
+    refused = sync()
+    assert refused.returncode == sync_main.IN_USE_EXIT
+    assert refused.stderr.startswith("POSTPONED") and "flow process 4711" in refused.stderr
+    assert git(worktree, "rev-parse", "HEAD") == before
+    flows.write_text("")
+    assert sync().returncode == 0
+    assert git(worktree, "rev-parse", "HEAD") == git(origin, "rev-parse", "main") != before
 
 
 def worktree_paths(repo: Path) -> set[Path]:

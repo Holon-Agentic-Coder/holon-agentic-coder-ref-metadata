@@ -1,17 +1,17 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import harness_bootstrap
-import engine_in_use
 import harness_lock
 import harness_root_guard
 import harness_shell
 import merge_queue_watcher_post as post_helper
 import post_merge_prune
 import project_cards
+import sync_main
 from cleanup_guard import DEFERRED_EXIT
 from merge_queue_watcher_post import IssueUpdate, MergedPull, RepoApplyResult
 from project_cards import GhRunner
@@ -19,7 +19,7 @@ from project_cards import GhRunner
 HARNESS_ROOT = harness_bootstrap.ROOT
 INSTALL_LOCK_NAME = "post-merge-install.lock"
 INSTALL_LOCK_TIMEOUT = 3600.0
-POSTPONED_EXIT = 4
+POSTPONED_EXIT = sync_main.IN_USE_EXIT
 
 CmdRunner = Callable[[Sequence[str], Path], tuple[int, str, str]]
 
@@ -78,23 +78,19 @@ def _main_ci_step(ctx: _BatchCtx, prs: Sequence[MergedPull]) -> tuple[bool, str]
     return False, f"MAIN CI UNCONFIRMED (exit {rc})"
 
 
-def _postponed(ctx: _BatchCtx) -> RepoApplyResult | None:
-    users = engine_in_use.reasons(ctx.root)
-    if not users:
-        return None
-    named = f"POSTPONED {ctx.repo}: fast-forward, install and cleanup wait until nothing uses holon: {', '.join(users)}"
-    return RepoApplyResult(ctx.repo, [], False, POSTPONED_EXIT, alerts=[named], steps=["postponed"])
-
-
 def _sync_step(ctx: _BatchCtx) -> RepoApplyResult | None:
     command = _uv_py(".agents/scripts/sync_main.py", str(ctx.root / "apps" / ctx.repo_name / "main"))
     rc, out, err = ctx.runner(command, ctx.root)
     if rc == 0:
         ctx.steps.append("sync_main:ok")
         return None
-    ctx.steps.append(f"sync_main:exit-{rc}")
-    ctx.alerts.append(f"sync_main failed for {ctx.repo}: {_first_detail(out, err, f'exit {rc}')}")
-    return RepoApplyResult(ctx.repo, [], False, 1, alerts=ctx.alerts, steps=ctx.steps)
+    is_postponed = rc == POSTPONED_EXIT
+    ctx.steps.append("sync_main:postponed" if is_postponed else f"sync_main:exit-{rc}")
+    detail = _first_detail(out, err, f"exit {rc}")
+    ctx.alerts.append(detail if is_postponed else f"sync_main failed for {ctx.repo}: {detail}")
+    return RepoApplyResult(
+        ctx.repo, [], False, POSTPONED_EXIT if is_postponed else 1, alerts=ctx.alerts, steps=ctx.steps
+    )
 
 
 def _install_step(ctx: _BatchCtx) -> None:
@@ -181,7 +177,6 @@ def apply_post_merge_batch(
     processes: list[str] | None = None,
     issue_gh: GhRunner = project_cards.run_gh,
     cmd_runner: CmdRunner | None = None,
-    handled: Collection[int] = (),
 ) -> RepoApplyResult:
     if dry_run or (cmd_runner is None and not (root / ".agents" / "scripts").is_dir()):
         return post_helper.apply_repo_batch(
@@ -190,11 +185,9 @@ def apply_post_merge_batch(
     if refusal := harness_root_guard.real_workspace_refusal("merge_queue_watcher", "--root", root):
         raise RuntimeError(refusal)
     ctx = _BatchCtx(root=root, repo=repo, runner=cmd_runner or harness_shell.run_cmd, gh=issue_gh)
-    if postponed := _postponed(ctx):
-        return postponed
     ci_green, ci_status = _main_ci_step(ctx, prs)
-    # why: the wait for the CI takes minutes, and a flow can have started meanwhile
-    if refused := _postponed(ctx) or _sync_step(ctx):
+    # why: the installed holon runs out of this worktree, so its new code and its installation belong together
+    if refused := _sync_step(ctx):
         return refused
     _install_step(ctx)
     req_cmd = _uv_py(".agents/scripts/check_required_checks.py", "--repo", repo)
@@ -208,8 +201,6 @@ def apply_post_merge_batch(
         ctx.steps.append(f"ledger_promotion_prs:{numbers}:ledger promotion, nothing to prune")
     updates: list[IssueUpdate] = []
     for pr in prs:
-        if pr.number in handled:
-            continue
         refs = post_helper.find_issues_for_pr(root, pr, repo)
         if not refs:
             ctx.alerts.append(f"PR #{pr.number} ({pr.head_ref}): no issue identified; skipped issue closure")

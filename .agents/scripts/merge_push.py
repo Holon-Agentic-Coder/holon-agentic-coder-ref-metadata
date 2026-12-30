@@ -4,19 +4,16 @@ import os
 import signal
 import time
 from collections.abc import Callable, Sequence
-from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from types import FrameType
 from typing import Any
 
 import merge_handover
-import merge_steps
 import merge_watch_state
 import pull_announcements
 from harness_shell import utc_stamp
 from merge_queue_watcher_post import MergedPull
-from merge_steps import StepWorker
 from pull_listeners import (
     ATTACHED,
     BROKEN,
@@ -85,7 +82,7 @@ def merged_pull(facts: dict[str, Any]) -> MergedPull | None:
     )
 
 
-def report_merge(settings: Settings, repo: str, pr: MergedPull, steps: StepWorker | None) -> bool:
+def report_merge(settings: Settings, repo: str, pr: MergedPull) -> bool:
     with merge_watch_state.locked(settings.state_path):
         state = merge_watch_state.load_state(settings.state_path)
         repo_state = state["repos"].setdefault(repo, {})
@@ -93,21 +90,16 @@ def report_merge(settings: Settings, repo: str, pr: MergedPull, steps: StepWorke
             return False
         merge_handover.put(merge_handover.queue_path(settings.state_path.parent), repo, [pr])
         say(f"MERGED {repo}#{pr.number} commit={pr.merge_commit} head={pr.head_ref} merged_at={pr.merged_at}")
-        if steps is not None:
-            merge_steps.note_due(repo_state, [pr])
         merge_watch_state.remember_reported(repo_state, pr)
         merge_watch_state.save_state(settings.state_path, state)
-    if steps is not None:
-        steps.notice()
-    return True
+        return True
 
 
 class MergeWatch:
-    def __init__(self, settings: Settings, gh_call: GhCall, look: Callable[[], Look], steps: StepWorker | None) -> None:
+    def __init__(self, settings: Settings, gh_call: GhCall, look: Callable[[], Look]) -> None:
         self._settings = settings
         self._gh_call = gh_call
         self._look = look
-        self._steps = steps
         self._attached: set[Pull] = set()
         self._changed: set[Pull] = set()
         self._wanted = {
@@ -141,7 +133,7 @@ class MergeWatch:
         facts = read_pull(self._gh_call, pull)
         if facts["state"] != "open":
             merged = merged_pull(facts)
-            if merged is not None and not report_merge(self._settings, pull[0], merged, self._steps):
+            if merged is not None and not report_merge(self._settings, pull[0], merged):
                 say(f"{pull[0]}#{pull[1]} is merged and was reported before")
             listeners.drop(pull)
             self._attached.discard(pull)
@@ -183,8 +175,6 @@ class MergeWatch:
         merged, settled = self._read_changed(listeners)
         is_covered = self._wanted <= listeners.pulls | self._not_before.keys()
         seen = self._look()
-        if self._steps:
-            self._steps.notice()
         say(f"looked because {reason}; {len(self._attached)} of {len(listeners.pulls)} listeners attached")
         return Look(merged or seen.merged, seen.failed or not (whole and settled and is_covered))
 
@@ -209,7 +199,7 @@ class MergeWatch:
 
     def run(self) -> int:
         reason, looks, due = "the watcher starts", 0, NEVER
-        with self._steps.working() if self._steps else nullcontext(), listening([STATE_CHANGED]) as listeners:
+        with listening([STATE_CHANGED]) as listeners:
             self._follow_announcements(listeners)
             while True:
                 merged, whole = self._one_round(listeners, reason)
@@ -260,11 +250,11 @@ def _stop(number: int, _frame: FrameType | None) -> None:
     raise SystemExit(128 + number)
 
 
-def watch(settings: Settings, gh_call: GhCall, look: Callable[[], Look], steps: StepWorker | None) -> int:
+def watch(settings: Settings, gh_call: GhCall, look: Callable[[], Look]) -> int:
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGHUP, _stop)
     with merge_watch_state.sign_of_life(settings.state_path, os.getpid(), say):
-        return _run_to_its_end(MergeWatch(settings, gh_call, look, steps), settings.state_path)
+        return _run_to_its_end(MergeWatch(settings, gh_call, look), settings.state_path)
 
 
 def _run_to_its_end(watcher: MergeWatch, state_path: Path) -> int:

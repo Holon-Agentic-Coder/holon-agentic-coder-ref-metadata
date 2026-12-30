@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import itertools
 import json
+import os
 import re
 import socket
 import subprocess
@@ -12,8 +12,17 @@ import flow_recovery
 import local_changes
 from cleanup_guard import CleanupGuard
 
-WRAPPER = "run_holon_flow.py"
-LEASE_OWNER = re.compile(r"holon-flow pid=([1-9][0-9]*) runtime=\S+ host=(\S+)")
+PYTHON = r"(?:^|[/\s])python[\d.]*\s+(?:-\w+\s+)*"
+PROGRAM = rf"(?:^|{PYTHON}|(?:^|/)uv\s+run\s+)(?:\S*/)?"
+WRAPPER = re.compile(rf"{PROGRAM}run_holon_flow\.py(?:\s|$)", re.IGNORECASE)
+HOLON = re.compile(
+    rf"(?:{PROGRAM}holon|{PYTHON}-m\s+sandbox_executor(?:\.cli)?)"
+    r"(?:\s+--flow-log-dir(?:=|\s+)\S+|\s+-\S+)*\s+([a-z][a-z-]*)",
+    re.IGNORECASE,
+)
+WATCHERS = ("watch-slots", "watch-merges", "event-hub", "flow-watchdog")
+SHELLS = ("sh", "bash", "zsh", "fish", "dash")
+LEASE_OWNER = re.compile(r"holon-flow pid=([1-9][0-9]{0,6}) runtime=\S+ host=(\S+)")
 ANSWER_SECONDS = 30.0
 
 
@@ -25,11 +34,11 @@ def _output(command: list[str]) -> str | None:
 
 
 def _is_flow(command: str) -> bool:
-    words = command.split()
-    # why: the program stands among the first words; a text that only mentions a flow comes later or in a longer word
-    return any(Path(word).name == WRAPPER for word in words[:5]) or any(
-        Path(word).name == "holon" and following == "flow" for word, following in itertools.pairwise(words[:6])
-    )
+    # why: a shell can only mention a flow in its text, and the flow it starts has a row of its own
+    if Path(command.split(None, 1)[0]).name.lstrip("-") in SHELLS:
+        return False
+    found = HOLON.search(command)
+    return bool(WRAPPER.search(command)) or (found is not None and found[1] not in WATCHERS)
 
 
 def _processes() -> list[str]:
@@ -55,8 +64,14 @@ def _containers() -> list[str]:
 
 
 def _leases() -> list[str]:
-    found = []
-    for path in sorted((Path.home() / ".holon" / "flow-leases").glob("*.lease.json")):
+    folder, found = Path.home() / ".holon" / "flow-leases", []
+    try:
+        names = sorted(name for name in os.listdir(folder) if name.endswith(".lease.json"))
+    except FileNotFoundError:
+        return []
+    except OSError:
+        return ["the leases cannot be read"]
+    for path in (folder / name for name in names):
         try:
             lease: Any = json.loads(path.read_text(encoding="utf-8"))
             owner = LEASE_OWNER.fullmatch(str(lease["owner"]))

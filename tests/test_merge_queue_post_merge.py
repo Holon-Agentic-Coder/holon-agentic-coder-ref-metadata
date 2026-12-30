@@ -6,20 +6,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import engine_in_use
 import merge_queue_post_merge
 import merge_queue_watcher
 import pytest
 from fake_project_gh import FakeProjectGh
 
 NOW = datetime(2026, 12, 13, 22, 0, 0, tzinfo=UTC)
-
-
-@pytest.fixture(autouse=True)
-def in_use(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
-    answers: list[list[str]] = []
-    monkeypatch.setattr(engine_in_use, "reasons", lambda _root: answers.pop(0) if answers else [])
-    return answers
 
 
 def _page(nodes: list[dict[str, Any]]) -> dict[str, Any]:
@@ -332,29 +324,38 @@ def test_a_batch_of_only_ledger_promotion_prs_runs_no_prune_and_no_alert(tmp_pat
     assert result.pruned is False
 
 
-@pytest.mark.parametrize(("answers", "ran"), [([["flow x"]], []), ([[], ["flow x"]], ["main_ci_check.py"])])
-def test_a_live_flow_postpones_the_fast_forward_and_everything_after_it(
-    tmp_path: Path, in_use: list[list[str]], answers: list[list[str]], ran: list[str]
-) -> None:
-    in_use.extend(answers)
-    gh, runner = FakeProjectGh(), RecordingRunner()
-    pull = merge_queue_watcher.MergedPull(816, "2026-12-13T21:30:00Z", "abc9999", "I-4-late/_")
-    applied = merge_queue_post_merge.apply_post_merge_batch(
-        tmp_path, "Holon-Agentic-Coder/holon-agentic-coder", [pull], cmd_runner=runner, issue_gh=gh
-    )
-    assert applied.prune_exit_code == merge_queue_post_merge.POSTPONED_EXIT
-    assert "POSTPONED" in applied.alerts[0] and "flow x" in applied.alerts[0]
-    assert [call[3].rsplit("/", 1)[-1] for call in runner.calls] == ran
+def test_steps_postponed_by_a_live_flow_are_named_and_done_by_the_next_poll(tmp_path: Path) -> None:
+    state_path = tmp_path / ".subagent" / "merge_queue_watcher_state.json"
+    _seed_state(state_path)
+    target = "Holon-Agentic-Coder/holon-agentic-coder"
+    gh = FakeProjectGh()
+    refusal = "POSTPONED apps/holon-agentic-coder/main: not fast-forwarded, holon is in use: flow process 4711"
+    runner = RecordingRunner({"sync_main.py": (4, "", refusal), "main_ci_check.py": (1, "MAIN RED: x", "")})
+    node = {
+        "number": 816,
+        "mergedAt": "2026-12-13T21:45:00Z",
+        "mergeCommit": {"oid": "sha816"},
+        "headRefName": "I-4-late/_",
+    }
+
+    def poll() -> tuple[merge_queue_watcher.PollReport, list[Any]]:
+        return merge_queue_watcher.poll_once(
+            repos=(target,),
+            state_path=state_path,
+            gh_call=lambda _args: json.dumps(_page([node])),
+            now_fn=lambda: NOW,
+            apply_fn=lambda repo, prs: merge_queue_post_merge.apply_post_merge_batch(
+                tmp_path, repo, prs, cmd_runner=runner, issue_gh=gh
+            ),
+        )
+
+    report, applied = poll()
+    assert (report.errors, applied[0].alerts) == ([], ["MAIN RED: x", refusal])
+    assert not any("install" in " ".join(call) for call in runner.calls)
     assert gh.calls == []
-
-
-def test_an_issue_whose_merge_was_handled_is_not_written_again(tmp_path: Path) -> None:
-    gh, runner = FakeProjectGh(), RecordingRunner()
-    gh.add_issue("holon-agentic-coder", 958, body="## Acceptance\n\n- [ ] Open\n")
-    _write_intent(tmp_path / "todo", 958, "handled")
-    pull = merge_queue_watcher.MergedPull(817, "2026-12-13T21:30:00Z", "abc9999", "I-4-handled/_")
-    merge_queue_post_merge.apply_post_merge_batch(
-        tmp_path, "Holon-Agentic-Coder/holon-agentic-coder", [pull], cmd_runner=runner, issue_gh=gh, handled={817}
-    )
-    assert gh.comments == []
-    assert any("install_holon.py" in " ".join(call) for call in runner.calls)
+    assert json.loads(state_path.read_text(encoding="utf-8"))["last_polled_at"] == "2026-12-13T22:00:00Z"
+    runner.responses.clear()
+    _, applied = poll()
+    assert "sync_main:ok" in applied[0].steps
+    _, applied = poll()
+    assert applied == []

@@ -9,21 +9,19 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
 
 import local_changes
+import merge_handover
 import merge_push
 import merge_queue_watcher
 import merge_queue_watcher_gh
-import merge_steps
 import merge_watch_state
 import pull_announcements
 import pull_listeners
 import pytest
-from cleanup_guard import DEFERRED_EXIT
 from fake_event_gh import REPO, FakeEventGh, event_gh, reply
 from harness_shell import utc_now
-from merge_queue_watcher_post import MergedPull, RepoApplyResult
+from merge_queue_watcher_post import MergedPull
 
 __all__ = ["event_gh"]
 
@@ -35,17 +33,15 @@ class Watched:
     def __init__(self, folder: Path) -> None:
         self.root = folder
         self.state_path = folder / "state.json"
-        self.applied: list[int] = []
         self.looks = 0
         self.failed_looks = 0
-        self.prune_codes = [0]
         self.thread: threading.Thread | None = None
         self.is_over = False
 
-    def apply(self, repo: str, prs: Any) -> RepoApplyResult:
-        self.applied.extend(pr.number for pr in prs)
-        code = self.prune_codes.pop(0) if len(self.prune_codes) > 1 else self.prune_codes[0]
-        return RepoApplyResult(repo, [], True, code)
+    @property
+    def queued(self) -> list[int]:
+        queue = merge_handover.read(merge_handover.queue_path(self.state_path.parent))
+        return sorted(int(ref.split("#")[1]) for ref in queue[merge_handover.WAITING])
 
     def look(self) -> merge_push.Look:
         if self.is_over:
@@ -55,8 +51,7 @@ class Watched:
 
     def watch(self, looks: int = 0, look: Callable[[], merge_push.Look] | None = None, until: bool = True) -> int:
         settings = merge_push.Settings((REPO,), self.state_path, until, looks, self.root)
-        steps = merge_steps.StepWorker(self.state_path, (REPO,), self.apply, merge_push.say)
-        return merge_push.MergeWatch(settings, merge_queue_watcher.run_gh_args, look or self.look, steps).run()
+        return merge_push.MergeWatch(settings, merge_queue_watcher.run_gh_args, look or self.look).run()
 
     def in_background(self) -> None:
         self.thread = threading.Thread(target=self._until_ended, daemon=True)
@@ -102,7 +97,6 @@ def settled(count: Callable[[], int]) -> int:
 def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(merge_push, "TOGETHER_SECONDS", 0.2)
     monkeypatch.setattr(merge_push, "FIRST_RETRY_SECONDS", 0.3)
-    monkeypatch.setattr(merge_steps, "FIRST_RETRY_SECONDS", 0.3)
 
 
 @pytest.fixture
@@ -119,7 +113,7 @@ def test_a_merge_event_is_reported_at_once(
     event_gh.is_pull(7, event_gh.pull(7, MERGED_AT))
     event_gh.event(7)
     assert watched.watch() == 0
-    assert watched.applied == [7]
+    assert watched.queued == [7]
     assert f"MERGED {REPO}#7 commit=sha7" in capsys.readouterr().out
 
 
@@ -132,14 +126,17 @@ def test_nothing_is_asked_while_nothing_happens(event_gh: FakeEventGh, watched: 
     assert (len(event_gh.calls()), watched.looks) == (asked, 2)
 
 
-def test_repeated_events_and_a_restart_give_one_report(event_gh: FakeEventGh, watched: Watched) -> None:
+def test_repeated_events_and_a_restart_give_one_report(
+    event_gh: FakeEventGh, watched: Watched, capsys: pytest.CaptureFixture[str]
+) -> None:
     event_gh.opens(7)
     event_gh.is_pull(7, event_gh.pull(7, MERGED_AT))
     event_gh.event(7, times=3)
     assert watched.watch() == 0
     event_gh.event(7, times=2)
     watched.watch(looks=2, until=False)
-    assert watched.applied == [7]
+    assert capsys.readouterr().out.count("MERGED") == 1
+    assert watched.queued == [7]
 
 
 def test_a_merge_the_slow_look_reported_is_not_reported_again_by_a_late_event(tmp_path: Path, watched: Watched) -> None:
@@ -156,9 +153,9 @@ def test_a_merge_the_slow_look_reported_is_not_reported_again_by_a_late_event(tm
     assert [pr.number for pr in first.batches[0].merges] == [7, 8]
     settings = merge_push.Settings((REPO,), watched.state_path)
     late = MergedPull(7, MERGED_AT, "sha7", "h")
-    assert not merge_push.report_merge(settings, REPO, late, None)
+    assert not merge_push.report_merge(settings, REPO, late)
     missed = MergedPull(6, "2026-12-29T13:59:00Z", "sha6", "h")
-    assert merge_push.report_merge(settings, REPO, missed, None)
+    assert merge_push.report_merge(settings, REPO, missed)
 
 
 def test_a_merge_reported_by_its_event_is_not_reported_by_the_slow_look(watched: Watched) -> None:
@@ -167,7 +164,7 @@ def test_a_merge_reported_by_its_event_is_not_reported_by_the_slow_look(watched:
         return json.dumps({"data": {"repository": {}, "search": {"nodes": nodes}}})
 
     settings = merge_push.Settings((REPO,), watched.state_path)
-    merge_push.report_merge(settings, REPO, MergedPull(7, MERGED_AT, "x", "h"), None)
+    merge_push.report_merge(settings, REPO, MergedPull(7, MERGED_AT, "x", "h"))
     report, _ = merge_queue_watcher.poll_once(
         repos=(REPO,), state_path=watched.state_path, since="2026-12-29T13:00:00Z", gh_call=graphql
     )
@@ -184,7 +181,7 @@ def test_a_closed_draft_or_foreign_base_change_is_no_merge(
     watched.in_background()
     until(lambda: bool(event_gh.calls("api", f"repos/{REPO}/pulls/7")))
     time.sleep(0.5)
-    assert watched.applied == []
+    assert watched.queued == []
 
 
 def test_a_listener_that_attaches_again_brings_a_look(event_gh: FakeEventGh, watched: Watched) -> None:
@@ -262,28 +259,7 @@ def test_a_pull_that_cannot_be_read_after_its_event_is_read_again(event_gh: Fake
     event_gh.is_pull(7, reply("", 1, "HTTP 502"), event_gh.pull(7, MERGED_AT))
     event_gh.event(7)
     assert watched.watch() == 0
-    assert watched.applied == [7]
-
-
-def test_a_postponed_cleanup_is_noted_and_the_merge_is_not_reported_again(
-    event_gh: FakeEventGh, watched: Watched
-) -> None:
-    watched.prune_codes = [DEFERRED_EXIT, 0]
-    event_gh.opens(7)
-    event_gh.is_pull(7, event_gh.pull(7, MERGED_AT))
-    event_gh.event(7)
-    assert watched.watch() == 0
-    watched.watch(looks=2, until=False)
-    assert watched.applied == [7]
-
-
-def test_a_failed_post_merge_is_tried_again(event_gh: FakeEventGh, watched: Watched) -> None:
-    watched.prune_codes = [1, 0]
-    event_gh.opens(7)
-    event_gh.is_pull(7, event_gh.pull(7, MERGED_AT))
-    event_gh.event(7)
-    assert watched.watch() == 0
-    assert watched.applied == [7, 7]
+    assert watched.queued == [7]
 
 
 def test_ten_pulls_at_once_are_each_reported_once(event_gh: FakeEventGh, watched: Watched) -> None:
@@ -293,9 +269,9 @@ def test_ten_pulls_at_once_are_each_reported_once(event_gh: FakeEventGh, watched
         event_gh.is_pull(number, event_gh.pull(number, f"2026-12-29T14:00:{number:02}Z"))
         event_gh.event(number, times=2)
     watched.in_background()
-    until(lambda: len(watched.applied) >= 10)
+    until(lambda: len(watched.queued) >= 10)
     time.sleep(1)
-    assert sorted(watched.applied) == list(numbers)
+    assert watched.queued == list(numbers)
 
 
 def test_a_merge_that_the_search_does_not_show_yet_is_read_itself(event_gh: FakeEventGh, watched: Watched) -> None:
@@ -305,7 +281,7 @@ def test_a_merge_that_the_search_does_not_show_yet_is_read_itself(event_gh: Fake
     event_gh.is_pull(7, event_gh.pull(7, MERGED_AT))
     event_gh.opens(8)
     event_gh.cut(8)
-    until(lambda: watched.applied == [7])
+    until(lambda: watched.queued == [7])
 
 
 def test_a_merge_while_no_watcher_ran_is_reported_by_the_next_one(event_gh: FakeEventGh, watched: Watched) -> None:
@@ -314,7 +290,7 @@ def test_a_merge_while_no_watcher_ran_is_reported_by_the_next_one(event_gh: Fake
     event_gh.is_pull(7, event_gh.pull(7, MERGED_AT))
     event_gh.opens()
     assert watched.watch() == 0
-    assert watched.applied == [7]
+    assert watched.queued == [7]
 
 
 def test_unreadable_bytes_do_not_silence_a_listener(event_gh: FakeEventGh, watched: Watched) -> None:
@@ -336,7 +312,7 @@ def test_a_listener_that_never_attaches_is_named_and_its_merge_is_found(
     assert "not every open pull request" in watched.problem_later()
     event_gh.is_pull(8, event_gh.pull(8, MERGED_AT))
     event_gh.opens(7)
-    until(lambda: watched.applied == [8])
+    until(lambda: watched.queued == [8])
     assert f"listener for {REPO}#8 ended with exit code 124: it did not attach in time" in capsys.readouterr().out
 
 
@@ -445,7 +421,7 @@ def test_a_merge_that_another_watcher_reported_still_ends_the_wait_for_it(
         return watched.look()
 
     assert watched.watch(look=merged_and_reported_elsewhere) == 0
-    assert watched.applied == []
+    assert watched.queued == []
     assert f"{REPO}#7 is merged and was reported before" in capsys.readouterr().out
 
 
