@@ -2,7 +2,6 @@ import argparse
 from pathlib import Path
 
 import clean_workspace
-import sync_main
 from clean_workspace_common import DEFAULT_ARCHIVE_RETENTION_DAYS, DEFAULT_TODO_RECENT_HOURS
 from clean_workspace_subagent import SubagentScope
 from cleanup_guard import CleanupDeferred, CleanupGuard
@@ -108,16 +107,9 @@ def _audit_git_repo(bare: Path, main_wt: Path, apps_dir: Path, gh_repo: str, roo
         "Purged orphaned directories", clean_workspace.clean_orphaned_dirs(bare, apps_dir, dry_run, root=root)
     )
 
-    if not dry_run:
-        try:
-            sync_main.sync_main_worktree(main_wt)
-            print("  • Fast-forwarded main to origin/main")
-        except sync_main.SyncError as error:
-            print(f"  • main not fast-forwarded: {error}")
-
 
 def _clean_git_targets(root: Path, dry_run: bool) -> bool:
-    print("\n▶ Synchronising and cleaning Git targets...")
+    print("\n▶ Cleaning Git targets...")
     deferred = False
     for name, bare, main_wt, apps_dir, gh_repo in _managed_repos(root):
         if not bare.exists() or not main_wt.exists():
