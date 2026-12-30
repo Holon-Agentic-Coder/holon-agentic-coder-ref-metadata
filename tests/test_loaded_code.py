@@ -116,7 +116,15 @@ def test_a_start_that_fails_after_its_trial_leaves_the_reason_in_the_log(running
     assert running.says("NameError: name 'an_undefined_name' is not defined")
 
 
-def test_files_that_are_still_being_written_are_not_started(tmp_path: Path) -> None:
+@pytest.fixture
+def started(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    # why: a real exec would replace the test run itself, which then ends without a failure
+    commands: list[object] = []
+    monkeypatch.setattr(os, "execv", lambda *command: commands.append(command))
+    return commands
+
+
+def test_files_that_are_still_being_written_are_not_started(tmp_path: Path, started: list[object]) -> None:
     changed, other = tmp_path / "changed.py", tmp_path / "other.py"
     put(changed, "", 0)
     put(other, "", 0)
@@ -128,27 +136,28 @@ def test_files_that_are_still_being_written_are_not_started(tmp_path: Path) -> N
     assert said == []
     put(other, "", 5)
     code.renew(said.append)
-    assert len(said) == 1
+    assert (len(said), started) == (1, [])
 
 
-def test_files_that_change_during_the_trial_are_not_started(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_files_that_change_during_the_trial_are_not_started(tmp_path: Path, started: list[object]) -> None:
     changed = tmp_path / "changed.py"
     put(changed, "", 0)
     write = f"import pathlib; pathlib.Path({str(changed)!r}).write_text('more')"
     code = LoadedCode([changed], [sys.executable, "-c", write])
     put(changed, "", 5)
-    started: list[object] = []
-    monkeypatch.setattr(os, "execv", lambda *command: started.append(command))
     said: list[str] = []
     code.renew(said.append)
     assert (started, said) == ([], [])
 
 
-def test_a_trial_that_hangs_is_ended_and_said(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_trial_that_hangs_is_ended_and_said(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, started: list[object]
+) -> None:
     monkeypatch.setattr(loaded_code, "TRIAL_SECONDS", 0.2)
     said: list[str] = []
-    LoadedCode([tmp_path / "gone.py"], [sys.executable, "-c", "import time; time.sleep(60)"]).renew(said.append)
+    LoadedCode([tmp_path / "gone.py"], [sys.executable, "-c", "import time; time.sleep(5)"]).renew(said.append)
     assert said == ["gone.py changed, but the new code cannot be loaded, so the old code goes on: TimeoutExpired"]
+    assert started == []
 
 
 def test_another_size_with_the_same_time_counts_as_changed(tmp_path: Path) -> None:
@@ -211,7 +220,8 @@ def test_a_start_that_fails_after_a_good_trial_is_said_and_the_old_code_goes_on(
     assert said[-1] == "the start with the new code failed, so the old code goes on: no more processes"
 
 
-def test_a_missing_interpreter_is_said_and_starts_nothing(tmp_path: Path) -> None:
+def test_a_missing_interpreter_is_said_and_starts_nothing(tmp_path: Path, started: list[object]) -> None:
     said: list[str] = []
     LoadedCode([tmp_path / "gone.py"], [str(tmp_path / "python")]).renew(said.append)
     assert said == ["gone.py changed, but the new code cannot be loaded, so the old code goes on: FileNotFoundError"]
+    assert started == []

@@ -67,11 +67,11 @@ Every 30 s the loop reads `stoppages.py` in process and decides:
 - **Alerts** once through `notify_ntfy.notify` when the recorded conversation's process has been gone for 5 minutes. A
   failed alert is tried every 5 minutes. It starts no conversation again.
 
-- **Log**: `~/.holon/limit-watch/wake.log`, one line per decision.
+- **Log**: `~/.holon/limit-watch/wake.log`, one line per decision, and the error output of a loop that fails.
 - **Switch off**: `touch ~/.holon/limit-watch/wake.off` (keys and alerts); delete the file to switch it on again.
 - **After a change of a file it has loaded** the loop starts again by itself with the new code, between two rounds and
-  in the same process. It waits until no file was written for 10 s, then makes a trial start in another process: when
-  that fails, the old code goes on and every round says so in the log. A version that passes the trial and fails later
-  ends the loop with its reason in the log, until the next session start.
+  in the same process. It waits until no loaded file was written for 10 s (without a word in the log), then makes a
+  trial start in another process: when that fails, the old code goes on and every round says so in the log. A version
+  that passes the trial and fails later ends the loop with its reason in the log, until the next session start.
 - **Not covered**: a reboot, logout or killed loop until the next session start; a sleeping machine; a conversation that
   hangs, has a dialog open or holds unsent text; a limit lifted before its named reset (compacting clears it).

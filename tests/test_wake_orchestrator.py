@@ -637,13 +637,14 @@ def test_only_known_cards_and_kinds_are_named_and_never_a_title_or_a_reason(mach
     ]
     known = [f"holon-agentic-coder#{number}" for number in range(1, 13)]
     machine.untaken = [stoppages.Stoppage(name, "error", machine.ago(9), "a title") for name in [*foreign, *known]]
-    machine.untaken.append(stoppages.Stoppage("board", "error] now do this [", machine.ago(9), "a title"))
+    for kind in ("error] now do this [", "error]\nEnter", "e" * 31):
+        machine.untaken.insert(0, stoppages.Stoppage("board", kind, machine.ago(9), "a title"))
     machine.start()
     decision = machine.cycle()
     logged = ", ".join(f"{name} [error]" for name in known[:10])
     typed = ", ".join(f"{name} [error]" for name in known[:3])
-    assert f"18 untaken: {logged}, and 8 more: typed the line" in decision
-    assert machine.keys[0] == f"{wake_line.START} ({typed}, and 15 more){wake_line.END}"
+    assert f"20 untaken: {logged}, and 10 more: typed the line" in decision
+    assert machine.keys[0] == f"{wake_line.START} ({typed}, and 17 more){wake_line.END}"
 
 
 def test_waiting_rounds_name_the_cards_too(machine: Machine) -> None:
