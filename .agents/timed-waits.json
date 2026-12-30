@@ -55,6 +55,11 @@
     "why": "only with --interval, the old way beside the new one"
   },
   {
+    "file": ".agents/scripts/merge_steps.py",
+    "github": "after-failure",
+    "why": "post-merge steps that failed are tried again with growing pauses; postponed ones look every 60 s, only on this host, whether a flow, wrapper, lease or container still lives, because they end one after the other without a common event"
+  },
+  {
     "file": ".agents/scripts/pull_announcements.py",
     "github": "no",
     "why": "a flow writes its log many times a second and one reading covers them all"

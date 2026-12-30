@@ -15,6 +15,7 @@ import local_changes
 import merge_push
 import merge_queue_watcher
 import merge_queue_watcher_gh
+import merge_steps
 import merge_watch_state
 import pull_announcements
 import pull_listeners
@@ -54,7 +55,8 @@ class Watched:
 
     def watch(self, looks: int = 0, look: Callable[[], merge_push.Look] | None = None, until: bool = True) -> int:
         settings = merge_push.Settings((REPO,), self.state_path, until, looks, self.root)
-        return merge_push.MergeWatch(settings, merge_queue_watcher.run_gh_args, look or self.look, self.apply).run()
+        steps = merge_steps.StepWorker(self.state_path, (REPO,), self.apply, merge_push.say)
+        return merge_push.MergeWatch(settings, merge_queue_watcher.run_gh_args, look or self.look, steps).run()
 
     def in_background(self) -> None:
         self.thread = threading.Thread(target=self._until_ended, daemon=True)
@@ -100,6 +102,7 @@ def settled(count: Callable[[], int]) -> int:
 def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(merge_push, "TOGETHER_SECONDS", 0.2)
     monkeypatch.setattr(merge_push, "FIRST_RETRY_SECONDS", 0.3)
+    monkeypatch.setattr(merge_steps, "FIRST_RETRY_SECONDS", 0.3)
 
 
 @pytest.fixture
@@ -153,9 +156,9 @@ def test_a_merge_the_slow_look_reported_is_not_reported_again_by_a_late_event(tm
     assert [pr.number for pr in first.batches[0].merges] == [7, 8]
     settings = merge_push.Settings((REPO,), watched.state_path)
     late = MergedPull(7, MERGED_AT, "sha7", "h")
-    assert not merge_push.report_merge(settings, REPO, late, watched.apply)
+    assert not merge_push.report_merge(settings, REPO, late, None)
     missed = MergedPull(6, "2026-12-29T13:59:00Z", "sha6", "h")
-    assert merge_push.report_merge(settings, REPO, missed, watched.apply)
+    assert merge_push.report_merge(settings, REPO, missed, None)
 
 
 def test_a_merge_reported_by_its_event_is_not_reported_by_the_slow_look(watched: Watched) -> None:

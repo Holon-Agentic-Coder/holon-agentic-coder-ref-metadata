@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import harness_bootstrap
+import engine_in_use
 import harness_lock
 import harness_root_guard
 import harness_shell
@@ -18,6 +19,7 @@ from project_cards import GhRunner
 HARNESS_ROOT = harness_bootstrap.ROOT
 INSTALL_LOCK_NAME = "post-merge-install.lock"
 INSTALL_LOCK_TIMEOUT = 3600.0
+POSTPONED_EXIT = 4
 
 CmdRunner = Callable[[Sequence[str], Path], tuple[int, str, str]]
 
@@ -74,6 +76,25 @@ def _main_ci_step(ctx: _BatchCtx, prs: Sequence[MergedPull]) -> tuple[bool, str]
     ctx.steps.append(f"main_ci_check:exit-{rc}")
     ctx.alerts.append(f"main CI unconfirmed for {ctx.repo}: {_first_detail(out, err, f'exit {rc}')}")
     return False, f"MAIN CI UNCONFIRMED (exit {rc})"
+
+
+def _postponed(ctx: _BatchCtx) -> RepoApplyResult | None:
+    users = engine_in_use.reasons(ctx.root)
+    if not users:
+        return None
+    named = f"POSTPONED {ctx.repo}: fast-forward, install and cleanup wait until nothing uses holon: {', '.join(users)}"
+    return RepoApplyResult(ctx.repo, [], False, POSTPONED_EXIT, alerts=[named], steps=["postponed"])
+
+
+def _sync_step(ctx: _BatchCtx) -> RepoApplyResult | None:
+    command = _uv_py(".agents/scripts/sync_main.py", str(ctx.root / "apps" / ctx.repo_name / "main"))
+    rc, out, err = ctx.runner(command, ctx.root)
+    if rc == 0:
+        ctx.steps.append("sync_main:ok")
+        return None
+    ctx.steps.append(f"sync_main:exit-{rc}")
+    ctx.alerts.append(f"sync_main failed for {ctx.repo}: {_first_detail(out, err, f'exit {rc}')}")
+    return RepoApplyResult(ctx.repo, [], False, 1, alerts=ctx.alerts, steps=ctx.steps)
 
 
 def _install_step(ctx: _BatchCtx) -> None:
@@ -160,6 +181,7 @@ def apply_post_merge_batch(
     processes: list[str] | None = None,
     issue_gh: GhRunner = project_cards.run_gh,
     cmd_runner: CmdRunner | None = None,
+    handled: Collection[int] = (),
 ) -> RepoApplyResult:
     if dry_run or (cmd_runner is None and not (root / ".agents" / "scripts").is_dir()):
         return post_helper.apply_repo_batch(
@@ -168,26 +190,26 @@ def apply_post_merge_batch(
     if refusal := harness_root_guard.real_workspace_refusal("merge_queue_watcher", "--root", root):
         raise RuntimeError(refusal)
     ctx = _BatchCtx(root=root, repo=repo, runner=cmd_runner or harness_shell.run_cmd, gh=issue_gh)
-    sync_cmd = _uv_py(".agents/scripts/sync_main.py", str(root / "apps" / ctx.repo_name / "main"))
-    s_rc, s_out, s_err = ctx.runner(sync_cmd, root)
-    if s_rc != 0:
-        ctx.steps.append(f"sync_main:exit-{s_rc}")
-        ctx.alerts.append(f"sync_main failed for {repo}: {_first_detail(s_out, s_err, f'exit {s_rc}')}")
-        return RepoApplyResult(repo, [], False, 1, alerts=ctx.alerts, steps=ctx.steps)
-    ctx.steps.append("sync_main:ok")
+    if postponed := _postponed(ctx):
+        return postponed
     ci_green, ci_status = _main_ci_step(ctx, prs)
+    # why: the wait for the CI takes minutes, and a flow can have started meanwhile
+    if refused := _postponed(ctx) or _sync_step(ctx):
+        return refused
+    _install_step(ctx)
     req_cmd = _uv_py(".agents/scripts/check_required_checks.py", "--repo", repo)
     req_fb = f"REQUIRED CHECKS MISSING: {repo} (exit {{rc}})"
     _run_gate(ctx, "check_required_checks", req_cmd, "REQUIRED CHECKS", req_fb)
     ty_cmd = _uv_py(".agents/scripts/check_ty_pins.py", "--repo", "harness", "--repo", ctx.repo_name)
     _run_gate(ctx, "check_ty_pins", ty_cmd, "TY PIN", f"TY PIN check failed for {ctx.repo_name} (exit {{rc}})")
-    _install_step(ctx)
     prs, promotions = post_helper.split_ledger_promotions(prs)
     if promotions:
         numbers = ",".join(f"#{pr.number}" for pr in promotions)
         ctx.steps.append(f"ledger_promotion_prs:{numbers}:ledger promotion, nothing to prune")
     updates: list[IssueUpdate] = []
     for pr in prs:
+        if pr.number in handled:
+            continue
         refs = post_helper.find_issues_for_pr(root, pr, repo)
         if not refs:
             ctx.alerts.append(f"PR #{pr.number} ({pr.head_ref}): no issue identified; skipped issue closure")

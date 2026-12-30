@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Any
 
 import harness_root_guard
-from harness_shell import utc_stamp
+import timestamps
+from harness_shell import utc_now, utc_stamp
 from merge_queue_watcher_post import MergedPull
 
 REPORTED = "reported"
@@ -21,6 +22,7 @@ ENDED_AT = "watcher_ended_at"
 BLIND_SINCE = "watcher_blind_since"
 OPEN = "open_pulls"
 BLIND_GRACE = timedelta(minutes=3)
+STATUS_MAX_AGE_SECONDS = 600
 
 
 def load_state(state_path: Path) -> dict[str, Any]:
@@ -152,6 +154,33 @@ def push_problem(state_path: Path, state: dict[str, Any], now: datetime) -> tupl
     if since and now - datetime.fromisoformat(since) > BLIND_GRACE:
         return f"not every open pull request has had an attached listener since {since}", str(since)
     return None
+
+
+def check_status(
+    state_path: Path,
+    *,
+    max_age_seconds: int = STATUS_MAX_AGE_SECONDS,
+    now_fn: Callable[[], datetime] = utc_now,
+) -> tuple[int, str]:
+    if not state_path.exists():
+        return 1, f"MERGE WATCHER DOWN: state file missing ({state_path})"
+    try:
+        state = load_state(state_path)
+    except RuntimeError as error:
+        return 1, f"MERGE WATCHER DOWN: {error}"
+    if state.get(WATCHER_PID) is not None:
+        # why: a watcher that GitHub pushes to lives while its process and a listener do, however old its last look is
+        if problem := push_problem(state_path, state, now_fn()):
+            return 1, f"MERGE WATCHER DOWN: {problem[0]}"
+        return 0, f"MERGE WATCHER OK: process {state[WATCHER_PID]} listens"
+    raw_polled = state.get("last_polled_at")
+    polled_dt = timestamps.parse_lenient(raw_polled) if raw_polled else None
+    if polled_dt is None:
+        return 1, "MERGE WATCHER DOWN: no poll timestamp recorded"
+    age = (now_fn() - polled_dt).total_seconds()
+    if age > max_age_seconds:
+        return 1, f"MERGE WATCHER DOWN: last polled {raw_polled} ({int(age)}s ago, limit {max_age_seconds}s)"
+    return 0, f"MERGE WATCHER OK: last polled {raw_polled} ({int(age)}s ago, limit {max_age_seconds}s)"
 
 
 def is_reported(repo_state: dict[str, Any], number: int) -> bool:
