@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -20,7 +21,10 @@ HOLON = re.compile(
     r"(?:\s+--flow-log-dir(?:=|\s+)\S+|\s+-\S+)*\s+([a-z][a-z-]*)",
     re.IGNORECASE,
 )
-WATCHERS = ("watch-slots", "watch-merges", "event-hub", "flow-watchdog")
+NO_FLOWS = (
+    *("watch-slots", "watch-merges", "event-hub", "flow-watchdog"),
+    *("launch-check", "intent-check", "admission-check", "doctor", "flow-runs", "flow-status"),
+)
 SHELLS = ("sh", "bash", "zsh", "fish", "dash")
 LEASE_OWNER = re.compile(r"holon-flow pid=([1-9][0-9]{0,6}) runtime=\S+ host=(\S+)")
 ANSWER_SECONDS = 30.0
@@ -33,15 +37,16 @@ def _output(command: list[str]) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
-def _is_flow(command: str) -> bool:
+def _is_flow(command: str, is_launch: bool) -> bool:
     # why: a shell can only mention a flow in its text, and the flow it starts has a row of its own
     if Path(command.split(None, 1)[0]).name.lstrip("-") in SHELLS:
         return False
     found = HOLON.search(command)
-    return bool(WRAPPER.search(command)) or (found is not None and found[1] not in WATCHERS)
+    is_wrapper = not is_launch and bool(WRAPPER.search(command))
+    return is_wrapper or (found is not None and found[1] not in NO_FLOWS)
 
 
-def _processes() -> list[str]:
+def _processes(is_launch: bool) -> list[str]:
     try:
         table = _output(["ps", "-axo", "pid=,command="])
     except (OSError, subprocess.SubprocessError):
@@ -49,18 +54,44 @@ def _processes() -> list[str]:
     if table is None:
         return ["the processes cannot be read"]
     rows = [line.split(None, 1) for line in table.splitlines()]
-    return [f"flow process {row[0]}" for row in rows if len(row) == 2 and _is_flow(row[1])]
+    return [f"flow process {row[0]}" for row in rows if len(row) == 2 and _is_flow(row[1], is_launch)]
 
 
-def _containers() -> list[str]:
+def _run_holders(root: Path) -> list[Path]:
+    # why: after two hard deaths only the lock of the engine names the last run, so all three sources are read
+    state_dir = Path(os.environ.get(flow_recovery.STATE_DIR_ENV) or root / ".subagent")
+    apps = root / "apps"
+    return [
+        *(state_dir / "runs").glob("run-*.json"),
+        *apps.glob("*/*/.holon/flow/run-*.json"),
+        *apps.glob("*/.git/holon-flow-run-*.lock"),
+        *apps.glob("*/*/.git/holon-flow-run-*.lock"),
+    ]
+
+
+def _ended_runs(root: Path) -> set[str]:
+    runs: dict[bool, set[str]] = {True: set(), False: set()}
+    for path in _run_holders(root):
+        with contextlib.suppress(OSError, ValueError, OverflowError, KeyError, TypeError, AttributeError):
+            holder: Any = json.loads(path.read_text(encoding="utf-8"))
+            is_here = holder.get("host") in (None, socket.gethostname())
+            runs[not is_here or local_changes.is_alive(int(holder["pid"]))].add(str(holder["run_id"]))
+    return runs[False] - runs[True]
+
+
+def _containers(ended_runs: set[str]) -> list[str]:
     try:
         label = f"label={flow_recovery.FLOW_RUN_LABEL}"
-        names = _output(["docker", "ps", "--filter", label, "--format", "{{.Names}}"])
+        shown = f'{{{{.Names}}}} {{{{.Label "{flow_recovery.FLOW_RUN_LABEL}"}}}}'
+        table = _output(["docker", "ps", "--filter", label, "--format", shown])
     except FileNotFoundError:
         return []
     except (OSError, subprocess.SubprocessError):
-        names = None
-    return ["the containers cannot be read"] if names is None else [f"container {name}" for name in names.split()]
+        table = None
+    if table is None:
+        return ["the containers cannot be read"]
+    rows = [line.split() for line in table.splitlines() if line.strip()]
+    return [f"container {row[0]}" for row in rows if row[-1] not in ended_runs]
 
 
 def _leases() -> list[str]:
@@ -84,10 +115,13 @@ def _leases() -> list[str]:
     return found
 
 
-def reasons(root: Path) -> list[str]:
+def reasons(root: Path, *, is_launch: bool = False) -> list[str]:
     # why: the installed holon runs out of the main worktree of the target, so every live flow of any target uses it
+    # why: a launch skips wrappers without a claim, itself among them, or parallel launches would refuse each other
     try:
         claims = [f"flow {claim}" for claim in CleanupGuard(root, root).live_flows()]
     except (OSError, ValueError, OverflowError) as failure:
         claims = [f"the flow registry cannot be read: {failure!r}"]
-    return [*claims, *_leases(), *_processes(), *_containers()]
+    # why: only a new launch ends the containers that a dead driver has left behind
+    ended_runs = _ended_runs(root) if is_launch else set()
+    return [*claims, *_leases(), *_processes(is_launch), *_containers(ended_runs)]

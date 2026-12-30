@@ -196,8 +196,8 @@ the report; `failed` is an alert, not a halt.
 The installed `holon` runs out of `apps/holon-agentic-coder/main`. A fast-forward or an installation under a live flow
 gives that flow another engine or other images, so both happen together, after the CI check of Step 1b, and only while
 no flow, wrapper, lease or container lives on this host. `sync_main.py` checks that; `&&` keeps the installer from
-starting when it refuses. Never run the two commands separately and never leave out `--no-sync`: without it the
-installer moves the worktree itself and asks nobody.
+starting when it refuses. Never run the two commands separately and never leave out `--no-sync`: the line has already
+moved the worktree.
 
 The `main` worktree must already be on `main` and clean: flows run in their own `flow-<slug>` worktree and never leave
 it elsewhere. If it is on another branch or has tracked changes, do not paper over it: report it, because something ran

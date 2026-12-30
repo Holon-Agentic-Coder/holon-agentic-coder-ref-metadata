@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -9,6 +10,7 @@ from pathlib import Path
 
 import harness_bootstrap  # noqa: F401
 import engine_in_use
+import harness_lock
 from harness_shell import git
 
 REMOTE_MAIN = "refs/remotes/origin/main"
@@ -28,7 +30,11 @@ LOCK_CONTENTION = (
 
 
 class SyncError(RuntimeError):
-    pass
+    exit_code = 1
+
+
+class EngineInUse(SyncError):
+    exit_code = IN_USE_EXIT
 
 
 def is_lock_contention(output: str) -> bool:
@@ -87,7 +93,16 @@ def users_of(worktree: Path) -> list[str]:
     path = worktree.resolve()
     if path.name != "main" or path.parent.name not in TARGETS or path.parent.parent.name != "apps":
         return []
-    return engine_in_use.reasons(path.parents[2])
+    # why: a launch rebuilds under this lock and has already asked; its own wrapper must not count against it
+    is_launch = os.environ.get(harness_lock.RUNNER_IMAGE_LOCK_HELD_ENV) == "1"
+    return engine_in_use.reasons(path.parents[2], is_launch=is_launch)
+
+
+def sync_unused_main_worktree(worktree: Path) -> str:
+    # why: the installed holon runs out of the main worktree, so new code there changes the engine of a live flow
+    if users := users_of(worktree):
+        raise EngineInUse(f"POSTPONED {worktree}: not fast-forwarded, holon is in use: {', '.join(users)}")
+    return sync_main_worktree(worktree)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -98,13 +113,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     failed = postponed = False
     for worktree in args.worktrees:
-        # why: the installed holon runs out of the main worktree, so new code there changes the engine of a live flow
-        if users := users_of(worktree):
-            print(f"POSTPONED {worktree}: not fast-forwarded, holon is in use: {', '.join(users)}", file=sys.stderr)
-            postponed = True
-            continue
         try:
-            print(f"{worktree}: {sync_main_worktree(worktree)[:12]}")
+            print(f"{worktree}: {sync_unused_main_worktree(worktree)[:12]}")
+        except EngineInUse as in_use:
+            print(in_use, file=sys.stderr)
+            postponed = True
         except SyncError as error:
             print(error, file=sys.stderr)
             failed = True

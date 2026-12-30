@@ -53,6 +53,12 @@ def test_nothing_lives(answers: dict[str, object], tmp_path: Path) -> None:
         ("/x/python /home/me/.local/bin/holon review-loop", True),
         ("/x/python /home/me/.local/bin/holon calibrate", True),
         ("/x/python -X utf8 /home/me/.local/bin/holon flow a.json", True),
+        ("/x/python /home/me/.local/bin/holon launch-check a.json", False),
+        ("holon doctor", False),
+        ("holon intent-check a.json", False),
+        ("holon admission-check a.json", False),
+        ("holon flow-runs", False),
+        ("holon flow-status", False),
         ("holon watch-slots", False),
         ("holon --flow-log-dir /logs watch-merges", False),
         ("/x/python -m sandbox_executor.cli event-hub", False),
@@ -71,7 +77,7 @@ def test_a_flow_or_its_wrapper_is_seen(answers: dict[str, object], tmp_path: Pat
 
 
 def test_a_container_and_a_registered_flow_are_seen(answers: dict[str, object], tmp_path: Path) -> None:
-    answers["docker"] = (0, "holon-stage-3\n")
+    answers["docker"] = (0, "holon-stage-3 run-1\n")
     registry = tmp_path / ".subagent" / "flows"
     registry.mkdir(parents=True)
     (registry / "slug-a.json").write_text(json.dumps({"slug": "slug-a", "pid": os.getpid()}))
@@ -118,6 +124,71 @@ def test_a_registry_entry_with_an_impossible_pid_counts_as_in_use(answers: dict[
     registry.mkdir(parents=True)
     (registry / "a.json").write_text(json.dumps({"slug": "a", "pid": 10**20}))
     assert len(engine_in_use.reasons(tmp_path)) == 1
+
+
+def test_a_launch_counts_flows_but_no_wrapper_that_is_still_launching(
+    answers: dict[str, object], tmp_path: Path
+) -> None:
+    answers["ps"] = (
+        0,
+        "4711 uv run python run_holon_flow.py a.json\n4712 /x/python -m sandbox_executor.cli flow b.json\n",
+    )
+    assert engine_in_use.reasons(tmp_path) == ["flow process 4711", "flow process 4712"]
+    assert engine_in_use.reasons(tmp_path, is_launch=True) == ["flow process 4712"]
+
+
+def test_a_launch_counts_a_wrapper_with_a_claim(answers: dict[str, object], tmp_path: Path) -> None:
+    assert answers
+    registry = tmp_path / ".subagent" / "flows"
+    registry.mkdir(parents=True)
+    (registry / "slug-a.json").write_text(json.dumps({"slug": "slug-a", "pid": os.getpid()}))
+    assert engine_in_use.reasons(tmp_path, is_launch=True) == [f"flow slug-a (pid {os.getpid()})"]
+
+
+def test_a_launch_skips_only_containers_whose_driver_has_died(answers: dict[str, object], tmp_path: Path) -> None:
+    answers["docker"] = (0, "dead run-dead\nlive run-live\nunknown run-unknown\nbroken run-broken\nunlabelled\n")
+    runs = tmp_path / ".subagent" / "runs"
+    runs.mkdir(parents=True)
+    for name, pid in (("dead", 2**22 + 1), ("live", os.getpid()), ("broken", 10**20)):
+        (runs / f"run-{name}.json").write_text(json.dumps({"pid": pid, "run_id": f"run-{name}"}))
+    (runs / "run-odd.json").write_text("{")
+    (runs / "run-empty.json").write_text(json.dumps({"pid": None}))
+    for number, text in enumerate(("null", "[]", "7", '"x"')):
+        (runs / f"run-no-object-{number}.json").write_text(text)
+    rest = ["container live", "container unknown", "container broken", "container unlabelled"]
+    assert engine_in_use.reasons(tmp_path, is_launch=True) == rest
+    assert engine_in_use.reasons(tmp_path) == ["container dead", *rest]
+
+
+def test_a_launch_skips_a_dead_run_that_only_the_lock_or_the_old_record_names(
+    answers: dict[str, object], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dead = 2**22 + 1
+    here = socket.gethostname()
+    git, old = tmp_path / "apps/holon-agentic-coder/.git", tmp_path / "apps/holon-coherence/flow-b/.holon/flow"
+    state = tmp_path / "elsewhere"
+    for path, holder in (
+        (state / "runs/run-a.json", {"pid": dead, "run_id": "one"}),
+        (git / "holon-flow-run-a.lock", {"pid": dead, "run_id": "two", "host": here}),
+        (old / "run-b.json", {"pid": dead, "run_id": "three"}),
+        (tmp_path / "apps/a-clone/main/.git/holon-flow-run-e.lock", {"pid": dead, "run_id": "six", "host": here}),
+        (git / "holon-flow-run-c.lock", {"pid": dead, "run_id": "four", "host": "another"}),
+        (state / "runs/run-d.json", {"pid": dead, "run_id": "five"}),
+        (git / "holon-flow-run-d.lock", {"pid": os.getpid(), "run_id": "five", "host": here}),
+    ):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(holder))
+    monkeypatch.setenv("HOLON_FLOW_STATE_DIR", str(state))
+    answers["docker"] = (0, "\na one\nb two\nc three\nd four\ne five\nf six\n")
+    assert engine_in_use.reasons(tmp_path, is_launch=True) == ["container d", "container e"]
+
+
+def test_the_containers_are_asked_for_their_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[list[str]] = []
+    monkeypatch.setattr(engine_in_use, "_output", lambda command: asked.append(command) or "")
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    assert engine_in_use.reasons(tmp_path) == []
+    assert asked[-1][-1] == '{{.Names}} {{.Label "holon.flow.run"}}'
 
 
 def test_a_host_without_docker_has_no_containers(answers: dict[str, object], tmp_path: Path) -> None:

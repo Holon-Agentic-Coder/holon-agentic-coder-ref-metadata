@@ -12,7 +12,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+import engine_in_use
 import harness_lock
+import sync_main
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[4]
 # why: the engine pre-flight compares the image label with HEAD of this editable install's package directory
@@ -131,6 +133,30 @@ def stale_image_refusal(state: RunnerImageState, reason: str) -> str:
     )
 
 
+def other_flows() -> list[str]:
+    return engine_in_use.reasons(WORKSPACE_ROOT, is_launch=True)
+
+
+def in_use_refusal(state: RunnerImageState, users: list[str]) -> str:
+    return (
+        f"Refusing launch: runner image {state.image} is stale (built from {state.image_commit or 'unlabeled'}, "
+        f"expected host engine commit {state.host_commit}), and holon is in use: {', '.join(users)}. Nothing was "
+        f"rebuilt or installed, because that would change the engine under a live flow. No branch, checkpoint or "
+        f"ledger was written. Way out: launch again when none of them lives; "
+        f"the launch then rebuilds the image by itself. Remove a named lease or container only when it is proved "
+        f"that its flow has died: its process is gone on its host and no holon flow process runs for it."
+    )
+
+
+def useless_rebuild_refusal(state: RunnerImageState, exit_code: int, in_use: Callable[[], list[str]]) -> str:
+    # why: a build script can end with the same code, so only a flow that is found makes it the cause
+    if exit_code == sync_main.IN_USE_EXIT and (users := in_use()):
+        return in_use_refusal(state, users)
+    return stale_image_refusal(
+        state, f"one rebuild (install_holon.py --holon-only, exit {exit_code}) did not refresh it"
+    )
+
+
 @contextmanager
 def timed(log: Callable[[str], None], name: str, clock: Callable[[], float]) -> Generator[None]:
     started = clock()
@@ -148,12 +174,15 @@ def _refresh(
     probe: Callable[[], bool],
     rebuild: Callable[[], int],
     clock: Callable[[], float],
+    in_use: Callable[[], list[str]],
 ) -> str | None:
     with timed(log, "re-check under the rebuild lock", clock):
         fresh = check(state.image)
     if fresh is None or not fresh.stale:
         log("runner-image: already refreshed" + (" by the concurrent rebuild" if waited else ""))
         return None
+    if users := in_use():
+        return in_use_refusal(fresh, users)
     if waited:
         return stale_image_refusal(
             fresh, "the concurrent rebuild did not refresh it, so no second rebuild was attempted"
@@ -171,9 +200,7 @@ def _refresh(
     if rebuilt is None or not rebuilt.stale:
         log(f"runner-image: rebuilt; {rebuilt.describe() if rebuilt else state.image}")
         return None
-    return stale_image_refusal(
-        rebuilt, f"one rebuild (install_holon.py --holon-only, exit {exit_code}) did not refresh it"
-    )
+    return useless_rebuild_refusal(rebuilt, exit_code, in_use)
 
 
 def stale_runner_image_refusal(
@@ -185,6 +212,7 @@ def stale_runner_image_refusal(
     lock_path: Path = harness_lock.RUNNER_IMAGE_LOCK,
     wait_seconds: float = REBUILD_WAIT_SECONDS,
     clock: Callable[[], float] = time.monotonic,
+    in_use: Callable[[], list[str]] = other_flows,
 ) -> str | None:
     image = runner_image(agent)
     with timed(log, f"label check of {image}", clock):
@@ -207,6 +235,6 @@ def stale_runner_image_refusal(
     try:
         with harness_lock.exclusive_file_lock(lock_path, wait_seconds, on_wait=note_wait):
             log(f"runner-image: rebuild lock taken after {clock() - started:.1f} s")
-            return _refresh(state, bool(waited), log, check, probe, rebuild, clock)
+            return _refresh(state, bool(waited), log, check, probe, rebuild, clock, in_use)
     except harness_lock.HarnessLockTimeout:
         return stale_image_refusal(state, f"another rebuild held {lock_path} for over {wait_seconds:.0f} s")

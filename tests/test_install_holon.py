@@ -9,6 +9,7 @@ from types import ModuleType
 
 import image_build_guard
 import pytest
+import sync_main
 
 _scripts = Path(__file__).resolve().parents[1] / ".agents" / "scripts"
 
@@ -29,6 +30,12 @@ install_coherence = _load(
     "install_coherence_0653_test",
     _scripts.parent / "skills" / "install_coherence" / "scripts" / "install_coherence.py",
 )
+
+
+@pytest.fixture(autouse=True)
+def no_flow_lives(monkeypatch: pytest.MonkeyPatch) -> None:
+    # why: the installers look at the processes and containers of the real host
+    monkeypatch.setattr(sync_main.engine_in_use, "reasons", lambda *_args, **_options: [])
 
 
 def _git(cwd: Path, *args: str) -> str:

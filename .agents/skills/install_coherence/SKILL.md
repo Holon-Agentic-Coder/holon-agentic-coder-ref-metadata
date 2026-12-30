@@ -51,6 +51,9 @@ Unless `--no-sync` is specified, fetch the latest references and fast-forward tr
 uv run python .agents/scripts/sync_main.py apps/holon-coherence/main
 ```
 
+While a flow, wrapper, lease or container lives on this host, the installer moves nothing, installs nothing, names what
+lives (`POSTPONED`) and exits 4. Run it again when nothing named lives.
+
 Never `git pull` here: concurrent fetches in the same worktree rewrite its `FETCH_HEAD` between the pull's fetch and its
 merge ("Cannot fast-forward to multiple branches"). `sync_main.py` fetches `main` into `origin/main` without writing
 `FETCH_HEAD` (retrying on ref-lock contention), then runs `git merge --ff-only origin/main`; by hand that is

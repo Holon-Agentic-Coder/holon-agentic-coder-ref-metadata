@@ -56,6 +56,7 @@ class Recorder:
         self.fresh_after_rebuild = fresh_after_rebuild
         self.rebuild_seconds = rebuild_seconds
         self.reachable = reachable
+        self.users: list[str] = []
         self.rebuilds = 0
         self.probes = 0
         self.checks = 0
@@ -87,6 +88,7 @@ class Recorder:
             rebuild=self.rebuild,
             lock_path=lock_path,
             wait_seconds=wait_seconds,
+            in_use=lambda: self.users,
         )
 
 
@@ -198,6 +200,45 @@ def test_waiters_on_a_failed_rebuild_refuse_instead_of_rebuilding_again(tmp_path
     results = run_concurrently(recorder, tmp_path / "rebuild.lock")
     assert recorder.rebuilds == 1
     assert all(result and HOST_SHA in result for result in results)
+
+
+def test_a_stale_image_beside_a_live_flow_refuses_and_names_cause_and_way_out(tmp_path: Path) -> None:
+    recorder = Recorder()
+    recorder.users = ["flow slug-b (pid 4711)", "lease flow-b.lease.json"]
+    refusal = recorder.refusal(tmp_path / "rebuild.lock")
+    assert (recorder.probes, recorder.rebuilds) == (0, 0)
+    assert refusal is not None
+    assert "is stale" in refusal and "flow slug-b (pid 4711), lease flow-b.lease.json" in refusal
+    assert "launch again when none of them lives" in refusal
+    recorder.users = []
+    assert recorder.refusal(tmp_path / "rebuild.lock") is None
+    assert recorder.rebuilds == 1
+
+
+def test_a_flow_that_appears_before_the_installer_asks_is_named_as_the_cause(tmp_path: Path) -> None:
+    recorder = Recorder()
+
+    def refused_rebuild() -> int:
+        recorder.users = ["flow process 4711"]
+        return 4
+
+    recorder.rebuild = refused_rebuild
+    refusal = recorder.refusal(tmp_path / "rebuild.lock")
+    assert refusal is not None and "holon is in use: flow process 4711." in refusal
+    assert "only when it is proved that its flow has died" in refusal
+
+
+def test_an_exit_4_without_a_live_flow_is_a_failed_rebuild(tmp_path: Path) -> None:
+    recorder = Recorder()
+    recorder.rebuild = lambda: 4
+    refusal = recorder.refusal(tmp_path / "rebuild.lock")
+    assert refusal is not None and "exit 4) did not refresh it" in refusal and "in use" not in refusal
+
+
+def test_a_matching_image_launches_beside_a_live_flow(tmp_path: Path) -> None:
+    recorder = Recorder()
+    recorder.users, recorder.fresh = ["flow slug-b (pid 4711)"], True
+    assert recorder.refusal(tmp_path / "rebuild.lock") is None
 
 
 def test_a_rebuild_held_past_the_wait_bound_refuses(tmp_path: Path) -> None:
