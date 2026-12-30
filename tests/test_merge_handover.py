@@ -88,9 +88,9 @@ def test_a_queue_that_cannot_be_written_leaves_the_merge_unreported(queue: Path)
     queue.write_text("{")
     settings = merge_push.Settings((REPO,), queue.parent / "state.json")
     with pytest.raises(RuntimeError, match="unreadable queue"):
-        merge_push.report_merge(settings, REPO, merged(7), None)
+        merge_push.report_merge(settings, REPO, merged(7))
     queue.unlink()
-    assert merge_push.report_merge(settings, REPO, merged(7), None)
+    assert merge_push.report_merge(settings, REPO, merged(7))
     assert waiting(queue) == {7}
 
 

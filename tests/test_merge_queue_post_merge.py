@@ -143,15 +143,16 @@ def test_apply_executes_full_deterministic_pipeline_and_closes_proven_issues(
     )
     hac_cmds = [" ".join(c) for c in runner.calls[: hac_end + 1]]
     expected_order = [
-        "sync_main.py",
         "main_ci_check.py",
+        "sync_main.py",
+        "install_holon.py --holon-only --no-sync",
         "check_required_checks.py",
         "check_ty_pins.py",
-        "install_holon.py --holon-only --no-sync",
         "post_merge_prune.py",
     ]
     positions = [next(idx for idx, line in enumerate(hac_cmds) if needle in line) for needle in expected_order]
     assert positions == sorted(positions)
+    assert positions[2] == positions[1] + 1
     assert "--no-sweep" in hac_cmds[positions[-1]]
     assert not any("stamp.py" in " ".join(c) or "harness_commit.py" in " ".join(c) for c in runner.calls)
 
@@ -261,7 +262,7 @@ def test_sync_main_failure_fails_closed_without_closing_or_advancing_cursor(tmp_
     assert applied[0].alerts == ["sync_main failed for Holon-Agentic-Coder/holon-agentic-coder: dirty main worktree"]
     saved = json.loads(state_path.read_text(encoding="utf-8"))
     assert saved["repos"]["Holon-Agentic-Coder/holon-agentic-coder"]["last_seen_prs"] == [800]
-    assert len(runner.calls) == 1
+    assert [call[3].rsplit("/", 1)[-1] for call in runner.calls] == ["main_ci_check.py", "sync_main.py"]
     assert gh.closed == [] and gh.calls == []
 
 
@@ -321,3 +322,45 @@ def test_a_batch_of_only_ledger_promotion_prs_runs_no_prune_and_no_alert(tmp_pat
     assert not any("post_merge_prune.py" in " ".join(call) for call in runner.calls)
     assert result.alerts == []
     assert result.pruned is False
+
+
+def test_steps_postponed_by_a_live_flow_are_named_and_done_by_the_next_poll(tmp_path: Path) -> None:
+    state_path = tmp_path / ".subagent" / "merge_queue_watcher_state.json"
+    _seed_state(state_path)
+    target = "Holon-Agentic-Coder/holon-agentic-coder"
+    gh = FakeProjectGh()
+    refusal = "POSTPONED apps/holon-agentic-coder/main: not fast-forwarded, holon is in use: flow process 4711"
+    runner = RecordingRunner(
+        {
+            "sync_main.py": (4, "", f"warning: VIRTUAL_ENV is ignored\n{refusal}"),
+            "main_ci_check.py": (1, "MAIN RED: x", ""),
+        }
+    )
+    node = {
+        "number": 816,
+        "mergedAt": "2026-12-13T21:45:00Z",
+        "mergeCommit": {"oid": "sha816"},
+        "headRefName": "I-4-late/_",
+    }
+
+    def poll() -> tuple[merge_queue_watcher.PollReport, list[Any]]:
+        return merge_queue_watcher.poll_once(
+            repos=(target,),
+            state_path=state_path,
+            gh_call=lambda _args: json.dumps(_page([node])),
+            now_fn=lambda: NOW,
+            apply_fn=lambda repo, prs: merge_queue_post_merge.apply_post_merge_batch(
+                tmp_path, repo, prs, cmd_runner=runner, issue_gh=gh
+            ),
+        )
+
+    report, applied = poll()
+    assert (report.errors, applied[0].alerts) == ([], ["MAIN RED: x", refusal])
+    assert not any("install" in " ".join(call) for call in runner.calls)
+    assert gh.calls == []
+    assert json.loads(state_path.read_text(encoding="utf-8"))["last_polled_at"] == "2026-12-13T22:00:00Z"
+    runner.responses.clear()
+    _, applied = poll()
+    assert "sync_main:ok" in applied[0].steps
+    _, applied = poll()
+    assert applied == []

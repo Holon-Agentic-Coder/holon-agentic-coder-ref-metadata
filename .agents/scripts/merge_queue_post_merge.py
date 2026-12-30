@@ -11,6 +11,7 @@ import harness_shell
 import merge_queue_watcher_post as post_helper
 import post_merge_prune
 import project_cards
+import sync_main
 from cleanup_guard import DEFERRED_EXIT
 from merge_queue_watcher_post import IssueUpdate, MergedPull, RepoApplyResult
 from project_cards import GhRunner
@@ -18,6 +19,7 @@ from project_cards import GhRunner
 HARNESS_ROOT = harness_bootstrap.ROOT
 INSTALL_LOCK_NAME = "post-merge-install.lock"
 INSTALL_LOCK_TIMEOUT = 3600.0
+POSTPONED_EXIT = sync_main.IN_USE_EXIT
 
 CmdRunner = Callable[[Sequence[str], Path], tuple[int, str, str]]
 
@@ -74,6 +76,22 @@ def _main_ci_step(ctx: _BatchCtx, prs: Sequence[MergedPull]) -> tuple[bool, str]
     ctx.steps.append(f"main_ci_check:exit-{rc}")
     ctx.alerts.append(f"main CI unconfirmed for {ctx.repo}: {_first_detail(out, err, f'exit {rc}')}")
     return False, f"MAIN CI UNCONFIRMED (exit {rc})"
+
+
+def _sync_step(ctx: _BatchCtx) -> RepoApplyResult | None:
+    command = _uv_py(".agents/scripts/sync_main.py", str(ctx.root / "apps" / ctx.repo_name / "main"))
+    rc, out, err = ctx.runner(command, ctx.root)
+    if rc == 0:
+        ctx.steps.append("sync_main:ok")
+        return None
+    is_postponed = rc == POSTPONED_EXIT
+    ctx.steps.append("sync_main:postponed" if is_postponed else f"sync_main:exit-{rc}")
+    named = [line for line in _lines(out, err) if line.startswith("POSTPONED")]
+    detail = _first_detail("\n".join(named) or out, err, f"exit {rc}")
+    ctx.alerts.append(detail if is_postponed else f"sync_main failed for {ctx.repo}: {detail}")
+    return RepoApplyResult(
+        ctx.repo, [], False, POSTPONED_EXIT if is_postponed else 1, alerts=ctx.alerts, steps=ctx.steps
+    )
 
 
 def _install_step(ctx: _BatchCtx) -> None:
@@ -168,20 +186,16 @@ def apply_post_merge_batch(
     if refusal := harness_root_guard.real_workspace_refusal("merge_queue_watcher", "--root", root):
         raise RuntimeError(refusal)
     ctx = _BatchCtx(root=root, repo=repo, runner=cmd_runner or harness_shell.run_cmd, gh=issue_gh)
-    sync_cmd = _uv_py(".agents/scripts/sync_main.py", str(root / "apps" / ctx.repo_name / "main"))
-    s_rc, s_out, s_err = ctx.runner(sync_cmd, root)
-    if s_rc != 0:
-        ctx.steps.append(f"sync_main:exit-{s_rc}")
-        ctx.alerts.append(f"sync_main failed for {repo}: {_first_detail(s_out, s_err, f'exit {s_rc}')}")
-        return RepoApplyResult(repo, [], False, 1, alerts=ctx.alerts, steps=ctx.steps)
-    ctx.steps.append("sync_main:ok")
     ci_green, ci_status = _main_ci_step(ctx, prs)
+    # why: the installed holon runs out of this worktree, so its new code and its installation belong together
+    if refused := _sync_step(ctx):
+        return refused
+    _install_step(ctx)
     req_cmd = _uv_py(".agents/scripts/check_required_checks.py", "--repo", repo)
     req_fb = f"REQUIRED CHECKS MISSING: {repo} (exit {{rc}})"
     _run_gate(ctx, "check_required_checks", req_cmd, "REQUIRED CHECKS", req_fb)
     ty_cmd = _uv_py(".agents/scripts/check_ty_pins.py", "--repo", "harness", "--repo", ctx.repo_name)
     _run_gate(ctx, "check_ty_pins", ty_cmd, "TY PIN", f"TY PIN check failed for {ctx.repo_name} (exit {{rc}})")
-    _install_step(ctx)
     prs, promotions = post_helper.split_ledger_promotions(prs)
     if promotions:
         numbers = ",".join(f"#{pr.number}" for pr in promotions)

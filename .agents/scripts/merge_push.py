@@ -12,9 +12,8 @@ from typing import Any
 import merge_handover
 import merge_watch_state
 import pull_announcements
-from cleanup_guard import DEFERRED_EXIT
 from harness_shell import utc_stamp
-from merge_queue_watcher_post import MergedPull, RepoApplyResult
+from merge_queue_watcher_post import MergedPull
 from pull_listeners import (
     ATTACHED,
     BROKEN,
@@ -39,8 +38,6 @@ ANNOUNCED = "announced"
 NEVER = float("inf")
 NO_PULL: Pull = ("", 0)
 UNREADABLE = (RuntimeError, ValueError, KeyError, TypeError)
-
-ApplyBatch = Callable[[str, Sequence[MergedPull]], RepoApplyResult]
 
 
 @dataclass(frozen=True)
@@ -85,7 +82,7 @@ def merged_pull(facts: dict[str, Any]) -> MergedPull | None:
     )
 
 
-def report_merge(settings: Settings, repo: str, pr: MergedPull, apply_fn: ApplyBatch | None) -> bool:
+def report_merge(settings: Settings, repo: str, pr: MergedPull) -> bool:
     with merge_watch_state.locked(settings.state_path):
         state = merge_watch_state.load_state(settings.state_path)
         repo_state = state["repos"].setdefault(repo, {})
@@ -93,27 +90,16 @@ def report_merge(settings: Settings, repo: str, pr: MergedPull, apply_fn: ApplyB
             return False
         merge_handover.put(merge_handover.queue_path(settings.state_path.parent), repo, [pr])
         say(f"MERGED {repo}#{pr.number} commit={pr.merge_commit} head={pr.head_ref} merged_at={pr.merged_at}")
-        if apply_fn is not None:
-            applied = apply_fn(repo, [pr])
-            for update in applied.issue_updates:
-                say(f"issue {update.issue}: {update.action}")
-            for alert in applied.alerts:
-                say(f"ALERT: {alert}")
-            if applied.prune_exit_code not in (0, DEFERRED_EXIT):
-                raise RuntimeError(f"post-merge prune exited {applied.prune_exit_code}")
         merge_watch_state.remember_reported(repo_state, pr)
         merge_watch_state.save_state(settings.state_path, state)
         return True
 
 
 class MergeWatch:
-    def __init__(
-        self, settings: Settings, gh_call: GhCall, look: Callable[[], Look], apply_fn: ApplyBatch | None
-    ) -> None:
+    def __init__(self, settings: Settings, gh_call: GhCall, look: Callable[[], Look]) -> None:
         self._settings = settings
         self._gh_call = gh_call
         self._look = look
-        self._apply_fn = apply_fn
         self._attached: set[Pull] = set()
         self._changed: set[Pull] = set()
         self._wanted = {
@@ -147,7 +133,7 @@ class MergeWatch:
         facts = read_pull(self._gh_call, pull)
         if facts["state"] != "open":
             merged = merged_pull(facts)
-            if merged is not None and not report_merge(self._settings, pull[0], merged, self._apply_fn):
+            if merged is not None and not report_merge(self._settings, pull[0], merged):
                 say(f"{pull[0]}#{pull[1]} is merged and was reported before")
             listeners.drop(pull)
             self._attached.discard(pull)
@@ -264,11 +250,11 @@ def _stop(number: int, _frame: FrameType | None) -> None:
     raise SystemExit(128 + number)
 
 
-def watch(settings: Settings, gh_call: GhCall, look: Callable[[], Look], apply_fn: ApplyBatch | None) -> int:
+def watch(settings: Settings, gh_call: GhCall, look: Callable[[], Look]) -> int:
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGHUP, _stop)
     with merge_watch_state.sign_of_life(settings.state_path, os.getpid(), say):
-        return _run_to_its_end(MergeWatch(settings, gh_call, look, apply_fn), settings.state_path)
+        return _run_to_its_end(MergeWatch(settings, gh_call, look), settings.state_path)
 
 
 def _run_to_its_end(watcher: MergeWatch, state_path: Path) -> int:

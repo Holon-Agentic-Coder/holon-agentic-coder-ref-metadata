@@ -1,0 +1,125 @@
+from __future__ import annotations
+
+import json
+import os
+import socket
+import subprocess
+from pathlib import Path
+
+import engine_in_use
+import pytest
+
+OWNER = "holon-flow pid={pid} runtime=hosted host={host}"
+
+
+@pytest.fixture
+def answers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, tuple[int, str] | OSError]:
+    given: dict[str, tuple[int, str] | OSError] = {"ps": (0, "1 /sbin/launchd\n"), "docker": (0, "")}
+
+    def run(command: list[str], **_options: object) -> subprocess.CompletedProcess[str]:
+        answer = given.get(command[0], (1, ""))
+        if isinstance(answer, OSError):
+            raise answer
+        return subprocess.CompletedProcess(command, answer[0], answer[1], "")
+
+    monkeypatch.setattr(engine_in_use.subprocess, "run", run)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    return given
+
+
+def lease(home: Path, owner: str) -> None:
+    folder = home / ".holon" / "flow-leases"
+    folder.mkdir(parents=True)
+    (folder / "flow-x.lease.json").write_text(json.dumps({"owner": owner}))
+
+
+def test_nothing_lives(answers: dict[str, object], tmp_path: Path) -> None:
+    assert answers
+    lease(tmp_path, OWNER.format(pid=2**22 + 1, host=socket.gethostname()))
+    assert engine_in_use.reasons(tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    ("command", "is_flow"),
+    [
+        ("/x/python /home/me/.local/bin/holon flow a.json", True),
+        ("holon flow a.json", True),
+        ("/U/me/Library/Application Support/uv/tools/holon/bin/python /U/me/.local/bin/holon flow a.json", True),
+        ("uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py a.json", True),
+        ("/x/python3 /r/.agents/skills/holon_flow/scripts/run_holon_flow.py --checkpoint c", True),
+        ("/x/bin/python -m sandbox_executor.cli flow a.json --resume", True),
+        ("/X/Python.app/Contents/MacOS/Python -u /home/me/.local/bin/holon --flow-log-dir /logs flow a.json", True),
+        ("holon --flow-log-dir=/logs execute --plan x", True),
+        ("/x/python /home/me/.local/bin/holon review-loop", True),
+        ("/x/python /home/me/.local/bin/holon calibrate", True),
+        ("/x/python -X utf8 /home/me/.local/bin/holon flow a.json", True),
+        ("holon watch-slots", False),
+        ("holon --flow-log-dir /logs watch-merges", False),
+        ("/x/python -m sandbox_executor.cli event-hub", False),
+        ("vim notes-on-holon flow.md", False),
+        ("vim /r/scripts/run_holon_flow.py", False),
+        ("tail -f /r/scripts/run_holon_flow.py", False),
+        ("grep -rn holon flow", False),
+        ("-zsh -c uv run python run_holon_flow.py a.json", False),
+        ("/bin/zsh -c uv run python run_holon_flow.py a.json", False),
+        ("/x/python .agents/scripts/merge_queue_watcher.py --apply", False),
+    ],
+)
+def test_a_flow_or_its_wrapper_is_seen(answers: dict[str, object], tmp_path: Path, command: str, is_flow: bool) -> None:
+    answers["ps"] = (0, f"  1 /sbin/launchd\n 4711 {command}\n")
+    assert engine_in_use.reasons(tmp_path) == (["flow process 4711"] if is_flow else [])
+
+
+def test_a_container_and_a_registered_flow_are_seen(answers: dict[str, object], tmp_path: Path) -> None:
+    answers["docker"] = (0, "holon-stage-3\n")
+    registry = tmp_path / ".subagent" / "flows"
+    registry.mkdir(parents=True)
+    (registry / "slug-a.json").write_text(json.dumps({"slug": "slug-a", "pid": os.getpid()}))
+    found = engine_in_use.reasons(tmp_path)
+    assert found[0].startswith("flow slug-a (pid")
+    assert found[1:] == ["container holon-stage-3"]
+
+
+@pytest.mark.parametrize(
+    "owner",
+    [
+        OWNER.format(pid=os.getpid(), host=socket.gethostname()),
+        OWNER.format(pid=2**22 + 1, host="elsewhere"),
+        OWNER.format(pid=10**20, host=socket.gethostname()),
+        "odd",
+    ],
+)
+def test_a_live_foreign_or_unreadable_lease_is_seen(answers: dict[str, object], tmp_path: Path, owner: str) -> None:
+    assert answers
+    lease(tmp_path, owner)
+    assert engine_in_use.reasons(tmp_path) == ["lease flow-x.lease.json"]
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads every folder")
+def test_an_unreadable_lease_folder_counts_as_in_use(answers: dict[str, object], tmp_path: Path) -> None:
+    assert answers
+    lease(tmp_path, OWNER.format(pid=os.getpid(), host=socket.gethostname()))
+    folder = tmp_path / ".holon" / "flow-leases"
+    folder.chmod(0)
+    try:
+        assert engine_in_use.reasons(tmp_path) == ["the leases cannot be read"]
+    finally:
+        folder.chmod(0o700)
+
+
+def test_what_cannot_be_read_counts_as_in_use(answers: dict[str, object], tmp_path: Path) -> None:
+    answers.update(ps=(1, ""), docker=(1, "no daemon"))
+    assert engine_in_use.reasons(tmp_path) == ["the processes cannot be read", "the containers cannot be read"]
+
+
+def test_a_registry_entry_with_an_impossible_pid_counts_as_in_use(answers: dict[str, object], tmp_path: Path) -> None:
+    assert answers
+    registry = tmp_path / ".subagent" / "flows"
+    registry.mkdir(parents=True)
+    (registry / "a.json").write_text(json.dumps({"slug": "a", "pid": 10**20}))
+    assert len(engine_in_use.reasons(tmp_path)) == 1
+
+
+def test_a_host_without_docker_has_no_containers(answers: dict[str, object], tmp_path: Path) -> None:
+    answers["docker"] = FileNotFoundError("docker")
+    assert engine_in_use.reasons(tmp_path) == []

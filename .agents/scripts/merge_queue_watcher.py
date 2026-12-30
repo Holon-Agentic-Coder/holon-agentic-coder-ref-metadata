@@ -23,7 +23,7 @@ import post_merge_prune
 import project_cards
 import timestamps
 from cleanup_guard import DEFERRED_EXIT
-from merge_queue_post_merge import CmdRunner
+from merge_queue_post_merge import POSTPONED_EXIT, CmdRunner
 from merge_queue_watcher_gh import GhRunner, run_gh_args
 from merge_queue_watcher_post import MergedPull, RepoApplyResult
 from merge_watch_state import (
@@ -48,6 +48,8 @@ DEFAULT_REPOS: tuple[str, ...] = (
 STATUS_MAX_AGE_SECONDS = 600
 DEFAULT_STATE_REL = Path(".subagent") / "merge_queue_watcher_state.json"
 QUEUE_HISTORY_LIMIT = 3
+# why: the steps wait many minutes for the CI of main, and a listener that waits with them misses the next merge
+ONLY_QUEUES = "NOTE: --apply runs no post-merge steps while listening: whoever takes a merge from the queue does them"
 
 ApplyBatch = Callable[[str, Sequence[MergedPull]], RepoApplyResult]
 
@@ -156,6 +158,8 @@ def _poll_locked(
         if apply_fn is not None and result.merges:
             applied = apply_fn(repo, result.merges)
             apply_results.append(applied)
+            if applied.prune_exit_code == POSTPONED_EXIT:
+                continue
             # why: a postponed cleanup is noted for later; without the cursor every poll would repeat the whole batch
             if applied.prune_exit_code not in (0, DEFERRED_EXIT):
                 errors.append(f"{repo}: post-merge prune exited {applied.prune_exit_code}")
@@ -263,6 +267,9 @@ def _make_apply_fn(
 ) -> ApplyBatch | None:
     if not args.apply:
         return None
+    if not (args.once or args.interval):
+        merge_push.say(ONLY_QUEUES)
+        return None
 
     def apply(repo: str, prs: Sequence[MergedPull]) -> RepoApplyResult:
         # why: the steps need apps/<repo>/main, which the harness has not, and moving its root can disturb running flows
@@ -326,7 +333,7 @@ def main(
 
     if not (args.once or args.interval):
         settings = merge_push.Settings(repos, state_path, args.until_merge, args.max_cycles, root)
-        return merge_push.watch(settings, gh_call, look, apply_fn)
+        return merge_push.watch(settings, gh_call, look)
     with contextlib.suppress(KeyboardInterrupt):
         while True:
             merged = look().merged

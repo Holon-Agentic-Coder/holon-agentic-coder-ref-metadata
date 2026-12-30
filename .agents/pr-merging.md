@@ -175,7 +175,7 @@ merged or for the main orchestrator. A merge-queue watcher always runs:
 - **Who**: one dedicated lowest-tier subagent (name `merge-queue-watcher`), started by the main orchestrator at session
   start and restarted whenever it stops
   ([coordination.md](coordination.md#7a-merges-never-hold-flow-slots-maintainer-2026-12-10)).
-- **Push, no timer**: run `uv run python .agents/scripts/merge_queue_watcher.py --apply` in the background. One
+- **Push, no timer**: run `uv run python .agents/scripts/merge_queue_watcher.py` in the background. One
   `gh event listen` per open PR reports the merge. It looks once at the start, when a listener attaches again or ends,
   and when a new PR is announced ([push first](coordination.md#push-first)); after a failed look it tries again with
   growing pauses. `--interval <s>` is the old polling, `--once` one look. The look: read-only GraphQL via `gh` on
@@ -190,9 +190,14 @@ merged or for the main orchestrator. A merge-queue watcher always runs:
   `--done <repo>#<N>` when the post-merge steps are finished. `--put-back <repo>#<N>` frees an entry whose handler has
   died. An entry that nobody took for 2 minutes, or that is not reported done 30 minutes after it was taken, is a
   stoppage of kind `merge-untaken`, read from the file without asking GitHub. Run the watcher in the root checkout. Do
-  not use `--until-merge` for this. A merge of the harness repository is only queued; `--apply` runs no steps for it.
-  _Why_: on 2026-12-29 the watcher ended at each merge; seven PRs merged within 100 s, five were seen by nobody until an
-  alarm 7 minutes later.
+  not use `--until-merge` for this. While listening the watcher only queues, also with `--apply`: the handler does the
+  steps. A merge of the harness repository is always only queued. _Why_: on 2026-12-29 the watcher ended at each merge;
+  seven PRs merged within 100 s, five were seen by nobody until an alarm 7 minutes later. On 2026-12-30 it waited for
+  the CI of `main` for one merge and queued the next two 3 minutes late.
+- **No fast-forward under a live flow**: the installed `holon` runs out of the target's `main` worktree. While a flow,
+  wrapper, lease or container lives on this host, or one of them cannot be read, `sync_main.py` leaves the `main`
+  worktree of a target as it is, names what lives (`POSTPONED`) and exits 4. Keep the queue entry open and run it again
+  when nothing lives, directly before the installation.
 - **Batch**: every PR merged since the last look is one batch per repo; each PR is reported once, also after a restart;
   run the `post-pr-merge` skill once per batch at once (in its own lowest-tier subagent, or inline when the watcher is
   itself that subagent), passing the PR facts.

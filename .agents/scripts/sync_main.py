@@ -7,6 +7,8 @@ import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+import harness_bootstrap  # noqa: F401
+import engine_in_use
 from harness_shell import git
 
 REMOTE_MAIN = "refs/remotes/origin/main"
@@ -14,6 +16,8 @@ FETCH_REFSPEC = f"+refs/heads/main:{REMOTE_MAIN}"
 FETCH_ATTEMPTS = 5
 MERGE_ATTEMPTS = 2
 RETRY_SECONDS = 2.0
+IN_USE_EXIT = 4
+TARGETS = ("holon-agentic-coder", "holon-coherence")
 LOCK_CONTENTION = (
     "cannot lock ref",
     ".lock': file exists",
@@ -79,20 +83,32 @@ def sync_main_worktree(repo: Path | str, sleep: Callable[[float], object] = time
     return head_of(repo, "HEAD")
 
 
+def users_of(worktree: Path) -> list[str]:
+    path = worktree.resolve()
+    if path.name != "main" or path.parent.name not in TARGETS or path.parent.parent.name != "apps":
+        return []
+    return engine_in_use.reasons(path.parents[2])
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Fast-forward main worktrees to origin/main without reading the shared FETCH_HEAD."
     )
     parser.add_argument("worktrees", nargs="+", type=Path)
     args = parser.parse_args(argv)
-    failed = False
+    failed = postponed = False
     for worktree in args.worktrees:
+        # why: the installed holon runs out of the main worktree, so new code there changes the engine of a live flow
+        if users := users_of(worktree):
+            print(f"POSTPONED {worktree}: not fast-forwarded, holon is in use: {', '.join(users)}", file=sys.stderr)
+            postponed = True
+            continue
         try:
             print(f"{worktree}: {sync_main_worktree(worktree)[:12]}")
         except SyncError as error:
             print(error, file=sys.stderr)
             failed = True
-    return 1 if failed else 0
+    return 1 if failed else IN_USE_EXIT if postponed else 0
 
 
 if __name__ == "__main__":
