@@ -12,11 +12,13 @@ from pathlib import Path
 from typing import Any
 
 import hand_worktrees
+import merge_handover
 import merge_queue_watcher
 import project_cards
 import slot_guard
 import stoppages_github as github
 import timestamps
+from harness_root_guard import root_checkout
 from stoppages_flows import (
     SIGNALS,
     Flows,
@@ -38,6 +40,7 @@ TAKEN = "stoppages_taken.json"
 FOREIGN = "stoppages_foreign.json"
 BOARD = "board"
 MERGE_WATCHER = "merge-watcher"
+MERGE_UNTAKEN = "merge-untaken"
 OUR_RUNTIMES = frozenset({"claude-code", "slot-keeper"})
 FOREIGN_ANCESTOR = "hermes"
 WRAPPER = "run_holon_flow.py"
@@ -52,15 +55,8 @@ class Listing:
     faulty_starts: list[Stoppage] = field(default_factory=list)
 
 
-def root_checkout(root: Path) -> Path:
-    marker = root / ".git"
-    if not marker.is_file():
-        return root
-    return Path(marker.read_text(encoding="utf-8").removeprefix("gitdir:").strip()).parents[2]
-
-
 def full_ref(card: str) -> str:
-    if card in (BOARD, MERGE_WATCHER):
+    if card in (BOARD, MERGE_WATCHER, MERGE_UNTAKEN):
         return card
     return hand_worktrees.full_card(card)
 
@@ -179,6 +175,14 @@ def _merge_watcher(state_dir: Path, now: datetime) -> list[Stoppage]:
     return [Stoppage(MERGE_WATCHER, MERGE_WATCHER, since[1] if since else "", message)]
 
 
+def _untaken_merges(state_dir: Path, now: datetime) -> list[Stoppage]:
+    try:
+        late = merge_handover.overdue(merge_handover.queue_path(state_dir), now)
+    except RuntimeError as failure:
+        return [Stoppage(MERGE_UNTAKEN, MERGE_UNTAKEN, "", f"the queue of merges could not be read: {failure}")]
+    return [Stoppage(one.ref.split("/")[-1], MERGE_UNTAKEN, one.at, one.detail) for one in late]
+
+
 def _sort_out_taken(listing: Listing, state_dir: Path, now: datetime) -> None:
     taken = github.read_json(state_dir / TAKEN, {})
     found, listing.stoppages = listing.stoppages, []
@@ -201,7 +205,7 @@ def collect(root: Path, gh: project_cards.GhRunner, table: str, now: datetime) -
     board = github.read_board(
         state_dir, gh, now, lambda cards: _wanted_facts(flows, refused_starts(flows, cards), cards)
     )
-    listing = Listing(stoppages=_merge_watcher(state_dir, now))
+    listing = Listing(stoppages=_merge_watcher(state_dir, now) + _untaken_merges(state_dir, now))
     if board["error"]:
         text = f"the board could not be read, so the cards are those of the last good read: {board['error']}"
         text = f"{text}; this alone wakes nobody before {board['wakes_at']}"

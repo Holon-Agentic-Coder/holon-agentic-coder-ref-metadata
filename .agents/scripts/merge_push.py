@@ -9,6 +9,7 @@ from pathlib import Path
 from types import FrameType
 from typing import Any
 
+import merge_handover
 import merge_watch_state
 import pull_announcements
 from cleanup_guard import DEFERRED_EXIT
@@ -90,6 +91,7 @@ def report_merge(settings: Settings, repo: str, pr: MergedPull, apply_fn: ApplyB
         repo_state = state["repos"].setdefault(repo, {})
         if pr.number in (repo_state.get("last_seen_prs") or []) or merge_watch_state.is_reported(repo_state, pr.number):
             return False
+        merge_handover.put(merge_handover.queue_path(settings.state_path.parent), repo, [pr])
         say(f"MERGED {repo}#{pr.number} commit={pr.merge_commit} head={pr.head_ref} merged_at={pr.merged_at}")
         if apply_fn is not None:
             applied = apply_fn(repo, [pr])

@@ -444,11 +444,12 @@ cards, unblocking cards and new cards. **Why**: `hac#2185` had no start for 51 h
 the main conversation stood still for 37 h after a usage limit.
 
 - **See them**: `uv run python .agents/scripts/stoppages.py --once` (`--json` for scripts) lists each card In progress
-  or Blocked with no live flow and no handler, a hung flow, a merge watcher that is down and a board that cannot be
-  read. An unreadable board alone wakes nobody before its deadline: one minute after the named reset of the GraphQL
-  quota, else 15 minutes after the first failed read. All other signs go on, also for a card the board never showed.
-  Cards that wait for an open blocker, for the merge or for the maintainer are listed apart, and so is a faulty start of
-  a merged card.
+  or Blocked with no live flow and no handler, a hung flow, a merge watcher that is down, a merge that nobody took from
+  the queue for 2 minutes or finished within 30
+  ([pr-merging.md](pr-merging.md#merge-queue-watcher-maintainer-2026-12-10)) and a board that cannot be read. An
+  unreadable board alone wakes nobody before its deadline: one minute after the named reset of the GraphQL quota, else
+  15 minutes after the first failed read. All other signs go on, also for a card the board never showed. Cards that wait
+  for an open blocker, for the merge or for the maintainer are listed apart, and so is a faulty start of a merged card.
 - **Take one**: `stoppages.py --take <card> --by <name>` before working on it. It holds for 30 minutes; the same name
   renews it, a second name is refused, and a stop after the take needs a new one. Whoever works on a card without a flow
   (a harness card, a draft, an independent check) takes it the same way and renews it.
@@ -546,6 +547,8 @@ GitHub was rejected too ("are you using polling again?"). _Why_: `hac#2308` was 
   logged and tried again with growing pauses (5 s to 5 min). `merge_queue_watcher.py --status` alarms when an open PR
   has had no attached listener for 3 minutes. No event says that GitHub answers again, so only a failed read has a
   timer.
+- **A process end is no message**: whatever happens between that end and the next start is seen by nobody. A watcher
+  that hands over several events keeps running and writes them to a file, as `merge_handover.py` does.
 - **"Nothing happened for N minutes" has no event**: one deadline that each event moves on, read from local files.
 - **Announce a PR you open**: `touch <root checkout>/.subagent/pull-announcements/<any new name>`. A flow's log and the
   webhook announce it too.

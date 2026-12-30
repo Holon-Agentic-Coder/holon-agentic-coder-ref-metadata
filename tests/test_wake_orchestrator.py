@@ -156,7 +156,7 @@ def test_a_new_stop_is_typed_within_five_minutes_after_its_own_driver_had_time_t
 def test_two_stops_give_one_typed_line(machine: Machine) -> None:
     machine.start()
     machine.untaken = [stoppages.Stoppage(f"holon-agentic-coder#{n}", "error", machine.ago(9), "") for n in (1, 2)]
-    assert "2 untaken: typed the line" in machine.cycle()
+    assert "2 untaken: holon-agentic-coder#1 [error], holon-agentic-coder#2 [error]: typed the line" in machine.cycle()
     assert machine.keys == [wake.LINE, "Enter"]
 
 
@@ -550,6 +550,12 @@ def test_a_task_list_between_the_working_line_and_the_box_does_not_hide_the_work
     tasks = [f"  ☐ task {number}" for number in range(12)]
     screen = ["✳ Zesting… (9s · ↓ 253 tokens)", *tasks, "", RULE, "❯\xa0", RULE, FOOTER]
     assert wake_screen.read_screen(screen).problem == wake_screen.BUSY
+
+
+def test_a_merge_nobody_took_wakes_without_a_further_delay(machine: Machine) -> None:
+    machine.untaken = [stoppages.Stoppage("holon-agentic-coder#7", stoppages.MERGE_UNTAKEN, machine.ago(2), "merged")]
+    machine.start()
+    assert "typed the line" in machine.cycle()
 
 
 def test_an_unreadable_board_types_nothing_before_its_deadline_but_a_real_stop_does(machine: Machine) -> None:
