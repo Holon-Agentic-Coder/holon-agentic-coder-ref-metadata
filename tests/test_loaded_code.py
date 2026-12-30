@@ -8,7 +8,6 @@ import time
 from collections.abc import Callable, Generator
 from pathlib import Path
 
-import loaded_code
 import pytest
 from loaded_code import LoadedCode
 
@@ -153,7 +152,7 @@ def test_files_that_change_during_the_trial_are_not_started(tmp_path: Path, star
 def test_a_trial_that_hangs_is_ended_and_said(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, started: list[object]
 ) -> None:
-    monkeypatch.setattr(loaded_code, "TRIAL_SECONDS", 0.2)
+    monkeypatch.setattr("loaded_code.TRIAL_SECONDS", 0.2)
     said: list[str] = []
     LoadedCode([tmp_path / "gone.py"], [sys.executable, "-c", "import time; time.sleep(5)"]).renew(said.append)
     assert said == ["gone.py changed, but the new code cannot be loaded, so the old code goes on: TimeoutExpired"]
