@@ -55,6 +55,10 @@ def test_nothing_lives(answers: dict[str, object], tmp_path: Path) -> None:
         ("/x/python -X utf8 /home/me/.local/bin/holon flow a.json", True),
         ("/x/python /home/me/.local/bin/holon launch-check a.json", False),
         ("holon doctor", False),
+        ("holon intent-check a.json", False),
+        ("holon admission-check a.json", False),
+        ("holon flow-runs", False),
+        ("holon flow-status", False),
         ("holon watch-slots", False),
         ("holon --flow-log-dir /logs watch-merges", False),
         ("/x/python -m sandbox_executor.cli event-hub", False),
@@ -149,6 +153,8 @@ def test_a_launch_skips_only_containers_whose_driver_has_died(answers: dict[str,
         (runs / f"run-{name}.json").write_text(json.dumps({"pid": pid, "run_id": f"run-{name}"}))
     (runs / "run-odd.json").write_text("{")
     (runs / "run-empty.json").write_text(json.dumps({"pid": None}))
+    for number, text in enumerate(("null", "[]", "7", '"x"')):
+        (runs / f"run-no-object-{number}.json").write_text(text)
     rest = ["container live", "container unknown", "container broken", "container unlabelled"]
     assert engine_in_use.reasons(tmp_path, is_launch=True) == rest
     assert engine_in_use.reasons(tmp_path) == ["container dead", *rest]
@@ -173,7 +179,7 @@ def test_a_launch_skips_a_dead_run_that_only_the_lock_or_the_old_record_names(
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(holder))
     monkeypatch.setenv("HOLON_FLOW_STATE_DIR", str(state))
-    answers["docker"] = (0, "a one\nb two\nc three\nd four\ne five\nf six\n")
+    answers["docker"] = (0, "\na one\nb two\nc three\nd four\ne five\nf six\n")
     assert engine_in_use.reasons(tmp_path, is_launch=True) == ["container d", "container e"]
 
 

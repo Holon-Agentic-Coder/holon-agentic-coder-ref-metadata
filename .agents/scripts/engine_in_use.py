@@ -72,7 +72,7 @@ def _run_holders(root: Path) -> list[Path]:
 def _ended_runs(root: Path) -> set[str]:
     runs: dict[bool, set[str]] = {True: set(), False: set()}
     for path in _run_holders(root):
-        with contextlib.suppress(OSError, ValueError, OverflowError, KeyError, TypeError):
+        with contextlib.suppress(OSError, ValueError, OverflowError, KeyError, TypeError, AttributeError):
             holder: Any = json.loads(path.read_text(encoding="utf-8"))
             is_here = holder.get("host") in (None, socket.gethostname())
             runs[not is_here or local_changes.is_alive(int(holder["pid"]))].add(str(holder["run_id"]))
@@ -117,7 +117,7 @@ def _leases() -> list[str]:
 
 def reasons(root: Path, *, is_launch: bool = False) -> list[str]:
     # why: the installed holon runs out of the main worktree of the target, so every live flow of any target uses it
-    # why: a launch skips wrappers without a claim, itself among them, because they start their engine only later
+    # why: a launch skips wrappers without a claim, itself among them, or parallel launches would refuse each other
     try:
         claims = [f"flow {claim}" for claim in CleanupGuard(root, root).live_flows()]
     except (OSError, ValueError, OverflowError) as failure:

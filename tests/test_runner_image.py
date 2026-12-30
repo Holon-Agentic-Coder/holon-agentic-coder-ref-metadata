@@ -225,6 +225,14 @@ def test_a_flow_that_appears_before_the_installer_asks_is_named_as_the_cause(tmp
     recorder.rebuild = refused_rebuild
     refusal = recorder.refusal(tmp_path / "rebuild.lock")
     assert refusal is not None and "holon is in use: flow process 4711." in refusal
+    assert "only when it is proved that its flow has died" in refusal
+
+
+def test_an_exit_4_without_a_live_flow_is_a_failed_rebuild(tmp_path: Path) -> None:
+    recorder = Recorder()
+    recorder.rebuild = lambda: 4
+    refusal = recorder.refusal(tmp_path / "rebuild.lock")
+    assert refusal is not None and "exit 4) did not refresh it" in refusal and "in use" not in refusal
 
 
 def test_a_matching_image_launches_beside_a_live_flow(tmp_path: Path) -> None:

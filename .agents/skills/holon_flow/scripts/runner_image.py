@@ -143,14 +143,15 @@ def in_use_refusal(state: RunnerImageState, users: list[str]) -> str:
         f"expected host engine commit {state.host_commit}), and holon is in use: {', '.join(users)}. Nothing was "
         f"rebuilt or installed, because that would change the engine under a live flow. No branch, checkpoint or "
         f"ledger was written. Way out: launch again when none of them lives; "
-        f"the launch then rebuilds the image by itself. A named lease or container whose flow has died is a leftover: "
-        f"remove it first."
+        f"the launch then rebuilds the image by itself. Remove a named lease or container only when it is proved "
+        f"that its flow has died: its process is gone on its host and no holon flow process runs for it."
     )
 
 
 def useless_rebuild_refusal(state: RunnerImageState, exit_code: int, in_use: Callable[[], list[str]]) -> str:
-    if exit_code == sync_main.IN_USE_EXIT:
-        return in_use_refusal(state, in_use() or ["a flow that started during this launch"])
+    # why: a build script can end with the same code, so only a flow that is found makes it the cause
+    if exit_code == sync_main.IN_USE_EXIT and (users := in_use()):
+        return in_use_refusal(state, users)
     return stale_image_refusal(
         state, f"one rebuild (install_holon.py --holon-only, exit {exit_code}) did not refresh it"
     )
