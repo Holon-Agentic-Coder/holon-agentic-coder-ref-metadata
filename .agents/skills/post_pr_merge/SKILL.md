@@ -38,12 +38,13 @@ steps inline.
    them; see [pr-merging.md](../../pr-merging.md) for PRs into other branches). This skill activates **only after** the
    human maintainer merges the Pull Request on GitHub.
 2. **Deterministic Post-Merge Sequence**:
-   - **Step 1: Sync Trunk (`main`)**: Fetch and fast-forward `origin/main` in the relevant `apps/<repo>/main` worktree.
+   - **Step 1: Verify the Merge**: Confirm that the PR is merged; no worktree moves yet.
    - **Step 1b: Verify Main CI on the Merged Head (`main_ci_check.py`)**: Wait for the push-to-main workflows on the
      last merged head; when red, bisect over the sweep to the breaking PR, log a critical issue and hold new launches on
      that repository.
-   - **Step 2: Ecosystem Image & CLI Rebuild (`install-holon` / `install-coherence`)**: Rebuild Docker images via Buildx
-     Bake and reinstall CLI tools to `~/.local/bin/` so subsequent flows run against latest code.
+   - **Step 2: Fast-Forward `main` and Install (`install-holon` / `install-coherence`)**: Only while no flow lives,
+     fast-forward the `apps/<repo>/main` worktree and directly after it rebuild the Docker images via Buildx Bake and
+     reinstall the CLI tools to `~/.local/bin/`, so subsequent flows run against latest code. Otherwise postpone both.
    - **Step 2b: List and Resync Stale Open PRs**: Re-check every open PR into `main` against the merged result and
      resync the ones the merge left stale.
    - **Step 3: Verify GitHub Issue Acceptance Criteria & Close Issue**: Inspect the linked GitHub Issue's acceptance
@@ -67,7 +68,7 @@ steps inline.
 
 ## 🛠️ Step-by-Step Execution Guide
 
-### Step 1: Verify PR Merge State & Fast-Forward Trunk
+### Step 1: Verify PR Merge State
 
 Verify that the target PR is actually merged using the GitHub CLI:
 
@@ -79,28 +80,8 @@ uv run python .agents/scripts/pr_readiness.py <pr_number_or_url> --repo <owner/r
 Record the output of `pr_readiness.py --record` (head SHA, Stage 5 calibration presence, and merge-time CI check state)
 in the issue's resolution comment in Step 3. If `state != "MERGED"`, halt and inform the user that the PR is still open.
 
-Once confirmed merged, fetch and fast-forward `main` in the target repository. The `main` worktree must already be on
-`main` and clean: flows run in their own `flow-<slug>` worktree and never leave it elsewhere. If it is on another branch
-or has tracked changes, do not paper over it: report it, because something ran in the `main` worktree.
-
-Run `uv run python .agents/scripts/check_main_worktrees.py` before the fast-forward and again after it; a non-zero exit
-means something ran in a `main` worktree (including a created or changed git-ignored `.venv` or tool cache), so report
-it and record it in the failure ledger instead of continuing. Do not pass `--accept-tool-state` here; the main
-orchestrator re-baselines with it only after the violation is in the ledger.
-
-```bash
-uv run python .agents/scripts/sync_main.py apps/holon-agentic-coder/main
-uv run python .agents/scripts/sync_main.py apps/holon-coherence/main
-```
-
-Never `git pull` here: concurrent fetches in the same worktree rewrite its `FETCH_HEAD` between the pull's fetch and its
-merge ("Cannot fast-forward to multiple branches"). `sync_main.py` fetches `main` into `origin/main` without writing
-`FETCH_HEAD` (retrying on ref-lock contention), then runs `git merge --ff-only origin/main`; by hand that is
-`git fetch --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main` followed by
-`git merge --ff-only origin/main`.
-
-Verify that `git -C apps/<repo>/main rev-parse HEAD` matches `mergeCommit.oid`. Step 4 also removes the flow's
-`flow-<slug>` worktree and its branch.
+The `main` worktree of the target stays as it is until Step 2: the installed `holon` runs out of it, so its new code and
+the installation belong together.
 
 ---
 
@@ -210,37 +191,62 @@ the report; `failed` is an alert, not a halt.
 
 ---
 
-### Step 2: Rebuild Images & Reinstall CLI Tools
+### Step 2: Fast-Forward `main` and Install, Only While No Flow Lives
 
-Run the ecosystem build pipeline **once per batch** (when several PRs merge in one batch, invoke the installer once for
-that batch rather than once per PR). Both scripts serialize on `holon-install.lock` (a concurrent caller waits and
-reuses the build if images already match `origin/main`), and skip the Docker image rebuild—logging which images were
-skipped and why—when the merged range touches no image input (`--force` overrides):
+The installed `holon` runs out of `apps/holon-agentic-coder/main`. A fast-forward or an installation under a live flow
+gives that flow another engine or other images, so both happen together, after the CI check of Step 1b, and only while
+no flow, wrapper, lease or container lives on this host. `sync_main.py` checks that; `&&` keeps the installer from
+starting when it refuses. Never run the two commands separately and never leave out `--no-sync`: without it the
+installer moves the worktree itself and asks nobody.
 
-#### For `holon-agentic-coder` changes (or mixed batches):
+The `main` worktree must already be on `main` and clean: flows run in their own `flow-<slug>` worktree and never leave
+it elsewhere. If it is on another branch or has tracked changes, do not paper over it: report it, because something ran
+in the `main` worktree.
 
-Run the automated installation orchestrator (pass `--holon-only --no-sync` when only `holon-agentic-coder` merged, or
-`--all --no-sync` when both repositories merged in the batch; Step 1 already synced `apps/<repo>/main`):
+Run `uv run python .agents/scripts/check_main_worktrees.py` before the fast-forward and again after it; a non-zero exit
+means something ran in a `main` worktree (including a created or changed git-ignored `.venv` or tool cache), so report
+it and record it in the failure ledger instead of continuing. Do not pass `--accept-tool-state` here; the main
+orchestrator re-baselines with it only after the violation is in the ledger.
 
-```bash
-python3 .agents/skills/install_holon/scripts/install_holon.py --holon-only --no-sync
-```
+Run the one line that fits the batch, **once per batch** and not once per PR.
 
-This rebuilds all 8 sandboxed role images (`holon/base`, `holon/orchestrator`, `holon/agent-*`) and reinstalls `holon`
-via `uv tool install --force --reinstall --editable apps/holon-agentic-coder/main/apps/sandbox-executor`.
-
-#### For `holon-coherence` changes:
-
-Run the coherence install pipeline:
+Only `holon-agentic-coder` merged:
 
 ```bash
-python3 .agents/skills/install_coherence/scripts/install_coherence.py
+uv run python .agents/scripts/sync_main.py apps/holon-agentic-coder/main && uv run python .agents/skills/install_holon/scripts/install_holon.py --holon-only --no-sync
 ```
 
-This rebuilds `holon-coherence:latest` and reinstalls `holon-coherence` via
-`uv tool install --force --reinstall --editable apps/holon-coherence/main`.
+Only `holon-coherence` merged:
 
-Verify installed tools:
+```bash
+uv run python .agents/scripts/sync_main.py apps/holon-coherence/main && uv run python .agents/skills/install_coherence/scripts/install_coherence.py --no-sync
+```
+
+Both merged:
+
+```bash
+uv run python .agents/scripts/sync_main.py apps/holon-agentic-coder/main apps/holon-coherence/main && uv run python .agents/skills/install_holon/scripts/install_holon.py --all --no-sync
+```
+
+- **Exit 4, `POSTPONED`**: something named in the line still uses `holon`. Nothing was moved or installed. Do not stop
+  the flow, do not fast-forward by hand and do not install. Carry on with the other steps, copy the `POSTPONED` line
+  into the report and do not report the queue entry with `--done`: the alarm `merge-untaken` then keeps it in sight. Run
+  the same line again when nothing named lives any more, then Step 2b, then report the entry done.
+- **Any other non-zero exit**: report it. When the installer failed after the fast-forward, `main` is ahead of the
+  installed engine, so say so and run the same line again once the cause is gone.
+
+The installers rebuild the images of the merged range (all 8 role images `holon/base`, `holon/orchestrator` and
+`holon/agent-*`, or `holon-coherence:latest`) and reinstall the tool editable from the `main` worktree. They serialize
+on `holon-install.lock` (a concurrent caller waits and reuses the build if images already match `origin/main`), and skip
+the image rebuild, logging which images were skipped and why, when the merged range touches no image input (`--force`
+overrides).
+
+Never `git pull` here: concurrent fetches in the same worktree rewrite its `FETCH_HEAD` between the pull's fetch and its
+merge ("Cannot fast-forward to multiple branches"). `sync_main.py` fetches `main` into `origin/main` without writing
+`FETCH_HEAD` (retrying on ref-lock contention), then runs `git merge --ff-only origin/main`.
+
+Afterwards verify that `git -C apps/<repo>/main rev-parse HEAD` matches `mergeCommit.oid` of the last merged PR, and
+verify the installed tools:
 
 ```bash
 holon --version
@@ -252,8 +258,8 @@ holon-coherence -h
 ### Step 2b: List and Resync the Open PRs the Merge Left Stale (holon-agentic-coder#861)
 
 A PR can stay `MERGEABLE`/`CLEAN` with green CI from its old base and still turn `main` red once merged. Run once per
-merged target repository per batch, after Step 2 (so the installed `holon` is current). Set `OLD_BASE` to the parent of
-the batch's first merge commit on that repository (`<mergeCommit>^`):
+merged target repository per batch, after Step 2 (so the installed `holon` is current; when Step 2 is postponed, wait
+with it). Set `OLD_BASE` to the parent of the batch's first merge commit on that repository (`<mergeCommit>^`):
 
 ```bash
 REPO=holon-agentic-coder
