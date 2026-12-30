@@ -215,6 +215,18 @@ def test_a_stale_image_beside_a_live_flow_refuses_and_names_cause_and_way_out(tm
     assert recorder.rebuilds == 1
 
 
+def test_a_flow_that_appears_before_the_installer_asks_is_named_as_the_cause(tmp_path: Path) -> None:
+    recorder = Recorder()
+
+    def refused_rebuild() -> int:
+        recorder.users = ["flow process 4711"]
+        return 4
+
+    recorder.rebuild = refused_rebuild
+    refusal = recorder.refusal(tmp_path / "rebuild.lock")
+    assert refusal is not None and "holon is in use: flow process 4711." in refusal
+
+
 def test_a_matching_image_launches_beside_a_live_flow(tmp_path: Path) -> None:
     recorder = Recorder()
     recorder.users, recorder.fresh = ["flow slug-b (pid 4711)"], True

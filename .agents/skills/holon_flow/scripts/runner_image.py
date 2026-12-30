@@ -14,6 +14,7 @@ from pathlib import Path
 
 import engine_in_use
 import harness_lock
+import sync_main
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[4]
 # why: the engine pre-flight compares the image label with HEAD of this editable install's package directory
@@ -142,7 +143,16 @@ def in_use_refusal(state: RunnerImageState, users: list[str]) -> str:
         f"expected host engine commit {state.host_commit}), and holon is in use: {', '.join(users)}. Nothing was "
         f"rebuilt or installed, because that would change the engine under a live flow. No branch, checkpoint or "
         f"ledger was written. Way out: launch again when none of them lives; "
-        f"the launch then rebuilds the image by itself."
+        f"the launch then rebuilds the image by itself. A named lease or container whose flow has died is a leftover: "
+        f"remove it first."
+    )
+
+
+def useless_rebuild_refusal(state: RunnerImageState, exit_code: int, in_use: Callable[[], list[str]]) -> str:
+    if exit_code == sync_main.IN_USE_EXIT:
+        return in_use_refusal(state, in_use() or ["a flow that started during this launch"])
+    return stale_image_refusal(
+        state, f"one rebuild (install_holon.py --holon-only, exit {exit_code}) did not refresh it"
     )
 
 
@@ -189,9 +199,7 @@ def _refresh(
     if rebuilt is None or not rebuilt.stale:
         log(f"runner-image: rebuilt; {rebuilt.describe() if rebuilt else state.image}")
         return None
-    return stale_image_refusal(
-        rebuilt, f"one rebuild (install_holon.py --holon-only, exit {exit_code}) did not refresh it"
-    )
+    return useless_rebuild_refusal(rebuilt, exit_code, in_use)
 
 
 def stale_runner_image_refusal(

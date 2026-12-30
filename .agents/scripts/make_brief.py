@@ -70,7 +70,8 @@ WRAPPER_CHECKS = {
     "(new launches and pre-review resumes)",
     "reserved_path_refusal": "neither the intent scope nor an explicitly passed patch touches a maintainer-reserved "
     "path in .agents/reserved_paths.json (new launches, even with --allow-overlap)",
-    "stale_runner_image_refusal": "the runner image is rebuilt when it is older than the installed engine",
+    "stale_runner_image_refusal": "the runner image is rebuilt when it is older than the installed engine; "
+    "refuses instead while another flow lives",
     "base_ci_refusal": "on repair launches and resumes entering at review or calibrate only, waits for the base branch "
     "CI to be green, then refuses a base still red after HOLON_BASE_CI_RED_WAIT_SECONDS or still pending after "
     "HOLON_BASE_CI_PENDING_SECONDS (the engine gates Stage 3)",

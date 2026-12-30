@@ -21,7 +21,10 @@ HOLON = re.compile(
     r"(?:\s+--flow-log-dir(?:=|\s+)\S+|\s+-\S+)*\s+([a-z][a-z-]*)",
     re.IGNORECASE,
 )
-WATCHERS = ("watch-slots", "watch-merges", "event-hub", "flow-watchdog")
+NO_FLOWS = (
+    *("watch-slots", "watch-merges", "event-hub", "flow-watchdog"),
+    *("launch-check", "intent-check", "admission-check", "doctor", "flow-runs", "flow-status"),
+)
 SHELLS = ("sh", "bash", "zsh", "fish", "dash")
 LEASE_OWNER = re.compile(r"holon-flow pid=([1-9][0-9]{0,6}) runtime=\S+ host=(\S+)")
 ANSWER_SECONDS = 30.0
@@ -40,7 +43,7 @@ def _is_flow(command: str, is_launch: bool) -> bool:
         return False
     found = HOLON.search(command)
     is_wrapper = not is_launch and bool(WRAPPER.search(command))
-    return is_wrapper or (found is not None and found[1] not in WATCHERS)
+    return is_wrapper or (found is not None and found[1] not in NO_FLOWS)
 
 
 def _processes(is_launch: bool) -> list[str]:
@@ -54,14 +57,26 @@ def _processes(is_launch: bool) -> list[str]:
     return [f"flow process {row[0]}" for row in rows if len(row) == 2 and _is_flow(row[1], is_launch)]
 
 
-def _ended_runs(state_dir: Path) -> set[str]:
-    ended = set()
-    for path in (state_dir / "runs").glob("run-*.json"):
+def _run_holders(root: Path) -> list[Path]:
+    # why: after two hard deaths only the lock of the engine names the last run, so all three sources are read
+    state_dir = Path(os.environ.get(flow_recovery.STATE_DIR_ENV) or root / ".subagent")
+    apps = root / "apps"
+    return [
+        *(state_dir / "runs").glob("run-*.json"),
+        *apps.glob("*/*/.holon/flow/run-*.json"),
+        *apps.glob("*/.git/holon-flow-run-*.lock"),
+        *apps.glob("*/*/.git/holon-flow-run-*.lock"),
+    ]
+
+
+def _ended_runs(root: Path) -> set[str]:
+    runs: dict[bool, set[str]] = {True: set(), False: set()}
+    for path in _run_holders(root):
         with contextlib.suppress(OSError, ValueError, OverflowError, KeyError, TypeError):
-            record: Any = json.loads(path.read_text(encoding="utf-8"))
-            if not local_changes.is_alive(int(record["pid"])):
-                ended.add(str(record["run_id"]))
-    return ended
+            holder: Any = json.loads(path.read_text(encoding="utf-8"))
+            is_here = holder.get("host") in (None, socket.gethostname())
+            runs[not is_here or local_changes.is_alive(int(holder["pid"]))].add(str(holder["run_id"]))
+    return runs[False] - runs[True]
 
 
 def _containers(ended_runs: set[str]) -> list[str]:
@@ -107,7 +122,6 @@ def reasons(root: Path, *, is_launch: bool = False) -> list[str]:
         claims = [f"flow {claim}" for claim in CleanupGuard(root, root).live_flows()]
     except (OSError, ValueError, OverflowError) as failure:
         claims = [f"the flow registry cannot be read: {failure!r}"]
-    state_dir = Path(os.environ.get(flow_recovery.STATE_DIR_ENV) or root / ".subagent")
     # why: only a new launch ends the containers that a dead driver has left behind
-    ended_runs = _ended_runs(state_dir) if is_launch else set()
+    ended_runs = _ended_runs(root) if is_launch else set()
     return [*claims, *_leases(), *_processes(is_launch), *_containers(ended_runs)]

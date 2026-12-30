@@ -1,4 +1,6 @@
+import json
 import os
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -85,6 +87,19 @@ def test_a_launch_beside_a_live_flow_refuses_instead_of_installing(host: Host) -
     assert "launch again when none of them lives" in refused.stdout
     assert not host.calls.exists()
     assert not any(host.is_moved(name) for name in INSTALLERS)
+
+
+def test_a_flow_that_died_hard_twice_does_not_block_its_own_resume(host: Host) -> None:
+    host.lives(OWN_WRAPPER)
+    (host.folder / "bin" / "docker").write_text("#!/bin/sh\necho left-behind run2\n")
+    runs, lock = host.root / ".subagent" / "runs", host.root / "apps/holon-agentic-coder/.git"
+    runs.mkdir(parents=True)
+    lock.mkdir()
+    (runs / "run-mine.json").write_text(json.dumps({"pid": 2**22 + 1, "run_id": "run1"}))
+    holder = {"pid": 2**22 + 2, "run_id": "run2", "host": socket.gethostname()}
+    (lock / "holon-flow-run-mine.lock").write_text(json.dumps(holder))
+    launched = host.run("-c", LAUNCH)
+    assert launched.stdout.splitlines()[-1] == "None", launched.stdout
 
 
 def test_a_launch_with_nothing_but_its_own_wrapper_rebuilds(host: Host) -> None:
