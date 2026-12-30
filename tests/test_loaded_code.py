@@ -8,6 +8,7 @@ import time
 from collections.abc import Callable, Generator
 from pathlib import Path
 
+import loaded_code
 import pytest
 from loaded_code import LoadedCode
 
@@ -93,6 +94,69 @@ def test_a_version_that_cannot_be_loaded_leaves_the_old_code_running_until_it_is
     running.change(OLD_WORDS, NEW_WORDS, 9)
     assert running.says(NEW_WORDS)
     assert running.first.poll() is None
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ('"--loop", action', '"--rounds", action'),
+        ("        if args.trial:", "        an_undefined_name\n        if args.trial:"),
+    ],
+)
+def test_a_version_whose_start_fails_is_not_started(running: Loop, old: str, new: str) -> None:
+    running.change(old, new, 5)
+    assert running.says("the new code cannot be loaded, so the old code goes on")
+    assert running.says(OLD_WORDS, times=running.count(OLD_WORDS) + 2)
+    assert running.first.poll() is None
+
+
+def test_a_start_that_fails_after_its_trial_leaves_the_reason_in_the_log(running: Loop) -> None:
+    running.change("        keep_errors(", "        an_undefined_name\n        keep_errors(", 5)
+    assert running.first.wait(timeout=30) == 1
+    assert running.says("NameError: name 'an_undefined_name' is not defined")
+
+
+def test_files_that_are_still_being_written_are_not_started(tmp_path: Path) -> None:
+    changed, other = tmp_path / "changed.py", tmp_path / "other.py"
+    put(changed, "", 0)
+    put(other, "", 0)
+    code = LoadedCode([changed, other], [str(tmp_path / "python")])
+    said: list[str] = []
+    put(changed, "", 5)
+    other.touch()
+    code.renew(said.append)
+    assert said == []
+    put(other, "", 5)
+    code.renew(said.append)
+    assert len(said) == 1
+
+
+def test_files_that_change_during_the_trial_are_not_started(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    changed = tmp_path / "changed.py"
+    put(changed, "", 0)
+    write = f"import pathlib; pathlib.Path({str(changed)!r}).write_text('more')"
+    code = LoadedCode([changed], [sys.executable, "-c", write])
+    put(changed, "", 5)
+    started: list[object] = []
+    monkeypatch.setattr(os, "execv", lambda *command: started.append(command))
+    said: list[str] = []
+    code.renew(said.append)
+    assert (started, said) == ([], [])
+
+
+def test_a_trial_that_hangs_is_ended_and_said(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(loaded_code, "TRIAL_SECONDS", 0.2)
+    said: list[str] = []
+    LoadedCode([tmp_path / "gone.py"], [sys.executable, "-c", "import time; time.sleep(60)"]).renew(said.append)
+    assert said == ["gone.py changed, but the new code cannot be loaded, so the old code goes on: TimeoutExpired"]
+
+
+def test_another_size_with_the_same_time_counts_as_changed(tmp_path: Path) -> None:
+    old = tmp_path / "old.py"
+    put(old, "a", 0)
+    code = LoadedCode([old], [])
+    put(old, "ab", 0)
+    assert code.changed() == ["old.py"]
 
 
 def test_a_second_loop_ends_before_and_after_the_first_one_starts_again(running: Loop) -> None:

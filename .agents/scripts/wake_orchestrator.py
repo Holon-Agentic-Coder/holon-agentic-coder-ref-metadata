@@ -24,7 +24,7 @@ import timestamps
 import wake_line
 import wake_screen
 from limit_reset import describe
-from loaded_code import LoadedCode, loaded_files
+from loaded_code import LoadedCode, keep_errors, loaded_files
 from stoppages_flows import stamp
 from wake_process import Process, Run, run_command
 
@@ -187,7 +187,7 @@ def _send(tools: Tools, conversation: Mapping[str, Any], *keys: str) -> bool:
     return _tmux(tools, conversation, "send-keys", "-t", conversation["pane"], *keys) is not None
 
 
-def type_line(tools: Tools, conversation: Mapping[str, Any], line: str) -> tuple[bool, str]:
+def type_line(folder: Path, tools: Tools, conversation: Mapping[str, Any], line: str) -> tuple[bool, str]:
     screen = _look(tools, conversation)
     if screen.problem == wake_screen.LIMIT_MENU:
         _send(tools, conversation, "Escape")
@@ -195,11 +195,14 @@ def type_line(tools: Tools, conversation: Mapping[str, Any], line: str) -> tuple
         screen = _look(tools, conversation)
     if screen.problem:
         return False, f"nothing typed: {screen.problem}"
-    if screen.text and not wake_line.is_own_line(screen.text):
+    last_typed = github.read_json(folder / STATE, {}).get("line", "")
+    if screen.text and not wake_line.is_own_line(screen.text, last_typed):
         return False, "nothing typed: unsent text is in the input box"
     # why: an earlier line of ours can still be there without its Enter, and it may name other cards
     line = screen.text or line
     if not screen.text:
+        with state_of(folder) as state:
+            state["line"] = line
         _send(tools, conversation, "-l", "--", line)
         tools.sleep(SETTLE_SECONDS)
         screen = _look(tools, conversation)
@@ -259,7 +262,7 @@ def wake(root: Path, folder: Path, tools: Tools, state: Mapping[str, Any]) -> st
         return f"nothing typed: the limit lasts until {until}"
     if not _due(state, "typed", now):
         return f"nothing typed: the line was typed less than 5 minutes ago; untaken: {named}"
-    typed, decision = type_line(tools, state["conversation"], wake_line.line_for(untaken))
+    typed, decision = type_line(folder, tools, state["conversation"], wake_line.line_for(untaken))
     if typed:
         with state_of(folder) as fresh:
             fresh["typed"] = stamp(now)
@@ -303,7 +306,7 @@ def loop(root: Path, folder: Path, tools: Tools, rounds: int | None = None, code
             return 0
         try:
             _run_rounds(root, folder, tools, rounds, code)
-        except Exception as failure:
+        except (Exception, SystemExit) as failure:
             # why: the loop has no terminal, so without this line it would end unseen
             write_log(folder, tools, f"the loop ends: {type(failure).__name__}: {str(failure)[:200]}")
             raise
@@ -325,11 +328,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     mode.add_argument("--session-start", action="store_true", help="SessionStart hook: record it, start the loop.")
     mode.add_argument("--stop-failure", action="store_true", help="StopFailure hook: record a limit or API error.")
     mode.add_argument("--loop", action="store_true", help="Run the one loop of this machine.")
+    parser.add_argument("--trial", action="store_true", help="With --loop: load everything, then end.")
     args = parser.parse_args(argv)
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
     tools = Tools()
     if args.loop:
         code = LoadedCode(loaded_files(Path(__file__).resolve().parents[1]), loop_command())
+        if args.trial:
+            return 0
+        keep_errors(FOLDER / LOG)
         return loop(root, FOLDER, tools, code=code)
     payload = json.loads(sys.stdin.read() or "{}")
     if args.stop_failure:
