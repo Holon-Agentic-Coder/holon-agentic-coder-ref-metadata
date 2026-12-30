@@ -465,9 +465,9 @@ the main conversation stood still for 37 h after a usage limit.
 - **A maintainer decision** has its own entry that starts `Blocked by the maintainer's decision on <what> since <time>`.
   Such a card is held and wakes nobody, whatever else the entry names. Strike the entry once the decision is there.
 - **An ordered stop** (exit 143) is a stoppage until a comment on the card has a line `Ordered by: <name>`.
-- **Woken**: `.agents/scripts/wake_orchestrator.py` runs once per machine and types one fixed line into the main
-  conversation while a stoppage is untaken. The line is not from the maintainer and approves nothing. The main
-  orchestrator lists the stoppages and hands each to its slot orchestrator. Switch, log and limits are in the
+- **Woken**: `.agents/scripts/wake_orchestrator.py` runs once per machine and types one line, which names card and kind,
+  into the main conversation while a stoppage is untaken. The line is not from the maintainer and approves nothing. The
+  main orchestrator lists the stoppages and hands each to its slot orchestrator. Switch, log and limits are in the
   [run-247 skill](skills/run_247/SKILL.md#waking-the-main-conversation).
 
 Check: `launch_readiness.py --intent` refuses every other card while a stoppage is untaken and admits the resume of the
