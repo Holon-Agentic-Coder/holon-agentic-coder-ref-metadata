@@ -9,6 +9,42 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
 
 ## Entries
 
+### 2026-12-31T04:05:11Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
+
+- **Trigger:** fifth merge (`0-LLM`; only `ecosystem_audit.py` and `ecosystem_audit_render.py`), since the
+  2026-12-29T23:41:11Z entry.
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-31T03-59-13Z.md](../docs/ecosystem-audit-report-2026-12-31T03-59-13Z.md) (HAC
+  9.22 (-0.13); COH 9.17 (-0.13); Harness 8.25 (-0.13)).
+- **Fell:** Aspect 12 HAC 5.0 (-1.6), Coherence 4.8 (-1.6), harness 6.5 (-1.6), all from the idle share (90.7% over 28.4
+  h, was 35.3% over 8.1 h, cap 8 each time; the penalty is at its limit); HAC Aspect 10 9.9 (-0.1) (pending ledger
+  fragments 49 to 64 files). **Rose:** HAC Aspect 11 8.2 (+0.1) (slow-improvement flags 14 to 13). All other aspects
+  unchanged.
+- **Idle time:** checked against the flow logs and real: no flow ran for 967 minutes in one piece (2026-12-30T09:35Z to
+  2026-12-31T01:42Z). hac#2203 and hac#2215 blocked each other through a whole-tree test and waited for a decision:
+  added to hac#870.
+- **Merges:** holon-agentic-coder#2346 (32 seconds after the last report), #2345, #2315, #2277, #2347 and #2344; no
+  holon-coherence merge; harness#697, #700 to #705 and #707 to #709. Last merged holon-agentic-coder#2344,
+  holon-coherence#383, harness#709.
+- **Measured commits:** hac d3b9639be, coherence d8de2e0e1, harness 4fd6c54be, each `origin/main`. The run used fresh
+  clones from GitHub, because the script adds worktrees and runs `git worktree prune`. The configuration files of the
+  shared repositories were byte-identical before and after the run. Flow logs and state were read from the root harness
+  checkout.
+- **Suggestions of the previous audit:** none is done or has an open pull request. hac#888, hac#899 and meta#394 are
+  untouched, as are the older meta#699, meta#681, meta#674, meta#554 and meta#393. For hac#888 the situation is better:
+  the installed engine is 1 commit behind `origin/main` (17 before), and harness#704, #705, #707 and #708 keep the
+  engine of a live flow in place; the report that hac#888 asks for does not exist yet.
+- **Threshold findings:** 3, covered by meta#393, coh#364 and meta#350. None new; the renderer still matches them
+  wrongly (meta#554), so it ran with `--dry-run`.
+- **Coordinator failures:** no new row since CF-0363, although 16 flow runs have stopped since then. The check that
+  should notice passes where `flow_runs.jsonl` is missing: filed meta#710 (HAC home: hac#2029, hac#2333).
+- **Not measured:** context compaction loss, diff package dispersion, intent concerns, merge-queue and ready-to-queue
+  wait in the window (all columns); harness budgets, knowledge, ratchet, held-out, gh timeline, EV and slice economics,
+  tokens, tool failures, stage-4 CI wait and orchestrator tokens; coherence wrapper ratchet, stage-4 CI wait, window
+  review iterations and orchestrator tokens; the per-step flow timing table. HAC orchestrator tokens read 0 (meta#370).
+  No test suite was run.
+- **Issues filed:** meta#710. **Commented on:** hac#870, hac#887, hac#899, meta#393.
+
 ### 2026-12-29T23:41:11Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
 
 - **Trigger:** fifth merge (`0-LLM`; only `ecosystem_audit.py` and `ecosystem_audit_render.py`): seven
