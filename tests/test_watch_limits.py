@@ -67,7 +67,56 @@ def test_relaunch_supports_antigravity_agent_without_claude_credentials(
     assert status == "relaunched from checkpoint"
     assert len(launched) == 1
     assert "--agent" in launched[0][0] and "antigravity-agent" in launched[0][0]
+    assert "--targeted-execute-tests" in launched[0][0]
+    assert "--targeted-review-tests" in launched[0][0]
     assert "HOLON_AGENT_SETTINGS" not in launched[0][1]
+
+
+def test_relaunch_supports_pi_agent_with_targeted_tests(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path))
+    intent = tmp_path / "intent.json"
+    intent.write_text(json.dumps({"slug": "pi-demo"}), encoding="utf-8")
+    info = {
+        "intent": str(intent),
+        "worktree": str(tmp_path),
+        "agent": "pi-agent",
+        "model": "qwen",
+        "allow_overlap": "",
+    }
+    dry = watch_limits.relaunch(info, dry_run=True)
+    assert dry.startswith("would run:")
+    assert "--agent pi-agent" in dry
+    assert "--targeted-execute-tests" in dry
+    assert "--targeted-review-tests" in dry
+
+
+@pytest.mark.parametrize(
+    ("agent", "model", "expected_binary", "expected_args"),
+    [
+        ("claude-agent", "claude-sonnet-4-6", "/bin/claude", ["-p", watch_limits.PROBE_PROMPT, "--model", "claude-sonnet-4-6"]),
+        ("antigravity-agent", "gemini-4-neon", "/bin/agy", ["--print", "--model", "gemini-4-neon", watch_limits.PROBE_PROMPT]),
+        ("pi-agent", "qwen", "/bin/pi", ["-p", "--model", "qwen", watch_limits.PROBE_PROMPT]),
+    ],
+)
+def test_credit_available_builds_probe_per_agent(
+    monkeypatch: pytest.MonkeyPatch,
+    agent: str,
+    model: str,
+    expected_binary: str,
+    expected_args: list[str],
+) -> None:
+    calls: list[list[str]] = []
+
+    monkeypatch.setattr(watch_limits.shutil, "which", lambda name: f"/bin/{name}")
+    monkeypatch.setattr(watch_limits, "agent_env", lambda _agent: {"PATH": "/bin"})
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "OK", "")
+
+    monkeypatch.setattr(watch_limits.subprocess, "run", fake_run)
+    assert watch_limits.credit_available(model, agent=agent) is True
+    assert calls == [[expected_binary, *expected_args]]
 
 
 def test_relaunch_refuses_unknown_agent(tmp_path: Path) -> None:
@@ -75,10 +124,10 @@ def test_relaunch_refuses_unknown_agent(tmp_path: Path) -> None:
     assert watch_limits.relaunch(info, dry_run=True) == "not relaunched: unsupported agent unknown-agent"
 
 
-def test_credit_available_skips_non_claude_and_missing_credentials(
+def test_credit_available_skips_unknown_agent_and_missing_credentials(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    assert watch_limits.credit_available("gemini-4-neon", agent="antigravity-agent") is False
+    assert watch_limits.credit_available("m", agent="unknown-agent") is False
     monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
     monkeypatch.delenv("HOLON_AGENT_SETTINGS", raising=False)
     monkeypatch.setattr(flow_env, "_keychain_token", lambda: "")

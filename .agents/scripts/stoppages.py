@@ -43,7 +43,7 @@ FOREIGN = "stoppages_foreign.json"
 BOARD = "board"
 MERGE_WATCHER = "merge-watcher"
 MERGE_UNTAKEN = "merge-untaken"
-OUR_RUNTIMES = frozenset({"claude-code", "slot-keeper"})
+OUR_RUNTIMES = frozenset({"claude-code", "antigravity", "pi", "slot-keeper"})
 FOREIGN_ANCESTOR = "hermes"
 WRAPPER = "run_holon_flow.py"
 

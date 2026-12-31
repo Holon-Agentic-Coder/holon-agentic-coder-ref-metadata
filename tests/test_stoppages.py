@@ -517,7 +517,7 @@ def test_flows_of_another_session_are_never_ours_also_after_they_ended(harness: 
         "51 50 /bin/bash -lic run the flow",
     ]
     harness.flow("theirs", f"{HAC}#1", pid=100, live=True, parent=51, quiet=60)
-    harness.flow("theirs-too", f"{HAC}#2", pid=101, live=True, runtime="cli", quiet=60)
+    harness.flow("theirs-too", f"{HAC}#2", pid=101, live=True, runtime="codex", quiet=60)
     assert harness.stopped() == {}
     del harness.processes[1:]
     harness.flow("theirs", f"{HAC}#1", pid=100, row={})
@@ -528,6 +528,16 @@ def test_flows_of_another_session_are_never_ours_also_after_they_ended(harness: 
     harness.processes.pop()
     harness.flow("ours", f"{HAC}#1", pid=102, row={})
     assert harness.stopped() == {f"{HAC}#1": "error"}
+
+
+@pytest.mark.parametrize("runtime", ["claude-code", "antigravity", "pi", "slot-keeper"])
+def test_our_runtimes_are_not_marked_foreign(harness: Harness, runtime: str) -> None:
+    harness.card(CARD)
+    harness.flow("ours", CARD, pid=102, live=True, runtime=runtime, quiet=60)
+    assert stoppages.foreign_cards(harness.root / ".subagent", "\n".join(harness.processes)) == set()
+    harness.processes.pop()
+    harness.flow("ours", CARD, pid=102, row={})
+    assert harness.stopped() == {CARD: "error"}
 
 
 def test_a_card_can_be_marked_as_belonging_to_another_session(harness: Harness) -> None:
