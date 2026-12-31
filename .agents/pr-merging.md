@@ -197,7 +197,9 @@ merged or for the main orchestrator. A merge-queue watcher always runs:
 - **No fast-forward under a live flow**: the installed `holon` runs out of the target's `main` worktree. While a flow,
   wrapper, lease, container or lasting `holon watch-slots` run lives on this host, or one of them cannot be read,
   `sync_main.py` leaves the `main` worktree of a target as it is, names what lives (`POSTPONED`) and exits 4. Keep the
-  queue entry open and run it again when nothing lives, directly before the installation.
+  queue entry open, note it with `merge_handover.py --postpone <repo>#<N>` and run it again when nothing lives, directly
+  before the installation. A noted entry is no stoppage while a flow lives and is one as soon as none does; when that
+  cannot be read, 30 minutes after the note.
 - **Batch**: every PR merged since the last look is one batch per repo; each PR is reported once, also after a restart;
   run the `post-pr-merge` skill once per batch at once (in its own lowest-tier subagent, or inline when the watcher is
   itself that subagent), passing the PR facts.

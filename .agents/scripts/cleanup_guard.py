@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import socket
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -79,7 +80,9 @@ class CleanupGuard:
             return f"{entry.stem} (entry cannot be read)"
         if not flow_registry._claim_is_live(claim) or self._uses_another_repository(claim):
             return None
-        return f"{entry.stem} (pid {claim['pid']})"
+        # why: a process of another host name cannot be looked up here, so nobody would ever see it end
+        doubt = "" if claim.get("host") in (None, "", socket.gethostname()) else " of another host, cannot be read here"
+        return f"{entry.stem} (pid {claim['pid']}{doubt})"
 
     def live_flows(self) -> list[str]:
         flows: list[str] = []

@@ -37,6 +37,7 @@ SHORTEST_SPELLING = {
 SHELLS = ("sh", "bash", "zsh", "fish", "dash")
 LEASE_OWNER = re.compile(r"holon-flow pid=([1-9][0-9]{0,6}) runtime=\S+ host=(\S+)")
 ANSWER_SECONDS = 30.0
+UNREAD = "cannot be read"
 
 
 def _output(command: list[str]) -> str | None:
@@ -78,7 +79,7 @@ def _processes(is_launch: bool) -> list[str]:
     except (OSError, subprocess.SubprocessError):
         table = None
     if table is None:
-        return ["the processes cannot be read"]
+        return [f"the processes {UNREAD}"]
     rows = [line.split(None, 1) for line in table.splitlines()]
     return [f"flow process {row[0]}" for row in rows if len(row) == 2 and _is_flow(row[1], is_launch)]
 
@@ -95,17 +96,18 @@ def _run_holders(root: Path) -> list[Path]:
     ]
 
 
-def _ended_runs(root: Path) -> set[str]:
-    runs: dict[bool, set[str]] = {True: set(), False: set()}
+def _runs(root: Path) -> tuple[set[str], set[str]]:
+    living, elsewhere, ended = set[str](), set[str](), set[str]()
     for path in _run_holders(root):
         with contextlib.suppress(OSError, ValueError, OverflowError, KeyError, TypeError, AttributeError):
             holder: Any = json.loads(path.read_text(encoding="utf-8"))
             is_here = holder.get("host") in (None, socket.gethostname())
-            runs[not is_here or local_changes.is_alive(int(holder["pid"]))].add(str(holder["run_id"]))
-    return runs[False] - runs[True]
+            found = elsewhere if not is_here else living if local_changes.is_alive(int(holder["pid"])) else ended
+            found.add(str(holder["run_id"]))
+    return living, ended - living - elsewhere
 
 
-def _containers(ended_runs: set[str]) -> list[str]:
+def _containers(runs: tuple[set[str], set[str]] | None) -> list[str]:
     try:
         label = f"label={flow_recovery.FLOW_RUN_LABEL}"
         shown = f'{{{{.Names}}}} {{{{.Label "{flow_recovery.FLOW_RUN_LABEL}"}}}}'
@@ -115,9 +117,13 @@ def _containers(ended_runs: set[str]) -> list[str]:
     except (OSError, subprocess.SubprocessError):
         table = None
     if table is None:
-        return ["the containers cannot be read"]
+        return [f"the containers {UNREAD}"]
     rows = [line.split() for line in table.splitlines() if line.strip()]
-    return [f"container {row[0]}" for row in rows if row[-1] not in ended_runs]
+    if runs is None:
+        return [f"container {row[0]}" for row in rows]
+    living, ended = runs
+    doubt = f" (whether its run lives {UNREAD})"
+    return [f"container {row[0]}{'' if row[-1] in living else doubt}" for row in rows if row[-1] not in ended]
 
 
 def _leases() -> list[str]:
@@ -127,7 +133,7 @@ def _leases() -> list[str]:
     except FileNotFoundError:
         return []
     except OSError:
-        return ["the leases cannot be read"]
+        return [f"the leases {UNREAD}"]
     for path in (folder / name for name in names):
         try:
             lease: Any = json.loads(path.read_text(encoding="utf-8"))
@@ -136,7 +142,9 @@ def _leases() -> list[str]:
             continue
         except (OSError, ValueError, KeyError, TypeError):
             owner = None
-        if owner is None or owner[2] != socket.gethostname() or local_changes.is_alive(int(owner[1])):
+        if owner is None or owner[2] != socket.gethostname():
+            found.append(f"lease {path.name} (its owner {UNREAD} on this host)")
+        elif local_changes.is_alive(int(owner[1])):
             found.append(f"lease {path.name}")
     return found
 
@@ -147,7 +155,7 @@ def reasons(root: Path, *, is_launch: bool = False) -> list[str]:
     try:
         claims = [f"flow {claim}" for claim in CleanupGuard(root, root).live_flows()]
     except (OSError, ValueError, OverflowError) as failure:
-        claims = [f"the flow registry cannot be read: {failure!r}"]
+        claims = [f"the flow registry {UNREAD}: {failure!r}"]
     # why: only a new launch ends the containers that a dead driver has left behind
-    ended_runs = _ended_runs(root) if is_launch else set()
-    return [*claims, *_leases(), *_processes(is_launch), *_containers(ended_runs)]
+    runs = _runs(root) if is_launch else None
+    return [*claims, *_leases(), *_processes(is_launch), *_containers(runs)]

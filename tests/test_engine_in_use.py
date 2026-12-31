@@ -109,18 +109,20 @@ def test_a_container_and_a_registered_flow_are_seen(answers: dict[str, object], 
 
 
 @pytest.mark.parametrize(
-    "owner",
+    ("owner", "doubt"),
     [
-        OWNER.format(pid=os.getpid(), host=socket.gethostname()),
-        OWNER.format(pid=2**22 + 1, host="elsewhere"),
-        OWNER.format(pid=10**20, host=socket.gethostname()),
-        "odd",
+        (OWNER.format(pid=os.getpid(), host=socket.gethostname()), ""),
+        (OWNER.format(pid=2**22 + 1, host="elsewhere"), " (its owner cannot be read on this host)"),
+        (OWNER.format(pid=10**20, host=socket.gethostname()), " (its owner cannot be read on this host)"),
+        ("odd", " (its owner cannot be read on this host)"),
     ],
 )
-def test_a_live_foreign_or_unreadable_lease_is_seen(answers: dict[str, object], tmp_path: Path, owner: str) -> None:
+def test_a_live_foreign_or_unreadable_lease_is_seen(
+    answers: dict[str, object], tmp_path: Path, owner: str, doubt: str
+) -> None:
     assert answers
     lease(tmp_path, owner)
-    assert engine_in_use.reasons(tmp_path) == ["lease flow-x.lease.json"]
+    assert engine_in_use.reasons(tmp_path) == [f"lease flow-x.lease.json{doubt}"]
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads every folder")
@@ -145,7 +147,17 @@ def test_a_registry_entry_with_an_impossible_pid_counts_as_in_use(answers: dict[
     registry = tmp_path / ".subagent" / "flows"
     registry.mkdir(parents=True)
     (registry / "a.json").write_text(json.dumps({"slug": "a", "pid": 10**20}))
-    assert len(engine_in_use.reasons(tmp_path)) == 1
+    found = engine_in_use.reasons(tmp_path)
+    assert len(found) == 1 and engine_in_use.UNREAD in found[0]
+
+
+def test_a_registry_entry_of_another_host_is_in_doubt(answers: dict[str, object], tmp_path: Path) -> None:
+    assert answers
+    registry = tmp_path / ".subagent" / "flows"
+    registry.mkdir(parents=True)
+    (registry / "a.json").write_text(json.dumps({"slug": "a", "pid": 2**22 + 1, "host": "elsewhere"}))
+    found = engine_in_use.reasons(tmp_path)
+    assert len(found) == 1 and engine_in_use.UNREAD in found[0]
 
 
 def test_a_launch_counts_flows_but_no_wrapper_that_is_still_launching(
@@ -177,9 +189,11 @@ def test_a_launch_skips_only_containers_whose_driver_has_died(answers: dict[str,
     (runs / "run-empty.json").write_text(json.dumps({"pid": None}))
     for number, text in enumerate(("null", "[]", "7", '"x"')):
         (runs / f"run-no-object-{number}.json").write_text(text)
-    rest = ["container live", "container unknown", "container broken", "container unlabelled"]
-    assert engine_in_use.reasons(tmp_path, is_launch=True) == rest
-    assert engine_in_use.reasons(tmp_path) == ["container dead", *rest]
+    doubted = [f"container {name}" for name in ("unknown", "broken", "unlabelled")]
+    doubt = " (whether its run lives cannot be read)"
+    found = engine_in_use.reasons(tmp_path, is_launch=True)
+    assert found == ["container live", *(name + doubt for name in doubted)]
+    assert engine_in_use.reasons(tmp_path) == ["container dead", "container live", *doubted]
 
 
 def test_a_launch_skips_a_dead_run_that_only_the_lock_or_the_old_record_names(
@@ -195,6 +209,7 @@ def test_a_launch_skips_a_dead_run_that_only_the_lock_or_the_old_record_names(
         (old / "run-b.json", {"pid": dead, "run_id": "three"}),
         (tmp_path / "apps/a-clone/main/.git/holon-flow-run-e.lock", {"pid": dead, "run_id": "six", "host": here}),
         (git / "holon-flow-run-c.lock", {"pid": dead, "run_id": "four", "host": "another"}),
+        (state / "runs/run-c.json", {"pid": dead, "run_id": "four"}),
         (state / "runs/run-d.json", {"pid": dead, "run_id": "five"}),
         (git / "holon-flow-run-d.lock", {"pid": os.getpid(), "run_id": "five", "host": here}),
     ):
@@ -202,7 +217,8 @@ def test_a_launch_skips_a_dead_run_that_only_the_lock_or_the_old_record_names(
         path.write_text(json.dumps(holder))
     monkeypatch.setenv("HOLON_FLOW_STATE_DIR", str(state))
     answers["docker"] = (0, "\na one\nb two\nc three\nd four\ne five\nf six\n")
-    assert engine_in_use.reasons(tmp_path, is_launch=True) == ["container d", "container e"]
+    found = engine_in_use.reasons(tmp_path, is_launch=True)
+    assert found == ["container d (whether its run lives cannot be read)", "container e"]
 
 
 def test_the_containers_are_asked_for_their_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
