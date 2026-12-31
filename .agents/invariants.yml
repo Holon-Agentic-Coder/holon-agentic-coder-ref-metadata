@@ -862,7 +862,7 @@ invariants:
       - "No flow runs the full test suite"
     status: "partial"
     issues:
-      - "holon-agentic-coder#2185"
+      - "holon-agentic-coder#2368"
     runs_at:
       - "ci"
       - "on-demand"

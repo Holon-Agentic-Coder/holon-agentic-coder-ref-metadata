@@ -229,7 +229,8 @@ uv run python .agents/skills/holon_flow/scripts/run_holon_flow.py <intent_path> 
   --targeted-review-tests
 ```
 
-A direct `holon flow` command must carry both flags itself: the engine does not inherit them on a resume.
+A direct `holon flow` command must carry both flags itself. Without them a new flow takes the engine's default
+(targeted) and a resume keeps the mode of its checkpoint, which can be the full suite for an older flow.
 
 ### GitHub Issue & Project #2 Lifecycle (`Ready -> In progress -> In review`)
 

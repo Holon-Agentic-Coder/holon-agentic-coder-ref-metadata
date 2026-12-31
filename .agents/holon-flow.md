@@ -49,10 +49,10 @@ Maintainer, 2026-12-26: "targeted tests should be the default", then "from now o
 test suite".
 
 - **Hard rule: no flow runs the full test suite in any stage, with any agent.** Only CI on the pull request runs it.
-- **Every launch and resume passes `--targeted-execute-tests` and `--targeted-review-tests`**. Both are also the
-  engine's own default since `holon-agentic-coder#2185`; a resume keeps the mode of its checkpoint. `run_holon_flow.py`
-  and `slot_keeper.py` always add both and log it; this forwards engine flags and is not a new wrapper capability. A
-  direct `holon flow` command must carry both.
+- **Every launch and resume passes `--targeted-execute-tests` and `--targeted-review-tests`**; only `holon watch-slots`
+  cannot, see below. Both are also the engine's own default since `holon-agentic-coder#2185`; a resume keeps the mode of
+  its checkpoint. `run_holon_flow.py` and `slot_keeper.py` always add both and log it; this forwards engine flags and is
+  not a new wrapper capability. A direct `holon flow` command must carry both.
 - **Every new or amended intent carries in `constraints`**: "The plan and every step name only the test files the change
   affects; no step runs the complete unit test task, because CI on the pull request runs it." The wrapper refuses a new
   launch without it, also an issue-only launch, whose engine-built intent has none; a resume only warns. The slot keeper
@@ -60,9 +60,13 @@ test suite".
 - **CI on the pull request is the only full run.** A PR is ready only when the ubuntu unit test step ran and passed at
   the head, or at an earlier head with the same code. A skipped step or `not_measured` is never a pass.
 - **An empty or not measured test selection is a halt**, never a reason to run everything.
-- **`holon watch-slots`** passes neither flag. Its launches are targeted by the engine's default, and a child flow whose
-  synced-head retest selects no test is blocked as not measured instead of running everything. A flow log that says
-  `Test mode (execute): full` or `Test mode (review): full` is a halt to report.
+- **`holon watch-slots`** passes neither flag, neither at a launch nor at a resume. A launch is targeted by the engine's
+  default; a resume keeps the mode of its checkpoint, so give it only cards without an earlier flow. It does not ask for
+  the sentence in `constraints`, and its built-in draft stage does not add it: before the start, put `intent-<N>.json`
+  and `intent-coverage-<N>.json` into the intent directory for every card (without the coverage file the card is drafted
+  again), check the sentence, and name only these cards with `--card`. A child flow whose synced-head retest selects no
+  test is blocked as not measured instead of running everything, unless only documentation or record files changed. A
+  flow log that says `Test mode (execute): full` or `Test mode (review): full` is a halt to report.
 - Resume behaviour: [SKILL.md](skills/holon_flow/SKILL.md#targeted-test-flags).
 - **The meta#438 clean 24 h run** uses 8 slots, all `antigravity-agent` on Gemini Neon (maintainer, 2026-12-26: "yes",
   "yes 8"), as listed in [slot-table.json](slot-table.json); the engine's quota ladder steps down to Carbon, then

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import itertools
 import json
 import os
 import re
@@ -26,7 +27,13 @@ NO_FLOWS = (
     *("launch-check", "intent-check", "admission-check", "doctor", "flow-runs", "flow-status"),
 )
 SLOT_RUN = "watch-slots"
-SHORT_SLOT_CALL = re.compile(r"\s--(?:once|status|close|open|release-card)(?=[\s=]|$)")
+SLOT_TABLE, SLOT_QUEUE, JOB_COMMAND = "--slot-table", "--queue", "--job-command"
+SHORT_TABLE_CALLS = ("--once", "--status", "--close", "--open", "--release-card")
+# why: the option parser of holon takes every beginning of a flag that fits no other flag of the command
+SHORTEST_SPELLING = {
+    **{SLOT_TABLE: "--sl", SLOT_QUEUE: "--q", JOB_COMMAND: "--job-c"},
+    **{"--once": "--on", "--status": "--statu", "--close": "--cl", "--open": "--op", "--release-card": "--r"},
+}
 SHELLS = ("sh", "bash", "zsh", "fish", "dash")
 LEASE_OWNER = re.compile(r"holon-flow pid=([1-9][0-9]{0,6}) runtime=\S+ host=(\S+)")
 ANSWER_SECONDS = 30.0
@@ -39,6 +46,20 @@ def _output(command: list[str]) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
+def _spells(word: str, flag: str) -> bool:
+    return word.startswith(SHORTEST_SPELLING[flag]) and flag.startswith(word)
+
+
+def _is_lasting_slot_run(command: str) -> bool:
+    words = [word.partition("=")[0] for word in command.split()]
+    if not any(_spells(word, SLOT_TABLE) for word in words):
+        # why: also a single pass over a queue starts its flows one after another and waits for each
+        return any(_spells(word, SLOT_QUEUE) for word in words)
+    # why: the process list drops the quotes, so what follows the job command can be a flag of that command
+    own = itertools.takewhile(lambda word: not _spells(word, JOB_COMMAND), words)
+    return not any(_spells(word, flag) for word in own for flag in SHORT_TABLE_CALLS)
+
+
 def _is_flow(command: str, is_launch: bool) -> bool:
     # why: a shell can only mention a flow in its text, and the flow it starts has a row of its own
     if Path(command.split(None, 1)[0]).name.lstrip("-") in SHELLS:
@@ -47,7 +68,7 @@ def _is_flow(command: str, is_launch: bool) -> bool:
     is_wrapper = not is_launch and bool(WRAPPER.search(command))
     if found is not None and found[1] == SLOT_RUN:
         # why: a slot run starts flows for hours, so the engine must stay the same also while none of them lives
-        return "--slot-table" in command and SHORT_SLOT_CALL.search(command) is None
+        return _is_lasting_slot_run(command)
     return is_wrapper or (found is not None and found[1] not in NO_FLOWS)
 
 
