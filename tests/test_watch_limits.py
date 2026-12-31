@@ -93,8 +93,18 @@ def test_relaunch_supports_pi_agent_with_targeted_tests(monkeypatch: pytest.Monk
 @pytest.mark.parametrize(
     ("agent", "model", "expected_binary", "expected_args"),
     [
-        ("claude-agent", "claude-sonnet-4-6", "/bin/claude", ["-p", watch_limits.PROBE_PROMPT, "--model", "claude-sonnet-4-6"]),
-        ("antigravity-agent", "gemini-4-neon", "/bin/agy", ["--print", "--model", "gemini-4-neon", watch_limits.PROBE_PROMPT]),
+        (
+            "claude-agent",
+            "claude-sonnet-4-6",
+            "/bin/claude",
+            ["-p", watch_limits.PROBE_PROMPT, "--model", "claude-sonnet-4-6"],
+        ),
+        (
+            "antigravity-agent",
+            "gemini-4-neon",
+            "/bin/agy",
+            ["--print", "--model", "gemini-4-neon", watch_limits.PROBE_PROMPT],
+        ),
         ("pi-agent", "qwen", "/bin/pi", ["-p", "--model", "qwen", watch_limits.PROBE_PROMPT]),
     ],
 )

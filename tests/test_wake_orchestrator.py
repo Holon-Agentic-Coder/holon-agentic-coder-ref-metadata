@@ -760,7 +760,7 @@ def test_record_start_resolves_project_dir_and_replace_clears_stale_state(machin
     assert "error" in json.loads((machine.folder / wake.STATE).read_text())
     assert "loss" in json.loads((machine.folder / wake.STATE).read_text())
 
-    machine.claude = f"Tue Dec 29 12:05:00 2026 ttys011 S+"
+    machine.claude = "Tue Dec 29 12:05:00 2026 ttys011 S+"
     machine.claude_command = "agy"
     env_without_claude = {k: v for k, v in machine.environment.items() if k != "CLAUDE_PROJECT_DIR"}
     assert wake.record_start(
@@ -771,14 +771,14 @@ def test_record_start_resolves_project_dir_and_replace_clears_stale_state(machin
     assert "error" not in state
     assert "loss" not in state
 
-    machine.claude = f"Tue Dec 29 12:06:00 2026 ttys011 S+"
+    machine.claude = "Tue Dec 29 12:06:00 2026 ttys011 S+"
     machine.claude_command = "pi"
     assert wake.record_start(
         machine.folder, machine.tools, env_without_claude, {"cwd": str(machine.root)}, 99, replace=True
     )
     assert recorded(machine)["kind"] == "pi"
 
-    machine.claude = f"Tue Dec 29 12:07:00 2026 ttys011 S+"
+    machine.claude = "Tue Dec 29 12:07:00 2026 ttys011 S+"
     assert wake.record_start(
         machine.folder, machine.tools, env_without_claude, {}, 99, repo_root=machine.root, replace=True
     )
@@ -861,9 +861,7 @@ def test_hook_json_flag_and_antigravity_hooks_config(
     assert len(started) == 1
     assert recorded(machine)["kind"] == "antigravity"
 
-    monkeypatch.setattr(
-        sys, "stdin", io.StringIO(json.dumps({"terminationReason": "ERROR", "error": REAL_LIMIT}))
-    )
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"terminationReason": "ERROR", "error": REAL_LIMIT})))
     assert wake.main(["--stop-failure", "--hook-json"]) == 0
     assert json.loads(capsys.readouterr().out) == {}
     assert "error" in json.loads((machine.folder / wake.STATE).read_text())

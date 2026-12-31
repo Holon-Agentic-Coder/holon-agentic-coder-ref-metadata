@@ -22,11 +22,11 @@ import stoppages
 import stoppages_github as github
 import timestamps
 import wake_line
+import wake_process
 import wake_screen
 from limit_reset import describe
 from loaded_code import LoadedCode, keep_errors, loaded_files
 from stoppages_flows import stamp
-import wake_process
 from wake_process import Process, Run, is_same, run_command
 
 FOLDER = Path.home() / ".holon" / "limit-watch"

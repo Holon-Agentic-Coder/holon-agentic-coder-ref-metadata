@@ -161,8 +161,13 @@ def credit_available(model: str, agent: str = "claude-agent") -> bool:
         return False
     try:
         out = subprocess.run(
-            [binary, *args], capture_output=True, text=True, env=env, cwd=str(Path.home()),
-            timeout=PROBE_TIMEOUT_SECONDS, check=False,
+            [binary, *args],
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=str(Path.home()),
+            timeout=PROBE_TIMEOUT_SECONDS,
+            check=False,
         )
     except (OSError, subprocess.SubprocessError):
         return False
@@ -177,12 +182,19 @@ def relaunch(info: dict[str, str], dry_run: bool, log_path: Path | None = None) 
     checkpoint = worktree / ".holon" / "flow" / f"checkpoint-{slug}.json"
     if independent_check.flow_waits(HARNESS, slug):
         return f"not relaunched: the flow finished and {independent_check.WAITS}"
+    script = str(HARNESS / ".agents/skills/holon_flow/scripts/run_holon_flow.py")
+    flags = ["--targeted-execute-tests", "--targeted-review-tests"]
     cmd = [
         sys.executable,
-        str(HARNESS / ".agents/skills/holon_flow/scripts/run_holon_flow.py"),
-        info["intent"], "--target-worktree", str(worktree),
-        "--agent", info["agent"], "--model", info["model"],
-        "--targeted-execute-tests", "--targeted-review-tests",
+        script,
+        info["intent"],
+        "--target-worktree",
+        str(worktree),
+        "--agent",
+        info["agent"],
+        "--model",
+        info["model"],
+        *flags,
     ]
     cmd += ["--allow-overlap"] if info.get("allow_overlap") else []
     cmd += ["--checkpoint", str(checkpoint)] if checkpoint.exists() else []
@@ -308,17 +320,8 @@ def _self_test() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=CLI_DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--interval", type=int, default=60)
-    parser.add_argument(
-        "--probe-interval",
-        type=int,
-        default=600,
-        help="seconds between account probes while credit is exhausted with no reset named",
-    )
-    parser.add_argument(
-        "--relaunch",
-        action="store_true",
-        help="resume stopped claude-agent, antigravity-agent, or pi-agent flows after the reset",
-    )
+    parser.add_argument("--probe-interval", type=int, default=600, help="seconds between probes while out of credit")
+    parser.add_argument("--relaunch", action="store_true", help="resume stopped flows after the reset")
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="print instead of relaunching")
     parser.add_argument("--self-test", action="store_true")
