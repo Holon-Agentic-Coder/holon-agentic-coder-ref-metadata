@@ -7,7 +7,8 @@
     "env_var_names": [
       "HOLON_ANTIGRAVITY_SESSION_DIR",
       "HOLON_AGENT_KEY",
-      "HOLON_HOSTED_FLOW_CAP"
+      "HOLON_HOSTED_FLOW_CAP",
+      "HOLON_LIMIT_WAIT_MAX_SECONDS"
     ],
     "enabled": true
   },
@@ -19,7 +20,8 @@
     "env_var_names": [
       "HOLON_ANTIGRAVITY_SESSION_DIR",
       "HOLON_AGENT_KEY",
-      "HOLON_HOSTED_FLOW_CAP"
+      "HOLON_HOSTED_FLOW_CAP",
+      "HOLON_LIMIT_WAIT_MAX_SECONDS"
     ],
     "enabled": true
   },
@@ -31,7 +33,8 @@
     "env_var_names": [
       "HOLON_ANTIGRAVITY_SESSION_DIR",
       "HOLON_AGENT_KEY",
-      "HOLON_HOSTED_FLOW_CAP"
+      "HOLON_HOSTED_FLOW_CAP",
+      "HOLON_LIMIT_WAIT_MAX_SECONDS"
     ],
     "enabled": true
   },
@@ -43,7 +46,8 @@
     "env_var_names": [
       "HOLON_ANTIGRAVITY_SESSION_DIR",
       "HOLON_AGENT_KEY",
-      "HOLON_HOSTED_FLOW_CAP"
+      "HOLON_HOSTED_FLOW_CAP",
+      "HOLON_LIMIT_WAIT_MAX_SECONDS"
     ],
     "enabled": true
   },
@@ -55,7 +59,8 @@
     "env_var_names": [
       "HOLON_ANTIGRAVITY_SESSION_DIR",
       "HOLON_AGENT_KEY",
-      "HOLON_HOSTED_FLOW_CAP"
+      "HOLON_HOSTED_FLOW_CAP",
+      "HOLON_LIMIT_WAIT_MAX_SECONDS"
     ],
     "enabled": true
   },
@@ -67,7 +72,8 @@
     "env_var_names": [
       "HOLON_ANTIGRAVITY_SESSION_DIR",
       "HOLON_AGENT_KEY",
-      "HOLON_HOSTED_FLOW_CAP"
+      "HOLON_HOSTED_FLOW_CAP",
+      "HOLON_LIMIT_WAIT_MAX_SECONDS"
     ],
     "enabled": true
   },
@@ -79,7 +85,8 @@
     "env_var_names": [
       "HOLON_ANTIGRAVITY_SESSION_DIR",
       "HOLON_AGENT_KEY",
-      "HOLON_HOSTED_FLOW_CAP"
+      "HOLON_HOSTED_FLOW_CAP",
+      "HOLON_LIMIT_WAIT_MAX_SECONDS"
     ],
     "enabled": true
   },
@@ -91,7 +98,8 @@
     "env_var_names": [
       "HOLON_ANTIGRAVITY_SESSION_DIR",
       "HOLON_AGENT_KEY",
-      "HOLON_HOSTED_FLOW_CAP"
+      "HOLON_HOSTED_FLOW_CAP",
+      "HOLON_LIMIT_WAIT_MAX_SECONDS"
     ],
     "enabled": true
   }

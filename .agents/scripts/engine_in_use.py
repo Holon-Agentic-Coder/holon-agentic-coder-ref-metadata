@@ -25,6 +25,8 @@ NO_FLOWS = (
     *("watch-slots", "watch-merges", "event-hub", "flow-watchdog"),
     *("launch-check", "intent-check", "admission-check", "doctor", "flow-runs", "flow-status"),
 )
+SLOT_RUN = "watch-slots"
+SHORT_SLOT_CALL = re.compile(r"\s--(?:once|status|close|open|release-card)(?=[\s=]|$)")
 SHELLS = ("sh", "bash", "zsh", "fish", "dash")
 LEASE_OWNER = re.compile(r"holon-flow pid=([1-9][0-9]{0,6}) runtime=\S+ host=(\S+)")
 ANSWER_SECONDS = 30.0
@@ -43,6 +45,9 @@ def _is_flow(command: str, is_launch: bool) -> bool:
         return False
     found = HOLON.search(command)
     is_wrapper = not is_launch and bool(WRAPPER.search(command))
+    if found is not None and found[1] == SLOT_RUN:
+        # why: a slot run starts flows for hours, so the engine must stay the same also while none of them lives
+        return "--slot-table" in command and SHORT_SLOT_CALL.search(command) is None
     return is_wrapper or (found is not None and found[1] not in NO_FLOWS)
 
 
