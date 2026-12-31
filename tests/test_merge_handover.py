@@ -167,6 +167,8 @@ def test_a_note_does_not_hide_a_damaged_entry_or_a_time_in_the_future(
         "o/r#3": {**good, "postponed_at": "2099-01-01T00:00:00Z"},
         "o/r#4": {**good, "postponed_at": "soon"},
     }
+    soon = (utc_now() + timedelta(minutes=4)).isoformat()
+    entries["o/r#5"] = {**good, "postponed_at": soon}
     queue.write_text(json.dumps({"waiting": {}, "taken": entries, "done": {}}))
     found = merge_handover.overdue(queue, utc_now())
     assert [one.ref for one in found] == ["o/r#2", "o/r#3", "o/r#4"]

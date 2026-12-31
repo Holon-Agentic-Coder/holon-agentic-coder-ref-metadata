@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import harness_bootstrap  # noqa: F401
 import flow_registry
 import hand_worktrees
 import merge_handover

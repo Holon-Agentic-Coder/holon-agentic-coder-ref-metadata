@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -358,6 +359,12 @@ def test_a_merge_nobody_took_for_two_minutes_is_a_stoppage_without_asking_github
     assert harness.board_reads == reads
     path.write_text("{")
     assert harness.stopped() == {stoppages.MERGE_UNTAKEN: stoppages.MERGE_UNTAKEN}
+
+
+def test_the_program_starts_without_the_packages_of_the_project() -> None:
+    program = Path(stoppages.__file__)
+    done = subprocess.run([sys.executable, "-S", str(program), "--help"], capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
 
 
 def test_a_postponed_merge_is_a_stoppage_only_when_no_flow_lives(

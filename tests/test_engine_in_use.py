@@ -209,6 +209,7 @@ def test_a_launch_skips_a_dead_run_that_only_the_lock_or_the_old_record_names(
         (old / "run-b.json", {"pid": dead, "run_id": "three"}),
         (tmp_path / "apps/a-clone/main/.git/holon-flow-run-e.lock", {"pid": dead, "run_id": "six", "host": here}),
         (git / "holon-flow-run-c.lock", {"pid": dead, "run_id": "four", "host": "another"}),
+        (state / "runs/run-c.json", {"pid": dead, "run_id": "four"}),
         (state / "runs/run-d.json", {"pid": dead, "run_id": "five"}),
         (git / "holon-flow-run-d.lock", {"pid": os.getpid(), "run_id": "five", "host": here}),
     ):
