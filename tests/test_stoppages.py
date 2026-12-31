@@ -375,8 +375,16 @@ def test_a_postponed_merge_is_a_stoppage_only_when_no_flow_lives(
     (harness.state_dir / "runs").mkdir()
     (harness.state_dir / "runs/run-a.json").write_text(json.dumps({"pid": 2**22 + 1, "run_id": "run1"}))
     assert harness.stopped() == {f"{HAC}#7": stoppages.MERGE_UNTAKEN}
+    answers["docker"] = "unknown run3\n"
+    assert harness.stopped() == {f"{HAC}#7": stoppages.MERGE_UNTAKEN}
+    (harness.state_dir / "runs/run-b.json").write_text(json.dumps({"pid": os.getpid(), "run_id": "run2"}))
     answers["docker"] = "running run2\n"
     assert harness.stopped() == {}
+    answers["docker"] = ""
+    for damaged in ("{", "[]", json.dumps({"slug": "s", "pid": 2**22 + 1, "host": "elsewhere"})):
+        (harness.state_dir / "flows/s.json").write_text(damaged)
+        assert harness.stopped() == {f"{HAC}#7": stoppages.MERGE_UNTAKEN}
+    (harness.state_dir / "flows/s.json").unlink()
     entry["postponed_at"] = "soon"
     path.write_text(json.dumps(queue))
     assert "damaged entry" in harness.listing().stoppages[0].detail

@@ -156,6 +156,23 @@ def test_a_postponed_entry_is_quiet_while_a_flow_lives_and_due_at_once_after_it(
     assert "no flow lives any more: fast-forward and installation are due" in detail
 
 
+def test_a_note_does_not_hide_a_damaged_entry_or_a_time_in_the_future(
+    queue: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(engine_in_use, "reasons", lambda root, is_launch: ["flow a (pid 1)"])
+    good = {"taken_at": MERGED_AT, "postponed_at": MERGED_AT}
+    entries = {
+        "o/r#1": good,
+        "o/r#2": {**good, "taken_at": None},
+        "o/r#3": {**good, "postponed_at": "2099-01-01T00:00:00Z"},
+        "o/r#4": {**good, "postponed_at": "soon"},
+    }
+    queue.write_text(json.dumps({"waiting": {}, "taken": entries, "done": {}}))
+    found = merge_handover.overdue(queue, utc_now())
+    assert [one.ref for one in found] == ["o/r#2", "o/r#3", "o/r#4"]
+    assert all("damaged entry" in one.detail and "are due" not in one.detail for one in found)
+
+
 def test_an_entry_taken_again_is_no_longer_postponed(queue: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(engine_in_use, "reasons", lambda root, is_launch: ["flow a (pid 1)"])
     ref = f"{REPO}#7"

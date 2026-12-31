@@ -238,7 +238,7 @@ uv run python .agents/scripts/sync_main.py apps/holon-agentic-coder/main apps/ho
   - **Note it**: when all other steps are finished, run
     `uv run python .agents/scripts/merge_handover.py --postpone <repo>#<N>`. The entry then stays quiet while a flow
     lives and is a stoppage (`merge-untaken`) as soon as none does. The command refuses when no flow lives: then run the
-    line at once.
+    line at once. If the line answers 4 again, it names a leftover container or a launch that has just begun: report it.
   - Without that note, or 30 minutes after it when it cannot be read whether a flow lives, the open entry is a stoppage
     too, and other cards are not launched until somebody handles it. That person takes it with
     `uv run python .agents/scripts/stoppages.py --take <repo>#<N> --by <name>` and renews it every 30 minutes until the

@@ -24,6 +24,7 @@ WAITING, TAKEN, DONE = "waiting", "taken", "done"
 TAKE_WITHIN = timedelta(minutes=2)
 DONE_WITHIN = timedelta(minutes=30)
 KEPT_DONE = 500
+CLOCK_STEP = timedelta(minutes=5)
 POSTPONED_AT = "postponed_at"
 
 Section = dict[str, dict[str, Any]]
@@ -130,7 +131,8 @@ def postpone(path: Path, wanted: Sequence[str]) -> Section:
 def _late(ref: str, entry: Mapping[str, Any], since: str, limit: timedelta, now: datetime, detail: str) -> Late | None:
     at = entry.get(since)
     try:
-        is_late = now - datetime.fromisoformat(at) >= limit if isinstance(at, str) else None
+        age = now - datetime.fromisoformat(at) if isinstance(at, str) else None
+        is_late = age >= limit if age is not None and age >= -CLOCK_STEP else None
     except (ValueError, TypeError):
         is_late = None
     if is_late is None:
@@ -139,17 +141,16 @@ def _late(ref: str, entry: Mapping[str, Any], since: str, limit: timedelta, now:
 
 
 def _late_taken(ref: str, entry: Mapping[str, Any], now: datetime, living: Sequence[str]) -> Late | None:
-    if POSTPONED_AT not in entry:
+    if POSTPONED_AT not in entry or _late(ref, entry, "taken_at", timedelta.max, now, ""):
         detail = (
             f"taken by {entry.get('by')} and not reported done: merge_handover.py --done {ref}, or --put-back {ref}"
         )
         return _late(ref, entry, "taken_at", DONE_WITHIN, now, detail)
-    limit, state = timedelta(0), "no flow lives any more"
-    if living:
-        # why: what cannot be read may never end, so only a flow that surely lives keeps the entry quiet
-        is_sure = any(engine_in_use.UNREAD not in reason for reason in living)
-        limit = timedelta.max if is_sure else DONE_WITHIN
-        state = f"it is unknown whether a flow lives: {', '.join(living)}"
+    # why: what cannot be read may never end, so only a flow that surely lives keeps the entry quiet
+    if any(engine_in_use.UNREAD not in reason for reason in living):
+        return _late(ref, entry, POSTPONED_AT, timedelta.max, now, "a flow lives, so its installation still waits")
+    limit = DONE_WITHIN if living else timedelta(0)
+    state = f"it is unknown whether a flow lives ({', '.join(living)})" if living else "no flow lives any more"
     detail = (
         f"postponed by {entry.get('by')}, and {state}: fast-forward and installation are due (post_pr_merge, Step 2), "
         f"then merge_handover.py --done {ref}"

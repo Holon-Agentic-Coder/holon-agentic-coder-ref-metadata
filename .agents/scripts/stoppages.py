@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import flow_registry
 import hand_worktrees
 import merge_handover
 import merge_queue_watcher
@@ -87,7 +88,10 @@ def foreign_cards(state_dir: Path, table: str) -> set[str]:
         known = set(github.read_json(path, []))
         found = set(known)
         for claim_file in sorted((state_dir / "flows").glob("*.json")):
-            claim = json.loads(claim_file.read_text(encoding="utf-8"))
+            claim = flow_registry._read_claim(claim_file)
+            # why: one damaged entry must not hide every other stoppage; the engine guard names it
+            if not isinstance(claim, dict):
+                continue
             pid, card = str(claim.get("pid")), claim.get("issue")
             if not card or not any(WRAPPER in command for _, command in ancestors(table, pid)[:1]):
                 continue

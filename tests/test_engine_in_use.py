@@ -147,7 +147,17 @@ def test_a_registry_entry_with_an_impossible_pid_counts_as_in_use(answers: dict[
     registry = tmp_path / ".subagent" / "flows"
     registry.mkdir(parents=True)
     (registry / "a.json").write_text(json.dumps({"slug": "a", "pid": 10**20}))
-    assert len(engine_in_use.reasons(tmp_path)) == 1
+    found = engine_in_use.reasons(tmp_path)
+    assert len(found) == 1 and engine_in_use.UNREAD in found[0]
+
+
+def test_a_registry_entry_of_another_host_is_in_doubt(answers: dict[str, object], tmp_path: Path) -> None:
+    assert answers
+    registry = tmp_path / ".subagent" / "flows"
+    registry.mkdir(parents=True)
+    (registry / "a.json").write_text(json.dumps({"slug": "a", "pid": 2**22 + 1, "host": "elsewhere"}))
+    found = engine_in_use.reasons(tmp_path)
+    assert len(found) == 1 and engine_in_use.UNREAD in found[0]
 
 
 def test_a_launch_counts_flows_but_no_wrapper_that_is_still_launching(
@@ -179,9 +189,11 @@ def test_a_launch_skips_only_containers_whose_driver_has_died(answers: dict[str,
     (runs / "run-empty.json").write_text(json.dumps({"pid": None}))
     for number, text in enumerate(("null", "[]", "7", '"x"')):
         (runs / f"run-no-object-{number}.json").write_text(text)
-    rest = ["container live", "container unknown", "container broken", "container unlabelled"]
-    assert engine_in_use.reasons(tmp_path, is_launch=True) == rest
-    assert engine_in_use.reasons(tmp_path) == ["container dead", *rest]
+    doubted = [f"container {name}" for name in ("unknown", "broken", "unlabelled")]
+    doubt = " (whether its run lives cannot be read)"
+    found = engine_in_use.reasons(tmp_path, is_launch=True)
+    assert found == ["container live", *(name + doubt for name in doubted)]
+    assert engine_in_use.reasons(tmp_path) == ["container dead", "container live", *doubted]
 
 
 def test_a_launch_skips_a_dead_run_that_only_the_lock_or_the_old_record_names(
@@ -204,7 +216,8 @@ def test_a_launch_skips_a_dead_run_that_only_the_lock_or_the_old_record_names(
         path.write_text(json.dumps(holder))
     monkeypatch.setenv("HOLON_FLOW_STATE_DIR", str(state))
     answers["docker"] = (0, "\na one\nb two\nc three\nd four\ne five\nf six\n")
-    assert engine_in_use.reasons(tmp_path, is_launch=True) == ["container d", "container e"]
+    found = engine_in_use.reasons(tmp_path, is_launch=True)
+    assert found == ["container d (whether its run lives cannot be read)", "container e"]
 
 
 def test_the_containers_are_asked_for_their_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
