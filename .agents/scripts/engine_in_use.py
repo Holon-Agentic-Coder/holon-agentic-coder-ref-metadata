@@ -37,6 +37,7 @@ SHORTEST_SPELLING = {
 SHELLS = ("sh", "bash", "zsh", "fish", "dash")
 LEASE_OWNER = re.compile(r"holon-flow pid=([1-9][0-9]{0,6}) runtime=\S+ host=(\S+)")
 ANSWER_SECONDS = 30.0
+UNREAD = "cannot be read"
 
 
 def _output(command: list[str]) -> str | None:
@@ -136,7 +137,9 @@ def _leases() -> list[str]:
             continue
         except (OSError, ValueError, KeyError, TypeError):
             owner = None
-        if owner is None or owner[2] != socket.gethostname() or local_changes.is_alive(int(owner[1])):
+        if owner is None or owner[2] != socket.gethostname():
+            found.append(f"lease {path.name} (its owner {UNREAD} on this host)")
+        elif local_changes.is_alive(int(owner[1])):
             found.append(f"lease {path.name}")
     return found
 

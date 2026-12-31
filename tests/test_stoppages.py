@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import engine_in_use
 import launch_readiness
 import launch_readiness_gates
 import pytest
@@ -357,6 +358,28 @@ def test_a_merge_nobody_took_for_two_minutes_is_a_stoppage_without_asking_github
     assert harness.board_reads == reads
     path.write_text("{")
     assert harness.stopped() == {stoppages.MERGE_UNTAKEN: stoppages.MERGE_UNTAKEN}
+
+
+def test_a_postponed_merge_is_a_stoppage_only_when_no_flow_lives(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    answers = {"ps": "50 holon flow a.json\n", "docker": ""}
+    monkeypatch.setattr(engine_in_use, "_output", lambda command: answers[command[0]])
+    monkeypatch.setattr(Path, "home", lambda: harness.root)
+    entry = {"at": at(300), "by": "a", "taken_at": at(299), "postponed_at": at(290)}
+    queue: dict[str, Any] = {"waiting": {}, "taken": {f"o/{HAC}#7": entry}, "done": {}}
+    path = harness.state_dir / "merges_to_handle.json"
+    path.write_text(json.dumps(queue))
+    assert harness.stopped() == {}
+    answers |= {"ps": f"60 {WRAPPER}\n", "docker": "left-behind run1\n"}
+    (harness.state_dir / "runs").mkdir()
+    (harness.state_dir / "runs/run-a.json").write_text(json.dumps({"pid": 2**22 + 1, "run_id": "run1"}))
+    assert harness.stopped() == {f"{HAC}#7": stoppages.MERGE_UNTAKEN}
+    answers["docker"] = "running run2\n"
+    assert harness.stopped() == {}
+    entry["postponed_at"] = "soon"
+    path.write_text(json.dumps(queue))
+    assert "damaged entry" in harness.listing().stoppages[0].detail
 
 
 @pytest.mark.parametrize("entry", [{}, {"at": None}, {"at": "2026-12-29T10:00:00"}, {"at": "soon"}, "text", None, 5])

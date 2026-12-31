@@ -109,18 +109,20 @@ def test_a_container_and_a_registered_flow_are_seen(answers: dict[str, object], 
 
 
 @pytest.mark.parametrize(
-    "owner",
+    ("owner", "doubt"),
     [
-        OWNER.format(pid=os.getpid(), host=socket.gethostname()),
-        OWNER.format(pid=2**22 + 1, host="elsewhere"),
-        OWNER.format(pid=10**20, host=socket.gethostname()),
-        "odd",
+        (OWNER.format(pid=os.getpid(), host=socket.gethostname()), ""),
+        (OWNER.format(pid=2**22 + 1, host="elsewhere"), " (its owner cannot be read on this host)"),
+        (OWNER.format(pid=10**20, host=socket.gethostname()), " (its owner cannot be read on this host)"),
+        ("odd", " (its owner cannot be read on this host)"),
     ],
 )
-def test_a_live_foreign_or_unreadable_lease_is_seen(answers: dict[str, object], tmp_path: Path, owner: str) -> None:
+def test_a_live_foreign_or_unreadable_lease_is_seen(
+    answers: dict[str, object], tmp_path: Path, owner: str, doubt: str
+) -> None:
     assert answers
     lease(tmp_path, owner)
-    assert engine_in_use.reasons(tmp_path) == ["lease flow-x.lease.json"]
+    assert engine_in_use.reasons(tmp_path) == [f"lease flow-x.lease.json{doubt}"]
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads every folder")

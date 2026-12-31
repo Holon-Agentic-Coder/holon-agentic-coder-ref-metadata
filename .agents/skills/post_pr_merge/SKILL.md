@@ -235,9 +235,14 @@ uv run python .agents/scripts/sync_main.py apps/holon-agentic-coder/main apps/ho
   queue entry with `--done`, also when Step 4 calls a deferred cleanup complete.
   - **Who runs the line again**: whoever took the entry from the queue (the merge watcher, or the card's slot
     orchestrator), when nothing named lives any more; then Step 2b, then `--done`.
-  - After 30 minutes the open entry is a stoppage (`merge-untaken`), and other cards are not launched until somebody
-    handles it. That person takes it with `uv run python .agents/scripts/stoppages.py --take <repo>#<N> --by <name>` and
-    renews it every 30 minutes until the line has run.
+  - **Note it**: when all other steps are finished, run
+    `uv run python .agents/scripts/merge_handover.py --postpone <repo>#<N>`. The entry then stays quiet while a flow
+    lives and is a stoppage (`merge-untaken`) as soon as none does. The command refuses when no flow lives: then run the
+    line at once.
+  - Without that note, or 30 minutes after it when it cannot be read whether a flow lives, the open entry is a stoppage
+    too, and other cards are not launched until somebody handles it. That person takes it with
+    `uv run python .agents/scripts/stoppages.py --take <repo>#<N> --by <name>` and renews it every 30 minutes until the
+    line has run.
 - **Any other non-zero exit**: report it. `main` can then be ahead of the installed engine (the installer failed, or the
   second of two worktrees did), so say so and run the same line again once the cause is gone.
 
