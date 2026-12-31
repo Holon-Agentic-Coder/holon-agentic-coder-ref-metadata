@@ -30,3 +30,8 @@ def test_slot_table_holds_eight_antigravity_slots_on_neon() -> None:
     assert {(row["agent"], row["model"], row["runner_class"], row["enabled"]) for row in rows} == {
         ("antigravity-agent", "gemini-4-neon", "hosted", True)
     }
+
+
+def test_every_slot_passes_the_limit_wait_on_to_its_flow() -> None:
+    # why: a slot hands a flow only the variables its row names, and a flow without this one parks after an hour
+    assert all("HOLON_LIMIT_WAIT_MAX_SECONDS" in row["env_var_names"] for row in load_rows())
