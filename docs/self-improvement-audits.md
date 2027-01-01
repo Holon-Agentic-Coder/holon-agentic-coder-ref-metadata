@@ -9,6 +9,37 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
 
 ## Entries
 
+### 2026-12-31T15:29:20Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
+
+- **Trigger:** session start (`0-LLM`; only `ecosystem_audit.py` and `ecosystem_audit_render.py`), since the
+  2026-12-31T04:05:11Z entry (2 of 5 merges in HAC/COH).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2026-12-31T15-25-32Z.md](../docs/ecosystem-audit-report-2026-12-31T15-25-32Z.md) (HAC
+  9.22 (=); COH 9.17 (=); Harness 8.25 (=)).
+- **Scorecard & deltas:** All 12 aspects unchanged (=) across all three repositories. In snapshot metrics, HAC
+  orchestrator tokens/PR moved from 0.0 to `in:704327.0 cache:5516488.5 out:98617.5 (71.5t)`, pending fragments rose
+  from 64/4437 to 70/4801, window idle slot-hours are 80.53/91.47 (88.0%, cap 8, empty_min=123), and stage-4 CI wait in
+  window is 0.52h over 6 waits (macOS 0.0, other 0.52).
+- **Merges:** holon-agentic-coder#2352, #2375; no holon-coherence merge; harness#711, #712, #714. Last merged:
+  holon-agentic-coder#2375, holon-coherence#383, harness#714.
+- **Measured commits:** hac `fe99ad1e2`, coherence `d8de2e0e1`, harness `e21ba599f`, each `origin/main`. Measured in
+  `--no-hardlinks` scratch clones under `/tmp/audit-repos` so shared worktrees and configs stayed untouched; flow logs
+  and state were read from the root harness checkout.
+- **Suggestions of the previous audit:** untouched open items remain open (hac#870, hac#887, hac#888, hac#899, meta#393,
+  meta#394, meta#554, meta#674, meta#681, meta#699, meta#710, coh#364, meta#350). Child slices meta#715-#719 were opened
+  under active meta#91.
+- **Threshold findings:** 3, covered by open meta#393 (wrongly deduplicated against meta#413 per meta#554), coh#364, and
+  meta#350. None new; renderer ran with `--dry-run`.
+- **Coordinator failures & stoppages:** CF-0364 to CF-0378 were recorded in harness#712 (04:18Z). Since then,
+  `hac-scoped-unmeasured-review` (hac#2175) has 4 uncovered halts in `check_failure_ledger.py` (08:24:30Z, 11:18:33Z,
+  11:21:55Z, 13:57:45Z; last on `claude-opus-5-6` quota reset 2027-01-04T19:00:00Z), and `stoppages.py --once` reports
+  `merge-watcher` down since 2026-12-31T15:14:58Z.
+- **Not measured:** `context_compaction_loss`, `slice_diff_package_dispersion`, `slice_intent_concerns`,
+  `slice_merge_queue_wait_median`, `slice_ready_to_queue_median` (all); harness budgets, knowledge, wrapper ratchet,
+  held-out, gh timeline, EV/slice economics, tokens, tool failures, stage-4 CI wait, orchestrator tokens; coherence
+  wrapper ratchet, stage-4 CI wait, window review iterations, orchestrator tokens. No test suite was run.
+- **Issues filed:** none (all 3 threshold triggers already covered by open issues).
+
 ### 2026-12-31T04:05:11Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
 
 - **Trigger:** fifth merge (`0-LLM`; only `ecosystem_audit.py` and `ecosystem_audit_render.py`), since the
