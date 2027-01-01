@@ -10,9 +10,7 @@ def test_the_waiting_maintainer_decisions_rule_is_stated_in_every_governing_doc(
         ".agents/instructions.md": (ROOT / ".agents/instructions.md").read_text(encoding="utf-8"),
         ".agents/coordination.md": (ROOT / ".agents/coordination.md").read_text(encoding="utf-8"),
     }
-    missing = [
-        name for name, text in docs.items() if RULE.lower() not in " ".join(text.split()).lower()
-    ]
+    missing = [name for name, text in docs.items() if RULE.lower() not in " ".join(text.split()).lower()]
     assert missing == []
 
 
