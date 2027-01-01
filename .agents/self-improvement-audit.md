@@ -209,6 +209,9 @@ improvements, comprehensive timing around all the steps are to be done").
     writes a supersede entry naming the replaced entry (`supersedes the YYYY-MM-DDTHH:MM:SSZ entry` / `Supersede note:`)
     or adds a `Superseded by <timestamp>` marker. `.agents/scripts/check_audit_log.py` rejects any entry containing
     `"not completed"` without an explicit supersede marker or supersede entry at pre-commit and in CI.
+- **If an audit opens a harness pull request**, it must finish ready for review (`isDraft: false`) with green CI before
+  reporting done (either opened non-draft after local checks pass, or promoted via `gh pr ready` once CI completes);
+  never leave a green audit PR in draft.
 
 The main orchestrator passes the ranked suggestions to the maintainer. It does not start work on a suggestion without
 the usual priority order or the maintainer's word.

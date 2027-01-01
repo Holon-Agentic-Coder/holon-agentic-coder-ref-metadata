@@ -108,6 +108,7 @@ def test_the_preamble_is_the_subagents_section_verbatim() -> None:
 def test_the_audit_brief_says_plainly_it_is_a_self_improvement_audit(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, _ = run(["audit"], {}, capsys)
     assert code == 0 and "This is a self-improvement audit" in out
+    assert "isDraft: false" in out and "gh pr ready" in out and "never finish with a draft PR" in out
 
 
 def test_launch_without_issue_or_model_is_a_usage_error() -> None:

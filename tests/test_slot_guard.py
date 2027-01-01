@@ -283,3 +283,32 @@ def test_an_unreadable_shared_board_alarms_only_after_its_deadline(tmp_path: Pat
 def test_a_flow_started_after_the_last_good_board_read_is_no_fault() -> None:
     assert [found.key for found in slot_guard.findings({}, [RUNNING], 1, is_read=False)] == []
     assert len(slot_guard.findings({}, [RUNNING], 1)) == 1
+
+
+def test_a_green_draft_harness_pr_is_reported_under_nobody_works_on_it(tmp_path: Path) -> None:
+    board_file(tmp_path, 1)
+    pr_payload = json.dumps(
+        [
+            {
+                "number": 721,
+                "title": "docs(audit): self-improvement audit",
+                "isDraft": True,
+                "mergeable": "MERGEABLE",
+                "mergeStateStatus": "CLEAN",
+                "statusCheckRollup": [
+                    {"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "SUCCESS"},
+                ],
+            }
+        ]
+    )
+
+    def serve_prs(args: object) -> str:
+        return pr_payload
+
+    found = slot_guard.look(tmp_path, serve_prs, 1)
+    (draft,) = [item for item in found if item.key == "harness draft meta#721"]
+    assert draft.text == "meta#721: draft harness PR has green checks and no owner: docs(audit): self-improvement audit"
+    assert not draft.known_reason
+    rendered = slot_guard.render([draft])
+    assert rendered.startswith("NOBODY WORKS ON IT:")
+    assert draft.text in rendered

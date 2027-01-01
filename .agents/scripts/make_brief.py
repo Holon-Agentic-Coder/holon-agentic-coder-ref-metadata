@@ -193,7 +193,9 @@ def kind_lines(kind: str, args: argparse.Namespace, source: str) -> list[str]:
     if kind == "audit":
         return [
             "This is a self-improvement audit: follow .agents/self-improvement-audit.md and log one issue per "
-            "suggestion."
+            "suggestion.",
+            "If this audit opens a harness pull request, open it ready for review (isDraft: false) after local checks "
+            "or wait for CI to pass and run gh pr ready before reporting done; never finish with a draft PR.",
         ]
     lines = []
     if kind == "launch":
