@@ -9,6 +9,43 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
 
 ## Entries
 
+### 2027-01-01T02:06:08Z — Fifth-merge audit
+
+- **Trigger:** fifth merge (`0-LLM`; only `ecosystem_audit.py` and `ecosystem_audit_render.py --dry-run`), since the
+  `2026-12-31T15:29:20Z` entry (7 merges in `holon-agentic-coder`, 0 in `holon-coherence`).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2027-01-01T02-03-07Z.md](../docs/ecosystem-audit-report-2027-01-01T02-03-07Z.md) (HAC
+  9.20 (-0.02); COH 9.17 (=); Harness 8.25 (=)).
+- **Scorecard & deltas:** HAC Aspect 11 fell `8.2 -> 8.0 (-0.2)` (`slow_improvements` 13 -> 15), lowering HAC 12-aspect
+  mean `9.22 -> 9.20 (-0.02)`. All other aspects across HAC, COH, and Harness unchanged (`=`). In snapshot metrics, HAC
+  pending fragments rose from 70/4801 to 91/5466, HAC orchestrator tokens/PR moved to
+  `in:1483591.5 cache:28305798.0 out:157310.3 (233.8t)` (from `in:704327.0 cache:5516488.5 out:98617.5 (71.5t)`), window
+  idle slot-hours are 63.15/85.07 (74.2%, cap=8, empty_min=449), and HAC stage-4 CI wait in window is 2.45h over 20
+  waits (macOS 0.0, other 2.45, unattributed 0.01).
+- **Merges:** holon-agentic-coder#2353, #2385, #2387, #2388, #2389, #2390, #2391; no holon-coherence merge; harness#720,
+  #721, #723. Last merged: holon-agentic-coder#2391, holon-coherence#383, harness#723.
+- **Measured commits:** hac `6881d7eab`, coherence `d8de2e0e1`, harness `4b3f2effa`, each `origin/main`. Measured in
+  `--no-hardlinks` scratch clones under `/tmp/audit-repos-20270101T020258Z` (cleaned up afterwards) so shared worktrees
+  and configs stayed untouched; flow logs and state were read from the root harness checkout.
+- **Suggestions of the previous audit:** all tracked open items remain open (hac#870, hac#887, hac#888, hac#899,
+  meta#350, meta#393, meta#394, meta#554, meta#674, meta#681, meta#699, meta#710, coh#364).
+- **Threshold findings:** 3, covered by open meta#393 (wrongly deduplicated against meta#413 per meta#554), coh#364, and
+  meta#350. None new; renderer ran with `--dry-run`.
+- **Coordinator failures & stoppages:** latest ledger row remains `CF-0378` (2026-12-31T04:18:40Z).
+  `check_failure_ledger.py --check` reports 12 uncovered flow halts since 2026-12-31T15:29:20Z
+  (`hac-ledger-ahead-ci-evidence`, `hac-timing-gate-helpers`, `hac-installed-stale-images`, `hac-stage5-split-merges`,
+  `hac-review-host-acceptance`, `hac-review-stall-diff-size`, `hac-refs-partial-intent`,
+  `hac-terminal-gate-stale-text`). `stoppages.py --once` reports 8 unblocked stoppages (`hac#1997`, `#1998`, `#2167`
+  with failed `hac-amend-interrupted-resume`, `#2170`, `#2201`, `#2217`, `#2248`, `#2362`), 1 held (`meta#438`), and 4
+  waiting (`hac#2000`, `#2001`, `#2365`, `meta#466`).
+- **Not measured:** `context_compaction_loss`, `slice_diff_package_dispersion`, `slice_intent_concerns`,
+  `slice_merge_queue_wait_median`, `slice_ready_to_queue_median` (all; HAC also `slice_merge_queue_wait_median_all`,
+  `slice_ready_to_queue_median_all`); coherence also `target_shallow_wrapper_ratchet`,
+  `orchestrator_tokens_per_merged_pr`, `slice_review_iterations_window_median`, `stage4_ci_wait_slot_hours`,
+  `stage4_ci_wait_macos_share`; harness also budgets, knowledge, wrapper ratchet, held-out, gh timeline, EV/slice
+  economics, tokens, tool failures, stage-4 CI wait, orchestrator tokens. No test suite was run.
+- **Issues filed:** none (all 3 threshold triggers already covered by open issues).
+
 ### 2026-12-31T15:29:20Z — Self-Improvement Audit (`holon-agentic-coder` + `holon-coherence` + harness, 0-LLM)
 
 - **Trigger:** session start (`0-LLM`; only `ecosystem_audit.py` and `ecosystem_audit_render.py`), since the
