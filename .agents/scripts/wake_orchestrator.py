@@ -27,7 +27,6 @@ import wake_screen
 from limit_reset import describe
 from loaded_code import LoadedCode, keep_errors, loaded_files
 from stoppages_flows import stamp
-from wake_process import Process, Run, is_same, run_command
 
 FOLDER = Path.home() / ".holon" / "limit-watch"
 STATE, LOG, LOCK, OFF = "wake.json", "wake.log", "wake-loop.lock", "wake.off"
@@ -46,7 +45,7 @@ CYCLE_FAILURES = (*github.FAILURES, HTTPException, LookupError, AttributeError)
 
 @dataclass(frozen=True)
 class Tools:
-    run: Run = run_command
+    run: wake_process.Run = wake_process.run_command
     gh: project_cards.GhRunner = github.read_github
     notify: Callable[..., bool] = notify_ntfy.notify
     now: Callable[[], datetime] = timestamps.utc_now
@@ -68,7 +67,7 @@ def state_of(folder: Path) -> Generator[dict[str, Any]]:
         github.write_json(path, state)
 
 
-def process(tools: Tools, pid: int) -> Process | None:
+def process(tools: Tools, pid: int) -> wake_process.Process | None:
     return wake_process.process_of(tools.run, pid)
 
 
@@ -99,10 +98,10 @@ def record_start(
         return False
     with state_of(folder) as state:
         known = state.get("conversation")
-        if not replace and known and not is_same(known, conversation) and is_alive(tools, known):
+        if not replace and known and not wake_process.is_same(known, conversation) and is_alive(tools, known):
             write_log(folder, tools, "a second conversation started; the recorded one still lives and is kept")
             return True
-        if replace or not known or not is_same(known, conversation):
+        if replace or not known or not wake_process.is_same(known, conversation):
             state.pop("loss", None)
         if replace or payload.get("source") == "compact":
             state.pop("error", None)
@@ -198,7 +197,7 @@ def _due(state: Mapping[str, Any], name: str, now: datetime) -> bool:
 def alert_loss(folder: Path, tools: Tools, conversation: Mapping[str, Any]) -> str:
     now = tools.now()
     with state_of(folder) as state:
-        if not is_same(state["conversation"], conversation):
+        if not wake_process.is_same(state["conversation"], conversation):
             return "a new conversation is recorded"
         loss = state.setdefault("loss", {"since": stamp(now)})
         if loss.get("alerted"):
@@ -214,7 +213,7 @@ def alert_loss(folder: Path, tools: Tools, conversation: Mapping[str, Any]) -> s
     if not sent:
         return f"the conversation is gone; the alert failed ({why}) and is tried again"
     with state_of(folder) as state:
-        if is_same(state["conversation"], conversation):
+        if wake_process.is_same(state["conversation"], conversation):
             state["loss"]["alerted"] = stamp(now)
     return "the conversation is gone; the alert is sent"
 
