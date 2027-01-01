@@ -30,6 +30,13 @@ AWAIT_RULE = (
     "Start the wrapper as an awaited shell command with a 30 s timeout so it moves to a background task; never as an "
     "unawaited promise or in a script that may throw after launch (ledger CF-0177, CF-0181)."
 )
+AUDIT_RULE = (
+    "This is a self-improvement audit: follow .agents/self-improvement-audit.md and log one issue per suggestion."
+)
+AUDIT_PR_RULE = (
+    "If this audit opens a harness pull request, open it ready for review (isDraft: false) after local checks "
+    "or wait for CI to pass and run gh pr ready before reporting done; never finish with a draft PR."
+)
 WRAPPER_CHECKS = {
     "forbidden_flag_refusal": "--skip-review is always refused; --skip-preflight and --allow-overlap need the "
     "maintainer's recorded authorisation",
@@ -191,12 +198,7 @@ def kind_lines(kind: str, args: argparse.Namespace, source: str) -> list[str]:
     if kind == "review":
         return ["Run the pr-review-loop skill on this pull request."]
     if kind == "audit":
-        return [
-            "This is a self-improvement audit: follow .agents/self-improvement-audit.md and log one issue per "
-            "suggestion.",
-            "If this audit opens a harness pull request, open it ready for review (isDraft: false) after local checks "
-            "or wait for CI to pass and run gh pr ready before reporting done; never finish with a draft PR.",
-        ]
+        return [AUDIT_RULE, AUDIT_PR_RULE]
     lines = []
     if kind == "launch":
         lines += [
