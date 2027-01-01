@@ -14,6 +14,7 @@ from typing import Any
 import harness_bootstrap  # noqa: F401
 import flow_registry
 import hand_worktrees
+import issue_ref
 import merge_handover
 import merge_queue_watcher
 import project_cards
@@ -83,6 +84,19 @@ def is_foreign_process(table: str, pid: str) -> bool:
     return any(FOREIGN_ANCESTOR in Path(path).parts or f".{FOREIGN_ANCESTOR}" in Path(path).parts for path in programs)
 
 
+def _claim_card(claim: Mapping[str, Any]) -> str | None:
+    card = claim.get("issue")
+    if not card:
+        return None
+    resolved = issue_ref.resolve_issue_ref(card, claim.get("intent_path"), claim.get("worktree"))
+    if not resolved:
+        return None
+    try:
+        return full_ref(resolved)
+    except ValueError:
+        return None
+
+
 def foreign_cards(state_dir: Path, table: str) -> set[str]:
     path = state_dir / FOREIGN
     with github.locked(path):
@@ -93,11 +107,11 @@ def foreign_cards(state_dir: Path, table: str) -> set[str]:
             # why: one damaged entry must not hide every other stoppage; the engine guard names it
             if not isinstance(claim, dict):
                 continue
-            pid, card = str(claim.get("pid")), claim.get("issue")
+            pid, card = str(claim.get("pid")), _claim_card(claim)
             if not card or not any(WRAPPER in command for _, command in ancestors(table, pid)[:1]):
                 continue
             foreign = claim.get("runtime") not in OUR_RUNTIMES or is_foreign_process(table, pid)
-            (found.add if foreign else found.discard)(full_ref(card))
+            (found.add if foreign else found.discard)(card)
         if found != known:
             github.write_json(path, sorted(found))
     return found

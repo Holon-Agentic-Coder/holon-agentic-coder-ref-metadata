@@ -67,12 +67,10 @@ def detect_session(environ: Mapping[str, str] | None = None) -> str:
     return f"ppid:{os.getppid()}"
 
 
-def extract_issue(issue: str | None, intent_path: Path | str | None) -> str | None:
-    if issue:
-        return str(issue).strip()
-    if intent_path is None:
-        return None
-    return issue_ref.issue_ref_from_intent_name(Path(intent_path).name)
+def extract_issue(
+    issue: str | int | None, intent_path: Path | str | None, worktree: Path | str | None = None
+) -> str | None:
+    return issue_ref.resolve_issue_ref(issue, intent_path, worktree)
 
 
 def is_timing_measurement_intent(intent_data: Mapping[str, Any], *, exclusive_flag: bool = False) -> bool:
@@ -161,7 +159,7 @@ def claim_flow(
     host = socket.gethostname()
     payload: dict[str, Any] = {
         "slug": slug,
-        "issue": extract_issue(issue, intent_path),
+        "issue": extract_issue(issue, intent_path, worktree),
         "session": detect_session(environ),
         "runtime": detect_runtime(environ),
         "pid": owner_pid,

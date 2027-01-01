@@ -227,3 +227,43 @@ def test_detect_runtime(env: dict[str, str], expected: str) -> None:
 )
 def test_detect_session(env: dict[str, str], expected: str) -> None:
     assert flow_registry.detect_session(env) == expected
+
+
+@pytest.mark.parametrize(
+    ("issue", "intent_path", "worktree", "expected"),
+    [
+        ("holon-agentic-coder#1971", None, None, "holon-agentic-coder#1971"),
+        ("1971", "todo/intent-hac-1971-demo.json", None, "hac#1971"),
+        ("1971", "todo/intent-1971-demo.json", "apps/holon-agentic-coder/flow-demo", "holon-agentic-coder#1971"),
+        ("1971", None, "/Users/apps/git/meta/apps/holon-coherence/flow-demo", "holon-coherence#1971"),
+        (1971, None, "/repo/apps/holon-agentic-coder/flow-demo", "holon-agentic-coder#1971"),
+        ("1971", None, "/tmp/flow-demo", "1971"),
+        ("1971", None, None, "1971"),
+        (None, "todo/intent-hac-1971-demo.json", None, "hac#1971"),
+        (None, None, None, None),
+    ],
+)
+def test_extract_issue_normalizes_bare_numeric_refs(
+    issue: str | int | None,
+    intent_path: str | None,
+    worktree: str | None,
+    expected: str | None,
+) -> None:
+    assert flow_registry.extract_issue(issue, intent_path, worktree) == expected
+
+
+def test_claim_flow_normalizes_bare_numeric_issue_from_worktree(tmp_path: Path) -> None:
+    state_dir = tmp_path / ".subagent"
+    claim_path = flow_registry.claim_flow(
+        state_dir,
+        "demo-1971",
+        pid=4242,
+        issue="1971",
+        worktree=tmp_path / "apps" / "holon-agentic-coder" / "flow-demo-1971",
+        intent_path=tmp_path / "todo" / "intent-1971-demo.json",
+        environ={"ANTIGRAVITY_AGENT": "1"},
+        is_dead=lambda p: p != 4242,
+    )
+    data = json.loads(claim_path.read_text(encoding="utf-8"))
+    assert data["issue"] == "holon-agentic-coder#1971"
+    assert data["runtime"] == "antigravity"
