@@ -252,9 +252,15 @@ merged or for the main orchestrator. A merge-queue watcher always runs:
 - **Commit**: harness updates through `uv run python .agents/scripts/harness_commit.py "<message>" <paths...>` only.
 - **Never**: merge, enqueue, dequeue, comment on or label a PR (the promotion PR above is the one exception to opening
   none), or launch flows; backfill stays with the main orchestrator.
-- **Report**: one dense line to the main orchestrator per batch (repo, PRs, merge commits, issues closed or noted,
-  worktrees pruned) plus each look's queue length per repo; a queue length that rises across three looks is reported as
-  such.
+- **Report**: right after `merge_handover.py --take` (or `--take-all`), **before** waiting on `main` CI,
+  `merge-queue-watcher` sends an immediate one-line intake message to the main orchestrator:
+  `merge intake: <repo>#<N> (<sha>) taken; verifying main CI and post-merge`. After a harness merge passes `main` CI,
+  fast-forward the clean root checkout (`git pull --ff-only origin main`) so live watchers pick up the updated scripts.
+  When the batch finishes, send one dense line to the main orchestrator per batch (repo, PRs, merge commits, issues
+  closed or noted, worktrees pruned) plus each look's queue length per repo; a queue length that rises across three
+  looks is reported as such.
+- **Live state before reporting**: never report a PR as ready or waiting for merge from memory without reading live
+  `gh pr list` or `merge_handover.py --list` first (`CF-0380`).
 - **Session-start check**: `uv run python .agents/scripts/merge_queue_watcher.py --status` exits non-zero when the
   process of the watcher has ended or an open PR has had no attached listener for 3 minutes. With the old `--interval`
   way it exits non-zero when the last poll is older than 10 minutes (600 s).

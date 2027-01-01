@@ -5,6 +5,7 @@ import argparse
 import json
 import re
 import subprocess
+import sys
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -13,18 +14,35 @@ from pathlib import Path
 
 import flow_base_ci
 import flow_changes
-import flow_stops
 import hand_fix_cards
-import harness_draft_prs
 import independent_check
-import linked_objects
+import loaded_code
 import project_cards
-import running_suites
 import slot_keeper_queue
 import slow_watch
-import test_guard
 import timestamps
 from shared_board import Card, cards_of, recent, unread, waits_for
+from slot_guard_checks import (
+    BOARD_FAILURES as BOARD_FAILURES,
+)
+from slot_guard_checks import (
+    SUITE_KEY as SUITE_KEY,
+)
+from slot_guard_checks import (
+    Finding as Finding,
+)
+from slot_guard_checks import (
+    harness_draft_pr_findings as harness_draft_pr_findings,
+)
+from slot_guard_checks import (
+    linked_object_findings as linked_object_findings,
+)
+from slot_guard_checks import (
+    stop_findings as stop_findings,
+)
+from slot_guard_checks import (
+    suite_findings as suite_findings,
+)
 
 IN_PROGRESS = "In progress"
 REPEAT_SECONDS = 1200
@@ -33,8 +51,6 @@ LOG_AGE = timedelta(days=3)
 REASON_CHARS = 260
 STATE = Path(".subagent") / "slot_guard_state.json"
 FREE_PLACES = "free places"
-SUITE_KEY = "suite "
-BOARD_FAILURES = (RuntimeError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError)
 RUNS = Path(".subagent") / "flow_runs.jsonl"
 HEADER = re.compile(r"===== (?:LAUNCH|RESUME) run_holon_flow.py pid=(\d+)")
 ISSUE = re.compile(r"--issue[ =]'?(?:[\w.-]+/)?([\w.-]+#\d+)")
@@ -67,14 +83,6 @@ class Run:
     @property
     def waiting(self) -> bool:
         return self.live and not self.started
-
-
-@dataclass(frozen=True)
-class Finding:
-    key: str
-    text: str
-    known_reason: bool = False
-    stable: str = ""
 
 
 def cards_in_progress(gh: project_cards.GhRunner) -> dict[str, Card]:
@@ -281,52 +289,25 @@ def look(root: Path, gh: project_cards.GhRunner, cap: int) -> list[Finding]:
     ]
 
 
-def suite_findings() -> list[Finding]:
-    try:
-        suites = running_suites.running_suites(test_guard.process_table())
-    except BOARD_FAILURES as failure:
-        return [Finding("suite check", f"test runs: could not be checked: {type(failure).__name__}: {failure}")]
-    return [Finding(f"{SUITE_KEY}{suite.pid}", suite.text()) for suite in suites]
-
-
-def stop_findings(root: Path, gh: project_cards.GhRunner) -> list[Finding]:
-    try:
-        stops = flow_stops.undiagnosed(root, gh)
-    except BOARD_FAILURES as failure:
-        return [Finding("flow stops", f"flow stops: could not be checked: {type(failure).__name__}: {failure}")]
-    return [Finding(f"stop {stop.card or stop.slug}", stop.mark()) for stop in stops]
-
-
-def harness_draft_pr_findings(gh: project_cards.GhRunner) -> list[Finding]:
-    try:
-        drafts = harness_draft_prs.green_draft_prs(gh)
-    except BOARD_FAILURES as failure:
-        return [Finding("harness drafts", f"harness drafts: could not be checked: {type(failure).__name__}: {failure}")]
-    return [
-        Finding(
-            f"harness draft meta#{pr.number}",
-            f"meta#{pr.number}: draft harness PR has green checks and no owner: {pr.title}",
-        )
-        for pr in drafts
-    ]
-
-
-def linked_object_findings(root: Path) -> list[Finding]:
-    advice = "a plain local clone exists, and containers can fail with 'unable to open loose object'"
-    return [
-        Finding(f"linked objects {name}", f"{name}: {count} git objects have more than one link: {advice}", stable=name)
-        for name, count in linked_objects.linked_repositories(root).items()
-    ]
-
-
 def main(argv: Sequence[str] | None = None, gh: project_cards.GhRunner = project_cards.run_gh) -> int:
     parser = argparse.ArgumentParser(description="Report cards and slots that nobody works on; read-only.")
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--cap", type=int, help="Slot number; defaults to HOLON_FLOW_CAP, else the slot keeper's.")
     parser.add_argument("--once", action="store_true", help="Print what is found now and stop.")
     parser.add_argument("--interval", type=float, help="Look at this interval instead of waiting for changes.")
+    parser.add_argument("--trial", action="store_true", help="Load everything and exit 0 without looking.")
     args = parser.parse_args(argv)
+    if args.trial:
+        return 0
     cap = slot_keeper_queue.configured_cap(args.cap)
+    code = (
+        None
+        if args.once
+        else loaded_code.LoadedCode(
+            loaded_code.loaded_files(Path(__file__).resolve().parent),
+            [sys.executable, str(Path(__file__).resolve()), *(list(argv) if argv is not None else sys.argv[1:])],
+        )
+    )
 
     def is_done() -> bool:
         found = look(args.repo_root, gh, cap)
@@ -337,11 +318,16 @@ def main(argv: Sequence[str] | None = None, gh: project_cards.GhRunner = project
 
     if args.interval is None:
         flow_changes.look_at_each_change(
-            args.repo_root, is_done, lambda: flow_changes.seconds_to_repeat(args.repo_root / STATE, REPEAT_SECONDS)
+            args.repo_root,
+            is_done,
+            lambda: flow_changes.seconds_to_repeat(args.repo_root / STATE, REPEAT_SECONDS),
+            code=code,
         )
         return 0
     while not is_done():
         time.sleep(args.interval)
+        if code is not None:
+            code.renew(flow_changes.say)
     return 0
 
 

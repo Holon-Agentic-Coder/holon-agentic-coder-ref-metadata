@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import flow_changes
+import loaded_code
 import local_changes
 import pytest
 import timestamps
@@ -117,3 +118,49 @@ def test_an_alarm_is_due_again_after_its_repeat_time(tmp_path: Path) -> None:
     assert flow_changes.seconds_to_repeat(state, 1200) == 1200
     state.write_text(json.dumps({"a": {"at": time.time() - 1100}, "b": {"at": time.time()}}))
     assert 95 < flow_changes.seconds_to_repeat(state, 1200) <= 100
+
+
+def test_loaded_code_directories_and_look_at_each_change_renews_and_shortens_wait(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    dir_a, dir_b = tmp_path / "a", tmp_path / "b"
+    dir_a.mkdir()
+    dir_b.mkdir()
+    file_a, file_b = dir_a / "one.py", dir_b / "two.py"
+    file_a.write_text("x = 1\n")
+    file_b.write_text("y = 2\n")
+    code = loaded_code.LoadedCode([file_b, file_a], [])
+    assert code.directories() == sorted([dir_a, dir_b])
+
+    events: list[object] = []
+
+    class FakeChanges:
+        def __init__(self, _root: Path, watch_dirs: tuple[Path, ...] | list[Path] = ()) -> None:
+            events.append(("watch", list(watch_dirs)))
+
+        def wait(self, seconds: float = flow_changes.LOCAL_LOOK_SECONDS) -> list[str]:
+            events.append(("wait", seconds))
+            return []
+
+    monkeypatch.setattr(flow_changes, "FlowChanges", FakeChanges)
+    monkeypatch.setattr(code, "changed", lambda: ["one.py"])
+    monkeypatch.setattr(code, "renew", lambda _say: events.append(("renew",)))
+    looks = 0
+
+    def look() -> bool:
+        nonlocal looks
+        looks += 1
+        events.append(("look", looks))
+        return looks == 2
+
+    flow_changes.look_at_each_change(tmp_path, look, code=code)
+    assert events == [
+        ("watch", sorted([dir_a, dir_b])),
+        ("renew",),
+        ("look", 1),
+        ("wait", loaded_code.JUST_WRITTEN_SECONDS + 1.0),
+        ("renew",),
+        ("watch", sorted([dir_a, dir_b])),
+        ("renew",),
+        ("look", 2),
+    ]

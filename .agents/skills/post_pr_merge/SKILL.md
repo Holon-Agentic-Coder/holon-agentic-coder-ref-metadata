@@ -80,6 +80,13 @@ uv run python .agents/scripts/pr_readiness.py <pr_number_or_url> --repo <owner/r
 Record the output of `pr_readiness.py --record` (head SHA, Stage 5 calibration presence, and merge-time CI check state)
 in the issue's resolution comment in Step 3. If `state != "MERGED"`, halt and inform the user that the PR is still open.
 
+When invoked by `merge-queue-watcher`, send an immediate one-line intake message to the main orchestrator right after
+`merge_handover.py --take` (or `--take-all`), **before** waiting on `main` CI in Step 1b:
+
+```text
+merge intake: <repo>#<N> (<sha>) taken; verifying main CI and post-merge
+```
+
 The `main` worktree of the target stays as it is until Step 2: the installed `holon` runs out of it, so its new code and
 the installation belong together.
 
@@ -208,8 +215,9 @@ means something ran in a `main` worktree (including a created or changed git-ign
 it and record it in the failure ledger instead of continuing. Do not pass `--accept-tool-state` here; the main
 orchestrator re-baselines with it only after the violation is in the ledger.
 
-Run the one line that fits the batch, **once per batch** and not once per PR. A batch with only harness PRs has no line:
-skip this step.
+Run the one line that fits the batch, **once per batch** and not once per PR. For a harness merge, after `main` CI
+passes in Step 1b, fast-forward the clean root checkout (`git pull --ff-only origin main`) so live watchers pick up the
+updated scripts, and skip the target install lines below.
 
 Only `holon-agentic-coder` merged:
 

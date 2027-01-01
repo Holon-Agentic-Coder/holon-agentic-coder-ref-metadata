@@ -288,18 +288,72 @@ def test_a_flow_started_after_the_last_good_board_read_is_no_fault() -> None:
 def test_a_green_draft_harness_pr_is_reported_under_nobody_works_on_it(tmp_path: Path) -> None:
     board_file(tmp_path, 1)
     pr_payload = json.dumps(
-        [
-            {
-                "number": 721,
-                "title": "docs(audit): self-improvement audit",
-                "isDraft": True,
-                "mergeable": "MERGEABLE",
-                "mergeStateStatus": "CLEAN",
-                "statusCheckRollup": [
-                    {"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "SUCCESS"},
-                ],
+        {
+            "data": {
+                "repository": {
+                    "pullRequests": {
+                        "nodes": [
+                            {
+                                "number": 721,
+                                "title": "docs(audit): self-improvement audit",
+                                "isDraft": True,
+                                "mergeable": "MERGEABLE",
+                                "mergeStateStatus": "CLEAN",
+                                "commits": {
+                                    "nodes": [
+                                        {
+                                            "commit": {
+                                                "statusCheckRollup": {
+                                                    "contexts": {
+                                                        "nodes": [
+                                                            {
+                                                                "__typename": "CheckRun",
+                                                                "name": "hygiene",
+                                                                "status": "COMPLETED",
+                                                                "conclusion": "SUCCESS",
+                                                            }
+                                                        ]
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                },
+                                "reviewThreads": {"nodes": []},
+                            },
+                            {
+                                "number": 722,
+                                "title": "fix(ci): red check",
+                                "isDraft": False,
+                                "mergeable": "MERGEABLE",
+                                "mergeStateStatus": "BLOCKED",
+                                "commits": {
+                                    "nodes": [
+                                        {
+                                            "commit": {
+                                                "statusCheckRollup": {
+                                                    "contexts": {
+                                                        "nodes": [
+                                                            {
+                                                                "__typename": "CheckRun",
+                                                                "name": "Analyze (python)",
+                                                                "status": "COMPLETED",
+                                                                "conclusion": "FAILURE",
+                                                            }
+                                                        ]
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                },
+                                "reviewThreads": {"nodes": [{"isResolved": False, "isOutdated": False}]},
+                            },
+                        ]
+                    }
+                }
             }
-        ]
+        }
     )
 
     def serve_prs(args: object) -> str:
@@ -309,6 +363,20 @@ def test_a_green_draft_harness_pr_is_reported_under_nobody_works_on_it(tmp_path:
     (draft,) = [item for item in found if item.key == "harness draft meta#721"]
     assert draft.text == "meta#721: draft harness PR has green checks and no owner: docs(audit): self-improvement audit"
     assert not draft.known_reason
-    rendered = slot_guard.render([draft])
+    (failing,) = [item for item in found if item.key == "harness failing ci meta#722"]
+    assert failing.text == "meta#722: harness PR has failing CI (Analyze (python)): fix(ci): red check"
+    (unresolved,) = [item for item in found if item.key == "harness unresolved review meta#722"]
+    assert unresolved.text == "meta#722: harness PR has 1 unresolved review thread: fix(ci): red check"
+    rendered = slot_guard.render([draft, failing, unresolved])
     assert rendered.startswith("NOBODY WORKS ON IT:")
     assert draft.text in rendered
+    assert failing.text in rendered
+    assert unresolved.text in rendered
+
+
+def test_trial_exits_zero_without_running_look(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail_look(*_args: object, **_kwargs: object) -> list[slot_guard.Finding]:
+        raise AssertionError("look should not run on --trial")
+
+    monkeypatch.setattr(slot_guard, "look", fail_look)
+    assert slot_guard.main(["--trial"]) == 0
