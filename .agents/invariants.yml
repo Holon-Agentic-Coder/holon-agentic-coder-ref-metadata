@@ -1234,3 +1234,14 @@ invariants:
       - "script:.agents/skills/ecosystem_audit/scripts/ecosystem_audit_render.py"
       - "test:tests/test_ecosystem_audit_render.py::test_the_routine_audit_records_zero_llm_and_synthesis_is_recorded_only_when_requested"
       - "test:tests/test_ecosystem_audit_render.py::test_the_renderer_makes_no_llm_call_and_the_docs_state_synthesis_is_opt_in"
+  - id: "report-waiting-maintainer-decisions"
+    agents_rules:
+      - "Report waiting maintainer decisions with a recommendation"
+    status: "enforced"
+    issues: []
+    runs_at:
+      - "ci"
+      - "on-demand"
+    checks:
+      - "test:tests/test_waiting_maintainer_decisions.py::test_the_waiting_maintainer_decisions_rule_is_stated_in_every_governing_doc"
+      - "test:tests/test_waiting_maintainer_decisions.py::test_coordination_requires_live_state_and_recommendation"
