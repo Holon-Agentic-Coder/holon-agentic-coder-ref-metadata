@@ -734,7 +734,8 @@ Waiting on merges is never a reason to hold flow slots (CF-0182).
   (sweeps per 7c for uniform mechanical work) and that slice is launched; it is never skipped.
 - Watching for merged PRs and running post-merge are side jobs and never hold a launch.
 - Start the merge-queue watcher at session start and restart it whenever it stops; it runs post-merge per batch as PRs
-  merge ([pr-merging.md](pr-merging.md#merge-queue-watcher-maintainer-2026-12-10)).
+  merge ([pr-merging.md](pr-merging.md#merge-queue-watcher-maintainer-2026-12-10)). Never report a PR as ready or
+  waiting for merge from memory without reading live `gh pr list` or `merge_handover.py --list` first (`CF-0380`).
 - Keep a drafter running only while the In progress limit admits another card and fewer than 3 drafted intents wait,
   following the pick order; never draft to keep a slot or the local LLM busy. Tell it to split big issues rather than
   skip them.

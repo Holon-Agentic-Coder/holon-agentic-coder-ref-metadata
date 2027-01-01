@@ -97,6 +97,109 @@ def test_non_list_payload_raises_value_error_and_is_caught_by_slot_guard() -> No
     with pytest.raises(ValueError, match="expected list"):
         harness_draft_prs.green_draft_prs(gh)
 
-    (finding,) = slot_guard.harness_draft_pr_findings(gh)
+    def bad_graphql(_args: Sequence[str]) -> str:
+        return json.dumps({"data": {"repository": {"pullRequests": {"nodes": {"error": "unexpected"}}}}})
+
+    (finding,) = slot_guard.harness_draft_pr_findings(bad_graphql)
     assert finding.key == "harness drafts"
     assert "ValueError" in finding.text
+
+
+def _gql_pr(
+    number: int = 721,
+    *,
+    is_draft: bool = True,
+    mergeable: str = "MERGEABLE",
+    merge_state: str = "CLEAN",
+    checks: list[dict[str, Any]] | None = None,
+    threads: list[dict[str, Any]] | None = None,
+    title: str = "docs(audit): self-improvement audit",
+) -> dict[str, Any]:
+    contexts = (
+        checks
+        if checks is not None
+        else [{"__typename": "CheckRun", "name": "Analyze (python)", "status": "COMPLETED", "conclusion": "SUCCESS"}]
+    )
+    return {
+        "number": number,
+        "title": title,
+        "isDraft": is_draft,
+        "mergeable": mergeable,
+        "mergeStateStatus": merge_state,
+        "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": contexts}}}}]},
+        "reviewThreads": {"nodes": threads if threads is not None else []},
+    }
+
+
+def _serve_gql(nodes: Any) -> harness_draft_prs.project_cards.GhRunner:
+    def gh(args: Sequence[str]) -> str:
+        assert args[:2] == ["api", "graphql"]
+        return json.dumps({"data": {"repository": {"pullRequests": {"nodes": nodes}}}})
+
+    return gh
+
+
+def test_open_pr_alerts_reports_green_draft_failing_ci_and_unresolved_reviews() -> None:
+    nodes = [
+        _gql_pr(721),
+        _gql_pr(
+            722,
+            is_draft=False,
+            title="fix(guard): failing checks",
+            checks=[
+                {"__typename": "CheckRun", "name": "Analyze (python)", "status": "COMPLETED", "conclusion": "FAILURE"},
+                {"__typename": "CheckRun", "name": "timed-out", "status": "COMPLETED", "conclusion": "TIMED_OUT"},
+                {"__typename": "CheckRun", "name": "startup", "status": "COMPLETED", "conclusion": "STARTUP_FAILURE"},
+                {"__typename": "CheckRun", "name": "action", "status": "COMPLETED", "conclusion": "ACTION_REQUIRED"},
+                {"__typename": "StatusContext", "context": "ext-ci", "state": "ERROR"},
+                {"__typename": "StatusContext", "context": "ext-fail", "state": "FAILURE"},
+            ],
+        ),
+        _gql_pr(
+            723,
+            is_draft=False,
+            title="feat(watcher): unresolved comments",
+            threads=[
+                {"isResolved": False, "isOutdated": False},
+                {"isResolved": False, "isOutdated": True},
+                {"isResolved": True, "isOutdated": False},
+            ],
+        ),
+    ]
+    alerts = harness_draft_prs.open_pr_alerts(_serve_gql(nodes))
+    assert alerts == [
+        harness_draft_prs.PrAlert(
+            721, "docs(audit): self-improvement audit", "green-draft", "mergeStateStatus=CLEAN, 1 checks passed"
+        ),
+        harness_draft_prs.PrAlert(
+            722,
+            "fix(guard): failing checks",
+            "failing-ci",
+            "Analyze (python), timed-out, startup, action, ext-ci, ext-fail",
+        ),
+        harness_draft_prs.PrAlert(
+            723, "feat(watcher): unresolved comments", "unresolved-review", "2 unresolved review threads"
+        ),
+    ]
+
+
+def test_open_pr_alerts_ignores_passing_and_resolved_non_draft_prs() -> None:
+    clean = _gql_pr(724, is_draft=False, threads=[{"isResolved": True, "isOutdated": False}])
+    pending = _gql_pr(
+        725,
+        is_draft=False,
+        checks=[
+            {"__typename": "CheckRun", "name": "ci", "status": "IN_PROGRESS", "conclusion": ""},
+            {"__typename": "StatusContext", "context": "lint", "state": "PENDING"},
+        ],
+    )
+    empty = {
+        "number": 726,
+        "title": "empty",
+        "isDraft": True,
+        "mergeable": "MERGEABLE",
+        "mergeStateStatus": "BLOCKED",
+        "commits": {"nodes": []},
+        "reviewThreads": {"nodes": []},
+    }
+    assert harness_draft_prs.open_pr_alerts(_serve_gql([clean, pending, empty])) == []

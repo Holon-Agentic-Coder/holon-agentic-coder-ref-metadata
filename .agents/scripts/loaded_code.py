@@ -48,6 +48,9 @@ class LoadedCode:
         self._marks = {path: _first_mark(path) for path in files}
         self._command = list(command)
 
+    def directories(self) -> list[Path]:
+        return sorted({path.parent for path in self._marks})
+
     def changed(self) -> list[str]:
         return [path.name for path, mark in self._marks.items() if mark is None or _mark(path) != mark]
 
