@@ -15,6 +15,7 @@ import flow_base_ci
 import flow_changes
 import flow_stops
 import hand_fix_cards
+import harness_draft_prs
 import independent_check
 import linked_objects
 import project_cards
@@ -271,7 +272,13 @@ def look(root: Path, gh: project_cards.GhRunner, cap: int) -> list[Finding]:
         cards = f"{type(failure).__name__}: {failure}"
     unreadable = [Finding("board", *unread(board, timestamps.utc_now()))] if board and board["error"] else []
     found = [*findings(cards, runs, cap, not unreadable), *unreadable]
-    return [*found, *stop_findings(root, gh), *linked_object_findings(root), *suite_findings()]
+    return [
+        *found,
+        *stop_findings(root, gh),
+        *linked_object_findings(root),
+        *suite_findings(),
+        *harness_draft_pr_findings(gh),
+    ]
 
 
 def suite_findings() -> list[Finding]:
@@ -288,6 +295,20 @@ def stop_findings(root: Path, gh: project_cards.GhRunner) -> list[Finding]:
     except BOARD_FAILURES as failure:
         return [Finding("flow stops", f"flow stops: could not be checked: {type(failure).__name__}: {failure}")]
     return [Finding(f"stop {stop.card or stop.slug}", stop.mark()) for stop in stops]
+
+
+def harness_draft_pr_findings(gh: project_cards.GhRunner) -> list[Finding]:
+    try:
+        drafts = harness_draft_prs.green_draft_prs(gh)
+    except BOARD_FAILURES as failure:
+        return [Finding("harness drafts", f"harness drafts: could not be checked: {type(failure).__name__}: {failure}")]
+    return [
+        Finding(
+            f"harness draft meta#{pr.number}",
+            f"meta#{pr.number}: draft harness PR has green checks and no owner: {pr.title}",
+        )
+        for pr in drafts
+    ]
 
 
 def linked_object_findings(root: Path) -> list[Finding]:
