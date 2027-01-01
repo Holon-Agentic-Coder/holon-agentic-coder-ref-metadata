@@ -337,6 +337,12 @@ These apply to every task. Each links to the file that holds the full rule.
   [sweep window](.agents/coordination.md#7c-sweep-windows-for-uniform-mechanical-improvements-maintainer-2026-12-10)).
   See [self-improvement-audit.md](.agents/self-improvement-audit.md#how-issues-are-sized) and
   [coordination.md](.agents/coordination.md#7b-how-drafters-slice-self-improvement-work-maintainer-2026-12-10).
+- **Report waiting maintainer decisions with a recommendation**: at the end of every turn, if any decision or ready
+  merge is waiting on the maintainer (ready `MERGEABLE`/`CLEAN` PRs, cards blocked on a maintainer decision,
+  `--accept-resume-failure` approvals, or open choices), list every waiting decision explicitly—verified from live state
+  (`gh pr list`, `merge_handover.py --list`, or live issue/board state), never from memory—together with a concrete
+  recommendation for each (maintainer, 2027-01-01). See
+  [coordination.md](.agents/coordination.md#report-waiting-maintainer-decisions-with-a-recommendation).
 
 ---
 

@@ -75,6 +75,10 @@ Definition: [two orchestrators](coordination.md#two-orchestrators).
     criteria** (singular: **acceptance criterion**) in replies, PR notes, issue comments, and documentation. Never call
     them "boxes" (legacy `Partial: N of M boxes met` lines stay accepted by `check_ready_prs_in_review.py` for backward
     compatibility; write `Partial: N of M acceptance criteria met` going forward).
+15. **Report Waiting Maintainer Decisions With a Recommendation (maintainer, 2027-01-01)**: at the end of every turn, if
+    any decision or ready merge is waiting on the maintainer, list each waiting decision explicitly—verified from live
+    state rather than memory—and give a concrete recommendation for each (see
+    [coordination.md](coordination.md#report-waiting-maintainer-decisions-with-a-recommendation)).
 
 ---
 

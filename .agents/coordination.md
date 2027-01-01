@@ -632,6 +632,20 @@ solution prepared before the flow stops, and name the merge order in the status 
 
 **Why**: flows that change the same files ran side by side without a look at what a merge would do to the others.
 
+## Report waiting maintainer decisions with a recommendation
+
+Maintainer, 2027-01-01: "from now on tell me the decision that is waiting on me and give the recommendation for the
+decision. after each turn if there's any decision waiting on me tell me."
+
+- **When**: at the end of every turn in the main conversation whenever any decision or action is waiting on the
+  maintainer—including ready non-draft `MERGEABLE`/`CLEAN` pull requests awaiting merge, cards blocked on a maintainer
+  decision, `--accept-resume-failure` approvals, or open operational/design choices.
+- **How**: end the reply with a concise **Waiting on you** section listing each waiting decision explicitly together
+  with a concrete recommendation (what to pick or merge, and why in one sentence).
+- **Live state only**: check live GitHub / `merge_handover.py --list` / board state before listing a PR or card as
+  waiting on the maintainer; never echo waiting items from memory. If nothing is waiting on the maintainer, omit the
+  section (or state none).
+
 ## Finish started work before starting more
 
 Maintainer, 2026-12-24: "the delivery efficiency principals are we pick up unmet criteria first / we pick up work that
