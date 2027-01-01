@@ -26,12 +26,12 @@ Watch the flow logs for usage-limit messages and, with --relaunch, resume the st
 This runs outside any Claude session, so it keeps working when the session's own tokens are gone. Every poll it scans
 the new bytes of ``.subagent/flow_*.log`` and ``todo/flow-*.log``. A limit message that names a reset time (see
 ``limit_reset.py``) is logged once with its ``resume_at``. A message that names none is credit exhaustion: the watcher
-then probes the account with one tiny ``claude -p`` call every ``--probe-interval`` seconds until it answers, which
-is the credit reset. Nothing is sent through ntfy: the only ntfy message is the flow runner's "calibration done". With
-``--relaunch`` a flow whose process is not running is relaunched from its checkpoint once ``resume_at`` has passed or
-the probe succeeds, on the same agent and model (claude-agent or antigravity-agent, resolving Claude credentials via
-``flow_env`` including the OS keychain, never printed). Review loops are conversation-driven, so they are logged but
-not resumed.
+then probes the account with one tiny ``claude -p`` / ``agy --print`` / ``pi -p`` call every ``--probe-interval``
+seconds until it answers, which is the credit reset. Nothing is sent through ntfy: the only ntfy message is the flow
+runner's "calibration done". With ``--relaunch`` a flow whose process is not running is relaunched from its checkpoint
+once ``resume_at`` has passed or the probe succeeds, on the same agent and model (claude-agent, antigravity-agent, or
+pi-agent, resolving Claude credentials via ``flow_env`` including the OS keychain, never printed). Review loops are
+conversation-driven, so they are logged but not resumed.
 
 Usage:
     watch_limits.py [--interval 60] [--probe-interval 600] [--relaunch] [--once] [--dry-run]
@@ -44,7 +44,7 @@ PROBE_PROMPT = "Reply with the single word OK."
 PROBE_TIMEOUT_SECONDS = 180
 STATE_FILE = Path.home() / ".holon" / "limit-watch" / "state.json"
 LOCK_FILE = STATE_FILE.with_name("watch.lock")
-SUPPORTED_AGENTS = frozenset({"claude-agent", "antigravity-agent"})
+SUPPORTED_AGENTS = frozenset({"claude-agent", "antigravity-agent", "pi-agent"})
 LIMIT_RE = re.compile(
     r"hit your (?:session|weekly|daily|usage|5-hour)? ?limit|reached your \w+ limit|session limit reached|"
     r"usage limit reached|5-hour limit reached|spend(?:ing)?\s+limit|"
@@ -135,22 +135,33 @@ def agent_env(agent: str = "claude-agent") -> dict[str, str]:
     return env
 
 
+def _probe_command(agent: str, model: str) -> tuple[str, list[str]] | None:
+    specs = {
+        "claude-agent": ("claude", ["-p", PROBE_PROMPT, "--model", model]),
+        "antigravity-agent": ("agy", ["--print", "--model", model, PROBE_PROMPT]),
+        "pi-agent": ("pi", ["-p", "--model", model, PROBE_PROMPT]),
+    }
+    return specs.get(agent)
+
+
 def credit_available(model: str, agent: str = "claude-agent") -> bool:
-    if agent != "claude-agent":
+    spec = _probe_command(agent, model)
+    if spec is None:
         print(f"probe skipped: {agent} has no credit probe", flush=True)
         return False
-    claude = shutil.which("claude")
-    if claude is None:
-        print("probe skipped: no 'claude' on PATH", flush=True)
+    binary_name, args = spec
+    binary = shutil.which(binary_name)
+    if binary is None:
+        print(f"probe skipped: no '{binary_name}' on PATH", flush=True)
         return False
     try:
         env = agent_env(agent)
     except AuthRouteMissing:
-        print("probe skipped: claude credentials missing", flush=True)
+        print(f"probe skipped: {agent} credentials missing", flush=True)
         return False
     try:
         out = subprocess.run(
-            [claude, "-p", PROBE_PROMPT, "--model", model],
+            [binary, *args],
             capture_output=True,
             text=True,
             env=env,
@@ -171,9 +182,11 @@ def relaunch(info: dict[str, str], dry_run: bool, log_path: Path | None = None) 
     checkpoint = worktree / ".holon" / "flow" / f"checkpoint-{slug}.json"
     if independent_check.flow_waits(HARNESS, slug):
         return f"not relaunched: the flow finished and {independent_check.WAITS}"
+    script = str(HARNESS / ".agents/skills/holon_flow/scripts/run_holon_flow.py")
+    flags = ["--targeted-execute-tests", "--targeted-review-tests"]
     cmd = [
         sys.executable,
-        str(HARNESS / ".agents/skills/holon_flow/scripts/run_holon_flow.py"),
+        script,
         info["intent"],
         "--target-worktree",
         str(worktree),
@@ -181,6 +194,7 @@ def relaunch(info: dict[str, str], dry_run: bool, log_path: Path | None = None) 
         info["agent"],
         "--model",
         info["model"],
+        *flags,
     ]
     cmd += ["--allow-overlap"] if info.get("allow_overlap") else []
     cmd += ["--checkpoint", str(checkpoint)] if checkpoint.exists() else []
@@ -306,15 +320,8 @@ def _self_test() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=CLI_DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--interval", type=int, default=60)
-    parser.add_argument(
-        "--probe-interval",
-        type=int,
-        default=600,
-        help="seconds between account probes while credit is exhausted with no reset named",
-    )
-    parser.add_argument(
-        "--relaunch", action="store_true", help="resume stopped claude-agent or antigravity-agent flows after the reset"
-    )
+    parser.add_argument("--probe-interval", type=int, default=600, help="seconds between probes while out of credit")
+    parser.add_argument("--relaunch", action="store_true", help="resume stopped flows after the reset")
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="print instead of relaunching")
     parser.add_argument("--self-test", action="store_true")

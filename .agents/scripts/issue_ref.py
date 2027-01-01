@@ -36,6 +36,24 @@ def issue_ref_from_intent_name(name: str) -> str | None:
     return f"{match.group(1)}#{match.group(2)}" if match else None
 
 
+def repo_from_worktree(worktree: Path | str | None) -> str | None:
+    parts = Path(worktree).parts if worktree is not None else ()
+    return next((parts[idx + 1] for idx in range(len(parts) - 2, -1, -1) if parts[idx] == "apps"), None)
+
+
+def resolve_issue_ref(
+    issue: object, intent_path: Path | str | None = None, worktree: Path | str | None = None
+) -> str | None:
+    raw = str(issue).strip() if issue else ""
+    from_intent = issue_ref_from_intent_name(Path(intent_path).name) if intent_path is not None else None
+    if not raw:
+        return from_intent
+    if raw.isdigit():
+        repo = from_intent.split("#", 1)[0] if from_intent else repo_from_worktree(worktree)
+        return f"{repo}#{raw}" if repo else raw
+    return raw
+
+
 def _gh_issue_field(ref: str, field: str, cwd: Path | None, jq: str | None = None) -> str | None:
     try:
         repo, number = split_issue_ref(ref)

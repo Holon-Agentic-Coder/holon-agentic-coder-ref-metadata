@@ -184,3 +184,86 @@ def test_0950_released_slot_marker_excludes_live_process_from_active_keys(tmp_pa
     assert flow_registry.clear_released_slot(state_dir, "demo", pid=9999) is False
     assert flow_registry.clear_released_slot(state_dir, "demo", pid=1001) is True
     assert not flow_registry.released_slot_path(state_dir, "demo").exists()
+
+
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        ({"ANTIGRAVITY_AGENT": "1"}, "antigravity"),
+        ({"ANTIGRAVITY_CONVERSATION_ID": "conv-1"}, "antigravity"),
+        ({"ANTIGRAVITY_CLI": "1"}, "antigravity"),
+        ({"AGY_SESSION_ID": "agy-1"}, "antigravity"),
+        ({"CLAUDECODE": "1"}, "claude-code"),
+        ({"CLAUDE_CODE_ENTRYPOINT": "cli"}, "claude-code"),
+        ({"CLAUDE_SESSION_ID": "claude-1"}, "claude-code"),
+        ({"CODEX_THREAD_ID": "thread-1"}, "codex"),
+        ({"CODEX_SESSION_ID": "codex-1"}, "codex"),
+        ({"PI_CODING_AGENT_DIR": "/tmp/pi"}, "pi"),
+        ({"PI_PROVIDER": "local"}, "pi"),
+        ({"PI_MODEL": "qwen"}, "pi"),
+        ({"PI_SESSION_ID": "pi-1"}, "pi"),
+        ({"PI_CODING_AGENT_SESSION_DIR": "/tmp/pi-sessions"}, "pi"),
+        ({"HOLON_SLOT_KEEPER": "1"}, "slot-keeper"),
+        ({"HOLON_RUNTIME": "custom"}, "custom"),
+        ({"HOLON_RUNTIME": "custom", "ANTIGRAVITY_AGENT": "1"}, "custom"),
+        ({}, "cli"),
+    ],
+)
+def test_detect_runtime(env: dict[str, str], expected: str) -> None:
+    assert flow_registry.detect_runtime(env) == expected
+
+
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        ({"HOLON_SESSION_ID": "holon-1", "PI_SESSION_ID": "pi-1"}, "holon-1"),
+        ({"ANTIGRAVITY_CONVERSATION_ID": "conv-1"}, "conv-1"),
+        ({"CLAUDE_SESSION_ID": "claude-1"}, "claude-1"),
+        ({"PI_SESSION_ID": "pi-1"}, "pi-1"),
+        ({"CODEX_SESSION_ID": "codex-1"}, "codex-1"),
+        ({"CODEX_THREAD_ID": "thread-1"}, "thread-1"),
+        ({"TERM_SESSION_ID": "term-1"}, "term-1"),
+    ],
+)
+def test_detect_session(env: dict[str, str], expected: str) -> None:
+    assert flow_registry.detect_session(env) == expected
+
+
+@pytest.mark.parametrize(
+    ("issue", "intent_path", "worktree", "expected"),
+    [
+        ("holon-agentic-coder#1971", None, None, "holon-agentic-coder#1971"),
+        ("1971", "todo/intent-hac-1971-demo.json", None, "hac#1971"),
+        ("1971", "todo/intent-1971-demo.json", "apps/holon-agentic-coder/flow-demo", "holon-agentic-coder#1971"),
+        ("1971", None, "/Users/apps/git/meta/apps/holon-coherence/flow-demo", "holon-coherence#1971"),
+        (1971, None, "/repo/apps/holon-agentic-coder/flow-demo", "holon-agentic-coder#1971"),
+        ("1971", None, "/tmp/flow-demo", "1971"),
+        ("1971", None, None, "1971"),
+        (None, "todo/intent-hac-1971-demo.json", None, "hac#1971"),
+        (None, None, None, None),
+    ],
+)
+def test_extract_issue_normalizes_bare_numeric_refs(
+    issue: str | int | None,
+    intent_path: str | None,
+    worktree: str | None,
+    expected: str | None,
+) -> None:
+    assert flow_registry.extract_issue(issue, intent_path, worktree) == expected
+
+
+def test_claim_flow_normalizes_bare_numeric_issue_from_worktree(tmp_path: Path) -> None:
+    state_dir = tmp_path / ".subagent"
+    claim_path = flow_registry.claim_flow(
+        state_dir,
+        "demo-1971",
+        pid=4242,
+        issue="1971",
+        worktree=tmp_path / "apps" / "holon-agentic-coder" / "flow-demo-1971",
+        intent_path=tmp_path / "todo" / "intent-1971-demo.json",
+        environ={"ANTIGRAVITY_AGENT": "1"},
+        is_dead=lambda p: p != 4242,
+    )
+    data = json.loads(claim_path.read_text(encoding="utf-8"))
+    assert data["issue"] == "holon-agentic-coder#1971"
+    assert data["runtime"] == "antigravity"

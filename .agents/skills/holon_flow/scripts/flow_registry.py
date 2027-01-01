@@ -35,19 +35,20 @@ def claim_file_path(state_dir: Path, slug: str) -> Path:
     return registry_dir(state_dir) / f"{slug}.json"
 
 
+RUNTIME_ENV_MARKERS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("antigravity", ("ANTIGRAVITY_CONVERSATION_ID", "ANTIGRAVITY_CLI", "AGY_SESSION_ID", "ANTIGRAVITY_AGENT")),
+    ("claude-code", ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_SESSION_ID")),
+    ("codex", ("CODEX_THREAD_ID", "CODEX_SESSION_ID")),
+    ("pi", ("PI_CODING_AGENT_DIR", "PI_PROVIDER", "PI_MODEL", "PI_SESSION_ID", "PI_CODING_AGENT_SESSION_DIR")),
+    ("slot-keeper", ("HOLON_SLOT_KEEPER",)),
+)
+
+
 def detect_runtime(environ: Mapping[str, str] | None = None) -> str:
     env = os.environ if environ is None else environ
     if explicit := env.get("HOLON_RUNTIME", "").strip():
         return explicit
-    if env.get("ANTIGRAVITY_CONVERSATION_ID") or env.get("ANTIGRAVITY_CLI") or env.get("AGY_SESSION_ID"):
-        return "antigravity"
-    if env.get("CLAUDECODE") or env.get("CLAUDE_CODE_ENTRYPOINT") or env.get("CLAUDE_SESSION_ID"):
-        return "claude-code"
-    if env.get("CODEX_THREAD_ID") or env.get("CODEX_SESSION_ID"):
-        return "codex"
-    if env.get("HOLON_SLOT_KEEPER"):
-        return "slot-keeper"
-    return "cli"
+    return next((runtime for runtime, keys in RUNTIME_ENV_MARKERS if any(env.get(key) for key in keys)), "cli")
 
 
 def detect_session(environ: Mapping[str, str] | None = None) -> str:
@@ -56,6 +57,7 @@ def detect_session(environ: Mapping[str, str] | None = None) -> str:
         "HOLON_SESSION_ID",
         "ANTIGRAVITY_CONVERSATION_ID",
         "CLAUDE_SESSION_ID",
+        "PI_SESSION_ID",
         "CODEX_SESSION_ID",
         "CODEX_THREAD_ID",
         "TERM_SESSION_ID",
@@ -65,12 +67,10 @@ def detect_session(environ: Mapping[str, str] | None = None) -> str:
     return f"ppid:{os.getppid()}"
 
 
-def extract_issue(issue: str | None, intent_path: Path | str | None) -> str | None:
-    if issue:
-        return str(issue).strip()
-    if intent_path is None:
-        return None
-    return issue_ref.issue_ref_from_intent_name(Path(intent_path).name)
+def extract_issue(
+    issue: str | int | None, intent_path: Path | str | None, worktree: Path | str | None = None
+) -> str | None:
+    return issue_ref.resolve_issue_ref(issue, intent_path, worktree)
 
 
 def is_timing_measurement_intent(intent_data: Mapping[str, Any], *, exclusive_flag: bool = False) -> bool:
@@ -159,7 +159,7 @@ def claim_flow(
     host = socket.gethostname()
     payload: dict[str, Any] = {
         "slug": slug,
-        "issue": extract_issue(issue, intent_path),
+        "issue": extract_issue(issue, intent_path, worktree),
         "session": detect_session(environ),
         "runtime": detect_runtime(environ),
         "pid": owner_pid,

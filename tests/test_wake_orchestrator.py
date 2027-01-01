@@ -666,3 +666,202 @@ def test_a_loop_that_ends_with_an_unknown_failure_says_so(
     with pytest.raises(type(failure)):
         wake.loop(machine.root, machine.folder, machine.tools, rounds=1)
     assert f"the loop ends: {type(failure).__name__}: unknown" in machine.log()[-1]
+
+
+def agy_box(text: str = "", footer: str = "model · ready") -> list[str]:
+    return ["Done.", "", RULE, f"> {text}", RULE, footer]
+
+
+def pi_box(lines: Sequence[str] = ("",), footer: str = "~/repo · qwen") -> list[str]:
+    return ["Done.", "", RULE, *lines, RULE, footer]
+
+
+@pytest.mark.parametrize(
+    ("screen", "expected"),
+    [
+        (agy_box(), wake_screen.Screen()),
+        (agy_box("\x1b[2mAsk anything\x1b[0m"), wake_screen.Screen()),
+        (agy_box("draft message"), wake_screen.Screen(text="draft message")),
+        (["", RULE, "> line one", "line two", RULE, "ready"], wake_screen.Screen(text="line one\nline two")),
+        (agy_box(footer="esc to cancel"), wake_screen.Screen(wake_screen.BUSY)),
+        (["⠋ Working", RULE, "> ", RULE, "ready"], wake_screen.Screen(wake_screen.BUSY)),
+        (["Running command...", RULE, "> ", RULE, "ready"], wake_screen.Screen(wake_screen.BUSY)),
+        (["Thinking...", RULE, "> ", RULE, "ready"], wake_screen.Screen(wake_screen.BUSY)),
+        (["", RULE, "> ", RULE, "1. Allow"], wake_screen.Screen(wake_screen.DIALOG)),
+        (["no box here"], wake_screen.Screen(wake_screen.DIALOG)),
+    ],
+)
+def test_read_screen_antigravity(screen: list[str], expected: wake_screen.Screen) -> None:
+    assert wake_screen.read_screen(screen, kind="antigravity") == expected
+
+
+@pytest.mark.parametrize(
+    ("screen", "expected"),
+    [
+        (pi_box(), wake_screen.Screen()),
+        (pi_box(()), wake_screen.Screen()),
+        (pi_box(["\x1b[2mType a prompt\x1b[0m"]), wake_screen.Screen()),
+        (pi_box(["draft message"]), wake_screen.Screen(text="draft message")),
+        (pi_box(["line one", "line two"]), wake_screen.Screen(text="line one\nline two")),
+        (pi_box(footer="esc to abort"), wake_screen.Screen(wake_screen.BUSY)),
+        (pi_box(footer="esc to cancel"), wake_screen.Screen(wake_screen.BUSY)),
+        (pi_box(footer="esc to interrupt"), wake_screen.Screen(wake_screen.BUSY)),
+        (["⠹ Streaming", RULE, "", RULE, "~/repo"], wake_screen.Screen(wake_screen.BUSY)),
+        (pi_box(footer="1. Yes"), wake_screen.Screen(wake_screen.DIALOG)),
+        (["", RULE, "", RULE, ""], wake_screen.Screen(wake_screen.DIALOG)),
+        (["no rules"], wake_screen.Screen(wake_screen.DIALOG)),
+    ],
+)
+def test_read_screen_pi(screen: list[str], expected: wake_screen.Screen) -> None:
+    assert wake_screen.read_screen(screen, kind="pi") == expected
+
+
+def test_read_screen_unknown_kind_is_dialog() -> None:
+    assert wake_screen.read_screen(box(), kind="unknown") == wake_screen.Screen(wake_screen.DIALOG)
+
+
+@pytest.mark.parametrize(
+    ("command", "expected_kind", "expected_alert"),
+    [
+        ("claude --dangerously-skip-permissions", "claude", "Claude Code"),
+        ("agy --model gemini-4-neon", "antigravity", "Antigravity"),
+        ("/usr/local/bin/antigravity", "antigravity", "Antigravity"),
+        ("pi --model qwen", "pi", "pi"),
+        ("node /opt/homebrew/bin/pi --model qwen", "pi", "pi"),
+    ],
+)
+def test_conversation_kind_recorded_and_named_in_loss_alert(
+    machine: Machine, command: str, expected_kind: str, expected_alert: str
+) -> None:
+    machine.claude_command = command
+    if expected_kind != "claude":
+        machine.environment["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"
+    assert machine.start()
+    assert recorded(machine)["kind"] == expected_kind
+    machine.claude = None
+    machine.cycle()
+    machine.cycle(5)
+    assert len(machine.sent) == 1
+    assert expected_alert in machine.sent[0][1]
+
+
+@pytest.mark.parametrize("command", ["agy -p hello", "agy --print hello", "pi -p hello", "node /bin/pi --print"])
+def test_headless_agy_and_pi_are_not_recorded(machine: Machine, command: str) -> None:
+    machine.claude_command = command
+    assert not machine.start()
+    assert recorded(machine) == {}
+
+
+def test_record_start_resolves_project_dir_and_replace_clears_stale_state(machine: Machine) -> None:
+    machine.start()
+    machine.fail("You've hit your limit · resets 11pm (UTC)")
+    machine.claude = None
+    machine.cycle()
+    assert "error" in json.loads((machine.folder / wake.STATE).read_text())
+    assert "loss" in json.loads((machine.folder / wake.STATE).read_text())
+
+    machine.claude = "Tue Dec 29 12:05:00 2026 ttys011 S+"
+    machine.claude_command = "agy"
+    env_without_claude = {k: v for k, v in machine.environment.items() if k != "CLAUDE_PROJECT_DIR"}
+    assert wake.record_start(
+        machine.folder, machine.tools, env_without_claude, {"workspacePaths": [str(machine.root)]}, 99, replace=True
+    )
+    state = json.loads((machine.folder / wake.STATE).read_text())
+    assert state["conversation"]["kind"] == "antigravity"
+    assert "error" not in state
+    assert "loss" not in state
+
+    machine.claude = "Tue Dec 29 12:06:00 2026 ttys011 S+"
+    machine.claude_command = "pi"
+    assert wake.record_start(
+        machine.folder, machine.tools, env_without_claude, {"cwd": str(machine.root)}, 99, replace=True
+    )
+    assert recorded(machine)["kind"] == "pi"
+
+    machine.claude = "Tue Dec 29 12:07:00 2026 ttys011 S+"
+    assert wake.record_start(
+        machine.folder, machine.tools, env_without_claude, {}, 99, repo_root=machine.root, replace=True
+    )
+    assert recorded(machine)["started"] == "Tue Dec 29 12:07:00 2026"
+
+
+def test_record_failure_handles_antigravity_stop_payload(machine: Machine) -> None:
+    machine.now = datetime(2026, 12, 27, 12, 8, tzinfo=UTC)
+    machine.claude_command = "agy"
+    assert machine.start()
+    wake.record_failure(machine.folder, machine.tools, {"terminationReason": "NO_TOOL_CALL", "error": REAL_LIMIT}, 99)
+    assert "error" not in json.loads((machine.folder / wake.STATE).read_text())
+    wake.record_failure(machine.folder, machine.tools, {"terminationReason": "ERROR", "error": REAL_LIMIT}, 99)
+    state = json.loads((machine.folder / wake.STATE).read_text())
+    assert state["error"]["until"] == "2026-12-28T19:01:00Z"
+
+
+def test_cycle_uses_recorded_screen_kind_for_agy_and_pi(machine: Machine, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str] = []
+    real_read = wake_screen.read_screen
+    real_tmux = machine._tmux
+    renderer = agy_box
+
+    def fake_tmux(command: list[str]) -> str | None:
+        if command[3] == "capture-pane" and machine.screen is None:
+            return "\n".join(renderer(machine.typed))
+        return real_tmux(command)
+
+    def spy_read(captured: Sequence[str], kind: str = "claude") -> wake_screen.Screen:
+        seen.append(kind)
+        return real_read(captured, kind=kind)
+
+    monkeypatch.setattr(machine, "_tmux", fake_tmux)
+    monkeypatch.setattr(wake_screen, "read_screen", spy_read)
+
+    machine.claude_command = "agy"
+    assert machine.start()
+    machine.screen = agy_box(footer="esc to cancel")
+    assert wake_screen.BUSY in machine.cycle()
+    assert seen[-1] == "antigravity"
+    machine.screen = None
+    assert "typed the line" in machine.cycle()
+
+    def pi_render(text: str) -> list[str]:
+        return pi_box((text,))
+
+    renderer = pi_render
+    machine.claude_command = "pi"
+    assert wake.record_start(machine.folder, machine.tools, machine.environment, {}, 99, replace=True)
+    machine.screen = pi_box(footer="esc to abort")
+    assert wake_screen.BUSY in machine.cycle(6)
+    assert seen[-1] == "pi"
+    machine.screen = None
+    assert "typed the line" in machine.cycle()
+
+
+def test_hook_json_flag_and_antigravity_hooks_config(
+    machine: Machine, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    hooks_path = Path(__file__).resolve().parent.parent / ".agents" / "hooks.json"
+    hooks = json.loads(hooks_path.read_text(encoding="utf-8"))
+    watchers = hooks["holon-watchers"]
+    session_cmds = [entry["command"] for entry in watchers["SessionStart"]]
+    stop_cmds = [entry["command"] for entry in watchers["Stop"]]
+    assert any("install_git_hooks.py" in cmd for cmd in session_cmds)
+    assert any("watch_limits.py" in cmd for cmd in session_cmds)
+    assert any("wake_orchestrator.py --session-start --hook-json" in cmd for cmd in session_cmds)
+    assert any("wake_orchestrator.py --stop-failure --hook-json" in cmd for cmd in stop_cmds)
+
+    started: list[Sequence[str]] = []
+    monkeypatch.setattr(wake, "FOLDER", machine.folder)
+    monkeypatch.setattr(wake, "Tools", lambda: machine.tools)
+    monkeypatch.setattr(wake, "detach", lambda command, root: started.append(command))
+    monkeypatch.setattr(os, "getppid", lambda: 99)
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"workspacePaths": [str(machine.root)]})))
+    machine.claude_command = "agy"
+    assert wake.main(["--session-start", "--hook-json", "--replace"]) == 0
+    assert json.loads(capsys.readouterr().out) == {}
+    assert len(started) == 1
+    assert recorded(machine)["kind"] == "antigravity"
+
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"terminationReason": "ERROR", "error": REAL_LIMIT})))
+    assert wake.main(["--stop-failure", "--hook-json"]) == 0
+    assert json.loads(capsys.readouterr().out) == {}
+    assert "error" in json.loads((machine.folder / wake.STATE).read_text())

@@ -22,11 +22,11 @@ import stoppages
 import stoppages_github as github
 import timestamps
 import wake_line
+import wake_process
 import wake_screen
 from limit_reset import describe
 from loaded_code import LoadedCode, keep_errors, loaded_files
 from stoppages_flows import stamp
-from wake_process import Process, Run, run_command
 
 FOLDER = Path.home() / ".holon" / "limit-watch"
 STATE, LOG, LOCK, OFF = "wake.json", "wake.log", "wake-loop.lock", "wake.off"
@@ -37,8 +37,6 @@ GONE_FOR = timedelta(minutes=5)
 SETTLE_SECONDS = 1.0
 ALERT_TITLE = "Main conversation is gone"
 ALERT_TEXT = "The main Claude Code conversation has ended, so nobody picks up stopped work. Please start it again."
-HEADLESS_FLAGS = frozenset({"-p", "--print"})
-CONVERSATION_PROGRAMS = frozenset({"claude", "claude.exe"})
 PANE_FORMAT = "#{pane_tty} #{pane_dead} #{pane_in_mode} #{pane_synchronized}"
 UNTOUCHED_PANE = ["0", "0", "0"]
 # why: one unexpected answer of a tool must not end the loop, because nothing else would send the alert
@@ -47,7 +45,7 @@ CYCLE_FAILURES = (*github.FAILURES, HTTPException, LookupError, AttributeError)
 
 @dataclass(frozen=True)
 class Tools:
-    run: Run = run_command
+    run: wake_process.Run = wake_process.run_command
     gh: project_cards.GhRunner = github.read_github
     notify: Callable[..., bool] = notify_ntfy.notify
     now: Callable[[], datetime] = timestamps.utc_now
@@ -69,15 +67,8 @@ def state_of(folder: Path) -> Generator[dict[str, Any]]:
         github.write_json(path, state)
 
 
-def process(tools: Tools, pid: int) -> Process | None:
-    done = tools.run(["ps", "-p", str(pid), "-o", "lstart=,tty=,stat="])
-    fields = done.stdout.split()
-    if len(fields) < 7:
-        if done.returncode == 0 or done.stderr.strip():
-            raise RuntimeError(f"ps gave no usable answer for the conversation: exit {done.returncode}")
-        return None
-    status = fields[6]
-    return None if status.startswith("Z") else Process(" ".join(fields[:5]), fields[5], "+" in status)
+def process(tools: Tools, pid: int) -> wake_process.Process | None:
+    return wake_process.process_of(tools.run, pid)
 
 
 def is_alive(tools: Tools, conversation: Mapping[str, Any]) -> bool:
@@ -85,53 +76,34 @@ def is_alive(tools: Tools, conversation: Mapping[str, Any]) -> bool:
     return found is not None and found.started == conversation["started"]
 
 
-def is_same(one: Mapping[str, Any], other: Mapping[str, Any]) -> bool:
-    return (one["pid"], one["started"]) == (other["pid"], other["started"])
-
-
-def _claude_ancestor(tools: Tools, pid: int) -> tuple[int, list[str]] | None:
-    table = tools.run(["ps", "-axo", "pid=,ppid=,command="]).stdout
-    if stoppages.is_foreign_process(table, str(pid)):
-        return None
-    for found, command in stoppages.ancestors(table, str(pid)):
-        words = command.split()
-        if Path(words[0]).name in CONVERSATION_PROGRAMS:
-            return int(found), words
-    return None
-
-
 def own_conversation(tools: Tools, environment: Mapping[str, str], pid: int) -> dict[str, Any] | None:
-    found = _claude_ancestor(tools, pid)
-    if found is None or environment.get("CLAUDE_CODE_ENTRYPOINT", "cli") != "cli" or HEADLESS_FLAGS & set(found[1]):
-        return None
-    claude = process(tools, found[0])
-    if claude is None or claude.tty.startswith("?"):
-        return None
-    return {
-        "pid": found[0],
-        "started": claude.started,
-        "pane": environment.get("TMUX_PANE", "") if environment.get("TMUX") else "",
-        "socket": environment.get("TMUX", "").split(",")[0],
-        "recorded_at": stamp(tools.now()),
-    }
+    return wake_process.find_own_conversation(tools.run, tools.now, environment, pid)
 
 
 def record_start(
-    folder: Path, tools: Tools, environment: Mapping[str, str], payload: Mapping[str, Any], pid: int
+    folder: Path,
+    tools: Tools,
+    environment: Mapping[str, str],
+    payload: Mapping[str, Any],
+    pid: int,
+    *,
+    repo_root: Path | None = None,
+    replace: bool = False,
 ) -> bool:
-    if not (Path(environment.get("CLAUDE_PROJECT_DIR", "")) / ".git").is_dir():
+    root = wake_process.project_dir(environment, payload, repo_root)
+    if root is None or not (root / ".git").is_dir():
         return False
     conversation = own_conversation(tools, environment, pid)
     if conversation is None:
         return False
     with state_of(folder) as state:
         known = state.get("conversation")
-        if known and not is_same(known, conversation) and is_alive(tools, known):
+        if not replace and known and not wake_process.is_same(known, conversation) and is_alive(tools, known):
             write_log(folder, tools, "a second conversation started; the recorded one still lives and is kept")
             return True
-        if not known or not is_same(known, conversation):
+        if replace or not known or not wake_process.is_same(known, conversation):
             state.pop("loss", None)
-        if payload.get("source") == "compact":
+        if replace or payload.get("source") == "compact":
             state.pop("error", None)
         state["conversation"] = conversation
     write_log(folder, tools, "the main conversation is recorded")
@@ -144,8 +116,11 @@ def silent_until(message: str, at: datetime) -> str:
 
 
 def record_failure(folder: Path, tools: Tools, payload: Mapping[str, Any], pid: int) -> None:
-    found = _claude_ancestor(tools, pid)
-    message = f"{payload.get('error_details') or ''}\n{payload.get('last_assistant_message') or ''}"
+    reason = payload.get("terminationReason")
+    if reason is not None and reason != "ERROR":
+        return
+    found = wake_process.conversation_ancestor(tools.run, pid)
+    message = "\n".join(str(payload.get(key) or "") for key in ("error_details", "last_assistant_message", "error"))
     with state_of(folder) as state:
         known = state.get("conversation")
         if not known or found is None or found[0] != known["pid"] or payload.get("agent_id"):
@@ -180,7 +155,9 @@ def _look(tools: Tools, conversation: Mapping[str, Any]) -> wake_screen.Screen:
     if problem := pane_problem(tools, conversation):
         return wake_screen.Screen(problem)
     shown = _tmux(tools, conversation, "capture-pane", "-p", "-e", "-t", conversation["pane"])
-    return wake_screen.read_screen(shown.splitlines()) if shown is not None else wake_screen.Screen("the pane is gone")
+    if shown is None:
+        return wake_screen.Screen("the pane is gone")
+    return wake_screen.read_screen(shown.splitlines(), kind=conversation.get("kind", "claude"))
 
 
 def _send(tools: Tools, conversation: Mapping[str, Any], *keys: str) -> bool:
@@ -220,7 +197,7 @@ def _due(state: Mapping[str, Any], name: str, now: datetime) -> bool:
 def alert_loss(folder: Path, tools: Tools, conversation: Mapping[str, Any]) -> str:
     now = tools.now()
     with state_of(folder) as state:
-        if not is_same(state["conversation"], conversation):
+        if not wake_process.is_same(state["conversation"], conversation):
             return "a new conversation is recorded"
         loss = state.setdefault("loss", {"since": stamp(now)})
         if loss.get("alerted"):
@@ -229,14 +206,14 @@ def alert_loss(folder: Path, tools: Tools, conversation: Mapping[str, Any]) -> s
             return "the conversation is gone; no alert is due yet"
         loss["tried"] = stamp(now)
     try:
-        sent, why = tools.notify(ALERT_TITLE, ALERT_TEXT, priority="high"), "not sent"
+        sent, why = tools.notify(ALERT_TITLE, wake_process.alert_text(conversation), priority="high"), "not sent"
     except CYCLE_FAILURES as failure:
         # why: the text of a network error can hold the address, and the topic is part of it
         sent, why = False, type(failure).__name__
     if not sent:
         return f"the conversation is gone; the alert failed ({why}) and is tried again"
     with state_of(folder) as state:
-        if is_same(state["conversation"], conversation):
+        if wake_process.is_same(state["conversation"], conversation):
             state["loss"]["alerted"] = stamp(now)
     return "the conversation is gone; the alert is sent"
 
@@ -329,6 +306,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     mode.add_argument("--stop-failure", action="store_true", help="StopFailure hook: record a limit or API error.")
     mode.add_argument("--loop", action="store_true", help="Run the one loop of this machine.")
     parser.add_argument("--trial", action="store_true", help="With --loop: load everything, then end.")
+    parser.add_argument("--replace", action="store_true", help="With --session-start: replace any live conversation.")
+    parser.add_argument("--hook-json", action="store_true", help="Print '{}' on stdout for strict JSON hook callers.")
     args = parser.parse_args(argv)
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
     tools = Tools()
@@ -341,8 +320,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     payload = json.loads(sys.stdin.read() or "{}")
     if args.stop_failure:
         record_failure(FOLDER, tools, payload, os.getppid())
-    elif record_start(FOLDER, tools, os.environ, payload, os.getppid()):
+    elif record_start(FOLDER, tools, os.environ, payload, os.getppid(), repo_root=root, replace=args.replace):
         detach(loop_command(), root)
+    if args.hook_json:
+        print("{}")
     return 0
 
 

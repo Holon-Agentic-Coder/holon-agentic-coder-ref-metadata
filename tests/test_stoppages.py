@@ -517,7 +517,7 @@ def test_flows_of_another_session_are_never_ours_also_after_they_ended(harness: 
         "51 50 /bin/bash -lic run the flow",
     ]
     harness.flow("theirs", f"{HAC}#1", pid=100, live=True, parent=51, quiet=60)
-    harness.flow("theirs-too", f"{HAC}#2", pid=101, live=True, runtime="cli", quiet=60)
+    harness.flow("theirs-too", f"{HAC}#2", pid=101, live=True, runtime="codex", quiet=60)
     assert harness.stopped() == {}
     del harness.processes[1:]
     harness.flow("theirs", f"{HAC}#1", pid=100, row={})
@@ -528,6 +528,34 @@ def test_flows_of_another_session_are_never_ours_also_after_they_ended(harness: 
     harness.processes.pop()
     harness.flow("ours", f"{HAC}#1", pid=102, row={})
     assert harness.stopped() == {f"{HAC}#1": "error"}
+
+
+@pytest.mark.parametrize("runtime", ["claude-code", "antigravity", "pi", "slot-keeper"])
+def test_our_runtimes_are_not_marked_foreign(harness: Harness, runtime: str) -> None:
+    harness.card(CARD)
+    harness.flow("ours", CARD, pid=102, live=True, runtime=runtime, quiet=60)
+    assert stoppages.foreign_cards(harness.root / ".subagent", "\n".join(harness.processes)) == set()
+    harness.processes.pop()
+    harness.flow("ours", CARD, pid=102, row={})
+    assert harness.stopped() == {CARD: "error"}
+
+
+def test_foreign_cards_handles_bare_numeric_and_malformed_issues(harness: Harness) -> None:
+    state_dir = harness.root / ".subagent"
+    flows_dir = state_dir / "flows"
+    flows_dir.mkdir(parents=True, exist_ok=True)
+    stoppages_github.write_json(state_dir / stoppages.FOREIGN, [f"{HAC}#1971"])
+    claims = [
+        ("agy-intent", 201, "antigravity", "1971", "todo/intent-hac-1971-demo.json", None),
+        ("codex-wt", 202, "codex", "1972", None, "/repo/apps/holon-coherence/flow-demo"),
+        ("agy-bare", 203, "antigravity", "1973", None, None),
+        ("bad-ref", 204, "codex", "not-a-valid-ref", None, None),
+    ]
+    for slug, pid, runtime, issue, intent_path, worktree in claims:
+        harness.processes.append(f"{pid} 1 python3 run_holon_flow.py")
+        payload = {"pid": pid, "runtime": runtime, "issue": issue, "intent_path": intent_path, "worktree": worktree}
+        stoppages_github.write_json(flows_dir / f"{slug}.json", payload)
+    assert stoppages.foreign_cards(state_dir, "\n".join(harness.processes)) == {"holon-coherence#1972"}
 
 
 def test_a_card_can_be_marked_as_belonging_to_another_session(harness: Harness) -> None:
