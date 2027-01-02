@@ -37,6 +37,10 @@ AUDIT_PR_RULE = (
     "If this audit opens a harness pull request, open it ready for review (isDraft: false) after local checks "
     "or wait for CI to pass and run gh pr ready before reporting done; never finish with a draft PR."
 )
+PR_TITLE_RULE = (
+    "Before running gh pr ready (and during any independent acceptance check), verify the PR title is "
+    "intention-revealing (not a slot slug like 'feat(agy): 4 c2356' or a bare card number)."
+)
 WRAPPER_CHECKS = {
     "forbidden_flag_refusal": "--skip-review is always refused; --skip-preflight and --allow-overlap need the "
     "maintainer's recorded authorisation",
@@ -196,9 +200,9 @@ def kind_lines(kind: str, args: argparse.Namespace, source: str) -> list[str]:
     if kind == "post-merge":
         return ["Run the post-pr-merge skill for this pull request."]
     if kind == "review":
-        return ["Run the pr-review-loop skill on this pull request."]
+        return ["Run the pr-review-loop skill on this pull request.", PR_TITLE_RULE]
     if kind == "audit":
-        return [AUDIT_RULE, AUDIT_PR_RULE]
+        return [AUDIT_RULE, AUDIT_PR_RULE, PR_TITLE_RULE]
     lines = []
     if kind == "launch":
         lines += [
@@ -207,7 +211,7 @@ def kind_lines(kind: str, args: argparse.Namespace, source: str) -> list[str]:
             f"{args.repo.split('/')[-1]}/main --agent {args.agent} --model {args.model}",
         ]
     else:
-        lines += ["Resume with the wrapper's --checkpoint from the flow worktree; never a fresh launch."]
+        lines += ["Resume with the wrapper's --checkpoint from the flow worktree; never a fresh launch.", PR_TITLE_RULE]
     lines += [
         AWAIT_RULE,
         "The wrapper runs these checks itself and resolves the base commit at launch; do not check them by hand, do "

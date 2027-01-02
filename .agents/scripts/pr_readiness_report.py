@@ -11,7 +11,7 @@ import combined_check
 from pr_readiness_evaluate import ReadinessReport
 
 PR_FIELDS = (
-    "number,url,state,isDraft,baseRefName,headRefName,headRefOid,changedFiles,"
+    "number,url,title,state,isDraft,baseRefName,headRefName,headRefOid,changedFiles,"
     "mergeable,mergeStateStatus,mergedAt,closedAt,reviews,files,statusCheckRollup"
 )
 

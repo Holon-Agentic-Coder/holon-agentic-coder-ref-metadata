@@ -58,7 +58,9 @@ readiness before the independent acceptance check is done. This holds until the 
 work) is installed. With that fix the engine exits 4 for a finished flow held in draft. The wrapper reads this as
 success: it exits 0, records status `awaiting_independent_check` in the state file and the run row, and starts no retry.
 Its own exit code 4 still means only a connectivity outage. Start the independent check for such a flow; do not resume
-it.
+it. Before running `gh pr ready` on any PR, the independent acceptance check also verifies that the PR title is
+intention-revealing (not a slot slug like `feat(agy): 4 c2356` or a bare card number); `pr_readiness.py` refuses
+readiness when it is not.
 
 **Harness pull requests start as drafts** (2026-12-26): a harness pull request is opened as a draft and marked ready
 only when its CI is green and the slot orchestrator has said it is checked, because meta#638 was open as ready, was

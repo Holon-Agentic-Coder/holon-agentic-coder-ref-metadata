@@ -23,6 +23,8 @@ INTENT_FILE_RE = re.compile(r"^intent-((?:\d+-)+)(.+)\.json$")
 
 WORKTREE_ISSUE_RE = re.compile(r"(?:^|-)(?:issue|gh|intent)-(\d+)(?:-|$)")
 
+SLOT_CARD_RE = re.compile(r"(?:^|[-/])(?:agy|claude|codex|pi|gemini|slot)-\d+-c(\d+)(?=$|[-/])", re.IGNORECASE)
+
 GOAL_ISSUE_RE = re.compile(r"\bissue\s*#(\d+)\b", re.IGNORECASE)
 
 BRANCH_SLUG_RE = re.compile(r"^I-\d+-([^/]+)/")

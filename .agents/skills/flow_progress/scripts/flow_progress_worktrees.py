@@ -12,6 +12,7 @@ from flow_progress_models import (
     GITHUB_REMOTE_RE,
     GOAL_ISSUE_RE,
     LEDGER_REL,
+    SLOT_CARD_RE,
     WORKTREE_ISSUE_RE,
     RepoTarget,
     WorktreeFlow,
@@ -204,9 +205,19 @@ def _add_normalized(found: set[str], values: Iterable[object]) -> None:
 def _embedded_issue_nums(dir_name: str, ckpt_path: Path | None, data: dict[str, Any]) -> list[str]:
     found: set[str] = set()
     _add_normalized(found, WORKTREE_ISSUE_RE.findall(dir_name))
+    _add_normalized(found, SLOT_CARD_RE.findall(dir_name))
     if ckpt_path is not None:
-        _add_normalized(found, re.findall(r"(?:^|-)(\d+)(?:-|$)", ckpt_path.stem))
-    intent_data = _dict_field(_dict_field(data, "context"), "intent_data")
+        stem_slot_cards = SLOT_CARD_RE.findall(ckpt_path.stem)
+        if stem_slot_cards:
+            _add_normalized(found, stem_slot_cards)
+        else:
+            _add_normalized(found, re.findall(r"(?:^|-)(\d+)(?:-|$)", ckpt_path.stem))
+    ctx = _dict_field(data, "context")
+    for branch_key in ("intent_branch", "plan_branch", "execution_branch"):
+        branch = ctx.get(branch_key)
+        if isinstance(branch, str):
+            _add_normalized(found, SLOT_CARD_RE.findall(branch))
+    intent_data = _dict_field(ctx, "intent_data")
     _add_normalized(found, (data.get("issue_number"), intent_data.get("issue_number")))
     for field_name in ("goal", "rationale"):
         text = intent_data.get(field_name)

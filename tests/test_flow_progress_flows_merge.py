@@ -285,3 +285,43 @@ class TestMergeColumn:
         assert rows[0].stage == flow_progress.MERGED_STAGE
         assert rows[0].as_dict()["merge_state"] == "merged"
         assert flow_progress._merge_dot(rows[0]) == "🟡"
+
+
+class TestSlotPrefixedSlugs:
+    def test_worktree_and_checkpoint_extract_card_not_slot_index(self, tmp_path: Path) -> None:
+        root = tmp_path / "apps" / "holon-agentic-coder"
+        for slug, branch_num in (("agy-4-c2356", "2356"), ("claude-2-c1998", "1998")):
+            wt = root / f"flow-{slug}"
+            (wt / ".holon" / "flow").mkdir(parents=True)
+            (wt / ".holon" / "flow" / f"checkpoint-{slug}.json").write_text(
+                json.dumps(
+                    {
+                        "intent_slug": slug,
+                        "current_stage": "execute",
+                        "context": {
+                            "intent_branch": f"I-1798796132-{slug}/_",
+                            "intent_data": {"title": f"Card {branch_num}"},
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+        flows = {f.slug: f for f in flow_progress.scan_worktrees([flow_progress.RepoTarget("HAC", root, True)])}
+        assert flows["agy-4-c2356"].embedded_issue_nums == ["2356"]
+        assert flows["claude-2-c1998"].embedded_issue_nums == ["1998"]
+
+    def test_pr_branch_slot_slug_maps_to_card_not_slot_index(self) -> None:
+        cards = [
+            _card("4", title="Unrelated issue 4", status="in progress"),
+            _card("2", title="Unrelated issue 2", status="in progress"),
+            _card("2356", title="Review path distinction", status="in progress"),
+            _card("1998", title="Slot card 1998", status="in progress"),
+        ]
+        prs = [
+            _pr(2411, "I-1798796132-agy-4-c2356/P-1798796184-ANA-G4N/E-1798796430-ANA-G4N/_", "feat(agy): 4 c2356"),
+            _pr(2415, "I-1798796200-claude-2-c1998/P-1/E-1/_", "chore(claude): 2-c1998"),
+        ]
+        rows = flow_progress.build_in_flight_rows(cards, [], [], prs, {}, now=NOW)
+        by_pr = {r.source: r.issue_nums for r in rows}
+        assert by_pr["PR #2411"] == ["2356"]
+        assert by_pr["PR #2415"] == ["1998"]

@@ -7,6 +7,14 @@ from typing import Any
 DEFAULT_REPO = "Holon-Agentic-Coder/holon-agentic-coder"
 PR_URL_RE = re.compile(r"https?://github\.com/([^/]+/[^/]+)/pull/(\d+)(?:[/?#].*)?$")
 CALIBRATION_FILE_RE = re.compile(r"^plans/.+/P-[^/]+_calibration\.md$")
+CONVENTIONAL_PREFIX_RE = re.compile(r"^[a-z]+(?:\([^)]+\))?!?:\s*", re.IGNORECASE)
+SLOT_TOKEN_RE = re.compile(r"^(?:agy|claude|codex|pi|gemini|slot)(?:-\d+)?$", re.IGNORECASE)
+CARD_TOKEN_RE = re.compile(r"^c\d+$", re.IGNORECASE)
+SLOT_SLUG_SUBJECT_RE = re.compile(
+    r"^(?:(?:agy|claude|codex|pi|gemini|slot)[-\s_]*)?(?:\d+[-\s_]+)?c?\d+$",
+    re.IGNORECASE,
+)
+WORD_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9'-]*")
 ENSEMBLE_VERDICT_RE = re.compile(
     r"(?:\*\*Ensemble Consensus Verdict\*\*:\s*`?(APPROVED|CHANGES_REQUESTED)`?|"
     r"Ensemble Consensus Review\s+[\u2014-]+\s+(APPROVED|CHANGES_REQUESTED))"
@@ -168,6 +176,30 @@ def _calibration_status(
     return True, "calibrate=success", cal_files
 
 
+def _is_descriptive_word(token: str) -> bool:
+    return (
+        not token.isdigit()
+        and not CARD_TOKEN_RE.fullmatch(token)
+        and not SLOT_TOKEN_RE.fullmatch(token)
+        and not SLOT_SLUG_SUBJECT_RE.fullmatch(token)
+    )
+
+
+def _title_status(title: str) -> tuple[bool, str]:
+    stripped = title.strip()
+    if not stripped:
+        return False, "empty title"
+    subject = CONVENTIONAL_PREFIX_RE.sub("", stripped, count=1).strip()
+    if not subject:
+        return False, "empty subject"
+    if SLOT_SLUG_SUBJECT_RE.fullmatch(subject):
+        return False, f"slot-slug or bare-card title {subject!r}"
+    words = [tok for tok in WORD_TOKEN_RE.findall(subject) if _is_descriptive_word(tok)]
+    if len(words) < 3:
+        return False, f"fewer than 3 descriptive words ({len(words)})"
+    return True, "ok"
+
+
 def _is_files_truncated(data: dict[str, Any], raw_files: list[dict[str, Any]]) -> bool:
     if data.get("_files_truncated"):
         return True
@@ -192,8 +224,19 @@ def evaluate_pr(
     is_draft = bool(data.get("isDraft"))
     mergeable = str(data.get("mergeable") or "UNKNOWN").upper()
     merge_state_status = str(data.get("mergeStateStatus") or "UNKNOWN").upper()
+    title_ok, title_reason = _title_status(str(data.get("title") or ""))
     outstanding, reasons = _outstanding_gates(
-        review_verdict, cal_ok, pipeline_ok, pipeline_note, state, is_draft, mergeable, merge_state_status, cal_state
+        review_verdict,
+        cal_ok,
+        pipeline_ok,
+        pipeline_note,
+        state,
+        is_draft,
+        mergeable,
+        merge_state_status,
+        cal_state,
+        title_ok,
+        title_reason,
     )
 
     head_sha = str(data.get("headRefOid") or "")
@@ -253,8 +296,14 @@ def _outstanding_gates(
     mergeable: str = "MERGEABLE",
     merge_state_status: str = "CLEAN",
     cal_state: str = "",
+    title_ok: bool = True,
+    title_reason: str = "",
 ) -> tuple[list[str], list[str]]:
     outstanding, reasons = _state_and_mergeability_gates(state, is_draft, mergeable, merge_state_status)
+
+    if not title_ok:
+        outstanding.append("title")
+        reasons.append(f"PR title is not intention-revealing ({title_reason})")
 
     if review_verdict != "APPROVED":
         outstanding.append("consensus")
