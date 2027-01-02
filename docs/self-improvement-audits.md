@@ -9,6 +9,27 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
 
 ## Entries
 
+### 2027-01-02T08:03:51Z — Fifth-Merge Audit (0-LLM)
+
+- **Trigger:** fifth-merge (`0-LLM` deterministic renderer; 8 `holon-agentic-coder` merges since `2027-01-02T02:09:46Z`:
+  `#2386`, `#2419`, `#2420`, `#2421`, `#2431`, `#2434`, `#2435`, `#2436`, with 6 counted by `check_audit_log.py`; 0
+  `holon-coherence` merges; harness `#732`, `#733`).
+- **Last merged:** `holon-agentic-coder#2434` (`97816e2ae`), `holon-coherence#383` (`d8de2e0e1`),
+  `holon-agentic-coder-ref-metadata#733` (`bb8477c52`).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2027-01-02T08-00-06Z.md](../docs/ecosystem-audit-report-2027-01-02T08-00-06Z.md) (HAC
+  9.25 (+0.02); COH 9.18 (+0.01); Harness 8.28 (+0.03)).
+- **Scorecard deltas:** Aspect 12 rose across all three repositories (`HAC 5.0 -> 5.2 (+0.2)`, `COH 4.8 -> 5.0 (+0.2)`,
+  `Harness 6.5 -> 6.8 (+0.3)`), lifting the 12-aspect means (`HAC 9.23 -> 9.25 (+0.02)`, `COH 9.17 -> 9.18 (+0.01)`,
+  `Harness 8.25 -> 8.28 (+0.03)`). All other aspects unchanged (`=`). Window `idle_slot_hours` dropped from
+  `149.73/149.73 (100.0%)` to `31.85/47.07 (67.7%)` in HAC (`32.08/47.33 (67.8%)` in COH/Harness), HAC pending fragments
+  dropped from `36/318` to `9/260`, HAC patch-to-verdict latency median dropped from `686.0s` to `181.5s`, and
+  `orchestrator_tokens_per_merged_pr` measured `in:2899817.5 cache:58833334.5 out:277327.0 (381.5t)` across 2 merged PRs
+  in the `pr_timeline` window.
+- **Threshold findings:** 0 filed, 3 deduplicated against open issues (`meta#413` / `meta#393` for `harness`
+  `idle_slot_hours=31.85/47.07 (67.7%)`; `coh#364` for `holon-coherence` `files_over_350=2`; `meta#350` for
+  `holon-agentic-coder-ref-metadata` `files_over_350=1`).
+
 ### 2027-01-02T02:09:46Z — Fifth-Merge Audit (0-LLM)
 
 - **Trigger:** fifth-merge (`0-LLM` deterministic renderer; 10 `holon-agentic-coder` merges since
