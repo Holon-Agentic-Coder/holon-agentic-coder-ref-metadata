@@ -18,6 +18,7 @@ def _pr(number: int, *, ready: bool = True, draft: bool = False) -> dict[str, An
     return {
         "number": number,
         "url": f"https://github.com/{REPO}/pull/{number}",
+        "title": "feat(demo): describe sample pull request change",
         "state": "OPEN",
         "isDraft": draft,
         "baseRefName": "main",

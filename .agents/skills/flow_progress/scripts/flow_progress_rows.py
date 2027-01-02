@@ -15,6 +15,7 @@ from flow_progress_cells import (
 )
 from flow_progress_models import (
     MERGED_STAGE,
+    SLOT_CARD_RE,
     InFlightRow,
     IntentMapping,
     LiveFlowTree,
@@ -149,6 +150,19 @@ def _live_row(index: _RowIndex, live: LiveFlowTree) -> InFlightRow | None:
     )
 
 
+def _pr_fallback_issues(index: _RowIndex, pr: PullRequestInfo, pr_slug: str | None) -> list[str]:
+    hits = PR_TITLE_ISSUE_RE.findall(pr.title)
+    if pr_slug:
+        hits = [*hits, *SLOT_CARD_RE.findall(pr_slug)]
+    return sorted(
+        {
+            norm
+            for hit in hits
+            if (norm := normalize_issue_num(hit)) is not None and not index.is_closed(norm, pr.repo_name)
+        }
+    )
+
+
 def _pr_row(index: _RowIndex, pr: PullRequestInfo) -> InFlightRow | None:
     if (pr.repo_name, pr.number) in index.used_prs:
         return None
@@ -157,13 +171,7 @@ def _pr_row(index: _RowIndex, pr: PullRequestInfo) -> InFlightRow | None:
         return None
     cand_issues = sorted(set(index.active_issues_for(pr_slug or "", pr.repo_name)))
     if not cand_issues:
-        cand_issues = sorted(
-            {
-                norm
-                for hit in PR_TITLE_ISSUE_RE.findall(pr.title)
-                if (norm := normalize_issue_num(hit)) is not None and not index.is_closed(norm, pr.repo_name)
-            }
-        )
+        cand_issues = _pr_fallback_issues(index, pr, pr_slug)
     index.claim(pr.repo_name, cand_issues, pr)
     group_cards = index.group_cards(cand_issues, pr.repo_name)
     title = group_cards[0].title if group_cards else pr.title

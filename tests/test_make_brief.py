@@ -56,6 +56,7 @@ def test_an_open_pr_refuses_a_post_merge_brief_and_yields_a_resume_brief(capsys:
     code, out, _ = run(["resume", "--pr", "735"], pr(), capsys)
     assert code == 0
     assert "--checkpoint" in out and make_brief.CAPACITY_RULE in out
+    assert make_brief.PR_TITLE_RULE in out
 
 
 def test_a_gh_failure_fails_closed_with_exit_two(capsys: pytest.CaptureFixture[str]) -> None:
@@ -109,6 +110,14 @@ def test_the_audit_brief_says_plainly_it_is_a_self_improvement_audit(capsys: pyt
     code, out, _ = run(["audit"], {}, capsys)
     assert code == 0 and "This is a self-improvement audit" in out
     assert "isDraft: false" in out and "gh pr ready" in out and "never finish with a draft PR" in out
+    assert make_brief.PR_TITLE_RULE in out
+
+
+def test_review_brief_checks_pr_title_before_marking_ready(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(["review", "--pr", "735"], pr(), capsys)
+    assert code == 0
+    assert make_brief.PR_TITLE_RULE in out
+    assert "feat(agy): 4 c2356" in out
 
 
 def test_launch_without_issue_or_model_is_a_usage_error() -> None:

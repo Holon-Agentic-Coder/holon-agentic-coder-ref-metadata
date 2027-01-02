@@ -18,6 +18,7 @@ def isolated_batch_ledger(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
 
 def _sample_pr(
     *,
+    title: str = "fix(review): distinguish asked file changes from mention-only paths",
     reviews: list[dict[str, Any]] | None = None,
     files: list[dict[str, Any]] | None = None,
     checks: list[dict[str, Any]] | None = None,
@@ -26,6 +27,7 @@ def _sample_pr(
     return {
         "number": 455,
         "url": "https://github.com/Holon-Agentic-Coder/holon-agentic-coder/pull/455",
+        "title": title,
         "state": "OPEN",
         "baseRefName": "main",
         "headRefName": "I-1795819107-demo/P-1795819130/E-1795819432/_",
@@ -660,3 +662,47 @@ def test_0552_git_diff_fallback_recovers_from_http_406_too_large_and_fails_close
     pass_out = capsys.readouterr().out
     assert pass_code == 0
     assert pass_out.splitlines()[0].startswith("READY: PR #344")
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "fix(review): distinguish asked file changes from mention-only paths",
+        "feat(hac): turn kind and stage",
+        "feat(hac): setup guided creds",
+        "chore(ledger): promote pending fragments",
+        "fix(agy): handle quota exhaustion cleanly",
+        "Add explicit PR title readiness check",
+    ],
+)
+def test_intention_revealing_pr_titles_pass_readiness(title: str, capsys: pytest.CaptureFixture[str]) -> None:
+    code = pr_readiness.main(["455"], fetcher=lambda _r, _n: _sample_pr(title=title))
+    first_line = capsys.readouterr().out.splitlines()[0]
+    assert code == 0
+    assert first_line.startswith("READY: PR #455")
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "",
+        "feat(agy): 4 c2356",
+        "fix(core): c2356",
+        "feat(agy): 1234",
+        "feat(hac): 2411",
+        "fix: 123",
+        "feat(pi): 3 c1998",
+        "chore(claude): 2-c1998",
+        "feat(agy): agy-4-c2356",
+        "feat(agy): 4 c2356 extra",
+        "fix(core): short fix",
+        "feat(core): agy 4 c2356",
+        "feat(core): fix 1234",
+    ],
+)
+def test_non_intention_revealing_pr_titles_fail_readiness(title: str, capsys: pytest.CaptureFixture[str]) -> None:
+    code = pr_readiness.main(["455"], fetcher=lambda _r, _n: _sample_pr(title=title))
+    first_line = capsys.readouterr().out.splitlines()[0]
+    assert code == 1
+    assert first_line.startswith("not ready: PR title is not intention-revealing (")
+    assert "outstanding gates: title" in first_line
