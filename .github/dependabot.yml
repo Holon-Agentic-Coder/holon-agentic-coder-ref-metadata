@@ -5,7 +5,6 @@ updates:
     schedule:
       interval: "daily"
     ignore:
-      - dependency-name: "ty"
       - dependency-name: "holon-agentic-coder-ref-metadata"
   - package-ecosystem: "github-actions"
     directory: "/"

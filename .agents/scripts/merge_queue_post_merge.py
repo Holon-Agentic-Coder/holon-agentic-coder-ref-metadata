@@ -194,8 +194,6 @@ def apply_post_merge_batch(
     req_cmd = _uv_py(".agents/scripts/check_required_checks.py", "--repo", repo)
     req_fb = f"REQUIRED CHECKS MISSING: {repo} (exit {{rc}})"
     _run_gate(ctx, "check_required_checks", req_cmd, "REQUIRED CHECKS", req_fb)
-    ty_cmd = _uv_py(".agents/scripts/check_ty_pins.py", "--repo", "harness", "--repo", ctx.repo_name)
-    _run_gate(ctx, "check_ty_pins", ty_cmd, "TY PIN", f"TY PIN check failed for {ctx.repo_name} (exit {{rc}})")
     prs, promotions = post_helper.split_ledger_promotions(prs)
     if promotions:
         numbers = ",".join(f"#{pr.number}" for pr in promotions)

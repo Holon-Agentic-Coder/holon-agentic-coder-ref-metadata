@@ -114,7 +114,6 @@ def test_apply_executes_full_deterministic_pipeline_and_closes_proven_issues(
         {
             "main_ci_check.py": (0, "MAIN GREEN", ""),
             "check_required_checks.py": (0, "REQUIRED CHECKS OK", ""),
-            "check_ty_pins.py": (0, "TY PIN OK", ""),
         }
     )
 
@@ -147,7 +146,6 @@ def test_apply_executes_full_deterministic_pipeline_and_closes_proven_issues(
         "sync_main.py",
         "install_holon.py --holon-only --no-sync",
         "check_required_checks.py",
-        "check_ty_pins.py",
         "post_merge_prune.py",
     ]
     positions = [next(idx for idx, line in enumerate(hac_cmds) if needle in line) for needle in expected_order]
