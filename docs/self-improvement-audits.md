@@ -9,6 +9,25 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
 
 ## Entries
 
+### 2027-01-02T02:09:46Z — Fifth-Merge Audit (0-LLM)
+
+- **Trigger:** fifth-merge (`0-LLM` deterministic renderer; 10 `holon-agentic-coder` merges since
+  `2027-01-01T07:27:13Z`: `#2404`, `#2405`, `#2406`, `#2407`, `#2408`, `#2409`, `#2410`, `#2412`, `#2413`, `#2414`; 0
+  `holon-coherence` merges; harness `#731`).
+- **Last merged:** `holon-agentic-coder#2414` (`9dcd9d4f7`), `holon-coherence#383` (`d8de2e0e1`),
+  `holon-agentic-coder-ref-metadata#731` (`235922fe3`).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2027-01-02T02-06-42Z.md](../docs/ecosystem-audit-report-2027-01-02T02-06-42Z.md) (HAC
+  9.23 (+0.01); COH 9.17 (=); Harness 8.25 (=)).
+- **Scorecard deltas:** HAC Aspect 11 rose `8.2 -> 8.3 (+0.1)` (`slow_improvements` `13 -> 12`) and Aspect 12 rose
+  `4.9 -> 5.0 (+0.1)`, lifting HAC 12-aspect mean `9.22 -> 9.23 (+0.01)`. All COH and Harness aspects unchanged (`=`).
+  Pending fragments in HAC rose from `6/86` to `36/318`. Snapshot reports `idle_slot_hours=149.73/149.73 (100.0%)` and
+  `orchestrator_tokens_per_merged_pr=NOT_MEASURED` (`0 merged PRs in audit window`) because the window's 10 `feat(agy)`
+  merges had no `flow_runs.jsonl`/calibration rows counted by `pr_timeline`.
+- **Threshold findings:** 0 filed, 3 deduplicated against open issues (`meta#413` / `meta#393` for `harness`
+  `idle_slot_hours=149.73/149.73 (100.0%)`; `coh#364` for `holon-coherence` `files_over_350=2`; `meta#350` for
+  `holon-agentic-coder-ref-metadata` `files_over_350=1`).
+
 ### 2027-01-01T07:27:13Z — Fifth-Merge Audit (0-LLM)
 
 - **Trigger:** fifth-merge (`0-LLM` deterministic renderer).
