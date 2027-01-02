@@ -9,6 +9,14 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
 
 ## Entries
 
+### 2027-01-02T09:34:41Z — Fifth-Merge Audit (0-LLM)
+
+- **Trigger:** fifth-merge (`0-LLM` deterministic renderer).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2027-01-02T09-31-45Z.md](../docs/ecosystem-audit-report-2027-01-02T09-31-45Z.md) (HAC
+  9.22 (-0.03); COH 9.17 (-0.01); Harness 8.25 (-0.03)).
+- **Threshold findings:** 2 filed, 1 deduplicated against open issues.
+
 ### 2027-01-02T08:03:51Z — Fifth-Merge Audit (0-LLM)
 
 - **Trigger:** fifth-merge (`0-LLM` deterministic renderer; 8 `holon-agentic-coder` merges since `2027-01-02T02:09:46Z`:
