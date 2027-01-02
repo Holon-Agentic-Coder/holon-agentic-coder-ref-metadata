@@ -9,6 +9,14 @@ discontinuity from this date. Snapshot JSON keeps the former value in `aspect_8_
 
 ## Entries
 
+### 2027-01-02T10:27:03Z — Fifth-Merge Audit (0-LLM)
+
+- **Trigger:** fifth-merge (`0-LLM` deterministic renderer).
+- **Architecture report:**
+  [docs/ecosystem-audit-report-2027-01-02T10-24-21Z.md](../docs/ecosystem-audit-report-2027-01-02T10-24-21Z.md) (HAC
+  9.22 (=); COH 9.17 (=); Harness 8.25 (=)).
+- **Threshold findings:** 0 filed, 3 deduplicated against open issues.
+
 ### 2027-01-02T09:34:41Z — Fifth-Merge Audit (0-LLM)
 
 - **Trigger:** fifth-merge (`0-LLM` deterministic renderer).
