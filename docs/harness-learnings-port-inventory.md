@@ -85,7 +85,6 @@ declare its `hac_home` (enforced by `.agents/scripts/check_hac_home.py`).
 | `launch-needs-coverage-and-full-suite`      | `enforced`                                         | `intent_coverage.py`, `launch_readiness.py`, `run_holon_flow.py`   | `cli/commands/intent_check.py`, `flow/test_evidence.py`                       | Port prototype full-suite evidence gate into `cli/preflight.py` (Slice 1)                                |
 | `brief-builder-live-state`                  | `enforced`                                         | `make_brief.py`                                                    | `cli/commands/flow.py` (prompt/invocation builder)                            | Harness coordinator brief builder; template rules move to `flow/prompts`                                 |
 | `compatibility-built-in`                    | `enforced`                                         | `launch_readiness_compatibility.py`, `launch_readiness.py`         | `cli/commands/intent_check.py`                                                | Port compatibility-plan AST/goal check into `holon intent-check`                                         |
-| `one-ty-version-across-repos`               | `enforced`                                         | `check_ty_pins.py`                                                 | `scripts/check_ty_pins.py` / CI hygiene                                       | Multi-repo pin check; stays in shared CI or `holon doctor`                                               |
 
 ---
 

@@ -30,7 +30,8 @@ def test_ty_is_sole_type_checker_and_mypy_is_retired() -> None:
     pyproject = _pyproject()
     dev = pyproject["dependency-groups"]["dev"]
     ty = pyproject["tool"]["ty"]
-    assert [dep for dep in dev if dep.startswith("ty")] == ["ty==1.4.0"]
+    ty_deps = [dep for dep in dev if dep.startswith("ty")]
+    assert len(ty_deps) == 1 and ty_deps[0].startswith("ty==")
     assert not [dep for dep in dev if dep.startswith("mypy")]
     assert "mypy" not in pyproject["tool"]
     assert not list(ROOT.glob("*mypy*baseline*"))

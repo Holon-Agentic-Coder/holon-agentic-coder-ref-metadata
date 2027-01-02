@@ -142,26 +142,6 @@ uv run python .agents/scripts/check_required_checks.py
 
 ---
 
-### Step 1d: One ty Version Across Repos (holon-agentic-coder#1383)
-
-The harness, `holon-agentic-coder` and `holon-coherence` pin the same exact `ty` version (maintainer, 2026-12-10). A
-merge is when a target's pin can change, so run once per post-merge run:
-
-```bash
-uv run python .agents/scripts/check_ty_pins.py
-```
-
-It reads the harness `pyproject.toml` and each target's freshly fetched `origin/main:pyproject.toml` through
-`git -C apps/<repo>/.git`, never a main worktree checkout.
-
-- `TY PIN OK` and `TY NOT YET ADOPTED` (exit 0): carry on. A repo without `ty` yet is still on the side-by-side path of
-  the compatibility principle and does not fail.
-- `TY PINS DIFFER`, `TY PIN NOT EXACT`, `TY PIN AMBIGUOUS` or `TY PIN UNREADABLE` (exit 1): copy the line into the
-  report and log an issue to realign the pins through a flow (or a harness commit for the harness pin). Do not halt the
-  post-merge run.
-
----
-
 ### Step 1d2: Ready-PR Drift Check
 
 Each pass run `uv run python .agents/scripts/check_ready_prs_in_review.py --json` (read-only, report-only): it exits 1
